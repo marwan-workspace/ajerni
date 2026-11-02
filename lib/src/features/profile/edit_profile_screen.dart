@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/providers/auth_controller.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/buttons.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
+
+/// No design PNG exists for this screen (handoff section 18, Q4); built in
+/// the Ajerni visual language. Mock-only: writes straight to
+/// [authControllerProvider], the same in-memory user state used everywhere
+/// else — no backend to persist to yet (handoff section 2).
+class EditProfileScreen extends ConsumerStatefulWidget {
+  const EditProfileScreen({super.key});
+
+  @override
+  ConsumerState<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(authControllerProvider);
+    _nameController = TextEditingController(text: user.name);
+    _phoneController = TextEditingController(text: user.phone);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  /// Jordanian mobile numbers only: local `07[789]xxxxxxx` (10 digits) or
+  /// the same number with the `+962`/`00962`/`962` country code in place of
+  /// the leading 0 — spaces and dashes are ignored.
+  static bool _isValidJordanianPhone(String raw) {
+    var digits = raw.replaceAll(RegExp(r'[\s-]'), '');
+    if (digits.startsWith('+962')) {
+      digits = '0${digits.substring(4)}';
+    } else if (digits.startsWith('00962')) {
+      digits = '0${digits.substring(5)}';
+    } else if (digits.startsWith('962')) {
+      digits = '0${digits.substring(3)}';
+    }
+    return RegExp(r'^07[789]\d{7}$').hasMatch(digits);
+  }
+
+  bool get _phoneValid => _isValidJordanianPhone(_phoneController.text.trim());
+
+  void _save() {
+    ref.read(authControllerProvider.notifier).updateProfile(
+          name: _nameController.text.trim(),
+          phone: _phoneController.text.trim(),
+        );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('profileUpdated'))));
+    context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authControllerProvider);
+    return Scaffold(
+      backgroundColor: AppColors.sand,
+      appBar: GlassAppBar(title: context.t('editProfile')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppDimens.screenPadding),
+          children: [
+            Center(child: AvatarInitials(initials: user.initials.isEmpty ? '?' : user.initials, radius: 36)),
+            const SizedBox(height: 14),
+            Text(context.t('editProfileSubtitle'), style: context.type.small, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.t('nameLabel'),
+                prefixIcon: const Icon(Icons.person_outline),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.t('phoneLabel'),
+                hintText: context.t('phoneHint'),
+                prefixIcon: const Icon(Icons.phone_outlined),
+                errorText: _phoneController.text.trim().isEmpty || _phoneValid ? null : context.t('phoneInvalid'),
+              ),
+            ),
+            const SizedBox(height: 24),
+            PrimaryButton(
+              label: context.t('save'),
+              onPressed: _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

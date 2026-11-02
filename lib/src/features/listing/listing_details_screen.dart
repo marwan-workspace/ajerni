@@ -1,0 +1,310 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/locale_controller.dart';
+import '../../core/providers/repository_providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/badges.dart';
+import '../../core/widgets/buttons.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../../core/widgets/listing_image_placeholder.dart';
+import '../../core/widgets/listing_skeleton.dart';
+import '../../core/widgets/sticky_action_bar.dart';
+import '../../data/models/listing.dart';
+
+const _amenityIcons = {
+  'parking': Icons.local_parking_outlined,
+  'elevator': Icons.elevator_outlined,
+  'balcony': Icons.balcony_outlined,
+  'storage': Icons.inventory_2_outlined,
+  'furnished': Icons.chair_outlined,
+  'garden': Icons.yard_outlined,
+};
+
+const _amenityLabelsEn = {
+  'parking': 'Parking',
+  'elevator': 'Elevator',
+  'balcony': 'Balcony',
+  'storage': 'Storage',
+  'furnished': 'Furnished',
+  'garden': 'Garden',
+};
+
+const _amenityLabelsAr = {
+  'parking': 'موقف سيارات',
+  'elevator': 'مصعد',
+  'balcony': 'شرفة',
+  'storage': 'مخزن',
+  'furnished': 'مفروشة',
+  'garden': 'حديقة',
+};
+
+class ListingDetailsScreen extends ConsumerWidget {
+  final String listingId;
+  const ListingDetailsScreen({super.key, required this.listingId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
+    final listingAsync = ref.watch(listingByIdProvider(listingId));
+
+    return Scaffold(
+      backgroundColor: AppColors.sand,
+      body: listingAsync.when(
+        loading: () => const ListingDetailsSkeleton(),
+        error: (e, _) => SafeArea(
+          child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingByIdProvider(listingId))),
+        ),
+        data: (listing) {
+          if (listing == null) {
+            return const ListingDetailsSkeleton();
+          }
+          return Stack(
+            children: [
+              CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(child: _ImageHeader(listing: listing)),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 20, AppDimens.screenPadding, 140),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.t('forRent'), style: context.type.chip.copyWith(color: AppColors.rustText)),
+                          const SizedBox(height: 6),
+                          Text(listing.title(isAr), style: context.type.hero.copyWith(color: AppColors.textMain)),
+                          const SizedBox(height: 4),
+                          Text(listing.locationLineFor(isAr), style: context.type.body.copyWith(color: AppColors.rustText)),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.star_rounded, color: AppColors.star, size: 18),
+                              const SizedBox(width: 4),
+                              Text(
+                                listing.reviewCount > 0
+                                    ? context.t('ratingReviews', {'rating': listing.rating.toStringAsFixed(1), 'count': listing.reviewCount})
+                                    : listing.rating.toStringAsFixed(1),
+                                style: context.type.body.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),
+                                TextSpan(text: context.t('perMonth'), style: context.type.small),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              AppBadge.ownerNoCommission(context.t('ownerNoCommission')),
+                              AppBadge.digitalContract(context.t('digitalContract')),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          InfoCard(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
+                                SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                                SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          Text(context.t('aboutThisHome'), style: context.type.sectionHeading),
+                          const SizedBox(height: 8),
+                          Text(listing.description(isAr), style: context.type.body),
+                          const SizedBox(height: 22),
+                          Text(context.t('amenities'), style: context.type.sectionHeading),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: listing.amenityKeys.map((key) {
+                              final label = isAr ? _amenityLabelsAr[key] ?? key : _amenityLabelsEn[key] ?? key;
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.card,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(_amenityIcons[key] ?? Icons.check, size: 16, color: AppColors.textBody),
+                                    const SizedBox(width: 6),
+                                    Text(label, style: context.type.small.copyWith(color: AppColors.textBody)),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 22),
+                          Text(context.t('leaseTerms'), style: context.type.sectionHeading),
+                          const SizedBox(height: 10),
+                          InfoCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              children: [
+                                KeyValueRow(label: context.t('leaseDuration'), value: context.t('monthsUnit', {'n': listing.leaseDurationMonths})),
+                                KeyValueRow(label: context.t('paymentSchedule'), value: context.t(listing.paymentScheduleKey)),
+                                KeyValueRow(
+                                  label: context.t('utilities'),
+                                  value: listing.utilitiesKey == 'tenant' ? context.t('paidByTenant') : context.t('propertyOwner'),
+                                  showDivider: false,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          Text(context.t('meetOwner'), style: context.type.sectionHeading),
+                          const SizedBox(height: 10),
+                          InfoCard(
+                            child: Row(
+                              children: [
+                                AvatarInitials(initials: listing.ownerInitials),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(listing.ownerName, style: context.type.cardTitleMedium),
+                                      Text(context.t('propertyOwner'), style: context.type.small.copyWith(color: AppColors.rustText)),
+                                    ],
+                                  ),
+                                ),
+                                if (listing.ownerVerified) AppBadge.ownerNoCommission(context.t('verified')),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: 0,
+                child: StickyActionBar(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: SecondaryButton(
+                          label: context.t('messageOwner'),
+                          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(context.t('messagingPlaceholder'))),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: PrimaryButton(
+                          label: context.t('makeOfferButton'),
+                          onPressed: () => context.push('/make-offer/${listing.id}'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ImageHeader extends StatelessWidget {
+  final Listing listing;
+  const _ImageHeader({required this.listing});
+
+  @override
+  Widget build(BuildContext context) {
+    final isAr = Directionality.of(context) == TextDirection.rtl;
+    return Column(
+      children: [
+        Container(
+          color: AppColors.card,
+          padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 8, bottom: 14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+            child: Row(
+              children: [
+                Semantics(
+                  button: true,
+                  label: MaterialLocalizations.of(context).backButtonTooltip,
+                  child: GlassCircle(
+                    size: AppDimens.iconButtonSize,
+                    tint: AppColors.surfaceMuted,
+                    tintOpacity: 1,
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Icon(isAr ? Icons.arrow_forward : Icons.arrow_back, color: AppColors.textMain),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(context.t('detailsTitle'), style: context.type.cardTitleMedium.copyWith(color: AppColors.textMain, fontSize: 18)),
+              ],
+            ),
+          ),
+        ),
+        Stack(
+          children: [
+            ListingImagePlaceholder(variant: listing.archVariant, height: 260),
+            PositionedDirectional(
+              top: 14,
+              start: 14,
+              child: listing.verifiedTitle
+                  ? AppBadge.verifiedTitle(context.t('verifiedTitle'))
+                  : AppBadge.basicListing(context.t('basicListing')),
+            ),
+            PositionedDirectional(
+              top: 14,
+              end: 14,
+              child: Semantics(
+                button: true,
+                label: context.t('save'),
+                child: GlassCircle(
+                  size: AppDimens.iconButtonSize,
+                  tint: Colors.white,
+                  tintOpacity: 0.45,
+                  child: const Icon(Icons.favorite_border, color: AppColors.green),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              bottom: 14,
+              end: 14,
+              child: GlassSurface(
+                radius: 999,
+                tint: Colors.black,
+                tintOpacity: 0.35,
+                blurSigma: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                showRim: false,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text('1 / 6', style: context.type.chip.copyWith(color: Colors.white, fontSize: 12)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

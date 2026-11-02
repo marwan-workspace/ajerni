@@ -1,0 +1,790 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/locale_controller.dart';
+import '../../core/providers/auth_controller.dart';
+import '../../core/providers/deal_controller.dart';
+import '../../core/providers/repository_providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/badges.dart';
+import '../../core/widgets/buttons.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../../core/widgets/listing_image_placeholder.dart';
+import '../../core/widgets/listing_skeleton.dart';
+import '../../data/models/app_user.dart';
+import '../../data/models/deal.dart';
+import '../../data/models/listing.dart';
+
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int _viewIndex = 0; // 0 = list, 1 = map
+
+  Future<void> _refresh() async {
+    ref.invalidate(listingsProvider);
+    await ref.read(listingsProvider.future);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
+    final user = ref.watch(authControllerProvider);
+
+    if (user.role == UserRole.owner) {
+      return Scaffold(
+        backgroundColor: AppColors.sand,
+        body: Stack(
+          children: [
+            _OwnerHomeBody(isAr: isAr, user: user),
+            PositionedDirectional(
+              bottom: AppDimens.navHeight + AppDimens.navBottomOffset + 16,
+              end: 20,
+              child: FloatingActionButton(
+                backgroundColor: AppColors.rust,
+                onPressed: () => context.push('/create-listing'),
+                child: const Icon(Icons.add, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final listingsAsync = ref.watch(listingsProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.sand,
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: _refresh,
+            color: AppColors.green,
+            backgroundColor: AppColors.card,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+              slivers: [
+                SliverToBoxAdapter(child: _Header(isAr: isAr)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppDimens.screenPadding,
+                      16,
+                      AppDimens.screenPadding,
+                      8,
+                    ),
+                    child: listingsAsync.when(
+                      data: (listings) => Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(context.t('homesCount', {'n': listings.length}), style: context.type.sectionHeading),
+                          SegmentedToggle(
+                            labels: [context.t('listView'), context.t('mapView')],
+                            selectedIndex: _viewIndex,
+                            onChanged: (i) => setState(() => _viewIndex = i),
+                          ),
+                        ],
+                      ),
+                      loading: () => const SizedBox(height: 32),
+                      error: (e, _) => Text('$e'),
+                    ),
+                  ),
+                ),
+                listingsAsync.when(
+                  data: (listings) {
+                    final featured = listings.where((l) => l.featured).toList();
+                    if (featured.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+                    return SliverToBoxAdapter(child: _FeaturedSection(listings: featured, isAr: isAr));
+                  },
+                  loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                  error: (e, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                ),
+                if (_viewIndex == 1)
+                  SliverFillRemaining(hasScrollBody: false, child: _MapPlaceholder())
+                else
+                  listingsAsync.when(
+                    data: (listings) => listings.isEmpty
+                        ? SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: EmptyState(
+                              icon: Icons.home_work_outlined,
+                              title: context.t('noResultsTitle'),
+                              body: context.t('noResultsBody'),
+                            ),
+                          )
+                        : SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppDimens.screenPadding,
+                              8,
+                              AppDimens.screenPadding,
+                              140,
+                            ),
+                            sliver: SliverList.separated(
+                              itemCount: listings.length,
+                              separatorBuilder: (context, i) => const SizedBox(height: 16),
+                              itemBuilder: (context, i) => _ListingCard(listing: listings[i], isAr: isAr),
+                            ),
+                          ),
+                    loading: () => SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 8, AppDimens.screenPadding, 140),
+                      sliver: const SliverToBoxAdapter(child: ListingListSkeleton()),
+                    ),
+                    error: (e, _) => SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingsProvider)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The owner's Home tab: a management dashboard (listings, pending offers,
+/// quick entry into "create a contract") instead of the tenant browse feed —
+/// an owner isn't shopping for a home, so landing them on the same search
+/// page as a tenant would make no sense.
+class _OwnerHomeBody extends ConsumerWidget {
+  final bool isAr;
+  final AppUser user;
+  const _OwnerHomeBody({required this.isAr, required this.user});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final listingsAsync = ref.watch(myListingsProvider(user.id));
+    final deal = ref.watch(dealControllerProvider);
+    final hasPendingOffer = deal != null &&
+        deal.listing.ownerId == user.id &&
+        (deal.stage == DealStage.offerSent || deal.stage == DealStage.counterReceived);
+
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(myListingsProvider(user.id)),
+      color: AppColors.green,
+      backgroundColor: AppColors.card,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        slivers: [
+          SliverToBoxAdapter(child: _OwnerHeader(isAr: isAr, user: user)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 18, AppDimens.screenPadding, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      icon: Icons.home_work_outlined,
+                      label: context.t('myListings'),
+                      value: listingsAsync.maybeWhen(data: (l) => '${l.length}', orElse: () => '—'),
+                      onTap: () => context.push('/my-listings'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StatCard(
+                      icon: Icons.local_offer_outlined,
+                      label: context.t('pendingOffersCount'),
+                      value: hasPendingOffer ? '1' : '0',
+                      onTap: hasPendingOffer ? () => context.push('/owner-offer') : null,
+                      highlighted: hasPendingOffer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(context.t('yourListingsSection'), style: context.type.sectionHeading),
+                  if (listingsAsync.maybeWhen(data: (l) => l.isNotEmpty, orElse: () => false))
+                    TextButton(
+                      onPressed: () => context.push('/my-listings'),
+                      child: Text(context.t('viewAll')),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          listingsAsync.when(
+            data: (listings) {
+              if (listings.isEmpty) {
+                return SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    icon: Icons.home_work_outlined,
+                    title: context.t('addAListingPrompt'),
+                    action: SecondaryButton(
+                      label: context.t('addAListing'),
+                      expand: false,
+                      onPressed: () => context.push('/create-listing'),
+                    ),
+                  ),
+                );
+              }
+              final shown = listings.take(3).toList();
+              return SliverPadding(
+                padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
+                sliver: SliverList.separated(
+                  itemCount: shown.length,
+                  separatorBuilder: (context, i) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) => _OwnerListingRow(listing: shown[i], isAr: isAr),
+                ),
+              );
+            },
+            loading: () => SliverPadding(
+              padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
+              sliver: const SliverToBoxAdapter(child: ListingListSkeleton()),
+            ),
+            error: (e, _) => SliverFillRemaining(
+              hasScrollBody: false,
+              child: ErrorState(message: '$e', onRetry: () => ref.invalidate(myListingsProvider(user.id))),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OwnerHeader extends StatelessWidget {
+  final bool isAr;
+  final AppUser user;
+  const _OwnerHeader({required this.isAr, required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.card,
+      padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 12, bottom: 20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.t('ownerWelcomeBack', {'name': user.name.isEmpty ? context.t('roleOwner') : user.name}),
+                    style: context.type.sectionHeading,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(context.t('ownerHomeSubtitle'), style: context.type.small.copyWith(color: AppColors.rustText)),
+                ],
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: context.t('navNotifications'),
+              child: GlassCircle(
+                tint: AppColors.surfaceMuted,
+                tintOpacity: 1,
+                onTap: () => context.go('/notifications'),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(Icons.notifications_none, color: AppColors.textMain),
+                    const Positioned(
+                      right: -4,
+                      top: -4,
+                      child: CircleAvatar(radius: 5, backgroundColor: AppColors.badgeDot),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+  final bool highlighted;
+  const _StatCard({required this.icon, required this.label, required this.value, this.onTap, this.highlighted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: highlighted ? AppColors.badgeGreenBg : AppColors.card,
+          borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+          border: Border.all(color: highlighted ? AppColors.green : AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppColors.green, size: 20),
+            const SizedBox(height: 10),
+            Text(value, style: context.type.hero.copyWith(fontSize: 22)),
+            const SizedBox(height: 2),
+            Text(label, style: context.type.small),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OwnerListingRow extends StatelessWidget {
+  final Listing listing;
+  final bool isAr;
+  const _OwnerListingRow({required this.listing, required this.isAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => context.push('/details/${listing.id}'),
+      borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+      child: InfoCard(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+                  child: SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: ListingImagePlaceholder(variant: listing.archVariant, height: 56),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(listing.title(isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 4),
+                      Text('${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ${context.t('perMonth')}', style: context.type.small.copyWith(color: AppColors.rustText)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, color: AppColors.green),
+                  onPressed: () => context.push('/edit-listing/${listing.id}'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                onPressed: () => context.push('/create-contract/${listing.id}'),
+                icon: const Icon(Icons.description_outlined, size: 18, color: AppColors.green),
+                label: Text(context.t('createAContract'), style: context.type.small.copyWith(color: AppColors.green, fontWeight: FontWeight.w600)),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 0), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  final bool isAr;
+  const _Header({required this.isAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.card,
+      padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 12, bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, color: AppColors.rustText, size: 16),
+                    const SizedBox(width: 4),
+                    Text(context.t('locationLabel'), style: context.type.small.copyWith(color: AppColors.rustText, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+                Semantics(
+                  button: true,
+                  label: context.t('navNotifications'),
+                  child: GlassCircle(
+                    tint: AppColors.surfaceMuted,
+                    tintOpacity: 1,
+                    onTap: () => context.go('/notifications'),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(Icons.notifications_none, color: AppColors.textMain),
+                        const Positioned(
+                          right: -4,
+                          top: -4,
+                          child: CircleAvatar(radius: 5, backgroundColor: AppColors.badgeDot),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: AppDimens.inputHeight,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(AppDimens.buttonRadiusPill),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search, color: AppColors.textMuted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(context.t('searchHint'), style: context.type.body.copyWith(color: AppColors.textMuted)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Semantics(
+                  button: true,
+                  label: context.t('filtersButton'),
+                  child: InkWell(
+                    onTap: () => context.push('/search-filters'),
+                    borderRadius: BorderRadius.circular(AppDimens.iconButtonSize / 2),
+                    child: Container(
+                      width: AppDimens.iconButtonSize,
+                      height: AppDimens.iconButtonSize,
+                      decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
+                      child: const Icon(Icons.tune, color: Colors.white, size: 18),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Horizontal carousel of featured listings — the industry-standard
+/// "top picks" row above the main feed.
+class _FeaturedSection extends StatelessWidget {
+  final List<Listing> listings;
+  final bool isAr;
+  const _FeaturedSection({required this.listings, required this.isAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+            child: Text(context.t('featuredSectionTitle'), style: context.type.sectionHeading),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 242,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
+              itemCount: listings.length,
+              separatorBuilder: (context, i) => const SizedBox(width: 14),
+              itemBuilder: (context, i) => _FeaturedCard(listing: listings[i], isAr: isAr),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeaturedCard extends StatelessWidget {
+  final Listing listing;
+  final bool isAr;
+  const _FeaturedCard({required this.listing, required this.isAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
+      onTap: () => context.push('/details/${listing.id}'),
+      child: GlassSurface(
+        radius: AppDimens.cardRadiusLarge,
+        tint: AppColors.card,
+        tintOpacity: 0.6,
+        blurSigma: 16,
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: 210,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  ListingImagePlaceholder(
+                    variant: listing.archVariant,
+                    height: 128,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimens.cardRadiusLarge)),
+                  ),
+                  PositionedDirectional(
+                    top: 10,
+                    start: 10,
+                    child: AppBadge(label: context.t('featuredBadge'), background: AppColors.rust, foreground: Colors.white),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(listing.title(isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    _RatingRow(rating: listing.rating, reviewCount: listing.reviewCount, compact: true),
+                    const SizedBox(height: 6),
+                    RichText(
+                      text: TextSpan(
+                        children: [
+                          TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.cardTitleMedium),
+                          TextSpan(text: context.t('perMonth'), style: context.type.small),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Star rating + review count, the standard rental-marketplace trust
+/// signal (handoff's listings had none of this; added for parity with
+/// Airbnb/Zillow-grade listing cards).
+class _RatingRow extends StatelessWidget {
+  final double rating;
+  final int reviewCount;
+  final bool compact;
+  const _RatingRow({required this.rating, required this.reviewCount, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.star_rounded, color: AppColors.star, size: 16),
+        const SizedBox(width: 3),
+        Text(
+          !compact && reviewCount > 0
+              ? context.t('ratingReviews', {'rating': rating.toStringAsFixed(1), 'count': reviewCount})
+              : rating.toStringAsFixed(1),
+          style: context.type.small.copyWith(color: AppColors.textBody, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+}
+
+class _ListingCard extends StatelessWidget {
+  final Listing listing;
+  final bool isAr;
+  const _ListingCard({required this.listing, required this.isAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
+      onTap: () => context.push('/details/${listing.id}'),
+      child: GlassSurface(
+        radius: AppDimens.cardRadiusLarge,
+        tint: AppColors.card,
+        tintOpacity: 0.6,
+        blurSigma: 16,
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ListingImagePlaceholder(variant: listing.archVariant, height: 180),
+                PositionedDirectional(
+                  top: 12,
+                  start: 12,
+                  child: Wrap(
+                    spacing: 6,
+                    children: [
+                      listing.verifiedTitle
+                          ? AppBadge.verifiedTitle(context.t('verifiedTitle'))
+                          : AppBadge.basicListing(context.t('basicListing')),
+                      if (listing.isNew) AppBadge(label: context.t('newBadge'), background: AppColors.badgeBlueBg, foreground: AppColors.badgeBlueText),
+                    ],
+                  ),
+                ),
+                PositionedDirectional(
+                  top: 12,
+                  end: 12,
+                  child: _FavoriteButton(label: context.t('save')),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: RichText(
+                          text: TextSpan(
+                            children: [
+                              TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
+                              TextSpan(text: context.t('perMonth'), style: context.type.small),
+                            ],
+                          ),
+                        ),
+                      ),
+                      _RatingRow(rating: listing.rating, reviewCount: listing.reviewCount, compact: true),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(listing.title(isAr), style: context.type.cardTitle),
+                  Text(listing.locationLineFor(isAr), style: context.type.body.copyWith(color: AppColors.rustText)),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      AppBadge.ownerNoCommission(context.t('ownerNoCommission')),
+                      AppBadge.digitalContract(context.t('digitalContract')),
+                    ],
+                  ),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1)),
+                  Row(
+                    children: [
+                      SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
+                      const SizedBox(width: 16),
+                      SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                      const SizedBox(width: 16),
+                      SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FavoriteButton extends StatefulWidget {
+  final String label;
+  const _FavoriteButton({required this.label});
+
+  @override
+  State<_FavoriteButton> createState() => _FavoriteButtonState();
+}
+
+class _FavoriteButtonState extends State<_FavoriteButton> {
+  bool _saved = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: GlassCircle(
+        size: AppDimens.iconButtonSize,
+        tint: Colors.white,
+        tintOpacity: 0.45,
+        onTap: () => setState(() => _saved = !_saved),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: Icon(
+            _saved ? Icons.favorite : Icons.favorite_border,
+            key: ValueKey(_saved),
+            color: _saved ? AppColors.rust : AppColors.green,
+            size: 20,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MapPlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 20, AppDimens.screenPadding, 140),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.map_outlined, size: 48, color: AppColors.textMuted),
+                const SizedBox(height: 12),
+                Text(context.t('mapViewPlaceholder'), textAlign: TextAlign.center, style: context.type.small),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
