@@ -43,3 +43,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# NestJS Backend
+backend/node_modules/
+backend/dist/
+backend/.env
+
+# NestJS Backend
+backend/node_modules/
+backend/dist/
+backend/.env
