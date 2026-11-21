@@ -1,34 +1,44 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { ProfilesService } from './profiles.service';
-import { CreateProfileDto } from './dto/create-profile.dto';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import {
+  Controller,
+  Get,
+  InternalServerErrorException,
+  NotFoundException,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
+import { SupabaseService } from '../supabase/supabase.service';
 
+type AuthenticatedUser = {
+  id: string;
+  email?: string;
+  accessToken: string;
+};
+
+@ApiTags('Profiles')
 @Controller('profiles')
 export class ProfilesController {
-  constructor(private readonly profilesService: ProfilesService) {}
+  constructor(private readonly supabaseService: SupabaseService) {}
 
-  @Post()
-  create(@Body() createProfileDto: CreateProfileDto) {
-    return this.profilesService.create(createProfileDto);
-  }
+  @ApiBearerAuth()
+  @UseGuards(SupabaseAuthGuard)
+  @Get('me')
+  async getMe(@Req() req: unknown) {
+    const user = (req as { user: AuthenticatedUser }).user;
+    const client = this.supabaseService.getUserClient(user.accessToken);
+    const { data, error } = await client
+      .from('profiles')
+      .select('id, full_name, role, avatar_url, is_verified, created_at')
+      .eq('id', user.id)
+      .maybeSingle();
 
-  @Get()
-  findAll() {
-    return this.profilesService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.profilesService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateProfileDto: UpdateProfileDto) {
-    return this.profilesService.update(+id, updateProfileDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.profilesService.remove(+id);
+    if (error) {
+      throw new InternalServerErrorException(error.message);
+    }
+    if (!data) {
+      throw new NotFoundException('Profile not initialized for this user');
+    }
+    return data;
   }
 }
