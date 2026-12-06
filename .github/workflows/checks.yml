@@ -1,0 +1,75 @@
+name: Ajerni checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['g*-verified', 'v*']
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --runInBand
+      - run: npm run test:e2e -- --runInBand
+      - run: npm run openapi:export
+      - run: |
+          git ls-files --error-unmatch ../docs/api/openapi.json
+          git diff --exit-code -- ../docs/api/openapi.json
+
+  postgres-policies:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay schema, migrations, and role assertions
+        env:
+          PG_SERVICE: ${{ job.services.postgres.id }}
+        run: |
+          for sql in supabase/tests/fixture-auth.sql supabase/schema.sql supabase/migrations/*.sql supabase/tests/g1-listings.sql; do
+            echo "Applying $sql"
+            docker exec -i "$PG_SERVICE" psql -X -v ON_ERROR_STOP=1 -U postgres < "$sql"
+          done
+
+  verify-tag:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify an annotated tag on the main history
+        run: |
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+          git merge-base --is-ancestor "$(git rev-parse "$GITHUB_REF^{commit}")" origin/main
