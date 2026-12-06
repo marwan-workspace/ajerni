@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/http/configure-app';
+import { OffersService } from '../src/offers/offers.service';
 import { PropertiesService } from '../src/properties/properties.service';
 import { SupabaseService } from '../src/supabase/supabase.service';
 
@@ -29,6 +30,12 @@ describe('G1 routing and validation', () => {
   const createDraft = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'draft' });
+  const offerCommand = jest.fn().mockResolvedValue({
+    id: draftId,
+    status: 'pending',
+    revision: 1,
+    acceptedRevision: null,
+  });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -65,6 +72,8 @@ describe('G1 routing and validation', () => {
       .useValue({})
       .overrideProvider(PropertiesService)
       .useValue({ list, find: jest.fn(), createDraft })
+      .overrideProvider(OffersService)
+      .useValue({ command: offerCommand })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -153,7 +162,41 @@ describe('G1 routing and validation', () => {
       .expect(401);
   });
 
-  it.each(['offers', 'contracts', 'inspections'])(
+  it('guards offers and requires a UUID idempotency key for a valid write', async () => {
+    const endpoint = '/api/v1/offers';
+    const terms = {
+      propertyId: draftId,
+      monthlyRentJod: '350.250',
+      startsOn: '2027-01-01',
+    };
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(terms).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(terms)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...terms, startsOn: '2027-02-30' })
+      .expect(400);
+    expect(offerCommand).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(terms)
+      .expect(201);
+    expect(offerCommand).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      owner,
+      { action: 'create', propertyId: draftId, terms },
+    );
+  });
+
+  it.each(['contracts', 'inspections'])(
     'has no create route for %s',
     async (resource) => {
       await request(app.getHttpServer())

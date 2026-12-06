@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, 'feat/**', 'fix/**', 'test/**']
   push:
-    branches: [main]
+    branches: [main, 'feat/**', 'fix/**', 'test/**']
     tags: ['g*-verified', 'v*']
 
 permissions:
@@ -56,7 +56,7 @@ jobs:
         env:
           PG_SERVICE: ${{ job.services.postgres.id }}
         run: |
-          for sql in supabase/tests/fixture-auth.sql supabase/schema.sql supabase/migrations/*.sql supabase/tests/g1-listings.sql; do
+          for sql in supabase/tests/fixture-auth.sql supabase/schema.sql supabase/migrations/*.sql supabase/tests/g*-*.sql; do
             echo "Applying $sql"
             docker exec -i "$PG_SERVICE" psql -X -v ON_ERROR_STOP=1 -U postgres < "$sql"
           done
