@@ -8,6 +8,7 @@ import { OffersModule } from './offers/offers.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { ViewingsModule } from './viewings/viewings.module';
 import { ContractsModule } from './contracts/contracts.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ContractsModule } from './contracts/contracts.module';
     MessagingModule,
     ViewingsModule,
     ContractsModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

@@ -1,0 +1,59 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, Matches } from 'class-validator';
+import { PageLimitDto } from '../http/paging.dto';
+
+export class NotificationsQueryDto extends PageLimitDto {
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Cursor returned by the preceding page',
+  })
+  @IsOptional()
+  @Matches(/^[1-9]\d{0,18}$/)
+  cursor?: string;
+
+  @ApiPropertyOptional({ enum: ['true', 'false'] })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  unread?: 'true' | 'false';
+}
+
+const kinds = [
+  'offer_received',
+  'offer_countered',
+  'offer_accepted',
+  'offer_rejected',
+  'offer_withdrawn',
+  'message_received',
+  'viewing_requested',
+  'viewing_confirmed',
+  'viewing_declined',
+  'viewing_cancelled',
+  'contract_version_reviewed',
+] as const;
+
+export class NotificationDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+  @ApiProperty({ enum: kinds })
+  kind!: (typeof kinds)[number];
+  @ApiProperty({ format: 'uuid' })
+  resourceId!: string;
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  readAt!: string | null;
+}
+
+export class NotificationPageDto {
+  @ApiProperty({ type: [NotificationDto] })
+  items!: NotificationDto[];
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+}
+
+export class NotificationAcknowledgementDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+  @ApiProperty({ format: 'date-time' })
+  readAt!: string;
+}

@@ -10,6 +10,7 @@ import { ContractReviewsService } from '../src/contracts/contract-reviews.servic
 import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
 import { MessagingService } from '../src/messaging/messaging.service';
+import { NotificationsService } from '../src/notifications/notifications.service';
 import { OffersService } from '../src/offers/offers.service';
 import { PropertiesService } from '../src/properties/properties.service';
 import { SupabaseService } from '../src/supabase/supabase.service';
@@ -52,6 +53,12 @@ describe('G1 routing and validation', () => {
   const reviewContract = jest
     .fn()
     .mockResolvedValue({ id: owner, decision: 'approved' });
+  const listNotifications = jest
+    .fn()
+    .mockResolvedValue({ items: [], nextCursor: null });
+  const readNotification = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, readAt: '2026-12-07T00:00:00.000Z' });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -98,6 +105,8 @@ describe('G1 routing and validation', () => {
       .useValue({ draft: draftContract })
       .overrideProvider(ContractReviewsService)
       .useValue({ record: reviewContract })
+      .overrideProvider(NotificationsService)
+      .useValue({ list: listNotifications, markRead: readNotification })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -331,6 +340,41 @@ describe('G1 routing and validation', () => {
       draftId,
       owner,
       input,
+    );
+  });
+
+  it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
+    const base = '/api/v1/notifications';
+    await request(app.getHttpServer()).get(base).expect(401);
+    await request(app.getHttpServer())
+      .post(base + '/' + draftId + '/read')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(base + '?unread=yes')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base + '/invalid/read')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
+    expect(listNotifications).not.toHaveBeenCalled();
+    expect(readNotification).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .get(base + '?unread=true&limit=10')
+      .set('Authorization', 'Bearer ' + token)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { items: [], nextCursor: null });
+    await request(app.getHttpServer())
+      .post(base + '/' + draftId + '/read')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(200, { id: draftId, readAt: '2026-12-07T00:00:00.000Z' });
+    expect(listNotifications).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      { limit: 10, unread: 'true' },
+    );
+    expect(readNotification).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
     );
   });
 
