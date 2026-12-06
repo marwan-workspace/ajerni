@@ -14,7 +14,7 @@ The follow-up branches share the G1 API baseline. Keep their PRs separate, then 
 
 1. Fetch origin before branching or opening a PR. Review remote refs with `git ls-remote --heads --tags origin`.
 2. Open a draft PR against `main` after approval to publish. Include OpenAPI changes, SQL order and verification evidence.
-3. Require one reviewer outside the author. Confirm both **backend** and **postgres-policies** CI jobs are green and validate any affected client code separately. Keep real credentials and private source documents out of repository history and CI.
+3. Require one reviewer outside the author. Checks run for PRs and on pushes to work branches so a branch can be checked before a PR opens. Confirm both **backend** and **postgres-policies** are green for the latest commit and validate any affected client code separately. Keep real credentials and private source documents out of repository history and CI.
 4. Merge after approval. Preserve backend history with a merge commit for the initial integration. Use one consistent PR merge strategy after that.
 5. Once the repository plan permits branch rules, require PR review and both checks on `main`, block force pushes/deletion, and protect release tags. Until then the reviewer and release owner enforce this manually. CI reports a violation after a push without preventing the push.
 

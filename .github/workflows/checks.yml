@@ -2,7 +2,7 @@ name: Ajerni checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**', 'fix/**', 'test/**']
   push:
     branches: [main]
     tags: ['g*-verified', 'v*']
