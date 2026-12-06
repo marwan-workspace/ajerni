@@ -6,6 +6,7 @@ import {
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { ContractReviewsService } from '../src/contracts/contract-reviews.service';
 import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
 import { MessagingService } from '../src/messaging/messaging.service';
@@ -48,6 +49,9 @@ describe('G1 routing and validation', () => {
   const draftContract = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'draft' });
+  const reviewContract = jest
+    .fn()
+    .mockResolvedValue({ id: owner, decision: 'approved' });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -92,6 +96,8 @@ describe('G1 routing and validation', () => {
       .useValue({ request: requestViewing })
       .overrideProvider(ContractsService)
       .useValue({ draft: draftContract })
+      .overrideProvider(ContractReviewsService)
+      .useValue({ record: reviewContract })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -295,6 +301,36 @@ describe('G1 routing and validation', () => {
     expect(draftContract).toHaveBeenCalledWith(
       { id: owner, accessToken: token },
       draftId,
+    );
+  });
+
+  it('requires authentication and confines review input to the decision and note', async () => {
+    const endpoint =
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/reviews';
+    const input = { decision: 'approved' };
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(input).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...input, reviewerId: owner })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ decision: 'signed' })
+      .expect(400);
+    expect(reviewContract).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(input)
+      .expect(201);
+    expect(reviewContract).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      owner,
+      input,
     );
   });
 
