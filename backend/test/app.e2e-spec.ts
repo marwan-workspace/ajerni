@@ -6,6 +6,7 @@ import {
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
 import { MessagingService } from '../src/messaging/messaging.service';
 import { OffersService } from '../src/offers/offers.service';
@@ -44,6 +45,9 @@ describe('G1 routing and validation', () => {
   const requestViewing = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'requested' });
+  const draftContract = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'draft' });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -86,6 +90,8 @@ describe('G1 routing and validation', () => {
       .useValue({ send: sendMessage })
       .overrideProvider(ViewingsService)
       .useValue({ request: requestViewing })
+      .overrideProvider(ContractsService)
+      .useValue({ draft: draftContract })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -267,6 +273,28 @@ describe('G1 routing and validation', () => {
       { id: owner, accessToken: token },
       owner,
       body,
+    );
+  });
+
+  it('requires a signed session and only accepts the source offer identifier for contract drafts', async () => {
+    const endpoint = '/api/v1/contracts/from-offer';
+    const body = { offerId: draftId };
+    await request(app.getHttpServer()).get('/api/v1/contracts').expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(body).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...body, tenantId: owner, status: 'active' })
+      .expect(400);
+    expect(draftContract).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(body)
+      .expect(201, { id: draftId, status: 'draft' });
+    expect(draftContract).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
     );
   });
 
