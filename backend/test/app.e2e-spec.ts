@@ -7,9 +7,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/http/configure-app';
+import { MessagingService } from '../src/messaging/messaging.service';
 import { OffersService } from '../src/offers/offers.service';
 import { PropertiesService } from '../src/properties/properties.service';
 import { SupabaseService } from '../src/supabase/supabase.service';
+import { ViewingsService } from '../src/viewings/viewings.service';
 
 describe('G1 routing and validation', () => {
   let app: NestFastifyApplication;
@@ -36,6 +38,12 @@ describe('G1 routing and validation', () => {
     revision: 1,
     acceptedRevision: null,
   });
+  const sendMessage = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, body: 'Synthetic message' });
+  const requestViewing = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'requested' });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -74,6 +82,10 @@ describe('G1 routing and validation', () => {
       .useValue({ list, find: jest.fn(), createDraft })
       .overrideProvider(OffersService)
       .useValue({ command: offerCommand })
+      .overrideProvider(MessagingService)
+      .useValue({ send: sendMessage })
+      .overrideProvider(ViewingsService)
+      .useValue({ request: requestViewing })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -193,6 +205,68 @@ describe('G1 routing and validation', () => {
       { id: owner, accessToken: token },
       owner,
       { action: 'create', propertyId: draftId, terms },
+    );
+  });
+
+  it('requires a signed session, valid UUID key, and non-blank body to send messages', async () => {
+    const endpoint = '/api/v1/conversations/' + draftId + '/messages';
+    const body = { body: 'Synthetic message' };
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(body).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(body)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ body: '   ' })
+      .expect(400);
+    expect(sendMessage).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(body)
+      .expect(201);
+    expect(sendMessage).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      owner,
+      body.body,
+    );
+  });
+
+  it('requires a signed session and an explicit time zone offset when requesting a viewing', async () => {
+    const endpoint = '/api/v1/viewings';
+    const body = {
+      conversationId: draftId,
+      startsAt: '2027-02-01T12:00:00+03:00',
+      durationMinutes: 30,
+    };
+    await request(app.getHttpServer())
+      .get(endpoint + '/' + draftId)
+      .expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(body).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...body, startsAt: '2027-02-01T12:00:00' })
+      .expect(400);
+    expect(requestViewing).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(body)
+      .expect(201);
+    expect(requestViewing).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      owner,
+      body,
     );
   });
 

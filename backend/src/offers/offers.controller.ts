@@ -1,8 +1,6 @@
 import {
   Body,
   Controller,
-  createParamDecorator,
-  ExecutionContext,
   Get,
   Header,
   HttpCode,
@@ -29,6 +27,10 @@ import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
 import {
+  IdempotencyKey,
+  idempotencyHeader,
+} from '../http/idempotency-key.decorator';
+import {
   CounterOfferDto,
   CreateOfferDto,
   DecideOfferDto,
@@ -39,17 +41,6 @@ import {
 } from './dto/offer.dto';
 import { OffersService } from './offers.service';
 
-const idempotencyHeader = {
-  name: 'Idempotency-Key',
-  required: true,
-  description: 'Caller-generated UUID reused only for the same command',
-};
-const IdempotencyKey = createParamDecorator(
-  (_: unknown, context: ExecutionContext) =>
-    context.switchToHttp().getRequest<AuthenticatedRequest>().headers[
-      'idempotency-key'
-    ],
-);
 const decisions = {
   accept: 'accept',
   reject: 'reject',
