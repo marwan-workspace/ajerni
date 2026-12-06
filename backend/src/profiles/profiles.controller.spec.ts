@@ -7,7 +7,9 @@ import { ProfilesController } from './profiles.controller';
 
 describe('ProfilesController', () => {
   const maybeSingle = jest.fn();
-  const eq = jest.fn().mockReturnValue({ maybeSingle });
+  const eq = jest.fn().mockReturnValue({
+    maybeSingle: () => ({ returns: maybeSingle }),
+  });
   const select = jest.fn().mockReturnValue({ eq });
   const from = jest.fn().mockReturnValue({ select });
   const getUserClient = jest.fn().mockReturnValue({ from });

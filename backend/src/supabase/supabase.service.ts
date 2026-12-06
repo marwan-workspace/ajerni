@@ -30,13 +30,21 @@ export class SupabaseService implements OnModuleInit {
 
   getPublicClient(): SupabaseClient {
     return createClient(this.supabaseUrl, this.anonKey, {
-      auth: { persistSession: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
     });
   }
 
   getUserClient(accessToken: string): SupabaseClient {
     return createClient(this.supabaseUrl, this.anonKey, {
-      auth: { persistSession: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
       global: {
         headers: { Authorization: `Bearer ${accessToken}` },
       },
@@ -48,7 +56,11 @@ export class SupabaseService implements OnModuleInit {
       throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
     }
     return createClient(this.supabaseUrl, this.serviceRoleKey, {
-      auth: { persistSession: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
     });
   }
 }

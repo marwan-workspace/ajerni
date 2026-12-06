@@ -1,38 +1,38 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-import { ValidationPipe } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { configureApp, createOpenApi } from './http/configure-app';
 
 async function bootstrap() {
+  const port = Number(process.env.PORT ?? '3000');
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error('Invalid API port');
+  }
+
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter(),
+    { abortOnError: false },
   );
-
-  app.setGlobalPrefix('api/v1');
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
-
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Ajerni API')
-    .setDescription('Real estate and property rental marketplace API for Jordan')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
-
-  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
+  try {
+    configureApp(app);
+    app.enableShutdownHooks();
+    if (process.env.NODE_ENV !== 'production') {
+      SwaggerModule.setup('api/docs', app, createOpenApi(app));
+    }
+    await app.listen(port, '0.0.0.0');
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
 }
-bootstrap();
+
+bootstrap().catch(() => {
+  Logger.error('Ajerni API failed to start', 'Bootstrap');
+  process.exitCode = 1;
+});

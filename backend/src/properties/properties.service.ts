@@ -1,26 +1,179 @@
-import { Injectable } from '@nestjs/common';
-import { CreatePropertyDto } from './dto/create-property.dto';
-import { UpdatePropertyDto } from './dto/update-property.dto';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { SupabaseService } from '../supabase/supabase.service';
+import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
+import {
+  JodPrice,
+  ListPropertiesQuery,
+  PropertyPage,
+  PublicProperty,
+} from './dto/public-property.dto';
+
+const publicColumns =
+  'id,title,description,city,listing_purpose,rental_price_monthly,sale_price';
+
+type PropertyRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  city: string;
+  listing_purpose: PublicProperty['listingPurpose'];
+  rental_price_monthly: number | null;
+  sale_price: number | null;
+};
+
+function jod(value: number | null): JodPrice | null {
+  // The current bounded scale-2 NUMERIC columns round-trip at scale 2.
+  return value === null
+    ? null
+    : { amount: value.toFixed(2) + '0', currency: 'JOD' };
+}
+
+function toPublicProperty(row: PropertyRow) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    city: row.city,
+    listingPurpose: row.listing_purpose,
+    monthlyRent: jod(row.rental_price_monthly),
+    salePrice: jod(row.sale_price),
+  } satisfies PublicProperty;
+}
+
+function draftColumns(input: SavePropertyDraft) {
+  const rent = input.monthlyRentJod ?? null;
+  const sale = input.salePriceJod ?? null;
+  const needsRent = input.listingPurpose !== 'sale';
+  const needsSale = input.listingPurpose !== 'rent';
+  if (needsRent !== (rent !== null) || needsSale !== (sale !== null)) {
+    throw new BadRequestException(
+      'Set price fields that match the listing purpose',
+    );
+  }
+  return {
+    title: input.title.trim(),
+    description: input.description?.trim() || null,
+    city: input.city.trim(),
+    address_line: input.addressLine.trim(),
+    listing_purpose: input.listingPurpose,
+    rental_price_monthly: rent,
+    sale_price: sale,
+  };
+}
+
+function raiseWriteError(error: { code: string }): never {
+  if (error.code === '42501') {
+    throw new ForbiddenException('This property action is not permitted');
+  }
+  if (error.code === '23514' || error.code === '22003') {
+    throw new BadRequestException('Invalid property details');
+  }
+  throw new ServiceUnavailableException('Properties unavailable');
+}
 
 @Injectable()
 export class PropertiesService {
-  create(createPropertyDto: CreatePropertyDto) {
-    return 'This action adds a new property';
+  constructor(private readonly supabase: SupabaseService) {}
+
+  async list(query: ListPropertiesQuery): Promise<PropertyPage> {
+    const limit = query.limit ?? 20;
+    let rows = this.supabase
+      .getPublicClient()
+      .from('properties')
+      .select(publicColumns)
+      .eq('status', 'available')
+      .order('id')
+      .limit(limit + 1);
+
+    if (query.cursor) rows = rows.gt('id', query.cursor);
+    if (query.city) rows = rows.eq('city', query.city);
+
+    const { data, error } = await rows.returns<PropertyRow[]>();
+    if (error || !data)
+      throw new ServiceUnavailableException('Properties unavailable');
+
+    const items = data.slice(0, limit).map(toPublicProperty);
+    return {
+      items,
+      nextCursor: data.length > limit ? items[items.length - 1].id : null,
+    };
   }
 
-  findAll() {
-    return `This action returns all properties`;
+  async find(id: string): Promise<PublicProperty> {
+    const { data, error } = await this.supabase
+      .getPublicClient()
+      .from('properties')
+      .select(publicColumns)
+      .eq('status', 'available')
+      .eq('id', id)
+      .maybeSingle()
+      .returns<PropertyRow | null>();
+    if (error) throw new ServiceUnavailableException('Properties unavailable');
+    if (!data) throw new NotFoundException('Property not found');
+    return toPublicProperty(data);
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} property`;
+  async createDraft(
+    user: AuthenticatedUser,
+    input: SavePropertyDraft,
+  ): Promise<PropertyDraft> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .from('properties')
+      .insert({ ...draftColumns(input), owner_id: user.id })
+      .select(publicColumns)
+      .single()
+      .returns<PropertyRow>();
+    if (error) raiseWriteError(error);
+    return { ...toPublicProperty(data), status: 'draft' };
   }
 
-  update(id: number, updatePropertyDto: UpdatePropertyDto) {
-    return `This action updates a #${id} property`;
+  async findDraft(user: AuthenticatedUser, id: string): Promise<PropertyDraft> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .from('properties')
+      .select(publicColumns)
+      .eq('id', id)
+      .eq('status', 'draft')
+      .maybeSingle()
+      .returns<PropertyRow | null>();
+    if (error) throw new ServiceUnavailableException('Properties unavailable');
+    if (!data) throw new NotFoundException('Property draft not found');
+    return { ...toPublicProperty(data), status: 'draft' };
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} property`;
+  async replaceDraft(
+    user: AuthenticatedUser,
+    id: string,
+    input: SavePropertyDraft,
+  ): Promise<PropertyDraft> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .from('properties')
+      .update(draftColumns(input))
+      .eq('id', id)
+      .eq('status', 'draft')
+      .select(publicColumns)
+      .maybeSingle()
+      .returns<PropertyRow | null>();
+    if (error) raiseWriteError(error);
+    if (!data) throw new NotFoundException('Property draft not found');
+    return { ...toPublicProperty(data), status: 'draft' };
+  }
+
+  async publish(user: AuthenticatedUser, id: string): Promise<void> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('publish_property', { property_id: id })
+      .returns<boolean>();
+    if (error) raiseWriteError(error);
+    if (!data) throw new NotFoundException('Property draft not found');
   }
 }

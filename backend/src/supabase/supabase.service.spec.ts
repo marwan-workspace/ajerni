@@ -21,7 +21,11 @@ describe('SupabaseService', () => {
       'https://example.supabase.co',
       'anon-key',
       {
-        auth: { persistSession: false },
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
         global: { headers: { Authorization: 'Bearer user-token' } },
       },
     );

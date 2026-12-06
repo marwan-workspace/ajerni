@@ -1,29 +1,164 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/http/configure-app';
+import { PropertiesService } from '../src/properties/properties.service';
+import { SupabaseService } from '../src/supabase/supabase.service';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+describe('G1 routing and validation', () => {
+  let app: NestFastifyApplication;
+  let token: string;
+  let expiredToken: string;
+  const base = '/api/v1/properties';
+  const owner = 'd5edb656-feb9-4830-861d-27de65c470fe';
+  const issuer = 'https://fixture.supabase.invalid/auth/v1';
+  const draftId = 'b563542e-e79f-4233-8b69-b3b4af9e0cce';
+  const payload = {
+    title: 'Fixture apartment',
+    city: 'Amman',
+    addressLine: 'Fixture address',
+    listingPurpose: 'rent',
+    monthlyRentJod: '350.250',
+  };
+  const list = jest.fn().mockResolvedValue({ items: [], nextCursor: null });
+  const createDraft = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'draft' });
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
+  beforeAll(async () => {
+    const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
+    const { privateKey, publicKey } = await generateKeyPair('ES256');
+    const key = {
+      ...(await exportJWK(publicKey)),
+      kid: 'fixture-key',
+      alg: 'ES256',
+    };
+    const makeToken = (expiry: string | number) =>
+      new SignJWT({ role: 'authenticated' })
+        .setProtectedHeader({ alg: 'ES256', kid: key.kid })
+        .setIssuer(issuer)
+        .setAudience('authenticated')
+        .setSubject(owner)
+        .setExpirationTime(expiry)
+        .sign(privateKey);
+    token = await makeToken('5m');
+    expiredToken = await makeToken(1);
+    jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      expect(
+        typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
+      ).toBe(issuer + '/.well-known/jwks.json');
+      return Response.json({ keys: [key] });
+    });
+    const fixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ConfigService)
+      .useValue(
+        new ConfigService({
+          SUPABASE_URL: 'https://fixture.supabase.invalid/',
+        }),
+      )
+      .overrideProvider(SupabaseService)
+      .useValue({})
+      .overrideProvider(PropertiesService)
+      .useValue({ list, find: jest.fn(), createDraft })
+      .compile();
+    app = fixture.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    configureApp(app);
     await app.init();
+    await app.getHttpAdapter().getInstance().ready();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
+  afterAll(async () => {
+    jest.restoreAllMocks();
+    await app?.close();
+  });
+
+  it('returns a typed page from the public route', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/properties')
       .expect(200)
-      .expect('Hello World!');
+      .expect({ items: [], nextCursor: null });
   });
 
-  afterEach(async () => {
-    await app.close();
+  it.each(['?limit=0', '?limit=51', '?unknown=true', '?cursor=no-id'])(
+    'rejects invalid listing queries %s',
+    async (query) => {
+      await request(app.getHttpServer())
+        .get('/api/v1/properties' + query)
+        .expect(400);
+    },
+  );
+
+  it('rejects malformed listing IDs', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/properties/no-id')
+      .expect(400);
   });
+
+  it('requires auth at profiles/me', async () => {
+    await request(app.getHttpServer()).get('/api/v1/profiles/me').expect(401);
+  });
+
+  it('rejects anonymous and expired sessions before accepting drafts', async () => {
+    await request(app.getHttpServer())
+      .post(base)
+      .send(payload)
+      .expect('WWW-Authenticate', 'Bearer')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', 'Bearer ' + expiredToken)
+      .send(payload)
+      .expect(401);
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('uses the verified subject and rejects attempts to supply server-owned fields', async () => {
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...payload, ownerId: owner, status: 'available' })
+      .expect(400)
+      .expect(({ body }) =>
+        expect(body.error).toMatchObject({
+          code: 'INVALID_REQUEST',
+          requestId: expect.any(String),
+        }),
+      );
+    expect(createDraft).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', 'bearer ' + token)
+      .send(payload)
+      .expect(201, { id: draftId, status: 'draft' });
+    expect(createDraft).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      payload,
+    );
+  });
+
+  it('protects draft read, replacement, and publish routes', async () => {
+    const draft = base + '/drafts/' + draftId;
+    await request(app.getHttpServer()).get(draft).expect(401);
+    await request(app.getHttpServer()).put(draft).send(payload).expect(401);
+    await request(app.getHttpServer())
+      .post(draft + '/publish')
+      .expect(401);
+  });
+
+  it.each(['offers', 'contracts', 'inspections'])(
+    'has no create route for %s',
+    async (resource) => {
+      await request(app.getHttpServer())
+        .post('/api/v1/' + resource)
+        .expect(404);
+    },
+  );
 });
