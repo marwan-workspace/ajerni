@@ -585,6 +585,12 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
           commit;
         `),
       );
+      undo.unshift(() =>
+        admin
+          .from('listing_messages')
+          .delete()
+          .eq('conversation_id', conversation.id),
+      );
       await verifyMobileRepositories({
         AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
         AJERNI_SMOKE_AUTH: origin,
@@ -600,6 +606,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_VIEWING_EMAIL: tenant.email,
         AJERNI_SMOKE_VIEWING_PASSWORD: tenant.password,
         AJERNI_SMOKE_NEGOTIATION_LISTING: negotiationListing,
+        AJERNI_SMOKE_CONVERSATION: conversation.id,
+        AJERNI_SMOKE_CONTACT_EMAIL: lessor.email,
+        AJERNI_SMOKE_CONTACT_PASSWORD: lessor.password,
       });
     }
 

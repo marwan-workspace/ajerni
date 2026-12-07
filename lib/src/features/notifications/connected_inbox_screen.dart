@@ -225,6 +225,9 @@ class _InboxState extends ConsumerState<_Inbox> {
     if (item.kind.startsWith('offer_')) {
       return () => context.push('/browse/account/offers/$id');
     }
+    if (item.kind == 'message_received') {
+      return () => context.push('/browse/account/messages/$id');
+    }
     return null;
   }
 }
