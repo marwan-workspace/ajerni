@@ -65,3 +65,9 @@ An unclear response retains the decision and note for a repeat on that screen. A
 Open an active agreement in **Account → My contracts** for maintenance, simulated rent and manual inspections. A tenant submits maintenance and the owner acknowledges, schedules and completes it. The ledger lets the owner post the agreed rent for a due date and reconcile a simulated payment entered by the tenant. No funds move. Either participant can submit a manual inspection with ordered room findings and view the contract's report history.
 
 The same in-screen request can be retried using its original idempotency key. The disposable stack checks the maintenance event order, exact JOD in the simulated ledger, inspection finding order and outsider denial. Inspection photos are still subject to the quarantine and approved viewing policy.
+
+## Email registration and password recovery
+
+Add `--dart-define=AJERNI_EMAIL_CODES_ENABLED=true` to builds connected to an Auth environment configured for email codes. The disposable local stack enables confirmations and renders both templates from `supabase/local/templates`. Mailpit receives local messages at `http://127.0.0.1:54324`. Use the one-time code in the app, then sign in with the account password.
+
+The recovery flow uses a separate short-lived Auth session to update the password and requests revocation of previous sessions after success. In the hosted environment, enable approved SMTP delivery and verify confirmation and recovery with synthetic accounts before enabling the build flag. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates).

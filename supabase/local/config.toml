@@ -20,7 +20,19 @@ signing_keys_path = "signing_keys.json"
 
 [auth.email]
 enable_signup = true
-enable_confirmations = false
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Ajerni email confirmation"
+content_path = "./supabase/templates/confirm-email.html"
+
+[auth.email.template.recovery]
+subject = "Ajerni password recovery"
+content_path = "./supabase/templates/recover-password.html"
+
+[local_smtp]
+enabled = true
+port = 54324
 
 [storage]
 enabled = true

@@ -856,6 +856,12 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       );
     }
     if (mobileFixtures) {
+      const emailAccount = `ajerni-code-${randomBytes(8).toString('hex')}@example.test`;
+      undo.unshift(() =>
+        localFixtureSql(
+          `delete from auth.users where email='${emailAccount}';`,
+        ),
+      );
       undo.unshift(() =>
         localFixtureSql(`
           begin;
@@ -877,6 +883,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       await verifyMobileRepositories({
         ...mobileFixtures,
         AJERNI_SMOKE_ACTIVE_CONTRACT: contractId,
+        AJERNI_SMOKE_CODE_EMAIL: emailAccount,
+        AJERNI_SMOKE_MAIL: 'http://127.0.0.1:54324',
       });
     }
     console.log(

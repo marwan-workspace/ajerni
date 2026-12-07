@@ -6,8 +6,10 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/email_codes_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../listing/listing_prices.dart';
+import 'connected_email_codes_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -121,6 +123,7 @@ class _ConnectedAccountScreenState
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(connectedAccountProvider);
+    final emailCodes = ref.watch(connectedEmailCodesProvider);
     final actions = ref.read(connectedAccountProvider.notifier);
     final profile = account?.profile;
     return Scaffold(
@@ -166,6 +169,36 @@ class _ConnectedAccountScreenState
                     },
               child: Text(context.t('connectedSignIn')),
             ),
+            if (emailCodes)
+              for (final recovery in [false, true])
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final completed = await Navigator.of(context)
+                              .push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => ConnectedEmailCodesScreen(
+                                    recovery: recovery,
+                                  ),
+                                ),
+                              );
+                          if (context.mounted && completed == true) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.t('emailCodesSignInReady'),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: Text(
+                    context.t(
+                      recovery ? 'emailCodesRecover' : 'emailCodesRegister',
+                    ),
+                  ),
+                ),
           ] else ...[
             if (profile == null) ...[
               TextField(
