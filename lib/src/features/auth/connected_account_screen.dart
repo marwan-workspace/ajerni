@@ -202,6 +202,11 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),
               ),
+              ListTile(
+                leading: const Icon(Icons.handshake_outlined),
+                title: Text(context.t('offersTab')),
+                onTap: () => context.push('/browse/account/offers'),
+              ),
               if (profile.isLessor)
                 ListTile(
                   leading: const Icon(Icons.home_work_outlined),

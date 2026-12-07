@@ -179,11 +179,7 @@ class _InboxState extends ConsumerState<_Inbox> {
                 ),
                 title: Text(context.t(_kindLabel(item.kind))),
                 subtitle: Text(_localTime(context, item.createdAt)),
-                onTap: item.kind.startsWith('viewing_')
-                    ? () => context.push(
-                        '/browse/account/notifications/viewings/${Uri.encodeComponent(item.resourceId)}',
-                      )
-                    : null,
+                onTap: _openNotice(item),
                 trailing: item.readAt == null
                     ? IconButton(
                         tooltip: context.t('inboxMarkRead'),
@@ -219,6 +215,17 @@ class _InboxState extends ConsumerState<_Inbox> {
         ],
       ),
     );
+  }
+
+  VoidCallback? _openNotice(InboxNotice item) {
+    final id = Uri.encodeComponent(item.resourceId);
+    if (item.kind.startsWith('viewing_')) {
+      return () => context.push('/browse/account/notifications/viewings/$id');
+    }
+    if (item.kind.startsWith('offer_')) {
+      return () => context.push('/browse/account/offers/$id');
+    }
+    return null;
   }
 }
 
