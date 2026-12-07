@@ -473,6 +473,89 @@ export async function verifyLocalServices(config) {
       }),
     );
     undo.unshift(() => admin.from('contracts').delete().eq('id', contractId));
+
+    const maintenance = await request(
+      '/maintenance',
+      201,
+      tenant.token,
+      {
+        contractId,
+        title: 'Synthetic sink leak',
+        description: 'Synthetic fixture detail',
+        priority: 'routine',
+      },
+      randomUUID(),
+    );
+    undo.unshift(() =>
+      admin.from('maintenance_requests').delete().eq('id', maintenance.id),
+    );
+    undo.unshift(() =>
+      admin
+        .from('maintenance_events')
+        .delete()
+        .eq('maintenance_id', maintenance.id),
+    );
+    assert.equal(maintenance.status, 'submitted');
+    const maintenancePath = `/maintenance/${maintenance.id}`;
+    const maintenanceStatusPath = `${maintenancePath}/status`;
+    await request(maintenancePath, 404, reviewer.token);
+    await request(
+      maintenanceStatusPath,
+      404,
+      tenant.token,
+      { status: 'acknowledged' },
+      randomUUID(),
+    );
+    await request(
+      maintenanceStatusPath,
+      409,
+      lessor.token,
+      { status: 'completed' },
+      randomUUID(),
+    );
+    const acknowledgmentKey = randomUUID();
+    await Promise.all([
+      request(
+        maintenanceStatusPath,
+        200,
+        lessor.token,
+        { status: 'acknowledged' },
+        acknowledgmentKey,
+      ),
+      request(
+        maintenanceStatusPath,
+        200,
+        lessor.token,
+        { status: 'acknowledged' },
+        acknowledgmentKey,
+      ),
+    ]);
+    await request(
+      maintenanceStatusPath,
+      200,
+      lessor.token,
+      {
+        status: 'scheduled',
+        scheduledFor: new Date(Date.now() + 3600000).toISOString(),
+      },
+      randomUUID(),
+    );
+    await request(
+      maintenanceStatusPath,
+      200,
+      lessor.token,
+      { status: 'completed' },
+      randomUUID(),
+    );
+    const ticket = await request(maintenancePath, 200, tenant.token);
+    assert.deepEqual(
+      ticket.events.map((event) => event.status),
+      ['submitted', 'acknowledged', 'scheduled', 'completed'],
+    );
+    const updates = (
+      await request('/notifications', 200, tenant.token)
+    ).items.filter((item) => item.resourceId === maintenance.id);
+    assert.equal(updates.length, 3);
     const inspection = await request(
       '/inspections',
       201,

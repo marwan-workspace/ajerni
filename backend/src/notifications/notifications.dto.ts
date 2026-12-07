@@ -30,6 +30,10 @@ const kinds = [
   'viewing_cancelled',
   'viewing_reminder',
   'contract_version_reviewed',
+  'maintenance_requested',
+  'maintenance_acknowledged',
+  'maintenance_scheduled',
+  'maintenance_completed',
 ] as const;
 
 export class NotificationDto {
