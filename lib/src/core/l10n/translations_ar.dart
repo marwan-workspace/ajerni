@@ -31,6 +31,7 @@ const Map<String, String> arStrings = {
   'connectedSaveListing': 'حفظ العقار',
   'connectedRemoveFavorite': 'إزالة العقار المحفوظ',
   'connectedSaved': 'تم حفظ العقار',
+  'connectedRetryRestore': 'إعادة محاولة استعادة الجلسة',
   'ownerNewDraft': 'مسودة إعلان جديدة',
   'ownerSaveDraft': 'حفظ المسودة',
   'ownerPrivateAddress': 'عنوان الشارع الخاص',

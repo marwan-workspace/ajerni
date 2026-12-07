@@ -20,9 +20,9 @@ flutter run --dart-define=AJERNI_API_BASE_URL=http://10.0.2.2:3000/api/v1 --dart
 
 Use the project origin for `AJERNI_AUTH_URL`. It has no `/auth/v1` suffix. Use only a Supabase publishable or legacy anon key in the mobile build. From **Account**, sign in with the synthetic credentials, initialize a missing profile, save an available listing from its details, then list or remove favorites from **Saved listings**. With the Auth defines omitted, the app starts in connected guest mode.
 
-Email credentials are sent to the configured Supabase Auth origin. Only the user access token goes to the configured NestJS API. Tokens stay in memory, with one shared refresh for simultaneous requests. Closing the app clears the session. Signing out discards local tokens immediately and requests revocation for the current session when the Auth service is reachable. Saves and removals follow the server's idempotent API contract. The UI does not cache private favorites across accounts.
+Email credentials are sent to the configured Supabase Auth origin. Only the user access token goes to the configured NestJS API. Android and iOS retain the refresh token in device secure storage for the configured environment. The app rotates it on restart and reloads the profile from the API before opening private screens. Access tokens stay in memory. Simultaneous requests share one refresh. Sign-out removes the stored refresh token and asks Auth to revoke the current session. Windows and other development targets use an in-memory session.
 
-Transport and widget tests cover profile provisioning, authentication headers, refresh overlap and sign-out during refresh. Physical device acceptance, signup, recovery, phone verification, and secure session persistence remain follow-up work.
+Transport and widget tests cover profile provisioning, authentication headers, refresh overlap, sign-out during refresh, rotation after process restart and removal of expired credentials. Native storage still needs physical Android and iOS acceptance. Signup, recovery and phone verification remain follow-up work.
 
 ## Repeat the integrated check
 
