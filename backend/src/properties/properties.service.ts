@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
@@ -92,6 +93,38 @@ function raiseWriteError(error: { code: string }): never {
 @Injectable()
 export class PropertiesService {
   constructor(private readonly supabase: SupabaseService) {}
+
+  async listFavorites(
+    user: AuthenticatedUser,
+    query: UuidPageDto,
+  ): Promise<PropertyPage> {
+    const limit = query.limit ?? 20;
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_property_favorites', {
+        p_cursor: query.cursor ?? null,
+        p_limit: limit + 1,
+      })
+      .returns<PropertyRow[]>();
+    if (error || !Array.isArray(data)) throwDataApiError(error);
+    return {
+      items: data.slice(0, limit).map(toPublicProperty),
+      nextCursor: data.length > limit ? data[limit - 1].id : null,
+    };
+  }
+
+  async setFavorite(
+    user: AuthenticatedUser,
+    id: string,
+    saved: boolean,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc(saved ? 'save_property_favorite' : 'remove_property_favorite', {
+        p_id: id,
+      });
+    if (error) throwDataApiError(error);
+  }
 
   private async ownedRows(
     user: AuthenticatedUser,

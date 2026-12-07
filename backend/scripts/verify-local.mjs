@@ -211,6 +211,22 @@ export async function verifyLocalServices(config) {
     );
     undo.unshift(() => admin.from('properties').delete().eq('id', archiveId));
     const archivePath = `/properties/mine/${archiveId}`;
+    const favoritePath = `/favorites/${archiveId}`;
+    await request('/favorites', 401);
+    await Promise.all([
+      request(favoritePath, 204, tenant.token, undefined, undefined, 'PUT'),
+      request(favoritePath, 204, tenant.token, undefined, undefined, 'PUT'),
+    ]);
+    const favoritePage = await request('/favorites', 200, tenant.token);
+    assert.equal(
+      favoritePage.items.filter((item) => item.id === archiveId).length,
+      1,
+    );
+    assert.equal('addressLine' in favoritePage.items[0], false);
+    assert.deepEqual(
+      (await request('/favorites', 200, lessor.token)).items,
+      [],
+    );
     await request(
       `${archivePath}/archive`,
       404,
@@ -242,6 +258,19 @@ export async function verifyLocalServices(config) {
       'archived',
     );
     await request(`/properties/${archiveId}`, 404);
+    assert.deepEqual(
+      (await request('/favorites', 200, tenant.token)).items,
+      [],
+    );
+    await request(
+      favoritePath,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
+    await request(favoritePath, 404, tenant.token, undefined, undefined, 'PUT');
 
     const reviewer = await createReviewer('reviewer');
     const appealReviewer = await createReviewer('appeal reviewer');
