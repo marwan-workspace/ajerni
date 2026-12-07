@@ -78,6 +78,14 @@ function prepareProject() {
     join(source, 'local', 'config.toml'),
     join(localConfig, 'config.toml'),
   );
+  const templates = join(localConfig, 'templates');
+  mkdirSync(templates, { recursive: true });
+  for (const template of ['confirm-email.html', 'recover-password.html']) {
+    copyFileSync(
+      join(source, 'local', 'templates', template),
+      join(templates, template),
+    );
+  }
   if (!existsSync(jwtSecretFile)) {
     writeFileSync(jwtSecretFile, randomBytes(48).toString('hex'), {
       flag: 'wx',

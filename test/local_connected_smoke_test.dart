@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
+import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
@@ -759,4 +760,71 @@ void main() {
       isTrue,
     );
   }, skip: _skip);
+
+  test(
+    'real email signup and recovery deliver codes to the local inbox only',
+    () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        client,
+        allowDebugHttp: true,
+      );
+      final mail = ConnectedApi(
+        _localUrl('MAIL'),
+        client,
+        allowDebugHttp: true,
+      );
+      final key = _fixture('PUBLIC_KEY');
+      final email = _fixture('CODE_EMAIL');
+      expect(email.endsWith('@example.test'), isTrue);
+
+      Future<String> codeFor(String subject) async {
+        for (var attempt = 0; attempt < 20; attempt++) {
+          final response = await mail.send(
+            'GET',
+            ['view', 'latest.html'],
+            query: {'query': 'to:$email subject:"$subject"'},
+          );
+          if (response.statusCode == 200) {
+            final code = RegExp(
+              r'<code>\s*([0-9]{6,10})\s*</code>',
+            ).firstMatch(response.body)?.group(1);
+            if (code != null) return code;
+            fail('The local email did not contain a verification code');
+          }
+          expect(response.statusCode, 404);
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        fail('Expected email did not arrive in the disposable inbox');
+      }
+
+      final inbound = EmailCodesRepository(auth, key);
+      final account = ConnectedAccountRepository(api, auth, key);
+      const old = 'InitialSynthetic!2345678';
+      const replacement = 'ReplacementSynthetic!8765432';
+      await inbound.register(email, old);
+      await inbound.confirmRegistration(
+        email,
+        await codeFor('Ajerni email confirmation'),
+      );
+      expect(await account.signIn(email, old), isNull);
+      await account.signOut();
+      await inbound.sendRecovery(email);
+      await inbound.resetPassword(
+        email,
+        await codeFor('Ajerni password recovery'),
+        replacement,
+      );
+      await expectLater(
+        account.signIn(email, old),
+        throwsA(isA<ConnectedApiException>()),
+      );
+      expect(await account.signIn(email, replacement), isNull);
+      await account.signOut();
+    },
+    skip: _skip,
+  );
 }
