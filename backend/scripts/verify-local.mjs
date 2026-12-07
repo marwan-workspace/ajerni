@@ -125,6 +125,20 @@ export async function verifyLocalServices(config) {
     return { id: user.id, token, client };
   }
 
+  async function createReviewer(name) {
+    const reviewer = await createAccount(name);
+    assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
+    localFixtureSql(
+      `insert into ajerni_internal.listing_report_reviewers(profile_id) values ('${reviewer.id}')`,
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_reviewers where profile_id='${reviewer.id}'`,
+      ),
+    );
+    return reviewer;
+  }
+
   try {
     await app.listen(0, '127.0.0.1');
     assert.equal((await request('/health', 200)).status, 'ok');
@@ -169,16 +183,8 @@ export async function verifyLocalServices(config) {
     assert.equal(listing.id, propertyId);
     assert.equal('address_line' in listing || 'owner_id' in listing, false);
 
-    const reviewer = await createAccount('reviewer');
-    assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
-    localFixtureSql(
-      `insert into ajerni_internal.listing_report_reviewers(profile_id) values ('${reviewer.id}')`,
-    );
-    undo.unshift(() =>
-      localFixtureSql(
-        `delete from ajerni_internal.listing_report_reviewers where profile_id='${reviewer.id}'`,
-      ),
-    );
+    const reviewer = await createReviewer('reviewer');
+    const appealReviewer = await createReviewer('appeal reviewer');
     const reportKey = randomUUID();
     const reportInput = {
       propertyId,
@@ -199,6 +205,14 @@ export async function verifyLocalServices(config) {
     undo.unshift(() =>
       localFixtureSql(
         `delete from ajerni_internal.listing_report_decisions where report_id='${report.id}'`,
+      ),
+    );
+    undo.unshift(() =>
+      admin.from('listing_report_appeals').delete().eq('report_id', report.id),
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_appeal_decisions where report_id='${report.id}'`,
       ),
     );
     assert.equal(report.status, 'submitted');
@@ -233,7 +247,7 @@ export async function verifyLocalServices(config) {
     assert.equal(pending?.details, reportInput.details);
     assert.equal('reporterId' in pending, false);
     const decision = {
-      decision: 'escalated',
+      decision: 'dismissed',
       rationale: 'Synthetic human review',
     };
     const decisionRoute = `${queue}/${report.id}/decision`;
@@ -243,10 +257,62 @@ export async function verifyLocalServices(config) {
       request(decisionRoute, 204, reviewer.token, decision),
     ]);
     const reviewed = (
-      await request(`${queue}?status=escalated`, 200, reviewer.token)
+      await request(`${queue}?status=dismissed`, 200, reviewer.token)
     ).items.find((item) => item.id === report.id);
     assert.equal(reviewed?.reviewedBy, reviewer.id);
     assert.equal(reviewed?.rationale, decision.rationale);
+    const appealPath = `/listing-reports/${report.id}/appeal`;
+    const grounds = {
+      grounds: 'Synthetic evidence needs an independent review',
+    };
+    const [appeal, retry] = await Promise.all([
+      request(appealPath, 200, tenant.token, grounds, undefined, 'PUT'),
+      request(appealPath, 200, tenant.token, grounds, undefined, 'PUT'),
+    ]);
+    assert.deepEqual(appeal, retry);
+    assert.equal(appeal.status, 'submitted');
+    assert.equal('grounds' in appeal, false);
+    await request(appealPath, 404, lessor.token);
+    await request(
+      appealPath,
+      409,
+      tenant.token,
+      { grounds: 'Different grounds' },
+      undefined,
+      'PUT',
+    );
+
+    const appealQueue = '/moderation/listing-report-appeals';
+    const previousReview = await request(appealQueue, 200, reviewer.token);
+    assert.equal(
+      previousReview.items.some((item) => item.reportId === report.id),
+      false,
+    );
+    const appealItem = (
+      await request(appealQueue, 200, appealReviewer.token)
+    ).items.find((item) => item.reportId === report.id);
+    assert.equal(appealItem?.dismissalRationale, decision.rationale);
+    assert.equal(appealItem?.grounds, grounds.grounds);
+    assert.equal('reporterId' in appealItem, false);
+    const appealDecision = {
+      decision: 'escalated',
+      rationale: 'Independent review found new evidence',
+    };
+    const appealDecisionRoute = `${appealQueue}/${report.id}/decision`;
+    await request(appealDecisionRoute, 404, reviewer.token, appealDecision);
+    await Promise.all([
+      request(appealDecisionRoute, 204, appealReviewer.token, appealDecision),
+      request(appealDecisionRoute, 204, appealReviewer.token, appealDecision),
+    ]);
+    assert.equal(
+      (await request(appealPath, 200, tenant.token)).status,
+      'escalated',
+    );
+    const appealedReport = (
+      await request(`${queue}?status=escalated`, 200, appealReviewer.token)
+    ).items.find((item) => item.id === report.id);
+    assert.equal(appealedReport?.reviewedBy, appealReviewer.id);
+    assert.equal(appealedReport?.rationale, appealDecision.rationale);
     const reportReceipt = (
       await request('/listing-reports', 200, tenant.token)
     ).items.find((item) => item.id === report.id);
@@ -387,7 +453,7 @@ export async function verifyLocalServices(config) {
       );
     }
     console.log(
-      'Local Auth, PostgREST, NestJS, RLS, viewing reminders, listing review and private Storage checks passed.',
+      'Local Auth, PostgREST, NestJS, RLS, viewing reminders, listing review and appeals, and private Storage checks passed.',
     );
   } finally {
     try {

@@ -11,6 +11,7 @@ import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
 import { InspectionEvidenceService } from '../src/inspections/inspection-evidence.service';
 import { InspectionsService } from '../src/inspections/inspections.service';
+import { ListingReportAppealsService } from '../src/listing-reports/listing-report-appeals.service';
 import { ListingReportsService } from '../src/listing-reports/listing-reports.service';
 import { MessagingService } from '../src/messaging/messaging.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
@@ -81,6 +82,10 @@ describe('G1 routing and validation', () => {
     .fn()
     .mockResolvedValue({ items: [], nextCursor: null });
   const decideReport = jest.fn().mockResolvedValue(undefined);
+  const submitAppeal = jest
+    .fn()
+    .mockResolvedValue({ reportId: draftId, status: 'submitted' });
+  const decideAppeal = jest.fn().mockResolvedValue(undefined);
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -117,6 +122,8 @@ describe('G1 routing and validation', () => {
       .useValue({})
       .overrideProvider(ProfilesService)
       .useValue({ provision })
+      .overrideProvider(ListingReportAppealsService)
+      .useValue({ submit: submitAppeal, decide: decideAppeal })
       .overrideProvider(ListingReportsService)
       .useValue({
         submit: submitReport,
@@ -179,6 +186,53 @@ describe('G1 routing and validation', () => {
 
   it('requires auth at profiles/me', async () => {
     await request(app.getHttpServer()).get('/api/v1/profiles/me').expect(401);
+  });
+
+  it('accepts only appeal grounds from an authenticated reporter', async () => {
+    const url = `/api/v1/listing-reports/${draftId}/appeal`;
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ grounds: 'Synthetic grounds', reviewerId: owner })
+      .expect(400);
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ grounds: '   ' })
+      .expect(400);
+    expect(submitAppeal).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ grounds: 'Synthetic grounds' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(submitAppeal).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      'Synthetic grounds',
+    );
+  });
+
+  it('validates appeal decisions and requires authentication', async () => {
+    const url = `/api/v1/moderation/listing-report-appeals/${draftId}/decision`;
+    const payload = {
+      decision: 'dismissal_confirmed',
+      rationale: 'Synthetic review',
+    };
+    await request(app.getHttpServer()).post(url).send(payload).expect(401);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...payload, decision: 'dismissed' })
+      .expect(400);
+    expect(decideAppeal).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send(payload)
+      .expect(204);
   });
 
   it('requires a session and retry key for a listing report', async () => {

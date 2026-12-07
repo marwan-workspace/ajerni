@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 import { UuidPageDto } from '../http/paging.dto';
 
-const reportReasons = [
+export const reportReasons = [
   'suspected_fraud',
   'misleading_information',
   'inappropriate_content',
