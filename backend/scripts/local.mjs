@@ -144,7 +144,7 @@ function startApi(config, port) {
   });
 }
 
-async function smoke() {
+async function smoke({ withMobile }) {
   const config = configuration();
   if (!existsSync(join(backend, 'dist', 'main.js')))
     throw new Error('Run npm run build in backend first.');
@@ -154,7 +154,7 @@ async function smoke() {
     OBSERVE_APP_SECRET: '',
   });
   const { verifyLocalServices } = await import('./verify-local.mjs');
-  await verifyLocalServices(config);
+  await verifyLocalServices(config, { withMobile });
 }
 
 try {
@@ -175,7 +175,7 @@ try {
       break;
     }
     case 'smoke':
-      await smoke();
+      await smoke({ withMobile: process.argv.includes('--with-mobile') });
       break;
     case 'reminders': {
       const config = configuration();
@@ -197,7 +197,7 @@ try {
       break;
     default:
       throw new Error(
-        'Usage: node backend/scripts/local.mjs <start|api|smoke|reminders|stop>',
+        'Usage: node backend/scripts/local.mjs <start|api|smoke [--with-mobile]|reminders|stop>',
       );
   }
 } catch (error) {
