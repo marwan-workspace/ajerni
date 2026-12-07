@@ -55,6 +55,10 @@ void main() {
   testWidgets('compares current public prices and drops unavailable details', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(430, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
     const secondId = '44c50472-2c33-4b3d-9cf2-5369076026a0';
     final second = {
@@ -110,7 +114,8 @@ void main() {
       await tester.scrollUntilVisible(card, 120, scrollable: results);
       final chip = find.descendant(of: card, matching: find.byType(FilterChip));
       await tester.ensureVisible(chip);
-      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip.hitTestable());
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Compare listings (2/3)'));
