@@ -158,6 +158,15 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     return { ...user, token, client };
   }
 
+  async function createVerifiedLessor(name) {
+    const actor = await createAccount(name);
+    assert.match(actor.id, /^[a-f0-9-]{36}$/);
+    localFixtureSql(
+      `update public.profiles set role='lessor', is_verified=true where id='${actor.id}'`,
+    );
+    return actor;
+  }
+
   async function createReviewer(name) {
     const reviewer = await createAccount(name);
     assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
@@ -355,6 +364,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'PUT',
     );
     await setSearchAlerts(`${otherMatchPath}/alerts`, tenant.token, true);
+    const publisher = await createVerifiedLessor('alert lessor');
     const alertListing = randomUUID();
     const afterOptOut = randomUUID();
     checked(
@@ -362,7 +372,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       await admin.from('properties').insert(
         [alertListing, afterOptOut].map((id) => ({
           id,
-          owner_id: lessor.id,
+          owner_id: publisher.id,
           title: 'Saved search alert fixture',
           city: 'Amman',
           address_line: 'Synthetic private alert address',
@@ -383,7 +393,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     await request(
       `/properties/drafts/${alertListing}/publish`,
       204,
-      lessor.token,
+      publisher.token,
       undefined,
       undefined,
       'POST',
@@ -391,6 +401,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     const matches = await matchingNotices(tenant.token, alertListing);
     assert.equal(matches.length, 1);
     assert.deepEqual(await matchingNotices(lessor.token, alertListing), []);
+    assert.deepEqual(await matchingNotices(publisher.token, alertListing), []);
     assert.equal(
       'addressLine' in matches[0] || 'recipientId' in matches[0],
       false,
@@ -400,7 +411,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     await request(
       `/properties/drafts/${afterOptOut}/publish`,
       204,
-      lessor.token,
+      publisher.token,
       undefined,
       undefined,
       'POST',
@@ -703,11 +714,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     if (withMobile) {
       const first = await createAuthUser();
       const second = await createAuthUser();
-      const owner = await createAccount('mobile lessor');
-      assert.match(owner.id, /^[a-f0-9-]{36}$/);
-      localFixtureSql(
-        `update public.profiles set role='lessor', is_verified=true where id='${owner.id}'`,
-      );
+      const owner = await createVerifiedLessor('mobile lessor');
       undo.unshift(() =>
         admin.from('properties').delete().eq('owner_id', owner.id),
       );
