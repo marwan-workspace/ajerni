@@ -1,0 +1,11 @@
+# Owner listing management
+
+The owner list and detail under `/api/v1/properties/mine` show lifecycle status and the private address to the listing owner. Public responses continue to use the existing projection. Owners can archive a draft or available listing without removing its history. A reserved, rented or sold listing and a listing with an unresolved offer, contract or appointment return a conflict.
+
+The archive transaction locks the property row. Offer commands already use the same boundary. The appointment trigger holds a shared lock before a new request or confirmation, so a competing archive cannot leave a new viewing on a hidden listing. Existing participants can still cancel or decline. Exact archive retries succeed and outsiders receive a generic missing-resource response. SQL fixtures and the container smoke check cover privacy, commitment checks, retry and the public disappearance of an archived listing.
+
+In connected Flutter, sign in as a lessor and open **Account → My listings**. The dashboard supports status filtering, pagination, private detail, and new drafts. Owners can edit a draft's title, description, city, street address and rent/sale prices. Price fields accept ASCII and Arabic-Indic digits and preserve decimal JOD. Available listings and drafts can be archived with confirmation. The publish button requires a verified lessor profile, and the backend checks authorization and current state on every private request.
+
+An interrupted new-draft request may have committed at the server. The editor tells the owner to check My listings and stops repeated submission on that screen. Publishing and archiving refresh the detail from the server after an ambiguous response. An archive conflict keeps the current listing visible in My listings and explains the commitment restriction.
+
+The [local verification command](local-backend.md) also creates a synthetic verified lessor in the disposable database. Flutter creates and edits a draft, checks tenant denial and public redaction, publishes, archives twice and checks that the guest endpoint hides the archive. Target-device acceptance, listing media, lessor identity review, and hosted migration rollout remain separate gates.

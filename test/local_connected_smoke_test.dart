@@ -1,0 +1,899 @@
+import 'dart:io';
+
+import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
+import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_reports_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
+import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
+import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
+import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
+import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
+import 'package:ajerni_app/src/data/repositories/tenancy_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+String _fixture(String name) => Platform.environment['AJERNI_SMOKE_$name']!;
+final _skip = Platform.environment['AJERNI_SMOKE_API'] == null
+    ? 'Run node backend/scripts/local.mjs smoke --with-mobile to create local fixtures'
+    : false;
+
+String _localUrl(String name) {
+  final value = _fixture(name);
+  final url = firstPartyUri(value, allowDebugHttp: true);
+  if (url.scheme != 'http' || url.host != '127.0.0.1' || !url.hasPort) {
+    throw const FormatException(
+      'Connected smoke fixtures require local services',
+    );
+  }
+  return value;
+}
+
+void main() {
+  test('Flutter listing reports and appeal receipts stay private', () async {
+    final client = http.Client();
+    addTearDown(client.close);
+    final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
+    final auth = ConnectedApi(_localUrl('AUTH'), client, allowDebugHttp: true);
+    final reporter = ConnectedAccountRepository(
+      api,
+      auth,
+      _fixture('PUBLIC_KEY'),
+    );
+    final outsider = ConnectedAccountRepository(
+      api,
+      auth,
+      _fixture('PUBLIC_KEY'),
+    );
+    addTearDown(reporter.signOut);
+    addTearDown(outsider.signOut);
+    await reporter.signIn(
+      _fixture('VIEWING_EMAIL'),
+      _fixture('VIEWING_PASSWORD'),
+    );
+    await outsider.signIn(
+      _fixture('CONTACT_EMAIL'),
+      _fixture('CONTACT_PASSWORD'),
+    );
+    final reports = ListingReportsRepository(reporter);
+    final otherReports = ListingReportsRepository(outsider);
+    final existing = _fixture('APPEALED_REPORT');
+    expect(
+      (await reports.list()).items.map((row) => row.id),
+      contains(existing),
+    );
+    expect(await reports.appeal(existing), ListingAppealStatus.escalated);
+    expect(
+      await reports.submitAppeal(
+        existing,
+        'Synthetic evidence needs an independent review',
+      ),
+      ListingAppealStatus.escalated,
+    );
+    expect(
+      (await otherReports.list()).items.map((row) => row.id),
+      isNot(contains(existing)),
+    );
+    expect(await otherReports.appeal(existing), isNull);
+    final key = newConnectedCommandKey();
+    Future<ListingReportReceipt> submit() => reports.submit(
+      _fixture('LISTING'),
+      ListingReportReason.inappropriateContent,
+      'Synthetic Flutter report',
+      commandKey: key,
+    );
+    final report = await submit();
+    expect(report.status, ListingReportStatus.submitted);
+    expect((await submit()).id, report.id);
+    expect(await reports.appeal(report.id), isNull);
+    await expectLater(
+      reports.submitAppeal(report.id, 'Synthetic appeal for a pending report'),
+      throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          409,
+        ),
+      ),
+    );
+  }, skip: _skip);
+
+  test(
+    'Flutter reads a real public listing and isolates real saved listings',
+    () async {
+      final publicKey = _fixture('PUBLIC_KEY');
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      final propertyId = _fixture('LISTING');
+      final listing = await PublicListingsRepository(api).find(propertyId);
+      expect(listing?.id, propertyId);
+      expect(listing?.monthlyRentJod, '350.000');
+
+      final first = ConnectedAccountRepository(api, auth, publicKey);
+      final second = ConnectedAccountRepository(api, auth, publicKey);
+      addTearDown(first.signOut);
+      addTearDown(second.signOut);
+      expect(
+        await first.signIn(_fixture('FIRST_EMAIL'), _fixture('FIRST_PASSWORD')),
+        isNull,
+      );
+      expect(
+        await second.signIn(
+          _fixture('SECOND_EMAIL'),
+          _fixture('SECOND_PASSWORD'),
+        ),
+        isNull,
+      );
+      final firstProfile = await first.provision('Synthetic mobile tenant A');
+      final secondProfile = await second.provision('Synthetic mobile tenant B');
+      expect(firstProfile.id, isNot(secondProfile.id));
+      expect(
+        (await first.provision(firstProfile.fullName)).id,
+        firstProfile.id,
+      );
+
+      await first.setFavorite(propertyId, saved: true);
+      await first.setFavorite(propertyId, saved: true);
+      expect((await first.favorites()).items.map((listing) => listing.id), [
+        propertyId,
+      ]);
+      expect((await second.favorites()).items, isEmpty);
+
+      await first.setFavorite(propertyId, saved: false);
+      await first.setFavorite(propertyId, saved: false);
+      expect((await first.favorites()).items, isEmpty);
+      await first.signOut();
+      await expectLater(
+        first.favorites(),
+        throwsA(isA<ConnectedApiException>()),
+      );
+    },
+    skip: _skip,
+  );
+
+  test(
+    'a verified lessor can create, edit, publish and archive a private listing',
+    () async {
+      final publicKey = _fixture('PUBLIC_KEY');
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      final owner = ConnectedAccountRepository(api, auth, publicKey);
+      final outsider = ConnectedAccountRepository(api, auth, publicKey);
+      addTearDown(owner.signOut);
+      addTearDown(outsider.signOut);
+      final profile = await owner.signIn(
+        _fixture('OWNER_EMAIL'),
+        _fixture('OWNER_PASSWORD'),
+      );
+      expect(profile?.isLessor, isTrue);
+      expect(profile?.isVerified, isTrue);
+      await outsider.signIn(
+        _fixture('SECOND_EMAIL'),
+        _fixture('SECOND_PASSWORD'),
+      );
+
+      const draft = OwnerDraft(
+        title: 'Synthetic mobile owner draft',
+        city: 'Amman',
+        address: 'Synthetic private street address',
+        purpose: PublicListingPurpose.both,
+        rent: '٣٥٠٫٢٥',
+        sale: '81000.500',
+      );
+      final owned = OwnerListingsRepository(owner);
+      final outside = OwnerListingsRepository(outsider);
+      final guest = PublicListingsRepository(api);
+      await expectLater(
+        outside.save(draft),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 403),
+        ),
+      );
+      final id = await owned.save(draft);
+      expect(await guest.find(id), isNull);
+      final saved = await owned.get(id);
+      expect(saved.status, OwnerListingStatus.draft);
+      expect(saved.address, draft.address);
+      expect(saved.listing.monthlyRentJod, '350.250');
+      await expectLater(
+        outside.get(id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      await expectLater(
+        outside.archive(id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      expect(
+        (await owned.list(
+          status: OwnerListingStatus.draft,
+        )).items.single.listing.id,
+        id,
+      );
+
+      const edited = OwnerDraft(
+        title: 'Synthetic mobile owner revision',
+        city: 'Amman',
+        address: 'Synthetic revised street address',
+        purpose: PublicListingPurpose.sale,
+        sale: '82000.000',
+      );
+      expect(await owned.save(edited, id: id), id);
+      expect((await owned.get(id)).address, edited.address);
+      await owned.publish(id);
+      final publicResponse = readApiObject(
+        await api.send('GET', ['properties', id]),
+      );
+      expect(publicResponse['title'], edited.title);
+      expect(publicResponse.containsKey('addressLine'), isFalse);
+      expect(publicResponse.containsKey('address_line'), isFalse);
+      expect((await guest.find(id))?.monthlyRentJod, isNull);
+      expect((await guest.find(id))?.salePriceJod, '82000.000');
+
+      await owned.archive(id);
+      await owned.archive(id);
+      expect((await owned.get(id)).status, OwnerListingStatus.archived);
+      expect(await guest.find(id), isNull);
+    },
+    skip: _skip,
+  );
+
+  test(
+    'only the recipient can open and acknowledge a real viewing reminder',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      final recipient = ConnectedAccountRepository(
+        api,
+        auth,
+        _fixture('PUBLIC_KEY'),
+      );
+      final outsider = ConnectedAccountRepository(
+        api,
+        auth,
+        _fixture('PUBLIC_KEY'),
+      );
+      addTearDown(recipient.signOut);
+      addTearDown(outsider.signOut);
+      await recipient.signIn(
+        _fixture('VIEWING_EMAIL'),
+        _fixture('VIEWING_PASSWORD'),
+      );
+      await outsider.signIn(
+        _fixture('SECOND_EMAIL'),
+        _fixture('SECOND_PASSWORD'),
+      );
+      final inbox = PrivateInboxRepository(recipient);
+      final otherInbox = PrivateInboxRepository(outsider);
+      final viewingId = _fixture('VIEWING_ID');
+      final notice = (await inbox.list(unreadOnly: true)).items.singleWhere(
+        (item) =>
+            item.kind == 'viewing_reminder' && item.resourceId == viewingId,
+      );
+      expect(notice.readAt, isNull);
+      final viewing = await ListingViewingsRepository(
+        recipient,
+      ).get(notice.resourceId);
+      expect(viewing.status, ViewingStatus.confirmed);
+      expect(viewing.durationMinutes, 30);
+      expect(
+        (await otherInbox.list()).items.any((item) => item.id == notice.id),
+        isFalse,
+      );
+      final notFound = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+      );
+      await expectLater(
+        ListingViewingsRepository(outsider).get(viewingId),
+        notFound,
+      );
+      await expectLater(otherInbox.markRead(notice.id), notFound);
+      final readAt = await inbox.markRead(notice.id);
+      expect(await inbox.markRead(notice.id), readAt);
+      expect(
+        (await inbox.list(
+          unreadOnly: true,
+        )).items.any((item) => item.id == notice.id),
+        isFalse,
+      );
+      expect(
+        (await inbox.list()).items
+            .singleWhere((item) => item.id == notice.id)
+            .readAt,
+        readAt,
+      );
+    },
+    skip: _skip,
+  );
+
+  test(
+    'both parties can negotiate, draft and review the same exact rental terms',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      Future<ConnectedAccountRepository> signIn(String who) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        final profile = await account.signIn(
+          _fixture('${who}_EMAIL'),
+          _fixture('${who}_PASSWORD'),
+        );
+        if (profile == null)
+          await account.provision('Synthetic mobile offer $who');
+        return account;
+      }
+
+      final ownerAccount = await signIn('OWNER');
+      final bidderAccount = await signIn('SECOND');
+      final outsiderAccount = await signIn('FIRST');
+      final owner = RentalOffersRepository(ownerAccount);
+      final bidder = RentalOffersRepository(bidderAccount);
+      final outsider = RentalOffersRepository(outsiderAccount);
+      final property = _fixture('NEGOTIATION_LISTING');
+      final create = RentalOfferCommand.create(
+        property,
+        RentalOfferTerms(
+          monthlyRent: '٣٥٠٫٢٥',
+          startsOn: DateTime(2027, 1, 1),
+          notes: 'Synthetic protected terms',
+        ),
+      );
+      final id = await bidder.send(create);
+      expect(await bidder.send(create), id);
+      expect((await owner.list()).items.single.id, id);
+      expect((await outsider.list()).items, isEmpty);
+      await expectLater(
+        outsider.get(id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      expect((await owner.get(id)).current.terms.monthlyRent, '350.250');
+
+      final counter = RentalOfferCommand.counter(
+        id,
+        1,
+        RentalOfferTerms(
+          monthlyRent: '355.500',
+          startsOn: DateTime(2027, 1, 1),
+          endsOn: DateTime(2027, 7, 1),
+        ),
+      );
+      expect(await owner.send(counter), id);
+      expect(await owner.send(counter), id);
+      final decision = RentalOfferCommand.decide(
+        id,
+        2,
+        RentalOfferDecision.accept,
+      );
+      await expectLater(
+        bidder.send(
+          RentalOfferCommand.decide(id, 1, RentalOfferDecision.accept),
+        ),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 409),
+        ),
+      );
+      expect(await bidder.send(decision), id);
+      expect(await bidder.send(decision), id);
+      final accepted = await owner.get(id);
+      expect(accepted.status, RentalOfferStatus.accepted);
+      expect(accepted.acceptedRevision, 2);
+      expect(accepted.revisions.map((item) => item.terms.monthlyRent), [
+        '350.250',
+        '355.500',
+      ]);
+      expect(await PublicListingsRepository(api).find(property), isNull);
+
+      final ownerContracts = ContractReviewRepository(ownerAccount);
+      final bidderContracts = ContractReviewRepository(bidderAccount);
+      final outsiderContracts = ContractReviewRepository(outsiderAccount);
+      final draft = await bidderContracts.openDraft(id);
+      expect((await ownerContracts.openDraft(id)).id, draft.id);
+      expect((await ownerContracts.list()).items.single.id, draft.id);
+      expect((await outsiderContracts.list()).items, isEmpty);
+      final missing = throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          404,
+        ),
+      );
+      await expectLater(outsiderContracts.openDraft(id), missing);
+      await expectLater(outsiderContracts.get(draft.id), missing);
+      final version = draft.versions.single;
+      expect(version.sourceRevision, 2);
+      expect(version.monthlyRent, '355.500');
+      expect(version.endsOn, DateTime(2027, 7, 1));
+      await expectLater(
+        outsiderContracts.reviews(draft.id, version.id),
+        missing,
+      );
+      await expectLater(
+        outsiderContracts.record(
+          draft.id,
+          version.id,
+          ContractReviewDecision.approved,
+          null,
+        ),
+        missing,
+      );
+      final initial = await ownerContracts.reviews(draft.id, version.id);
+      expect(initial.state, ContractReviewState.awaiting_review);
+      final first = await bidderContracts.record(
+        draft.id,
+        version.id,
+        ContractReviewDecision.approved,
+        'Reviewed the agreed terms',
+      );
+      expect(
+        (await bidderContracts.record(
+          draft.id,
+          version.id,
+          ContractReviewDecision.approved,
+          'Reviewed the agreed terms',
+        )).id,
+        first.id,
+      );
+      await ownerContracts.record(
+        draft.id,
+        version.id,
+        ContractReviewDecision.approved,
+        null,
+      );
+      expect(
+        (await ownerContracts.reviews(draft.id, version.id)).state,
+        ContractReviewState.both_approved,
+      );
+      expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
+    },
+    skip: _skip,
+  );
+
+  test(
+    'real listing threads deliver private messages with repeat-safe sends',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      Future<ConnectedAccountRepository> signIn(String who) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        await account.signIn(
+          _fixture('${who}_EMAIL'),
+          _fixture('${who}_PASSWORD'),
+        );
+        return account;
+      }
+
+      final tenantAccount = await signIn('VIEWING');
+      final contactAccount = await signIn('CONTACT');
+      final outsiderAccount = await signIn('FIRST');
+      final tenant = ListingMessagesRepository(tenantAccount);
+      final contact = ListingMessagesRepository(contactAccount);
+      final outsider = ListingMessagesRepository(outsiderAccount);
+      final thread = _fixture('CONVERSATION');
+      final property = _fixture('LISTING');
+      expect((await tenant.open(property)).id, thread);
+      expect((await tenant.open(property)).id, thread);
+      expect(
+        (await contact.list()).items.any((item) => item.id == thread),
+        isTrue,
+      );
+      expect(
+        (await outsider.list()).items.any((item) => item.id == thread),
+        isFalse,
+      );
+
+      final submission = MessageSubmission(' Synthetic message from a tenant ');
+      final sent = await tenant.send(thread, submission);
+      expect((await tenant.send(thread, submission)).id, sent.id);
+      expect(sent.body, 'Synthetic message from a tenant');
+      final reply = await contact.send(
+        thread,
+        MessageSubmission('Synthetic reply from the owner'),
+      );
+      final messages = (await tenant.messages(thread)).items;
+      expect(messages.map((item) => item.id), [reply.id, sent.id]);
+      final otherMessages = await contact.messages(thread);
+      expect(otherMessages.items.map((item) => item.id), [reply.id, sent.id]);
+      final notices = (await PrivateInboxRepository(
+        contactAccount,
+      ).list()).items;
+      expect(
+        notices.where(
+          (item) =>
+              item.kind == 'message_received' && item.resourceId == thread,
+        ),
+        hasLength(1),
+      );
+      final notFound = throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          404,
+        ),
+      );
+      await expectLater(outsider.messages(thread), notFound);
+      await expectLater(
+        outsider.send(thread, MessageSubmission('Synthetic denied message')),
+        notFound,
+      );
+    },
+    skip: _skip,
+  );
+
+  test(
+    'real viewings preserve appointment times, actor permissions and state',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      Future<ListingViewingsRepository> signIn(String who) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        await account.signIn(
+          _fixture('${who}_EMAIL'),
+          _fixture('${who}_PASSWORD'),
+        );
+        return ListingViewingsRepository(account);
+      }
+
+      final tenant = await signIn('VIEWING');
+      final owner = await signIn('CONTACT');
+      final outsider = await signIn('FIRST');
+      final thread = _fixture('CONVERSATION');
+      final existing = await tenant.get(_fixture('VIEWING_ID'));
+      final badAppointment = ViewingSubmission(
+        conversationId: thread,
+        startsAt: existing.startsAt.add(const Duration(minutes: 10)),
+        duration: 25,
+      );
+      final conflict = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 409),
+      );
+      final denied = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 403),
+      );
+      final notFound = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+      );
+      await expectLater(owner.request(badAppointment), denied);
+      await expectLater(outsider.list(thread), notFound);
+      final overlap = await tenant.request(badAppointment);
+      await expectLater(
+        tenant.decide(overlap.id, ViewingAction.confirm),
+        denied,
+      );
+      await expectLater(
+        owner.decide(overlap.id, ViewingAction.confirm),
+        conflict,
+      );
+      expect(
+        (await owner.decide(overlap.id, ViewingAction.decline)).status,
+        ViewingStatus.declined,
+      );
+
+      final start = existing.startsAt.add(const Duration(hours: 3));
+      final submission = ViewingSubmission(
+        conversationId: thread,
+        startsAt: start.toLocal(),
+        duration: 42,
+      );
+      final waiting = await tenant.request(submission);
+      expect(waiting.startsAt.toUtc(), start.toUtc());
+      expect(waiting.durationMinutes, 42);
+      expect((await tenant.request(submission)).id, waiting.id);
+      expect(
+        (await owner.decide(waiting.id, ViewingAction.confirm)).status,
+        ViewingStatus.confirmed,
+      );
+      expect(
+        (await tenant.decide(waiting.id, ViewingAction.cancel)).status,
+        ViewingStatus.cancelled,
+      );
+      expect(
+        (await tenant.decide(waiting.id, ViewingAction.cancel)).status,
+        ViewingStatus.cancelled,
+      );
+      expect(
+        (await owner.list(thread)).items.any(
+          (item) =>
+              item.id == waiting.id && item.status == ViewingStatus.cancelled,
+        ),
+        isTrue,
+      );
+    },
+    skip: _skip,
+  );
+
+  test('active tenancy workflows preserve ordered history and scope', () async {
+    final apiClient = http.Client();
+    final authClient = http.Client();
+    addTearDown(apiClient.close);
+    addTearDown(authClient.close);
+    final api = ConnectedApi(_localUrl('API'), apiClient, allowDebugHttp: true);
+    final auth = ConnectedApi(
+      _localUrl('AUTH'),
+      authClient,
+      allowDebugHttp: true,
+    );
+    Future<TenancyRepository> signIn(String role) async {
+      final session = ConnectedAccountRepository(
+        api,
+        auth,
+        _fixture('PUBLIC_KEY'),
+      );
+      addTearDown(session.signOut);
+      await session.signIn(
+        _fixture('${role}_EMAIL'),
+        _fixture('${role}_PASSWORD'),
+      );
+      return TenancyRepository(session);
+    }
+
+    final tenant = await signIn('VIEWING');
+    final owner = await signIn('CONTACT');
+    final outsider = await signIn('FIRST');
+    final contract = _fixture('ACTIVE_CONTRACT');
+    final notFound = throwsA(
+      isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+    );
+
+    final submission = TenancyCommand(
+      TenancyArea.maintenance,
+      body: {
+        'contractId': contract,
+        'title': 'Synthetic tap',
+        'description': 'Check the water flow',
+        'priority': 'routine',
+      },
+    );
+    final ticket = await tenant.send(submission);
+    expect((await tenant.send(submission)).id, ticket.id);
+    await expectLater(
+      outsider.get(TenancyArea.maintenance, ticket.id),
+      notFound,
+    );
+    final appointment = DateTime.fromMillisecondsSinceEpoch(
+      DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch,
+      isUtc: true,
+    );
+    for (final step in ['acknowledged', 'scheduled', 'completed']) {
+      final command = TenancyCommand(
+        TenancyArea.maintenance,
+        id: ticket.id,
+        action: 'status',
+        body: {
+          'status': step,
+          if (step == 'scheduled')
+            'scheduledFor': appointment.toIso8601String(),
+        },
+      );
+      expect((await owner.send(command)).status, step);
+      expect((await owner.send(command)).status, step);
+    }
+    final history = await tenant.get(TenancyArea.maintenance, ticket.id);
+    expect(history.events.map((item) => item.label), [
+      'submitted',
+      'acknowledged',
+      'scheduled',
+      'completed',
+    ]);
+
+    final charge = await owner.send(
+      TenancyCommand(
+        TenancyArea.rent,
+        body: {'contractId': contract, 'dueOn': '2026-03-10'},
+      ),
+    );
+    expect(charge.rent, '350.250');
+    await expectLater(outsider.get(TenancyArea.rent, charge.id), notFound);
+    final simulation = TenancyCommand(
+      TenancyArea.rent,
+      id: charge.id,
+      action: 'simulate-payment',
+    );
+    expect((await tenant.send(simulation)).status, 'payment_simulated');
+    expect(
+      (await tenant.send(simulation)).events.single.label,
+      'payment_simulated',
+    );
+    final reconciled = await owner.send(
+      TenancyCommand(TenancyArea.rent, id: charge.id, action: 'reconcile'),
+    );
+    expect(reconciled.status, 'reconciled');
+    expect(reconciled.events, hasLength(2));
+
+    final inspection = TenancyCommand(
+      TenancyArea.inspections,
+      body: {
+        'contractId': contract,
+        'type': 'routine',
+        'findings': [
+          const InspectionFinding(
+            'Hall',
+            'Floor',
+            'wear',
+            'Synthetic note',
+          ).toJson(),
+          const InspectionFinding('Kitchen', 'Tap', 'good', null).toJson(),
+        ],
+      },
+    );
+    final report = await tenant.send(inspection);
+    expect((await tenant.send(inspection)).id, report.id);
+    expect(
+      (await owner.get(
+        TenancyArea.inspections,
+        report.id,
+      )).findings.map((item) => item.room),
+      ['Hall', 'Kitchen'],
+    );
+    await expectLater(
+      outsider.get(TenancyArea.inspections, report.id),
+      notFound,
+    );
+    expect(
+      (await tenant.list(
+        TenancyArea.inspections,
+        contract,
+      )).items.any((item) => item.id == report.id),
+      isTrue,
+    );
+  }, skip: _skip);
+
+  test(
+    'real email signup and recovery deliver codes to the local inbox only',
+    () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        client,
+        allowDebugHttp: true,
+      );
+      final mail = ConnectedApi(
+        _localUrl('MAIL'),
+        client,
+        allowDebugHttp: true,
+      );
+      final key = _fixture('PUBLIC_KEY');
+      final email = _fixture('CODE_EMAIL');
+      expect(email.endsWith('@example.test'), isTrue);
+
+      Future<String> codeFor(String subject) async {
+        for (var attempt = 0; attempt < 20; attempt++) {
+          final response = await mail.send(
+            'GET',
+            ['view', 'latest.html'],
+            query: {'query': 'to:$email subject:"$subject"'},
+          );
+          if (response.statusCode == 200) {
+            final code = RegExp(
+              r'<code>\s*([0-9]{6,10})\s*</code>',
+            ).firstMatch(response.body)?.group(1);
+            if (code != null) return code;
+            fail('The local email did not contain a verification code');
+          }
+          expect(response.statusCode, 404);
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        fail('Expected email did not arrive in the disposable inbox');
+      }
+
+      final inbound = EmailCodesRepository(auth, key);
+      final account = ConnectedAccountRepository(api, auth, key);
+      const old = 'InitialSynthetic!2345678';
+      const replacement = 'ReplacementSynthetic!8765432';
+      await inbound.register(email, old);
+      await inbound.confirmRegistration(
+        email,
+        await codeFor('Ajerni email confirmation'),
+      );
+      expect(await account.signIn(email, old), isNull);
+      await account.signOut();
+      await inbound.sendRecovery(email);
+      await inbound.resetPassword(
+        email,
+        await codeFor('Ajerni password recovery'),
+        replacement,
+      );
+      await expectLater(
+        account.signIn(email, old),
+        throwsA(isA<ConnectedApiException>()),
+      );
+      expect(await account.signIn(email, replacement), isNull);
+      await account.signOut();
+    },
+    skip: _skip,
+  );
+}

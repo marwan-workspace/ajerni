@@ -1,0 +1,488 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/app_localizations.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/contract_review_repository.dart';
+import '../../data/repositories/tenancy_repository.dart';
+import '../auth/connected_account_screen.dart';
+import '../rentals/connected_tenancy_screen.dart';
+
+String _path(String id) =>
+    '/browse/account/contracts/${Uri.encodeComponent(id)}';
+String _label(Object error) => switch (error) {
+  ConnectedApiException(status: 403) ||
+  ConnectedApiException(status: 404) => 'contractUnavailable',
+  ConnectedApiException(status: 409) => 'contractReviewConflict',
+  _ => 'inboxLoadFailed',
+};
+
+extension on WidgetRef {
+  Future<T> _contracts<T>(
+    Future<T> Function(ContractReviewRepository) action,
+  ) => read(
+    connectedAccountProvider.notifier,
+  ).runAuthenticated(() => action(read(contractReviewRepositoryProvider)));
+}
+
+class OpenAcceptedOfferDraft extends ConsumerStatefulWidget {
+  const OpenAcceptedOfferDraft({super.key, required this.offerId});
+  final String offerId;
+
+  @override
+  ConsumerState<OpenAcceptedOfferDraft> createState() =>
+      _OpenAcceptedOfferDraftState();
+}
+
+class _OpenAcceptedOfferDraftState
+    extends ConsumerState<OpenAcceptedOfferDraft> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final draft = await ref._contracts(
+        (repo) => repo.openDraft(widget.offerId),
+      );
+      if (mounted) context.push(_path(draft.id));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.t(_label(error)))));
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: _opening ? null : _open,
+    child: Text(context.t('contractOpenDraft')),
+  );
+}
+
+class ConnectedContractsScreen extends ConsumerWidget {
+  const ConnectedContractsScreen({super.key, this.id});
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(connectedAccountProvider);
+    final actor = account?.profile?.id;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          context.t(
+            id == null ? 'connectedContracts' : 'connectedContractDetail',
+          ),
+        ),
+      ),
+      body: actor == null
+          ? EmptyState(
+              icon: Icons.lock_outline,
+              title: context.t('contractSignIn'),
+              action: FilledButton(
+                onPressed: () => context.go('/browse/account'),
+                child: Text(context.t('connectedAccountTitle')),
+              ),
+            )
+          : id == null
+          ? _Contracts(key: ObjectKey(account))
+          : _Contract(key: ValueKey((account, id)), id: id!, actor: actor),
+    );
+  }
+}
+
+class _Contracts extends ConsumerStatefulWidget {
+  const _Contracts({super.key});
+  @override
+  ConsumerState<_Contracts> createState() => _ContractsState();
+}
+
+class _ContractsState extends ConsumerState<_Contracts> {
+  final _items = <RentalContract>[];
+  bool _loading = false;
+  String? _cursor;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(reset: true);
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (_loading) return;
+    setState(() {
+      if (reset) {
+        _items.clear();
+        _cursor = null;
+      }
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final page = await ref._contracts((repo) => repo.list(cursor: _cursor));
+      if (mounted)
+        setState(() {
+          _items.addAll(page.items);
+          _cursor = page.nextCursor;
+        });
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: () => _load(reset: true),
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(20),
+      children: [
+        for (final contract in _items)
+          ListTile(
+            title: Text(
+              context.t('contractReference', {
+                'id': ltr(contract.id.split('-').first),
+              }),
+            ),
+            subtitle: Text(context.t('contractStatus_${contract.status.name}')),
+            trailing: const DirectionalIcon(Icons.chevron_right),
+            onTap: () => context.push(_path(contract.id)),
+          ),
+        if (_loading) const Center(child: CircularProgressIndicator()),
+        if (_error case final Object error)
+          ErrorState(
+            message: context.t(_label(error)),
+            onRetry: () => _load(reset: false),
+          ),
+        if (!_loading && _error == null && _items.isEmpty)
+          EmptyState(
+            icon: Icons.description_outlined,
+            title: context.t('contractListEmpty'),
+          ),
+        if (!_loading && _error == null && _cursor != null)
+          OutlinedButton(
+            onPressed: () => _load(reset: false),
+            child: Text(context.t('publicLoadMore')),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Contract extends ConsumerStatefulWidget {
+  const _Contract({super.key, required this.id, required this.actor});
+  final String id;
+  final String actor;
+  @override
+  ConsumerState<_Contract> createState() => _ContractState();
+}
+
+class _ContractState extends ConsumerState<_Contract> {
+  late Future<RentalContract> _record;
+  String? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _record = ref._contracts((repo) => repo.get(widget.id));
+  }
+
+  void _refresh() =>
+      setState(() => _record = ref._contracts((repo) => repo.get(widget.id)));
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<RentalContract>(
+    future: _record,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return ErrorState(
+          message: context.t(_label(snapshot.error!)),
+          onRetry: _refresh,
+        );
+      }
+      final contract = snapshot.requireData;
+      final versions = contract.versions;
+      final latest = versions.lastOrNull;
+      final chosen =
+          versions.where((version) => version.id == _selected).firstOrNull ??
+          latest;
+      final dates = MaterialLocalizations.of(context);
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            context.t('contractStatus_${contract.status.name}'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          if (contract.status == ContractStatus.draft)
+            Text(context.t('contractDraftNotice')),
+          if (chosen != null) ...[
+            DropdownButton<String>(
+              value: chosen.id,
+              isExpanded: true,
+              items: [
+                for (final version in versions)
+                  DropdownMenuItem(
+                    value: version.id,
+                    child: Text(
+                      context.t('contractVersion', {'version': version.number}),
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _selected = value),
+            ),
+            Text(
+              context.t('offerAcceptedRevision', {
+                'revision': chosen.sourceRevision,
+              }),
+            ),
+          ] else
+            Text(context.t('contractNoVersions')),
+          if ((chosen?.monthlyRent ?? contract.monthlyRent)
+              case final String rent)
+            Text(context.t('publicRentPrice', {'amount': ltr(rent)})),
+          Text(
+            context.t('startsOn', {
+              'date': dates.formatShortDate(
+                chosen?.startsOn ?? contract.startsOn,
+              ),
+            }),
+          ),
+          if ((chosen == null ? contract.endsOn : chosen.endsOn)
+              case final DateTime end)
+            Text(
+              context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
+            ),
+          const SizedBox(height: 12),
+          if (chosen != null)
+            _ReviewPanel(
+              key: ValueKey(chosen.id),
+              id: contract.id,
+              version: chosen,
+              actor: widget.actor,
+              canReview:
+                  contract.includes(widget.actor) &&
+                  contract.status == ContractStatus.draft &&
+                  chosen == latest,
+              refreshContract: _refresh,
+            ),
+          if (contract.status != ContractStatus.draft &&
+              contract.status != ContractStatus.pending_signatures)
+            for (final area in TenancyArea.values)
+              OutlinedButton(
+                onPressed: () =>
+                    context.push(tenancyPath(area, contract: contract.id)),
+                child: Text(context.t('tenancy_${area.name}')),
+              ),
+          TextButton(
+            onPressed: _refresh,
+            child: Text(context.t('contractRefresh')),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _ReviewPanel extends ConsumerStatefulWidget {
+  const _ReviewPanel({
+    super.key,
+    required this.id,
+    required this.version,
+    required this.actor,
+    required this.canReview,
+    required this.refreshContract,
+  });
+  final String id;
+  final ContractVersion version;
+  final String actor;
+  final bool canReview;
+  final VoidCallback refreshContract;
+
+  @override
+  ConsumerState<_ReviewPanel> createState() => _ReviewPanelState();
+}
+
+class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
+  late Future<ContractReviews> _reviews;
+  ({ContractReviewDecision decision, String? note})? _pending;
+  bool _posting = false;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _reviews = _get();
+  }
+
+  Future<ContractReviews> _get() =>
+      ref._contracts((repo) => repo.reviews(widget.id, widget.version.id));
+
+  Future<void> _choose(ContractReviewDecision decision) async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _ReviewDialog(decision: decision, version: widget.version.number),
+    );
+    if (mounted && note != null && _pending == null) {
+      await _submit((
+        decision: decision,
+        note: note.trim().isEmpty ? null : note.trim(),
+      ));
+    }
+  }
+
+  Future<void> _submit(
+    ({ContractReviewDecision decision, String? note}) intent,
+  ) async {
+    if (_posting ||
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+      return;
+    setState(() {
+      _posting = true;
+      _pending = intent;
+      _message = null;
+    });
+    try {
+      await ref._contracts(
+        (repo) => repo.record(
+          widget.id,
+          widget.version.id,
+          intent.decision,
+          intent.note,
+        ),
+      );
+      if (mounted) {
+        _pending = null;
+        _reviews = _get();
+      }
+    } catch (error) {
+      if (!mounted) return;
+      if (error is ConnectedApiException && error.status < 500) {
+        _pending = null;
+        _message = _label(error);
+        _reviews = _get();
+      } else {
+        _message = 'contractReviewUncertain';
+      }
+    } finally {
+      if (mounted) setState(() => _posting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ContractReviews>(
+    future: _reviews,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return ErrorState(
+          message: context.t(_label(snapshot.error!)),
+          onRetry: widget.refreshContract,
+        );
+      }
+      final reviews = snapshot.requireData;
+      final available =
+          widget.canReview &&
+          !reviews.items.any((review) => review.actor == widget.actor);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.t('contractReviewState_${reviews.state.name}')),
+          for (final review in reviews.items)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                context.t(
+                  review.actor == widget.actor
+                      ? 'contractYourReview'
+                      : 'contractOtherReview',
+                ),
+              ),
+              subtitle: Text(
+                [
+                  context.t('contractDecision_${review.decision.name}'),
+                  if (review.note case final String note) note,
+                ].join('\n'),
+              ),
+            ),
+          if (_message case final String message) Text(context.t(message)),
+          if (_pending != null)
+            OutlinedButton(
+              onPressed: _posting ? null : () => _submit(_pending!),
+              child: Text(context.t('offerRetryAction')),
+            )
+          else if (available)
+            for (final decision in ContractReviewDecision.values)
+              OutlinedButton(
+                onPressed: _posting ? null : () => _choose(decision),
+                child: Text(context.t('contractDecision_${decision.name}')),
+              ),
+          if (_posting) const Center(child: CircularProgressIndicator()),
+        ],
+      );
+    },
+  );
+}
+
+class _ReviewDialog extends StatefulWidget {
+  const _ReviewDialog({required this.decision, required this.version});
+  final ContractReviewDecision decision;
+  final int version;
+  @override
+  State<_ReviewDialog> createState() => _ReviewDialogState();
+}
+
+class _ReviewDialogState extends State<_ReviewDialog> {
+  final _note = TextEditingController();
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(context.t('contractDecision_${widget.decision.name}')),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(context.t('contractReviewConfirm', {'version': widget.version})),
+        TextField(
+          controller: _note,
+          maxLength: 1000,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: context.t('offerNotesOptional'),
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.t('cancel')),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _note.text),
+        child: Text(context.t('contractSaveReview')),
+      ),
+    ],
+  );
+}

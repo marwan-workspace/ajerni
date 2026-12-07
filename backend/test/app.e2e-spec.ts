@@ -1,0 +1,649 @@
+import { ConfigService } from '@nestjs/config';
+import {
+  FastifyAdapter,
+  NestFastifyApplication,
+} from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { ContractReviewsService } from '../src/contracts/contract-reviews.service';
+import { ContractsService } from '../src/contracts/contracts.service';
+import { configureApp } from '../src/http/configure-app';
+import { InspectionEvidenceService } from '../src/inspections/inspection-evidence.service';
+import { InspectionsService } from '../src/inspections/inspections.service';
+import { ListingReportAppealsService } from '../src/listing-reports/listing-report-appeals.service';
+import { ListingReportsService } from '../src/listing-reports/listing-reports.service';
+import { MessagingService } from '../src/messaging/messaging.service';
+import { NotificationsService } from '../src/notifications/notifications.service';
+import { OffersService } from '../src/offers/offers.service';
+import { ProfilesService } from '../src/profiles/profiles.service';
+import { PropertiesService } from '../src/properties/properties.service';
+import { SupabaseService } from '../src/supabase/supabase.service';
+import { ViewingsService } from '../src/viewings/viewings.service';
+
+describe('G1 routing and validation', () => {
+  let app: NestFastifyApplication;
+  let token: string;
+  let expiredToken: string;
+  const base = '/api/v1/properties';
+  const owner = 'd5edb656-feb9-4830-861d-27de65c470fe';
+  const issuer = 'https://fixture.supabase.invalid/auth/v1';
+  const draftId = 'b563542e-e79f-4233-8b69-b3b4af9e0cce';
+  const payload = {
+    title: 'Fixture apartment',
+    city: 'Amman',
+    addressLine: 'Fixture address',
+    listingPurpose: 'rent',
+    monthlyRentJod: '350.250',
+  };
+  const list = jest.fn().mockResolvedValue({ items: [], nextCursor: null });
+  const createDraft = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'draft' });
+  const offerCommand = jest.fn().mockResolvedValue({
+    id: draftId,
+    status: 'pending',
+    revision: 1,
+    acceptedRevision: null,
+  });
+  const sendMessage = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, body: 'Synthetic message' });
+  const requestViewing = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'requested' });
+  const draftContract = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'draft' });
+  const reviewContract = jest
+    .fn()
+    .mockResolvedValue({ id: owner, decision: 'approved' });
+  const listNotifications = jest
+    .fn()
+    .mockResolvedValue({ items: [], nextCursor: null });
+  const readNotification = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, readAt: '2026-12-07T00:00:00.000Z' });
+  const submitInspection = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, type: 'check_in' });
+  const reserveEvidence = jest.fn().mockResolvedValue({
+    id: draftId,
+    inspectionId: draftId,
+    status: 'reserved',
+  });
+  const provision = jest
+    .fn()
+    .mockResolvedValue({ id: owner, full_name: 'Test User', role: 'tenant' });
+  const submitReport = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'submitted' });
+  const reviewQueue = jest
+    .fn()
+    .mockResolvedValue({ items: [], nextCursor: null });
+  const decideReport = jest.fn().mockResolvedValue(undefined);
+  const submitAppeal = jest
+    .fn()
+    .mockResolvedValue({ reportId: draftId, status: 'submitted' });
+  const decideAppeal = jest.fn().mockResolvedValue(undefined);
+
+  beforeAll(async () => {
+    const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
+    const { privateKey, publicKey } = await generateKeyPair('ES256');
+    const key = {
+      ...(await exportJWK(publicKey)),
+      kid: 'fixture-key',
+      alg: 'ES256',
+    };
+    const makeToken = (expiry: string | number) =>
+      new SignJWT({ role: 'authenticated' })
+        .setProtectedHeader({ alg: 'ES256', kid: key.kid })
+        .setIssuer(issuer)
+        .setAudience('authenticated')
+        .setSubject(owner)
+        .setExpirationTime(expiry)
+        .sign(privateKey);
+    token = await makeToken('5m');
+    expiredToken = await makeToken(1);
+    jest.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      expect(
+        typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
+      ).toBe(issuer + '/.well-known/jwks.json');
+      return Response.json({ keys: [key] });
+    });
+    const fixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ConfigService)
+      .useValue(
+        new ConfigService({
+          SUPABASE_URL: 'https://fixture.supabase.invalid/',
+        }),
+      )
+      .overrideProvider(SupabaseService)
+      .useValue({})
+      .overrideProvider(ProfilesService)
+      .useValue({ provision })
+      .overrideProvider(ListingReportAppealsService)
+      .useValue({ submit: submitAppeal, decide: decideAppeal })
+      .overrideProvider(ListingReportsService)
+      .useValue({
+        submit: submitReport,
+        queue: reviewQueue,
+        decide: decideReport,
+      })
+      .overrideProvider(PropertiesService)
+      .useValue({ list, find: jest.fn(), createDraft })
+      .overrideProvider(OffersService)
+      .useValue({ command: offerCommand })
+      .overrideProvider(MessagingService)
+      .useValue({ send: sendMessage })
+      .overrideProvider(ViewingsService)
+      .useValue({ request: requestViewing })
+      .overrideProvider(ContractsService)
+      .useValue({ draft: draftContract })
+      .overrideProvider(ContractReviewsService)
+      .useValue({ record: reviewContract })
+      .overrideProvider(NotificationsService)
+      .useValue({ list: listNotifications, markRead: readNotification })
+      .overrideProvider(InspectionsService)
+      .useValue({ submit: submitInspection })
+      .overrideProvider(InspectionEvidenceService)
+      .useValue({ reserve: reserveEvidence })
+      .compile();
+    app = fixture.createNestApplication<NestFastifyApplication>(
+      new FastifyAdapter(),
+    );
+    configureApp(app);
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+  });
+
+  afterAll(async () => {
+    jest.restoreAllMocks();
+    await app?.close();
+  });
+
+  it('returns a typed page from the public route', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/properties')
+      .expect(200)
+      .expect({ items: [], nextCursor: null });
+  });
+
+  it.each([
+    '?limit=0',
+    '?limit=51',
+    '?unknown=true',
+    '?cursor=no-id',
+    '?purpose=both',
+    '?minPriceJod=0.001',
+    '?maxPriceJod=-1',
+  ])('rejects invalid listing queries %s', async (query) => {
+    await request(app.getHttpServer())
+      .get('/api/v1/properties' + query)
+      .expect(400);
+  });
+
+  it('rejects malformed listing IDs', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/properties/no-id')
+      .expect(400);
+  });
+
+  it('requires auth at profiles/me', async () => {
+    await request(app.getHttpServer()).get('/api/v1/profiles/me').expect(401);
+  });
+
+  it('accepts only appeal grounds from an authenticated reporter', async () => {
+    const url = `/api/v1/listing-reports/${draftId}/appeal`;
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ grounds: 'Synthetic grounds', reviewerId: owner })
+      .expect(400);
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ grounds: '   ' })
+      .expect(400);
+    expect(submitAppeal).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ grounds: 'Synthetic grounds' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(submitAppeal).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      'Synthetic grounds',
+    );
+  });
+
+  it('validates appeal decisions and requires authentication', async () => {
+    const url = `/api/v1/moderation/listing-report-appeals/${draftId}/decision`;
+    const payload = {
+      decision: 'dismissal_confirmed',
+      rationale: 'Synthetic review',
+    };
+    await request(app.getHttpServer()).post(url).send(payload).expect(401);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...payload, decision: 'dismissed' })
+      .expect(400);
+    expect(decideAppeal).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send(payload)
+      .expect(204);
+  });
+
+  it('requires a session and retry key for a listing report', async () => {
+    const url = '/api/v1/listing-reports';
+    const input = { propertyId: draftId, reason: 'suspected_fraud' };
+    await request(app.getHttpServer()).post(url).send(input).expect(401);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send(input)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', draftId)
+      .send({ ...input, status: 'escalated' })
+      .expect(400);
+    expect(submitReport).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', draftId)
+      .send(input)
+      .expect('Cache-Control', 'no-store')
+      .expect(201);
+    expect(submitReport).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      input,
+    );
+  });
+
+  it('validates review filters and limits the decision to report triage', async () => {
+    const url = '/api/v1/moderation/listing-reports';
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer())
+      .get(`${url}?status=approved`)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
+    expect(reviewQueue).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(`${url}/${draftId}/decision`)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ decision: 'suspended', rationale: 'Synthetic case' })
+      .expect(400);
+    expect(decideReport).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(`${url}/${draftId}/decision`)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ decision: 'escalated', rationale: 'Synthetic case' })
+      .expect(204);
+  });
+
+  it('provisions a profile only from a valid session and a nonempty name', async () => {
+    const path = '/api/v1/profiles/me';
+    await request(app.getHttpServer())
+      .put(path)
+      .send({ fullName: 'Test User' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        fullName: 'Test User',
+        role: 'admin',
+        id: owner,
+        is_verified: true,
+      })
+      .expect(400);
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ fullName: '   ' })
+      .expect(400);
+    expect(provision).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ fullName: '  Test User  ' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(provision).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      'Test User',
+    );
+  });
+
+  it('rejects anonymous and expired sessions before accepting drafts', async () => {
+    await request(app.getHttpServer())
+      .post(base)
+      .send(payload)
+      .expect('WWW-Authenticate', 'Bearer')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', 'Bearer ' + expiredToken)
+      .send(payload)
+      .expect(401);
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  it('uses the verified subject and rejects attempts to supply server-owned fields', async () => {
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...payload, ownerId: owner, status: 'available' })
+      .expect(400)
+      .expect(({ body }) =>
+        expect(body.error).toMatchObject({
+          code: 'INVALID_REQUEST',
+          requestId: expect.any(String),
+        }),
+      );
+    expect(createDraft).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', 'bearer ' + token)
+      .send(payload)
+      .expect(201, { id: draftId, status: 'draft' });
+    expect(createDraft).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      payload,
+    );
+  });
+
+  it('protects draft read, replacement, and publish routes', async () => {
+    const draft = base + '/drafts/' + draftId;
+    await request(app.getHttpServer()).get(draft).expect(401);
+    await request(app.getHttpServer()).put(draft).send(payload).expect(401);
+    await request(app.getHttpServer())
+      .post(draft + '/publish')
+      .expect(401);
+  });
+
+  it('guards offers and requires a UUID idempotency key for a valid write', async () => {
+    const endpoint = '/api/v1/offers';
+    const terms = {
+      propertyId: draftId,
+      monthlyRentJod: '350.250',
+      startsOn: '2027-01-01',
+    };
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(terms).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(terms)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...terms, startsOn: '2027-02-30' })
+      .expect(400);
+    expect(offerCommand).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(terms)
+      .expect(201);
+    expect(offerCommand).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      owner,
+      { action: 'create', propertyId: draftId, terms },
+    );
+  });
+
+  it('requires a signed session, valid UUID key, and non-blank body to send messages', async () => {
+    const endpoint = '/api/v1/conversations/' + draftId + '/messages';
+    const body = { body: 'Synthetic message' };
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(body).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(body)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ body: '   ' })
+      .expect(400);
+    expect(sendMessage).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(body)
+      .expect(201);
+    expect(sendMessage).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      owner,
+      body.body,
+    );
+  });
+
+  it('requires a signed session and an explicit time zone offset when requesting a viewing', async () => {
+    const endpoint = '/api/v1/viewings';
+    const body = {
+      conversationId: draftId,
+      startsAt: '2027-02-01T12:00:00+03:00',
+      durationMinutes: 30,
+    };
+    await request(app.getHttpServer())
+      .get(endpoint + '/' + draftId)
+      .expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(body).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...body, startsAt: '2027-02-01T12:00:00' })
+      .expect(400);
+    expect(requestViewing).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(body)
+      .expect(201);
+    expect(requestViewing).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      owner,
+      body,
+    );
+  });
+
+  it('requires a signed session and only accepts the source offer identifier for contract drafts', async () => {
+    const endpoint = '/api/v1/contracts/from-offer';
+    const body = { offerId: draftId };
+    await request(app.getHttpServer()).get('/api/v1/contracts').expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(body).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...body, tenantId: owner, status: 'active' })
+      .expect(400);
+    expect(draftContract).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(body)
+      .expect(201, { id: draftId, status: 'draft' });
+    expect(draftContract).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+    );
+  });
+
+  it('requires authentication and confines review input to the decision and note', async () => {
+    const endpoint =
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/reviews';
+    const input = { decision: 'approved' };
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(input).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...input, reviewerId: owner })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ decision: 'signed' })
+      .expect(400);
+    expect(reviewContract).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(input)
+      .expect(201);
+    expect(reviewContract).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      owner,
+      input,
+    );
+  });
+
+  it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
+    const base = '/api/v1/notifications';
+    await request(app.getHttpServer()).get(base).expect(401);
+    await request(app.getHttpServer())
+      .post(base + '/' + draftId + '/read')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(base + '?unread=yes')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base + '/invalid/read')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
+    expect(listNotifications).not.toHaveBeenCalled();
+    expect(readNotification).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .get(base + '?unread=true&limit=10')
+      .set('Authorization', 'Bearer ' + token)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { items: [], nextCursor: null });
+    await request(app.getHttpServer())
+      .post(base + '/' + draftId + '/read')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(200, { id: draftId, readAt: '2026-12-07T00:00:00.000Z' });
+    expect(listNotifications).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      { limit: 10, unread: 'true' },
+    );
+    expect(readNotification).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+    );
+  });
+
+  it('requires a signed inspection request with a UUID key and bounded manual findings', async () => {
+    const endpoint = '/api/v1/inspections';
+    const finding = { room: 'Kitchen', item: 'Counter', condition: 'wear' };
+    const payload = {
+      contractId: draftId,
+      type: 'check_in',
+      findings: [finding],
+    };
+    await request(app.getHttpServer())
+      .get(endpoint + '/' + draftId)
+      .expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(payload).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(payload)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...payload, findings: [{ ...finding, photoUrl: 'fixture' }] })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...payload, findings: [null] })
+      .expect(400);
+    expect(submitInspection).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(payload)
+      .expect(201, { id: draftId, type: 'check_in' });
+    expect(submitInspection).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      owner,
+      payload,
+    );
+  });
+
+  it('accepts only authenticated image reservation requests with a UUID key and no caller-controlled path', async () => {
+    const base = '/api/v1/inspections/' + draftId + '/evidence-uploads';
+    const input = { contentType: 'image/jpeg' };
+    const auth = 'Bearer ' + token;
+    await request(app.getHttpServer())
+      .get(base + '/' + draftId)
+      .expect(401);
+    await request(app.getHttpServer()).post(base).send(input).expect(401);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .send(input)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ contentType: 'application/pdf' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ ...input, objectPath: 'fixture.jpg' })
+      .expect(400);
+    expect(reserveEvidence).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send(input)
+      .expect('Cache-Control', 'no-store')
+      .expect(201);
+    expect(reserveEvidence).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      owner,
+      input,
+    );
+  });
+
+  it.each(['contracts'])('has no create route for %s', async (resource) => {
+    await request(app.getHttpServer())
+      .post('/api/v1/' + resource)
+      .expect(404);
+  });
+});
