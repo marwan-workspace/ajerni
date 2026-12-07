@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { getSupabaseOrigin } from './supabase-origin';
 
 @Injectable()
 export class SupabaseService implements OnModuleInit {
@@ -11,19 +12,14 @@ export class SupabaseService implements OnModuleInit {
   constructor(private readonly config: ConfigService) {}
 
   onModuleInit() {
-    this.supabaseUrl = this.config.get<string>('SUPABASE_URL') ?? '';
+    this.supabaseUrl = getSupabaseOrigin(this.config);
     this.anonKey = this.config.get<string>('SUPABASE_ANON_KEY') ?? '';
     this.serviceRoleKey =
       this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
-    if (
-      !this.supabaseUrl.startsWith('https://') ||
-      this.supabaseUrl.includes('your-project-id') ||
-      !this.anonKey ||
-      this.anonKey.includes('your-supabase')
-    ) {
+    if (!this.anonKey || this.anonKey.includes('your-supabase')) {
       throw new Error(
-        'Missing or placeholder SUPABASE_URL / SUPABASE_ANON_KEY in backend/.env',
+        'Missing or placeholder SUPABASE_ANON_KEY in backend/.env',
       );
     }
   }

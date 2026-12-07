@@ -1,0 +1,189 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+
+const repository = fileURLToPath(new URL('../../', import.meta.url));
+const backend = join(repository, 'backend');
+const project = join(repository, '.ajerni-local-supabase');
+const origin = 'http://127.0.0.1:54321';
+const localConfig = join(project, 'supabase');
+const jwtSecretFile = join(localConfig, 'jwt-secret');
+const cliVersion = '3.5.0';
+
+function supabase(args, { quiet = false } = {}) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !/^supabase_/i.test(name)),
+  );
+  if (existsSync(jwtSecretFile)) {
+    env.AJERNI_LOCAL_JWT_SECRET = readFileSync(jwtSecretFile, 'utf8');
+  }
+  const result = spawnSync('supabase', args, {
+    cwd: project,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (result.error?.code === 'ENOENT') {
+    throw new Error(
+      `Install Supabase CLI ${cliVersion} and add its executable to PATH.`,
+    );
+  }
+  if (!quiet && result.stderr) process.stderr.write(result.stderr);
+  if (result.status !== 0)
+    throw new Error(
+      `Supabase ${args[0]} failed (${result.status ?? result.error?.code}).`,
+    );
+  return result.stdout;
+}
+
+function prepareProject() {
+  const target = join(localConfig, 'migrations');
+  mkdirSync(target, { recursive: true, mode: 0o700 });
+  const source = join(repository, 'supabase');
+  const migrations = readdirSync(join(source, 'migrations')).filter((name) =>
+    /^\d+_.+\.sql$/.test(name),
+  );
+  const baseline = '202612070000_initial_schema.sql';
+  const expected = new Map([
+    [
+      baseline,
+      `set search_path = public, extensions;\n${readFileSync(join(source, 'schema.sql'), 'utf8')}\nreset search_path;\n`,
+    ],
+  ]);
+  for (const name of migrations) {
+    expected.set(name, readFileSync(join(source, 'migrations', name), 'utf8'));
+  }
+  for (const name of readdirSync(target)) {
+    if (expected.get(name) !== readFileSync(join(target, name), 'utf8')) {
+      throw new Error(
+        `The local migration snapshot differs at ${name}. Stop the stack, then move the ignored .ajerni-local-supabase folder aside before switching histories.`,
+      );
+    }
+  }
+  for (const [name, sql] of expected) {
+    if (!existsSync(join(target, name)))
+      writeFileSync(join(target, name), sql, { flag: 'wx' });
+  }
+  copyFileSync(
+    join(source, 'local', 'config.toml'),
+    join(localConfig, 'config.toml'),
+  );
+  if (!existsSync(jwtSecretFile)) {
+    writeFileSync(jwtSecretFile, randomBytes(48).toString('hex'), {
+      flag: 'wx',
+      mode: 0o600,
+    });
+  }
+  const keyFile = join(localConfig, 'signing_keys.json');
+  if (!existsSync(keyFile)) {
+    const { privateKey } = generateKeyPairSync('ec', {
+      namedCurve: 'prime256v1',
+    });
+    const key = {
+      ...privateKey.export({ format: 'jwk' }),
+      alg: 'ES256',
+      use: 'sig',
+      kid: randomUUID(),
+    };
+    writeFileSync(keyFile, JSON.stringify([key]), { flag: 'wx', mode: 0o600 });
+  }
+}
+
+function configuration() {
+  const status = Object.fromEntries(
+    supabase(['status', '-o', 'env'], { quiet: true })
+      .split(/\r?\n/)
+      .map((line) => /^(\w+)="([^"\r\n]*)"$/.exec(line.trim()))
+      .filter(Boolean)
+      .map(([, name, value]) => [name, value]),
+  );
+  if (
+    status.API_URL !== origin ||
+    !status.ANON_KEY ||
+    !status.SERVICE_ROLE_KEY
+  ) {
+    throw new Error(
+      'The running Ajerni project did not report the expected local API address and keys.',
+    );
+  }
+  return {
+    NODE_ENV: 'development',
+    AJERNI_LOCAL_SUPABASE: 'true',
+    SUPABASE_URL: origin,
+    SUPABASE_ANON_KEY: status.ANON_KEY,
+    SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
+  };
+}
+
+function startApi(config, port) {
+  const entry = join(backend, 'dist', 'main.js');
+  if (!existsSync(entry))
+    throw new Error('Run npm run build in backend first.');
+  return spawn(process.execPath, [entry], {
+    cwd: backend,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      ...config,
+      PORT: String(port),
+      OBSERVE_APP_KEY: '',
+      OBSERVE_APP_SECRET: '',
+    },
+  });
+}
+
+async function smoke() {
+  const config = configuration();
+  if (!existsSync(join(backend, 'dist', 'main.js')))
+    throw new Error('Run npm run build in backend first.');
+  process.chdir(backend);
+  Object.assign(process.env, config, {
+    OBSERVE_APP_KEY: '',
+    OBSERVE_APP_SECRET: '',
+  });
+  const { verifyLocalServices } = await import('./verify-local.mjs');
+  await verifyLocalServices(config);
+}
+
+try {
+  switch (process.argv[2]) {
+    case 'start': {
+      prepareProject();
+      if (supabase(['--version']).trim() !== cliVersion)
+        throw new Error(`Use Supabase CLI ${cliVersion}.`);
+      supabase(['start']);
+      supabase(['migration', 'up']);
+      configuration();
+      console.log(`Ajerni local Supabase is running at ${origin}.`);
+      break;
+    }
+    case 'api': {
+      const [code] = await once(startApi(configuration(), 3000), 'exit');
+      process.exitCode = code ?? 1;
+      break;
+    }
+    case 'smoke':
+      await smoke();
+      break;
+    case 'stop':
+      if (existsSync(localConfig)) supabase(['stop']);
+      break;
+    default:
+      throw new Error(
+        'Usage: node backend/scripts/local.mjs <start|api|smoke|stop>',
+      );
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

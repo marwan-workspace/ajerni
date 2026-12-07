@@ -11,6 +11,8 @@ A Jordan-focused Android and iOS real estate marketplace and digital agreement p
 
 ## Run and verify
 
+For a cloud-free development environment, see [Run Ajerni locally](docs/engineering/local-backend.md).
+
 Use Node 24 LTS for the backend workflow and a Flutter SDK compatible with Dart 3.11 for mobile. Install backend dependencies from the lockfile. Keep backend configuration in a git-ignored local .env with an HTTPS development Supabase origin and a publishable/anon key. See backend/.env.example. Use an isolated project and synthetic data to test the migrations and real tokens.
 
 ```powershell

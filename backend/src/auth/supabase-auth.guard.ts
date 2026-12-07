@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { isUUID } from 'class-validator';
 import type { FastifyRequest } from 'fastify';
+import { getSupabaseOrigin } from '../supabase/supabase-origin';
 
 export type AuthenticatedUser = { id: string; accessToken: string };
 export type AuthenticatedRequest = FastifyRequest & { user: AuthenticatedUser };
@@ -73,18 +74,9 @@ export class SupabaseAuthGuard implements CanActivate, OnModuleInit {
   constructor(private readonly config: ConfigService) {}
 
   async onModuleInit() {
-    const url = new URL(this.config.getOrThrow<string>('SUPABASE_URL'));
-    if (
-      url.protocol !== 'https:' ||
-      url.pathname !== '/' ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    ) {
-      throw new Error('SUPABASE_URL must be an HTTPS project origin');
-    }
-    this.verify = await createVerifier(`${url.origin}/auth/v1`);
+    this.verify = await createVerifier(
+      `${getSupabaseOrigin(this.config)}/auth/v1`,
+    );
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

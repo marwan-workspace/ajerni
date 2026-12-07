@@ -25,7 +25,12 @@ async function bootstrap() {
     if (process.env.NODE_ENV !== 'production') {
       SwaggerModule.setup('api/docs', app, createOpenApi(app));
     }
-    await app.listen(port, '0.0.0.0');
+    const host =
+      process.env.NODE_ENV === 'development' &&
+      process.env.AJERNI_LOCAL_SUPABASE === 'true'
+        ? '127.0.0.1'
+        : '0.0.0.0';
+    await app.listen(port, host);
   } catch (error) {
     await app.close();
     throw error;

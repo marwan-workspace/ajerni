@@ -57,3 +57,4 @@ backend/.env
 # TypeScript incremental build state
 *.tsbuildinfo
 .ajerni-local-postgres-*/
+/.ajerni-local-supabase/
