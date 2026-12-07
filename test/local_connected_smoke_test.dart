@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
+import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -187,6 +188,81 @@ void main() {
       await owned.archive(id);
       expect((await owned.get(id)).status, OwnerListingStatus.archived);
       expect(await guest.find(id), isNull);
+    },
+    skip: _skip,
+  );
+
+  test(
+    'only the recipient can open and acknowledge a real viewing reminder',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      final recipient = ConnectedAccountRepository(
+        api,
+        auth,
+        _fixture('PUBLIC_KEY'),
+      );
+      final outsider = ConnectedAccountRepository(
+        api,
+        auth,
+        _fixture('PUBLIC_KEY'),
+      );
+      addTearDown(recipient.signOut);
+      addTearDown(outsider.signOut);
+      await recipient.signIn(
+        _fixture('VIEWING_EMAIL'),
+        _fixture('VIEWING_PASSWORD'),
+      );
+      await outsider.signIn(
+        _fixture('SECOND_EMAIL'),
+        _fixture('SECOND_PASSWORD'),
+      );
+      final inbox = PrivateInboxRepository(recipient);
+      final otherInbox = PrivateInboxRepository(outsider);
+      final viewingId = _fixture('VIEWING_ID');
+      final notice = (await inbox.list(unreadOnly: true)).items.singleWhere(
+        (item) =>
+            item.kind == 'viewing_reminder' && item.resourceId == viewingId,
+      );
+      expect(notice.readAt, isNull);
+      final viewing = await inbox.viewing(notice.resourceId);
+      expect(viewing.status, ViewingStatus.confirmed);
+      expect(viewing.durationMinutes, 30);
+      expect(
+        (await otherInbox.list()).items.any((item) => item.id == notice.id),
+        isFalse,
+      );
+      final notFound = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+      );
+      await expectLater(otherInbox.viewing(viewingId), notFound);
+      await expectLater(otherInbox.markRead(notice.id), notFound);
+      final readAt = await inbox.markRead(notice.id);
+      expect(await inbox.markRead(notice.id), readAt);
+      expect(
+        (await inbox.list(
+          unreadOnly: true,
+        )).items.any((item) => item.id == notice.id),
+        isFalse,
+      );
+      expect(
+        (await inbox.list()).items
+            .singleWhere((item) => item.id == notice.id)
+            .readAt,
+        readAt,
+      );
     },
     skip: _skip,
   );

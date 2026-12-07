@@ -216,31 +216,6 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     assert.equal(listing.id, propertyId);
     assert.equal('address_line' in listing || 'owner_id' in listing, false);
 
-    if (withMobile) {
-      const first = await createAuthUser();
-      const second = await createAuthUser();
-      const owner = await createAccount('mobile lessor');
-      assert.match(owner.id, /^[a-f0-9-]{36}$/);
-      localFixtureSql(
-        `update public.profiles set role='lessor', is_verified=true where id='${owner.id}'`,
-      );
-      undo.unshift(() =>
-        admin.from('properties').delete().eq('owner_id', owner.id),
-      );
-      await verifyMobileRepositories({
-        AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
-        AJERNI_SMOKE_AUTH: origin,
-        AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
-        AJERNI_SMOKE_LISTING: propertyId,
-        AJERNI_SMOKE_FIRST_EMAIL: first.email,
-        AJERNI_SMOKE_FIRST_PASSWORD: first.password,
-        AJERNI_SMOKE_SECOND_EMAIL: second.email,
-        AJERNI_SMOKE_SECOND_PASSWORD: second.password,
-        AJERNI_SMOKE_OWNER_EMAIL: owner.email,
-        AJERNI_SMOKE_OWNER_PASSWORD: owner.password,
-      });
-    }
-
     const ownedPath = `/properties/mine/${propertyId}`;
     const owned = await request(ownedPath, 200, lessor.token);
     assert.equal(owned.addressLine, 'Synthetic private address');
@@ -569,6 +544,34 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
           item.kind === 'viewing_reminder' && item.resourceId === viewing.id,
       );
       assert.equal(reminders.length, 1);
+    }
+
+    if (withMobile) {
+      const first = await createAuthUser();
+      const second = await createAuthUser();
+      const owner = await createAccount('mobile lessor');
+      assert.match(owner.id, /^[a-f0-9-]{36}$/);
+      localFixtureSql(
+        `update public.profiles set role='lessor', is_verified=true where id='${owner.id}'`,
+      );
+      undo.unshift(() =>
+        admin.from('properties').delete().eq('owner_id', owner.id),
+      );
+      await verifyMobileRepositories({
+        AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
+        AJERNI_SMOKE_AUTH: origin,
+        AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
+        AJERNI_SMOKE_LISTING: propertyId,
+        AJERNI_SMOKE_FIRST_EMAIL: first.email,
+        AJERNI_SMOKE_FIRST_PASSWORD: first.password,
+        AJERNI_SMOKE_SECOND_EMAIL: second.email,
+        AJERNI_SMOKE_SECOND_PASSWORD: second.password,
+        AJERNI_SMOKE_OWNER_EMAIL: owner.email,
+        AJERNI_SMOKE_OWNER_PASSWORD: owner.password,
+        AJERNI_SMOKE_VIEWING_ID: viewing.id,
+        AJERNI_SMOKE_VIEWING_EMAIL: tenant.email,
+        AJERNI_SMOKE_VIEWING_PASSWORD: tenant.password,
+      });
     }
 
     const contractId = randomUUID();
