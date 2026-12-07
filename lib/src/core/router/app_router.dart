@@ -27,6 +27,8 @@ import '../../features/profile/my_listings_screen.dart';
 import '../../features/profile/settings_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
 import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/connected_account_repository.dart';
+import '../../features/auth/connected_account_screen.dart';
 import '../../features/listing/public_discovery_screen.dart';
 
 /// Tab roots (Home, Messages, My rentals, Profile) live inside a
@@ -38,9 +40,30 @@ final routerProvider = Provider<GoRouter>((ref) {
   if (ref.watch(connectedApiUrlProvider).isNotEmpty) {
     final router = GoRouter(
       initialLocation: '/browse',
-      routes: [GoRoute(path: '/browse', builder: (context, state) => const PublicDiscoveryScreen(), routes: [
-        GoRoute(path: ':id', builder: (context, state) => PublicListingDetailScreen(id: state.pathParameters['id']!)),
-      ])],
+      routes: [
+        GoRoute(
+          path: '/browse',
+          builder: (context, state) => const PublicDiscoveryScreen(),
+          routes: [
+            if (ref.watch(connectedAuthConfigProvider).isEnabled)
+              GoRoute(
+                path: 'account',
+                builder: (context, state) => const ConnectedAccountScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'saved',
+                    builder: (context, state) => const ConnectedFavoritesScreen(),
+                  ),
+                ],
+              ),
+            GoRoute(
+              path: ':id',
+              builder: (context, state) =>
+                  PublicListingDetailScreen(id: state.pathParameters['id']!),
+            ),
+          ],
+        ),
+      ],
     );
     ref.onDispose(router.dispose);
     return router;
