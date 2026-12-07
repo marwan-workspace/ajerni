@@ -557,6 +557,34 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undo.unshift(() =>
         admin.from('properties').delete().eq('owner_id', owner.id),
       );
+      const negotiationListing = randomUUID();
+      checked(
+        'Create synthetic negotiation listing',
+        await admin.from('properties').insert({
+          id: negotiationListing,
+          owner_id: owner.id,
+          title: 'Synthetic mobile negotiation listing',
+          city: 'Amman',
+          address_line: 'Synthetic street address',
+          listing_purpose: 'rent',
+          rental_price_monthly: 360,
+          status: 'available',
+        }),
+      );
+      // Revisions are retained by the API. Remove only this disposable fixture.
+      undo.unshift(() =>
+        localFixtureSql(`
+          begin;
+          update public.rental_offers set status = 'cancelled', accepted_revision = null
+            where property_id = '${negotiationListing}' and accepted_revision is not null;
+          delete from public.offer_events
+            where offer_id in (select id from public.rental_offers where property_id = '${negotiationListing}');
+          delete from public.offer_revisions
+            where offer_id in (select id from public.rental_offers where property_id = '${negotiationListing}');
+          delete from public.rental_offers where property_id = '${negotiationListing}';
+          commit;
+        `),
+      );
       await verifyMobileRepositories({
         AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
         AJERNI_SMOKE_AUTH: origin,
@@ -571,6 +599,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_VIEWING_ID: viewing.id,
         AJERNI_SMOKE_VIEWING_EMAIL: tenant.email,
         AJERNI_SMOKE_VIEWING_PASSWORD: tenant.password,
+        AJERNI_SMOKE_NEGOTIATION_LISTING: negotiationListing,
       });
     }
 

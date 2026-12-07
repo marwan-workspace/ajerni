@@ -175,6 +175,7 @@ class ConnectedAccountRepository {
     List<String> path, {
     Map<String, String>? query,
     Map<String, Object?>? body,
+    String? commandKey,
   }) async {
     final generation = _generation;
     final session = await _activeSession();
@@ -185,6 +186,7 @@ class ConnectedAccountRepository {
       query: query,
       token: session.access,
       body: body,
+      commandKey: commandKey,
     );
     if (_generation != generation) throw const ConnectedApiException(401);
     if (response.statusCode == 401 && identical(session, _session)) {

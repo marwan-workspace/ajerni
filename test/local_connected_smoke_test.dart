@@ -5,6 +5,7 @@ import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
+import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -263,6 +264,101 @@ void main() {
             .readAt,
         readAt,
       );
+    },
+    skip: _skip,
+  );
+
+  test(
+    'both parties can negotiate and accept one exact rental revision',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      Future<RentalOffersRepository> signIn(String who) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        final profile = await account.signIn(
+          _fixture('${who}_EMAIL'),
+          _fixture('${who}_PASSWORD'),
+        );
+        if (profile == null)
+          await account.provision('Synthetic mobile offer $who');
+        return RentalOffersRepository(account);
+      }
+
+      final owner = await signIn('OWNER');
+      final bidder = await signIn('SECOND');
+      final outsider = await signIn('FIRST');
+      final property = _fixture('NEGOTIATION_LISTING');
+      final create = RentalOfferCommand.create(
+        property,
+        RentalOfferTerms(
+          monthlyRent: '٣٥٠٫٢٥',
+          startsOn: DateTime(2027, 1, 1),
+          notes: 'Synthetic protected terms',
+        ),
+      );
+      final id = await bidder.send(create);
+      expect(await bidder.send(create), id);
+      expect((await owner.list()).items.single.id, id);
+      expect((await outsider.list()).items, isEmpty);
+      await expectLater(
+        outsider.get(id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      expect((await owner.get(id)).current.terms.monthlyRent, '350.250');
+
+      final counter = RentalOfferCommand.counter(
+        id,
+        1,
+        RentalOfferTerms(
+          monthlyRent: '355.500',
+          startsOn: DateTime(2027, 1, 1),
+          endsOn: DateTime(2027, 7, 1),
+        ),
+      );
+      expect(await owner.send(counter), id);
+      expect(await owner.send(counter), id);
+      final decision = RentalOfferCommand.decide(
+        id,
+        2,
+        RentalOfferDecision.accept,
+      );
+      await expectLater(
+        bidder.send(
+          RentalOfferCommand.decide(id, 1, RentalOfferDecision.accept),
+        ),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 409),
+        ),
+      );
+      expect(await bidder.send(decision), id);
+      expect(await bidder.send(decision), id);
+      final accepted = await owner.get(id);
+      expect(accepted.status, RentalOfferStatus.accepted);
+      expect(accepted.acceptedRevision, 2);
+      expect(accepted.revisions.map((item) => item.terms.monthlyRent), [
+        '350.250',
+        '355.500',
+      ]);
+      expect(await PublicListingsRepository(api).find(property), isNull);
     },
     skip: _skip,
   );

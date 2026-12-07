@@ -9,6 +9,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../offer/connected_rental_offers_screen.dart';
 import 'listing_prices.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
@@ -304,6 +305,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
                   if (ref.watch(connectedAccountProvider)?.profile != null) ...[
                     const SizedBox(height: 16),
                     ConnectedSaveListingButton(listingId: id),
+                    ConnectedOfferButton(listing: listing),
                   ],
                 ],
               ),

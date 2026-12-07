@@ -36,6 +36,7 @@ class ConnectedApi {
     Map<String, String>? query,
     String? token,
     String? publicKey,
+    String? commandKey,
     Map<String, Object?>? body,
   }) {
     final request = http.Request(
@@ -51,6 +52,7 @@ class ConnectedApi {
     request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (publicKey != null) request.headers['apikey'] = publicKey;
+    if (commandKey != null) request.headers['Idempotency-Key'] = commandKey;
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
