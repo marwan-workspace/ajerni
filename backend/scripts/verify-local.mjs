@@ -468,11 +468,75 @@ export async function verifyLocalServices(config) {
         tenant_id: tenant.id,
         agreement_type: 'rent',
         total_agreed_price: 350,
+        monthly_rent: 350.25,
         start_date: '2025-01-01',
         status: 'active',
       }),
     );
     undo.unshift(() => admin.from('contracts').delete().eq('id', contractId));
+
+    const charge = await request(
+      '/rent-ledger',
+      201,
+      lessor.token,
+      { contractId, dueOn: '2026-02-10' },
+      randomUUID(),
+    );
+    undo.unshift(() => admin.from('rent_charges').delete().eq('id', charge.id));
+    undo.unshift(() =>
+      admin.from('rent_charge_events').delete().eq('charge_id', charge.id),
+    );
+    assert.deepEqual(charge.amount, { amount: '350.250', currency: 'JOD' });
+    assert.equal(charge.mode, 'simulated');
+    await request(
+      '/rent-ledger',
+      409,
+      lessor.token,
+      { contractId, dueOn: '2026-02-11' },
+      randomUUID(),
+    );
+    const chargePath = `/rent-ledger/${charge.id}`;
+    await request(chargePath, 404, reviewer.token);
+    await request(
+      `${chargePath}/reconcile`,
+      409,
+      lessor.token,
+      undefined,
+      randomUUID(),
+      'POST',
+    );
+    const simulationKey = randomUUID();
+    await Promise.all([
+      request(
+        `${chargePath}/simulate-payment`,
+        200,
+        tenant.token,
+        undefined,
+        simulationKey,
+        'POST',
+      ),
+      request(
+        `${chargePath}/simulate-payment`,
+        200,
+        tenant.token,
+        undefined,
+        simulationKey,
+        'POST',
+      ),
+    ]);
+    const reconciled = await request(
+      `${chargePath}/reconcile`,
+      200,
+      lessor.token,
+      undefined,
+      randomUUID(),
+      'POST',
+    );
+    assert.equal(reconciled.status, 'reconciled');
+    assert.deepEqual(
+      reconciled.events.map((event) => event.action),
+      ['payment_simulated', 'reconciled'],
+    );
 
     const maintenance = await request(
       '/maintenance',
