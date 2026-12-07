@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module';
 import { ContractReviewsService } from '../src/contracts/contract-reviews.service';
 import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
+import { InspectionsService } from '../src/inspections/inspections.service';
 import { MessagingService } from '../src/messaging/messaging.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { OffersService } from '../src/offers/offers.service';
@@ -59,6 +60,9 @@ describe('G1 routing and validation', () => {
   const readNotification = jest
     .fn()
     .mockResolvedValue({ id: draftId, readAt: '2026-12-07T00:00:00.000Z' });
+  const submitInspection = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, type: 'check_in' });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -107,6 +111,8 @@ describe('G1 routing and validation', () => {
       .useValue({ record: reviewContract })
       .overrideProvider(NotificationsService)
       .useValue({ list: listNotifications, markRead: readNotification })
+      .overrideProvider(InspectionsService)
+      .useValue({ submit: submitInspection })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -378,12 +384,52 @@ describe('G1 routing and validation', () => {
     );
   });
 
-  it.each(['contracts', 'inspections'])(
-    'has no create route for %s',
-    async (resource) => {
-      await request(app.getHttpServer())
-        .post('/api/v1/' + resource)
-        .expect(404);
-    },
-  );
+  it('requires a signed inspection request with a UUID key and bounded manual findings', async () => {
+    const endpoint = '/api/v1/inspections';
+    const finding = { room: 'Kitchen', item: 'Counter', condition: 'wear' };
+    const payload = {
+      contractId: draftId,
+      type: 'check_in',
+      findings: [finding],
+    };
+    await request(app.getHttpServer())
+      .get(endpoint + '/' + draftId)
+      .expect(401);
+    await request(app.getHttpServer()).post(endpoint).send(payload).expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send(payload)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...payload, findings: [{ ...finding, photoUrl: 'fixture' }] })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send({ ...payload, findings: [null] })
+      .expect(400);
+    expect(submitInspection).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', owner)
+      .send(payload)
+      .expect(201, { id: draftId, type: 'check_in' });
+    expect(submitInspection).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      owner,
+      payload,
+    );
+  });
+
+  it.each(['contracts'])('has no create route for %s', async (resource) => {
+    await request(app.getHttpServer())
+      .post('/api/v1/' + resource)
+      .expect(404);
+  });
 });
