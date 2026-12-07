@@ -241,7 +241,7 @@ void main() {
       expect(viewing.status, ViewingStatus.confirmed);
       expect(viewing.durationMinutes, 30);
       expect(
-        (await otherInbox.list()).items.some((item) => item.id == notice.id),
+        (await otherInbox.list()).items.any((item) => item.id == notice.id),
         isFalse,
       );
       final notFound = throwsA(
