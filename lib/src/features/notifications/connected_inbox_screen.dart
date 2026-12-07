@@ -3,20 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/connected_time.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/private_inbox_repository.dart';
 import '../auth/connected_account_screen.dart';
-
-String _localTime(BuildContext context, DateTime value) {
-  final local = value.toLocal();
-  final format = MaterialLocalizations.of(context);
-  final time = format.formatTimeOfDay(
-    TimeOfDay.fromDateTime(local),
-    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-  );
-  return '${format.formatShortDate(local)} · $time';
-}
 
 String _kindLabel(String kind) => switch (kind) {
   'offer_received' ||
@@ -49,17 +39,13 @@ extension on WidgetRef {
 }
 
 class ConnectedInboxScreen extends ConsumerWidget {
-  const ConnectedInboxScreen({super.key, this.viewingId});
-  final String? viewingId;
+  const ConnectedInboxScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
-    final title = viewingId == null
-        ? 'notificationsTitle'
-        : 'inboxViewingTitle';
     return Scaffold(
-      appBar: AppBar(title: Text(context.t(title))),
+      appBar: AppBar(title: Text(context.t('notificationsTitle'))),
       body: account?.profile == null
           ? EmptyState(
               icon: Icons.lock_outline,
@@ -69,9 +55,7 @@ class ConnectedInboxScreen extends ConsumerWidget {
                 child: Text(context.t('connectedAccountTitle')),
               ),
             )
-          : viewingId == null
-          ? _Inbox(key: ObjectKey(account))
-          : _Viewing(key: ValueKey((account, viewingId)), id: viewingId!),
+          : _Inbox(key: ObjectKey(account)),
     );
   }
 }
@@ -178,7 +162,9 @@ class _InboxState extends ConsumerState<_Inbox> {
                       : Icons.notifications_none,
                 ),
                 title: Text(context.t(_kindLabel(item.kind))),
-                subtitle: Text(_localTime(context, item.createdAt)),
+                subtitle: Text(
+                  formatConnectedLocalTime(context, item.createdAt),
+                ),
                 onTap: _openNotice(item),
                 trailing: item.readAt == null
                     ? IconButton(
@@ -230,75 +216,4 @@ class _InboxState extends ConsumerState<_Inbox> {
     }
     return null;
   }
-}
-
-class _Viewing extends ConsumerStatefulWidget {
-  const _Viewing({super.key, required this.id});
-  final String id;
-
-  @override
-  ConsumerState<_Viewing> createState() => _ViewingState();
-}
-
-class _ViewingState extends ConsumerState<_Viewing> {
-  late Future<PrivateViewing> _viewing;
-  Future<PrivateViewing> _load() =>
-      ref._inboxRequest((repo) => repo.viewing(widget.id));
-
-  @override
-  void initState() {
-    super.initState();
-    _viewing = _load();
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<PrivateViewing>(
-    future: _viewing,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.error case ConnectedApiException(status: 404)) {
-        return EmptyState(
-          icon: Icons.event_busy,
-          title: context.t('inboxViewingUnavailable'),
-        );
-      }
-      if (snapshot.hasError) {
-        return ErrorState(
-          message: context.t('inboxLoadFailed'),
-          onRetry: () => setState(() => _viewing = _load()),
-        );
-      }
-      final viewing = snapshot.requireData;
-      return ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            context.t('inbox_viewing_${viewing.status.name}'),
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.t('inboxViewingDeviceTime', {
-              'time': _localTime(context, viewing.startsAt),
-            }),
-          ),
-          Text(
-            context.t('inboxViewingMinutes', {
-              'minutes': MaterialLocalizations.of(
-                context,
-              ).formatDecimal(viewing.durationMinutes),
-            }),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => setState(() => _viewing = _load()),
-            icon: const Icon(Icons.refresh),
-            label: Text(context.t('inboxRefreshViewing')),
-          ),
-        ],
-      );
-    },
-  );
 }

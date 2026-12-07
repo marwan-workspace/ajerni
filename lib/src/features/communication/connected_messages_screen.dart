@@ -304,13 +304,22 @@ class _ThreadState extends ConsumerState<_Thread> {
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TextButton.icon(
-            onPressed: _loading || _sending ? null : () => _load(reset: true),
-            icon: const Icon(Icons.refresh),
-            label: Text(context.t('chatRefresh')),
-          ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          children: [
+            if (_accessible)
+              TextButton.icon(
+                onPressed: () =>
+                    context.push('${_threadPath(widget.id)}/viewings'),
+                icon: const Icon(Icons.event_outlined),
+                label: Text(context.t('viewingsTitle')),
+              ),
+            TextButton.icon(
+              onPressed: _loading || _sending ? null : () => _load(reset: true),
+              icon: const Icon(Icons.refresh),
+              label: Text(context.t('chatRefresh')),
+            ),
+          ],
         ),
         Expanded(
           child: ListView(

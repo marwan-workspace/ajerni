@@ -58,6 +58,8 @@ void main() {
           viewingRequests++;
           return _json({
             'id': _viewingId,
+            'ownerId': 'fixture-owner',
+            'inquirerId': 'fixture-user',
             'startsAt': _time,
             'durationMinutes': 30,
             'status': 'cancelled',

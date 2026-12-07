@@ -44,29 +44,6 @@ class InboxPage {
   final String? nextCursor;
 }
 
-enum ViewingStatus { requested, confirmed, declined, cancelled }
-
-class PrivateViewing {
-  const PrivateViewing(
-    this.id,
-    this.startsAt,
-    this.durationMinutes,
-    this.status,
-  );
-
-  factory PrivateViewing.fromJson(Map<String, dynamic> json) => PrivateViewing(
-    json['id'] as String,
-    DateTime.parse(json['startsAt'] as String),
-    json['durationMinutes'] as int,
-    ViewingStatus.values.byName(json['status'] as String),
-  );
-
-  final String id;
-  final DateTime startsAt;
-  final int durationMinutes;
-  final ViewingStatus status;
-}
-
 class PrivateInboxRepository {
   const PrivateInboxRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -98,10 +75,6 @@ class PrivateInboxRepository {
       throw const FormatException('Invalid notification receipt');
     return DateTime.parse(data['readAt'] as String);
   }
-
-  Future<PrivateViewing> viewing(String id) async => PrivateViewing.fromJson(
-    readApiObject(await _account.sendAuthenticated('GET', ['viewings', id])),
-  );
 }
 
 final privateInboxRepositoryProvider = Provider<PrivateInboxRepository>(

@@ -4,18 +4,25 @@ import 'connected_account_repository.dart';
 import 'connected_api.dart';
 
 class ListingConversation {
-  const ListingConversation(this.id, this.propertyId, this.ownerId);
+  const ListingConversation(
+    this.id,
+    this.propertyId,
+    this.ownerId,
+    this.inquirerId,
+  );
 
   factory ListingConversation.fromJson(Map<String, dynamic> json) =>
       ListingConversation(
         json['id'] as String,
         json['propertyId'] as String,
         json['ownerId'] as String,
+        json['inquirerId'] as String,
       );
 
   final String id;
   final String propertyId;
   final String ownerId;
+  final String inquirerId;
 }
 
 class ListingMessage {
@@ -67,6 +74,13 @@ class ConversationPage<T> {
 class ListingMessagesRepository {
   const ListingMessagesRepository(this._account);
   final ConnectedAccountRepository _account;
+
+  Future<ListingConversation> get(String id) async =>
+      ListingConversation.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated('GET', ['conversations', id]),
+        ),
+      );
 
   Future<ListingConversation> open(String propertyId) async =>
       ListingConversation.fromJson(
