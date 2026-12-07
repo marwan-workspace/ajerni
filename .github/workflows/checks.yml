@@ -68,6 +68,20 @@ jobs:
           PG_SERVICE: ${{ job.services.postgres.id }}
         run: node supabase/tests/verify-state-races.cjs --docker "$PG_SERVICE"
 
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@0ca7a949e71ae44c8e688a51c5e7e93b2c87e295 # v2.22.0
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test --no-pub
+
   local-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20

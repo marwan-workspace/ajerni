@@ -26,6 +26,8 @@ import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/my_listings_screen.dart';
 import '../../features/profile/settings_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../features/listing/public_discovery_screen.dart';
 
 /// Tab roots (Home, Messages, My rentals, Profile) live inside a
 /// [StatefulShellRoute] so each keeps its own back stack. Every other
@@ -33,6 +35,16 @@ import '../../features/admin/admin_home_screen.dart';
 /// route pushed on the root navigator, which is why it correctly covers
 /// the floating tab bar and pops back to the right tab.
 final routerProvider = Provider<GoRouter>((ref) {
+  if (ref.watch(connectedApiUrlProvider).isNotEmpty) {
+    final router = GoRouter(
+      initialLocation: '/browse',
+      routes: [GoRoute(path: '/browse', builder: (context, state) => const PublicDiscoveryScreen(), routes: [
+        GoRoute(path: ':id', builder: (context, state) => PublicListingDetailScreen(id: state.pathParameters['id']!)),
+      ])],
+    );
+    ref.onDispose(router.dispose);
+    return router;
+  }
   return GoRouter(
     initialLocation: '/welcome',
     routes: [
