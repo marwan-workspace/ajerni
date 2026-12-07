@@ -1,0 +1,167 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'connected_account_repository.dart';
+import 'connected_api.dart';
+
+enum ContractStatus {
+  draft,
+  pending_signatures,
+  active,
+  completed,
+  disputed,
+  terminated,
+}
+
+enum ContractReviewDecision { approved, changes_requested }
+
+enum ContractReviewState {
+  awaiting_review,
+  one_approved,
+  both_approved,
+  changes_requested,
+}
+
+class RentalContract {
+  RentalContract.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      tenantId = json['tenantId'] as String,
+      lessorId = json['lessorId'] as String,
+      status = ContractStatus.values.byName(json['status'] as String),
+      versions = ((json['versions'] as List<dynamic>?) ?? const [])
+          .map((row) => ContractVersion.fromJson(row as Map<String, dynamic>))
+          .toList(growable: false),
+      monthlyRent = json['monthlyRentJod'] as String?,
+      startsOn = DateTime.parse(json['startsOn'] as String),
+      endsOn = _date(json['endsOn']);
+
+  final String id;
+  final String tenantId;
+  final String lessorId;
+  final ContractStatus status;
+  final List<ContractVersion> versions;
+  final String? monthlyRent;
+  final DateTime startsOn;
+  final DateTime? endsOn;
+
+  bool includes(String actor) => actor == tenantId || actor == lessorId;
+}
+
+DateTime? _date(Object? value) =>
+    value is String ? DateTime.parse(value) : null;
+
+class ContractVersion {
+  ContractVersion.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      number = json['version'] as int,
+      sourceRevision = json['sourceOfferRevision'] as int,
+      monthlyRent = json['monthlyRentJod'] as String,
+      startsOn = DateTime.parse(json['startsOn'] as String),
+      endsOn = _date(json['endsOn']);
+
+  final String id;
+  final int number;
+  final int sourceRevision;
+  final String monthlyRent;
+  final DateTime startsOn;
+  final DateTime? endsOn;
+}
+
+class RecordedContractReview {
+  RecordedContractReview.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      actor = json['reviewerId'] as String,
+      decision = ContractReviewDecision.values.byName(
+        json['decision'] as String,
+      ),
+      note = json['note'] as String?;
+
+  final String id;
+  final String actor;
+  final ContractReviewDecision decision;
+  final String? note;
+}
+
+class ContractReviews {
+  ContractReviews.fromJson(Map<String, dynamic> json)
+    : state = ContractReviewState.values.byName(json['state'] as String),
+      items = (json['reviews'] as List<dynamic>)
+          .map(
+            (row) =>
+                RecordedContractReview.fromJson(row as Map<String, dynamic>),
+          )
+          .toList(growable: false);
+
+  final ContractReviewState state;
+  final List<RecordedContractReview> items;
+}
+
+class ContractReviewRepository {
+  const ContractReviewRepository(this._account);
+  final ConnectedAccountRepository _account;
+
+  Future<({List<RentalContract> items, String? nextCursor})> list({
+    String? cursor,
+  }) async {
+    final data = readApiObject(
+      await _account.sendAuthenticated(
+        'GET',
+        ['contracts'],
+        query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+      ),
+    );
+    return (
+      items: (data['items'] as List<dynamic>)
+          .map((row) => RentalContract.fromJson(row as Map<String, dynamic>))
+          .toList(growable: false),
+      nextCursor: data['nextCursor'] as String?,
+    );
+  }
+
+  Future<RentalContract> get(String id) async => RentalContract.fromJson(
+    readApiObject(await _account.sendAuthenticated('GET', ['contracts', id])),
+  );
+
+  Future<RentalContract> openDraft(String offerId) async =>
+      RentalContract.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated(
+            'POST',
+            ['contracts', 'from-offer'],
+            body: {'offerId': offerId},
+          ),
+        ),
+      );
+
+  Future<ContractReviews> reviews(String id, String version) async =>
+      ContractReviews.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated('GET', [
+            'contracts',
+            id,
+            'versions',
+            version,
+            'reviews',
+          ]),
+        ),
+      );
+
+  Future<RecordedContractReview> record(
+    String id,
+    String version,
+    ContractReviewDecision decision,
+    String? note,
+  ) async => RecordedContractReview.fromJson(
+    readApiObject(
+      await _account.sendAuthenticated(
+        'POST',
+        ['contracts', id, 'versions', version, 'reviews'],
+        body: {'decision': decision.name, 'note': note},
+      ),
+    ),
+  );
+}
+
+final contractReviewRepositoryProvider = Provider<ContractReviewRepository>(
+  (ref) =>
+      ContractReviewRepository(ref.watch(connectedAccountRepositoryProvider)),
+);

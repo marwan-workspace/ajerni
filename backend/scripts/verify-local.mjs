@@ -578,6 +578,15 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undo.unshift(() =>
         localFixtureSql(`
           begin;
+          delete from public.contract_version_reviews where version_id in (
+            select v.id from public.contract_versions v
+            join public.contracts c on c.id = v.contract_id
+            where c.property_id = '${negotiationListing}'
+          );
+          delete from public.contract_versions where contract_id in (
+            select id from public.contracts where property_id = '${negotiationListing}'
+          );
+          delete from public.contracts where property_id = '${negotiationListing}';
           update public.rental_offers set status = 'cancelled', accepted_revision = null
             where property_id = '${negotiationListing}' and accepted_revision is not null;
           delete from public.offer_events
