@@ -93,6 +93,8 @@ function prepareProject() {
       ...privateKey.export({ format: 'jwk' }),
       alg: 'ES256',
       use: 'sig',
+      key_ops: ['sign', 'verify'],
+      ext: true,
       kid: randomUUID(),
     };
     writeFileSync(keyFile, JSON.stringify([key]), { flag: 'wx', mode: 0o600 });
