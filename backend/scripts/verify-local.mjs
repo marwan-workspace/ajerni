@@ -305,6 +305,77 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     await request(favoritePath, 404, tenant.token, undefined, undefined, 'PUT');
 
+    const searches = '/saved-searches';
+    const searchId = randomUUID();
+    const searchPath = `${searches}/${searchId}`;
+    const searchFilters = {
+      name: 'Synthetic Amman rentals',
+      city: 'Amman',
+      purpose: 'rent',
+      minPriceJod: '350.250',
+      maxPriceJod: '410.500',
+    };
+    await request(searches, 401);
+    await request(
+      searchPath,
+      400,
+      tenant.token,
+      {
+        name: searchFilters.name,
+        minPriceJod: searchFilters.minPriceJod,
+      },
+      undefined,
+      'PUT',
+    );
+    await Promise.all([
+      request(searchPath, 204, tenant.token, searchFilters, undefined, 'PUT'),
+      request(searchPath, 204, tenant.token, searchFilters, undefined, 'PUT'),
+    ]);
+    assert.deepEqual((await request(searches, 200, tenant.token)).items, [
+      { id: searchId, ...searchFilters },
+    ]);
+    assert.deepEqual((await request(searches, 200, lessor.token)).items, []);
+    await request(
+      searchPath,
+      204,
+      lessor.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
+    const changedSearch = {
+      ...searchFilters,
+      name: 'Renamed synthetic search',
+    };
+    await request(
+      searchPath,
+      204,
+      tenant.token,
+      changedSearch,
+      undefined,
+      'PUT',
+    );
+    assert.deepEqual((await request(searches, 200, tenant.token)).items, [
+      { id: searchId, ...changedSearch },
+    ]);
+    await request(
+      searchPath,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
+    await request(
+      searchPath,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
+    assert.deepEqual((await request(searches, 200, tenant.token)).items, []);
+
     const saleId = randomUUID();
     const dualId = randomUUID();
     checked(

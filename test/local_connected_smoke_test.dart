@@ -11,6 +11,7 @@ import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart'
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
+import 'package:ajerni_app/src/data/repositories/saved_searches_repository.dart';
 import 'package:ajerni_app/src/data/repositories/tenancy_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -152,6 +153,32 @@ void main() {
         propertyId,
       ]);
       expect((await second.favorites()).items, isEmpty);
+
+      final searches = SavedSearchesRepository(first);
+      final otherSearches = SavedSearchesRepository(second);
+      final searchId = newConnectedCommandKey();
+      const filters = PublicListingQuery(
+        city: 'Amman',
+        purpose: DiscoveryPurpose.rent,
+        min: '350.000',
+        max: '350.000',
+      );
+      await searches.save(searchId, 'Synthetic mobile search', filters);
+      await searches.save(searchId, 'Renamed mobile search', filters);
+      final saved = (await searches.list(null)).items.single;
+      expect(saved.name, 'Renamed mobile search');
+      expect(saved.filters.filterParameters, filters.filterParameters);
+      expect(
+        (await PublicListingsRepository(
+          api,
+        ).browse(saved.filters)).items.map((listing) => listing.id),
+        contains(propertyId),
+      );
+      expect((await otherSearches.list(null)).items, isEmpty);
+      await otherSearches.remove(searchId);
+      expect((await searches.list(null)).items.single.id, searchId);
+      await searches.remove(searchId);
+      expect((await searches.list(null)).items, isEmpty);
 
       await first.setFavorite(propertyId, saved: false);
       await first.setFavorite(propertyId, saved: false);

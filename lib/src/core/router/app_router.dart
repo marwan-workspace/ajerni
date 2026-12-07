@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show ObjectKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/app_shell.dart';
@@ -28,9 +29,11 @@ import '../../features/profile/settings_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_account_repository.dart';
+import '../../data/repositories/public_listings_repository.dart';
 import '../../features/auth/connected_account_screen.dart';
 import '../../features/listing/public_discovery_screen.dart';
 import '../../features/listing/listing_comparison_screen.dart';
+import '../../features/listing/connected_saved_searches_screen.dart';
 import '../../features/listing/connected_owner_listings_screen.dart';
 import '../../features/notifications/connected_inbox_screen.dart';
 import '../../features/offer/connected_rental_offers_screen.dart';
@@ -52,7 +55,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       routes: [
         GoRoute(
           path: '/browse',
-          builder: (context, state) => const PublicDiscoveryScreen(),
+          builder: (context, state) {
+            final selection = state.extra;
+            if (selection is! ({String owner, PublicListingQuery filters})) {
+              return const PublicDiscoveryScreen();
+            }
+            return Consumer(
+              builder: (context, ref, _) {
+                final owner = ref.watch(connectedAccountProvider)?.profile?.id;
+                return owner == selection.owner
+                    ? PublicDiscoveryScreen(
+                        key: ObjectKey(selection.filters),
+                        initialQuery: selection.filters,
+                      )
+                    : const PublicDiscoveryScreen();
+              },
+            );
+          },
           routes: [
             if (ref.watch(connectedAuthConfigProvider).isEnabled)
               GoRoute(
@@ -84,6 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'saved',
                     builder: (context, state) => const ConnectedFavoritesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'searches',
+                    builder: (context, state) => const ConnectedSavedSearchesScreen(),
                   ),
                   GoRoute(
                     path: 'listings',

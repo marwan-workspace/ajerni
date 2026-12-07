@@ -76,6 +76,10 @@ The recovery flow uses a separate short-lived Auth session to update the passwor
 
 Select **Compare** from search results or listing details, then open **Compare listings** after selecting at least two. The app keeps up to three listings in the current session and clears the selection when the connected account changes. The table refreshes the public title, city, purpose, and exact JOD rent and sale values from the listing endpoints. If a listing is removed from the public catalog, its column shows that it is unavailable and drops those values. Scroll horizontally to see every column on a narrow phone.
 
+## Saving a search
+
+Sign in and complete the profile. Apply the browse filters, then choose **Save current search** and enter a name. Use **Account → Saved searches** to reopen the same filters, rename a search, or remove it. The API scopes private reads and writes to the caller. The client retains its search ID while the save dialog is open so a retry uses the same record. Saved-search notifications are a separate increment.
+
 ## Listing reports and appeals
 
 Use **Report listing** on a public listing after signing in and completing a profile. Pick a reason and optionally add up to 1,000 characters of context. Retrying the same submission from the open form reuses its idempotency key. Open **Account → My listing reports** to refresh or page through private receipts. A dismissed report with no appeal offers a form to request independent review. The receipt shows when the appeal is submitted, the dismissal is confirmed, or the report is escalated.

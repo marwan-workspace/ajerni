@@ -12,11 +12,17 @@ import '../auth/connected_account_screen.dart';
 import '../communication/connected_messages_screen.dart';
 import '../offer/connected_rental_offers_screen.dart';
 import 'connected_listing_reports.dart';
+import 'connected_saved_searches_screen.dart';
 import 'listing_comparison_screen.dart';
 import 'listing_prices.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
-  const PublicDiscoveryScreen({super.key});
+  const PublicDiscoveryScreen({
+    super.key,
+    this.initialQuery = const PublicListingQuery(),
+  });
+
+  final PublicListingQuery initialQuery;
 
   @override
   ConsumerState<PublicDiscoveryScreen> createState() =>
@@ -40,6 +46,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   @override
   void initState() {
     super.initState();
+    _applied = widget.initialQuery;
+    _purpose = _applied.purpose;
+    _city.text = _applied.city;
+    _min.text = _applied.min;
+    _max.text = _applied.max;
     _load(reset: true);
   }
 
@@ -209,6 +220,29 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                     onPressed: _apply,
                     child: Text(context.t('search')),
                   ),
+                  if (ref.watch(connectedAccountProvider)?.profile != null)
+                    TextButton.icon(
+                      onPressed: _loading || _failed
+                          ? null
+                          : () async {
+                              final saved = await showSavedSearchForm(
+                                context,
+                                ref,
+                                _applied,
+                              );
+                              if (context.mounted && saved == true) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.t('savedSearchRecorded'),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(context.t('savedSearchSave')),
+                    ),
                 ],
               ),
             ),
