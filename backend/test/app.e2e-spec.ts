@@ -72,6 +72,8 @@ describe('G1 routing and validation', () => {
     inspectionId: draftId,
     status: 'reserved',
   });
+  const listingPhotoRpc = jest.fn();
+  const getUserClient = jest.fn().mockReturnValue({ rpc: listingPhotoRpc });
   const provision = jest
     .fn()
     .mockResolvedValue({ id: owner, full_name: 'Test User', role: 'tenant' });
@@ -119,7 +121,7 @@ describe('G1 routing and validation', () => {
         }),
       )
       .overrideProvider(SupabaseService)
-      .useValue({})
+      .useValue({ getUserClient })
       .overrideProvider(ProfilesService)
       .useValue({ provision })
       .overrideProvider(ListingReportAppealsService)
@@ -639,6 +641,95 @@ describe('G1 routing and validation', () => {
       owner,
       input,
     );
+  });
+
+  it('scopes listing photo reservations and receipts to the authenticated user client', async () => {
+    const endpoint = `${base}/mine/${draftId}/photo-uploads`;
+    const options = { contentType: 'image/jpeg' };
+    const auth = 'Bearer ' + token;
+    const uploadId = '21137361-4ae5-4146-a6e8-b6fcb71f4b8a';
+    const receipt = {
+      id: uploadId,
+      propertyId: draftId,
+      bucket: 'listing-photo-quarantine',
+      objectPath: `${draftId}/${uploadId}.jpg`,
+      contentType: options.contentType,
+      expiresAt: '2026-12-07T20:15:00.000Z',
+      status: 'reserved',
+    };
+
+    await request(app.getHttpServer()).post(endpoint).send(options).expect(401);
+    await request(app.getHttpServer())
+      .get(`${endpoint}/${uploadId}`)
+      .set('Authorization', 'Bearer ' + expiredToken)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .send(options)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ ...options, objectPath: 'client-choice' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ contentType: 'image/svg+xml' })
+      .expect(400);
+    expect(listingPhotoRpc).not.toHaveBeenCalled();
+
+    listingPhotoRpc
+      .mockResolvedValueOnce({ data: uploadId, error: null })
+      .mockResolvedValueOnce({ data: receipt, error: null })
+      .mockResolvedValueOnce({ data: receipt, error: null })
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'P0001' } });
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send(options)
+      .expect('Cache-Control', 'no-store')
+      .expect(201, receipt);
+    expect(getUserClient).toHaveBeenCalledWith(token);
+    expect(listingPhotoRpc).toHaveBeenNthCalledWith(
+      1,
+      'reserve_listing_photo',
+      {
+        p_property_id: draftId,
+        p_request_id: owner,
+        p_content_type: options.contentType,
+      },
+    );
+    expect(listingPhotoRpc).toHaveBeenNthCalledWith(
+      2,
+      'listing_photo_receipt',
+      {
+        p_property_id: draftId,
+        p_upload_id: uploadId,
+      },
+    );
+    await request(app.getHttpServer())
+      .get(
+        `${base}/mine/${draftId.toUpperCase()}/photo-uploads/${uploadId.toUpperCase()}`,
+      )
+      .set('Authorization', auth)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, receipt);
+    await request(app.getHttpServer())
+      .get(`${endpoint}/${uploadId}`)
+      .set('Authorization', auth)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send(options)
+      .expect(409);
   });
 
   it.each(['contracts'])('has no create route for %s', async (resource) => {

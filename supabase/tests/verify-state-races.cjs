@@ -186,6 +186,22 @@ async function run() {
       and not exists (select 1 from public.notifications where kind='saved_search_match' and resource_id='${draft}');`,
     beginAs(subscriber),
   );
+
+  const uploadKey = 'c1700000-0000-4000-8000-000000000001';
+  const reservePhoto = `select public.reserve_listing_photo('${draft}', '${uploadKey}', 'image/png');`;
+  await race('photo_retry', reservePhoto, reservePhoto, null,
+    `select count(*)=1 from public.listing_photo_uploads where property_id='${draft}' and request_id='${uploadKey}';`,
+  );
+  const photoPath = await query(`select object_path from public.listing_photo_uploads where request_id='${uploadKey}';`);
+  if (!/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.png$/.test(photoPath)) throw new Error('Expected a fixture photo key');
+  await race('photo_archive',
+    `select public.archive_owned_property('${draft}');`,
+    `select set_config('fixture.storage_operation','object.upload',true);
+      insert into storage.objects(bucket_id,name) values ('listing-photo-quarantine','${photoPath}');`,
+    '42501',
+    `select exists (select 1 from public.properties where id='${draft}' and status='archived')
+      and not exists (select 1 from storage.objects where bucket_id='listing-photo-quarantine' and name='${photoPath}');`,
+  );
 }
 
 run().catch((err) => {
