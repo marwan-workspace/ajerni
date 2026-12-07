@@ -71,3 +71,9 @@ The same in-screen request can be retried using its original idempotency key. Th
 Add `--dart-define=AJERNI_EMAIL_CODES_ENABLED=true` to builds connected to an Auth environment configured for email codes. The disposable local stack enables confirmations and renders both templates from `supabase/local/templates`. Mailpit receives local messages at `http://127.0.0.1:54324`. Use the one-time code in the app, then sign in with the account password.
 
 The recovery flow uses a separate short-lived Auth session to update the password and requests revocation of previous sessions after success. In the hosted environment, enable approved SMTP delivery and verify confirmation and recovery with synthetic accounts before enabling the build flag. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates).
+
+## Listing reports and appeals
+
+Use **Report listing** on a public listing after signing in and completing a profile. Pick a reason and optionally add up to 1,000 characters of context. Retrying the same submission from the open form reuses its idempotency key. Open **Account → My listing reports** to refresh or page through private receipts. A dismissed report with no appeal offers a form to request independent review. The receipt shows when the appeal is submitted, the dismissal is confirmed, or the report is escalated.
+
+The app reads receipts from the authenticated API and the database scopes them to the reporter. Reviewers use the separately assigned backend queue. A second assigned reviewer handles appeals. The disposable stack tests replay, reporter-only visibility, an ineligible appeal, and independent review.
