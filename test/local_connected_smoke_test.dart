@@ -9,6 +9,7 @@ import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart'
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
+import 'package:ajerni_app/src/data/repositories/tenancy_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -622,4 +623,140 @@ void main() {
     },
     skip: _skip,
   );
+
+  test('active tenancy workflows preserve ordered history and scope', () async {
+    final apiClient = http.Client();
+    final authClient = http.Client();
+    addTearDown(apiClient.close);
+    addTearDown(authClient.close);
+    final api = ConnectedApi(_localUrl('API'), apiClient, allowDebugHttp: true);
+    final auth = ConnectedApi(
+      _localUrl('AUTH'),
+      authClient,
+      allowDebugHttp: true,
+    );
+    Future<TenancyRepository> signIn(String role) async {
+      final session = ConnectedAccountRepository(
+        api,
+        auth,
+        _fixture('PUBLIC_KEY'),
+      );
+      addTearDown(session.signOut);
+      await session.signIn(
+        _fixture('${role}_EMAIL'),
+        _fixture('${role}_PASSWORD'),
+      );
+      return TenancyRepository(session);
+    }
+
+    final tenant = await signIn('VIEWING');
+    final owner = await signIn('CONTACT');
+    final outsider = await signIn('FIRST');
+    final contract = _fixture('ACTIVE_CONTRACT');
+    final notFound = throwsA(
+      isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+    );
+
+    final submission = TenancyCommand(
+      TenancyArea.maintenance,
+      body: {
+        'contractId': contract,
+        'title': 'Synthetic tap',
+        'description': 'Check the water flow',
+        'priority': 'routine',
+      },
+    );
+    final ticket = await tenant.send(submission);
+    expect((await tenant.send(submission)).id, ticket.id);
+    await expectLater(
+      outsider.get(TenancyArea.maintenance, ticket.id),
+      notFound,
+    );
+    final appointment = DateTime.fromMillisecondsSinceEpoch(
+      DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch,
+      isUtc: true,
+    );
+    for (final step in ['acknowledged', 'scheduled', 'completed']) {
+      final command = TenancyCommand(
+        TenancyArea.maintenance,
+        id: ticket.id,
+        action: 'status',
+        body: {
+          'status': step,
+          if (step == 'scheduled')
+            'scheduledFor': appointment.toIso8601String(),
+        },
+      );
+      expect((await owner.send(command)).status, step);
+      expect((await owner.send(command)).status, step);
+    }
+    final history = await tenant.get(TenancyArea.maintenance, ticket.id);
+    expect(history.events.map((item) => item.label), [
+      'submitted',
+      'acknowledged',
+      'scheduled',
+      'completed',
+    ]);
+
+    final charge = await owner.send(
+      TenancyCommand(
+        TenancyArea.rent,
+        body: {'contractId': contract, 'dueOn': '2026-03-10'},
+      ),
+    );
+    expect(charge.rent, '350.250');
+    await expectLater(outsider.get(TenancyArea.rent, charge.id), notFound);
+    final simulation = TenancyCommand(
+      TenancyArea.rent,
+      id: charge.id,
+      action: 'simulate-payment',
+    );
+    expect((await tenant.send(simulation)).status, 'payment_simulated');
+    expect(
+      (await tenant.send(simulation)).events.single.label,
+      'payment_simulated',
+    );
+    final reconciled = await owner.send(
+      TenancyCommand(TenancyArea.rent, id: charge.id, action: 'reconcile'),
+    );
+    expect(reconciled.status, 'reconciled');
+    expect(reconciled.events, hasLength(2));
+
+    final inspection = TenancyCommand(
+      TenancyArea.inspections,
+      body: {
+        'contractId': contract,
+        'type': 'routine',
+        'findings': [
+          const InspectionFinding(
+            'Hall',
+            'Floor',
+            'wear',
+            'Synthetic note',
+          ).toJson(),
+          const InspectionFinding('Kitchen', 'Tap', 'good', null).toJson(),
+        ],
+      },
+    );
+    final report = await tenant.send(inspection);
+    expect((await tenant.send(inspection)).id, report.id);
+    expect(
+      (await owner.get(
+        TenancyArea.inspections,
+        report.id,
+      )).findings.map((item) => item.room),
+      ['Hall', 'Kitchen'],
+    );
+    await expectLater(
+      outsider.get(TenancyArea.inspections, report.id),
+      notFound,
+    );
+    expect(
+      (await tenant.list(
+        TenancyArea.inspections,
+        contract,
+      )).items.any((item) => item.id == report.id),
+      isTrue,
+    );
+  }, skip: _skip);
 }

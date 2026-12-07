@@ -68,6 +68,9 @@ class ConnectedApi {
 class ConnectedApiException implements Exception {
   const ConnectedApiException(this.status);
   final int status;
+
+  @override
+  String toString() => 'ConnectedApiException(HTTP $status)';
 }
 
 Map<String, dynamic> readApiObject(http.Response response) {

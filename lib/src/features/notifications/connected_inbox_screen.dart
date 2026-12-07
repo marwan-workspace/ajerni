@@ -6,7 +6,9 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/private_inbox_repository.dart';
+import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../rentals/connected_tenancy_screen.dart';
 
 String _kindLabel(String kind) => switch (kind) {
   'offer_received' ||
@@ -216,6 +218,11 @@ class _InboxState extends ConsumerState<_Inbox> {
     }
     if (item.kind == 'contract_version_reviewed') {
       return () => context.push('/browse/account/contracts/$id');
+    }
+    if (item.kind.startsWith('maintenance_')) {
+      return () => context.push(
+        tenancyPath(TenancyArea.maintenance, item: item.resourceId),
+      );
     }
     return null;
   }

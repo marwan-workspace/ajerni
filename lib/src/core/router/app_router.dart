@@ -36,6 +36,8 @@ import '../../features/offer/connected_rental_offers_screen.dart';
 import '../../features/communication/connected_messages_screen.dart';
 import '../../features/communication/connected_viewings_screen.dart';
 import '../../features/contract/connected_contracts_screen.dart';
+import '../../features/rentals/connected_tenancy_screen.dart';
+import '../../data/repositories/tenancy_repository.dart';
 
 /// Tab roots (Home, Messages, My rentals, Profile) live inside a
 /// [StatefulShellRoute] so each keeps its own back stack. Every other
@@ -56,6 +58,28 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'account',
                 builder: (context, state) => const ConnectedAccountScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'tenancy/:area',
+                    builder: (context, state) => ConnectedTenancyScreen(
+                      area: TenancyArea.values.firstWhere(
+                        (area) => area.name == state.pathParameters['area'],
+                        orElse: () => TenancyArea.maintenance,
+                      ),
+                      contract: state.uri.queryParameters['contract'],
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: ':item',
+                        builder: (context, state) => ConnectedTenancyScreen(
+                          area: TenancyArea.values.firstWhere(
+                            (area) => area.name == state.pathParameters['area'],
+                            orElse: () => TenancyArea.maintenance,
+                          ),
+                          item: state.pathParameters['item'],
+                        ),
+                      ),
+                    ],
+                  ),
                   GoRoute(
                     path: 'saved',
                     builder: (context, state) => const ConnectedFavoritesScreen(),

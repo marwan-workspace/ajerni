@@ -59,3 +59,9 @@ The disposable integration checks both roles, outsider denial, exact instant and
 Open **Contract draft** on an accepted offer, or use **Account → My contracts**. Both participants open the same draft and see the frozen rent and dates from the accepted revision. A participant can approve the current draft terms or request changes with a private note. Prior versions and their decisions remain visible in the version selector. Review notices open the same private contract detail.
 
 An unclear response retains the decision and note for a repeat on that screen. A conflicting decision requires a refresh. Both approvals leave the contract in draft. Signing requires reviewed templates, consent and signer verification, plus protected artifact issuance.
+
+## Active tenancy
+
+Open an active agreement in **Account → My contracts** for maintenance, simulated rent and manual inspections. A tenant submits maintenance and the owner acknowledges, schedules and completes it. The ledger lets the owner post the agreed rent for a due date and reconcile a simulated payment entered by the tenant. No funds move. Either participant can submit a manual inspection with ordered room findings and view the contract's report history.
+
+The same in-screen request can be retried using its original idempotency key. The disposable stack checks the maintenance event order, exact JOD in the simulated ledger, inspection finding order and outsider denial. Inspection photos are still subject to the quarantine and approved viewing policy.

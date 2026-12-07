@@ -549,6 +549,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       assert.equal(reminders.length, 1);
     }
 
+    let mobileFixtures;
     if (withMobile) {
       const first = await createAuthUser();
       const second = await createAuthUser();
@@ -603,7 +604,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
           .delete()
           .eq('conversation_id', conversation.id),
       );
-      await verifyMobileRepositories({
+      mobileFixtures = {
         AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
         AJERNI_SMOKE_AUTH: origin,
         AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
@@ -621,7 +622,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_CONVERSATION: conversation.id,
         AJERNI_SMOKE_CONTACT_EMAIL: lessor.email,
         AJERNI_SMOKE_CONTACT_PASSWORD: lessor.password,
-      });
+      };
     }
 
     const contractId = randomUUID();
@@ -853,6 +854,30 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         download.error,
         'A participant was able to download quarantined bytes',
       );
+    }
+    if (mobileFixtures) {
+      undo.unshift(() =>
+        localFixtureSql(`
+          begin;
+          delete from public.maintenance_events where maintenance_id in (
+            select id from public.maintenance_requests where contract_id='${contractId}' and id<>'${maintenance.id}'
+          );
+          delete from public.maintenance_requests where contract_id='${contractId}' and id<>'${maintenance.id}';
+          delete from public.rent_charge_events where charge_id in (
+            select id from public.rent_charges where contract_id='${contractId}' and id<>'${charge.id}'
+          );
+          delete from public.rent_charges where contract_id='${contractId}' and id<>'${charge.id}';
+          delete from public.inspection_findings where inspection_id in (
+            select id from public.inspections where contract_id='${contractId}' and id<>'${inspection.id}'
+          );
+          delete from public.inspections where contract_id='${contractId}' and id<>'${inspection.id}';
+          commit;
+        `),
+      );
+      await verifyMobileRepositories({
+        ...mobileFixtures,
+        AJERNI_SMOKE_ACTIVE_CONTRACT: contractId,
+      });
     }
     console.log(
       'Local Auth, PostgREST, NestJS, RLS, viewing reminders, listing review and appeals, and private Storage checks passed.',
