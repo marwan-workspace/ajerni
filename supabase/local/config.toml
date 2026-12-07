@@ -1,0 +1,50 @@
+# Copied to the isolated development project by scripts/local.mjs.
+project_id = "ajerni-local"
+
+[api]
+port = 54321
+external_url = "http://127.0.0.1:54321"
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[auth]
+site_url = "http://127.0.0.1:3000"
+jwt_issuer = "http://127.0.0.1:54321/auth/v1"
+jwt_secret = "env(AJERNI_LOCAL_JWT_SECRET)"
+signing_keys_path = "signing_keys.json"
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Ajerni email confirmation"
+content_path = "./supabase/templates/confirm-email.html"
+
+[auth.email.template.recovery]
+subject = "Ajerni password recovery"
+content_path = "./supabase/templates/recover-password.html"
+
+[local_smtp]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+
+[studio]
+enabled = false
+
+[realtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[edge_runtime]
+enabled = false

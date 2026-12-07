@@ -1,5 +1,7 @@
 # Ajerni (أجرني): Handoff Brief for Coding
 
+> Historical Phase A record. Use the current [README](README.md) and [G1 handoff](docs/engineering/g1-handoff.md) for architecture, security, and implementation decisions.
+
 Paste or attach this in a new chat and say: "Use this as the full context. Start with step 1 of the build order."
 
 Owner: Basil "Awni" Al Aryan, PSUT student, Amman.

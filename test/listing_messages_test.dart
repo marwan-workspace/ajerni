@@ -1,0 +1,124 @@
+import 'dart:convert';
+
+import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _api = 'https://api.ajerni.test/api/v1';
+const _auth = 'https://auth.ajerni.test';
+const _key = 'sb_publishable_fixture';
+const _thread = 'a9654ba4-32d0-4da7-b275-83bba4975142';
+const _property = '316fc7e5-2948-4951-9134-06556bb750a8';
+const _content = 'Synthetic message for the owner';
+http.Response _json(Object value, [int status = 200]) =>
+    http.Response(jsonEncode(value), status);
+
+void main() {
+  testWidgets('message retry preserves the original body and idempotency key', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    final auth = ConnectedApi(
+      _auth,
+      MockClient(
+        (_) async => _json({
+          'access_token': 'fixture-tenant-token',
+          'refresh_token': 'fixture-refresh',
+          'expires_in': 3600,
+        }),
+      ),
+    );
+    final keys = <String?>[];
+    final api = ConnectedApi(
+      _api,
+      MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/v1/properties')
+          return _json({'items': [], 'nextCursor': null});
+        expect(request.headers['authorization'], 'Bearer fixture-tenant-token');
+        if (path == '/api/v1/profiles/me') {
+          return _json({
+            'id': 'fixture-tenant',
+            'full_name': 'Synthetic tenant',
+            'role': 'tenant',
+            'is_verified': false,
+          });
+        }
+        if (path == '/api/v1/conversations') {
+          return _json({
+            'items': [
+              {
+                'id': _thread,
+                'propertyId': _property,
+                'ownerId': 'fixture-owner',
+                'inquirerId': 'fixture-tenant',
+              },
+            ],
+            'nextCursor': null,
+          });
+        }
+        expect(path, '/api/v1/conversations/$_thread/messages');
+        if (request.method == 'GET')
+          return _json({'items': [], 'nextCursor': null});
+        expect(request.method, 'POST');
+        expect(jsonDecode(request.body), {'body': _content});
+        keys.add(request.headers['idempotency-key']);
+        if (keys.length == 1)
+          return _json({
+            'error': {'code': 'SERVICE_UNAVAILABLE'},
+          }, 503);
+        return _json({
+          'id': 'fixture-message',
+          'senderId': 'fixture-tenant',
+          'body': _content,
+          'createdAt': '2026-12-07T10:30:00Z',
+        }, 201);
+      }),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_api),
+          connectedAuthConfigProvider.overrideWithValue(
+            const ConnectedAuthConfig(_auth, _key),
+          ),
+          publicListingsRepositoryProvider.overrideWithValue(
+            PublicListingsRepository(api),
+          ),
+          connectedAccountRepositoryProvider.overrideWithValue(
+            ConnectedAccountRepository(api, auth, _key),
+          ),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'tenant@example.test');
+    await tester.enterText(find.byType(TextField).at(1), 'fixture-password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Messages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conversation with the owner'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), _content);
+    await tester.tap(find.text('Send message'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    await tester.tap(find.text('Retry same message'));
+    await tester.pumpAndSettle();
+    expect(keys.length, 2);
+    expect(keys.first, matches(RegExp(r'^[0-9a-f-]{36}$')));
+    expect(keys.last, keys.first);
+    expect(find.widgetWithText(SelectableText, _content), findsOneWidget);
+  });
+}

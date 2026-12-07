@@ -1,0 +1,460 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/app_localizations.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../data/repositories/connected_account_repository.dart';
+import '../listing/connected_listing_reports.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/email_codes_repository.dart';
+import '../../data/repositories/public_listings_repository.dart';
+import '../listing/listing_prices.dart';
+import 'connected_email_codes_screen.dart';
+
+class ConnectedAccount {
+  const ConnectedAccount(this.profile);
+  final ConnectedProfile? profile;
+}
+
+final connectedAccountProvider =
+    NotifierProvider<ConnectedAccountController, ConnectedAccount?>(
+      ConnectedAccountController.new,
+    );
+
+final connectedSessionRestoreProvider = FutureProvider<void>(
+  (ref) => ref.read(connectedAccountProvider.notifier).restore(),
+);
+
+class ConnectedAccountController extends Notifier<ConnectedAccount?> {
+  int _generation = 0;
+
+  @override
+  ConnectedAccount? build() {
+    ref.onDispose(() => _generation++);
+    return null;
+  }
+
+  ConnectedAccountRepository get _repository =>
+      ref.read(connectedAccountRepositoryProvider);
+
+  Future<void> restore() async {
+    final generation = _generation;
+    final restored = await _repository.restore();
+    if (generation == _generation && restored != null) {
+      state = ConnectedAccount(restored.profile);
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    final generation = ++_generation;
+    final profile = await _repository.signIn(email, password);
+    if (generation == _generation) state = ConnectedAccount(profile);
+  }
+
+  Future<void> signOut() {
+    _generation++;
+    state = null;
+    return _repository.signOut();
+  }
+
+  Future<void> provision(String fullName) async {
+    final generation = _generation;
+    final profile = await runAuthenticated(
+      () => _repository.provision(fullName),
+    );
+    if (generation == _generation) state = ConnectedAccount(profile);
+  }
+
+  Future<PublicListingPage> favorites(String? cursor) =>
+      runAuthenticated(() => _repository.favorites(cursor: cursor));
+
+  Future<void> setFavorite(String listingId, {required bool saved}) =>
+      runAuthenticated(() => _repository.setFavorite(listingId, saved: saved));
+
+  Future<T> runAuthenticated<T>(Future<T> Function() action) async {
+    final generation = _generation;
+    try {
+      return await action();
+    } on ConnectedApiException catch (error) {
+      if (generation == _generation && error.status == 401) await signOut();
+      rethrow;
+    }
+  }
+}
+
+class ConnectedAccountScreen extends ConsumerStatefulWidget {
+  const ConnectedAccountScreen({super.key});
+
+  @override
+  ConsumerState<ConnectedAccountScreen> createState() =>
+      _ConnectedAccountScreenState();
+}
+
+class _ConnectedAccountScreenState
+    extends ConsumerState<ConnectedAccountScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _name = TextEditingController();
+  bool _busy = false;
+  String? _errorKey;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(
+    Future<void> Function() operation, {
+    bool signingIn = false,
+  }) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _errorKey = null;
+    });
+    try {
+      await operation();
+    } on ConnectedApiException catch (error) {
+      if (mounted) {
+        _errorKey = signingIn && (error.status == 400 || error.status == 401)
+            ? 'connectedInvalidCredentials'
+            : error.status == 429
+            ? 'connectedTryLater'
+            : 'connectedAccountError';
+      }
+    } catch (_) {
+      if (mounted) _errorKey = 'connectedAccountError';
+    } finally {
+      if (mounted) {
+        _password.clear();
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = ref.watch(connectedAccountProvider);
+    final restore = ref.watch(connectedSessionRestoreProvider);
+    final emailCodes = ref.watch(connectedEmailCodesProvider);
+    final actions = ref.read(connectedAccountProvider.notifier);
+    final profile = account?.profile;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('connectedAccountTitle'))),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (account == null && restore.isLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (account == null) ...[
+            if (restore.hasError)
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => ref.invalidate(connectedSessionRestoreProvider),
+                child: Text(context.t('connectedRetryRestore')),
+              ),
+            TextField(
+              controller: _email,
+              autofillHints: const [AutofillHints.email],
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: context.t('connectedEmail'),
+              ),
+            ),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(
+                labelText: context.t('connectedPassword'),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      if (_email.text.trim().isEmpty ||
+                          _password.text.isEmpty) {
+                        setState(
+                          () => _errorKey = 'connectedCredentialsRequired',
+                        );
+                        return;
+                      }
+                      _run(
+                        () => actions.signIn(_email.text, _password.text),
+                        signingIn: true,
+                      );
+                    },
+              child: Text(context.t('connectedSignIn')),
+            ),
+            if (emailCodes)
+              for (final recovery in [false, true])
+                TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final completed = await Navigator.of(context)
+                              .push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => ConnectedEmailCodesScreen(
+                                    recovery: recovery,
+                                  ),
+                                ),
+                              );
+                          if (context.mounted && completed == true) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.t('emailCodesSignInReady'),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: Text(
+                    context.t(
+                      recovery ? 'emailCodesRecover' : 'emailCodesRegister',
+                    ),
+                  ),
+                ),
+          ] else ...[
+            if (profile == null) ...[
+              TextField(
+                controller: _name,
+                maxLength: 150,
+                decoration: InputDecoration(
+                  labelText: context.t('connectedFullName'),
+                ),
+              ),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () {
+                        if (_name.text.trim().isEmpty) {
+                          setState(() => _errorKey = 'connectedNameRequired');
+                          return;
+                        }
+                        _run(() => actions.provision(_name.text));
+                      },
+                child: Text(context.t('connectedCreateProfile')),
+              ),
+            ] else ...[
+              Text(
+                profile.fullName,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              ListTile(
+                leading: const Icon(Icons.bookmark_border),
+                title: Text(context.t('connectedFavoritesTitle')),
+                onTap: () => context.push('/browse/account/saved'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: Text(context.t('notificationsTitle')),
+                onTap: () => context.push('/browse/account/notifications'),
+              ),
+              const ConnectedListingReportsTile(),
+              ListTile(
+                leading: const Icon(Icons.handshake_outlined),
+                title: Text(context.t('offersTab')),
+                onTap: () => context.push('/browse/account/offers'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(context.t('connectedContracts')),
+                onTap: () => context.push('/browse/account/contracts'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.chat_bubble_outline),
+                title: Text(context.t('chatMessages')),
+                onTap: () => context.push('/browse/account/messages'),
+              ),
+              if (profile.isLessor)
+                ListTile(
+                  leading: const Icon(Icons.home_work_outlined),
+                  title: Text(context.t('myListings')),
+                  onTap: () => context.push('/browse/account/listings'),
+                ),
+            ],
+            OutlinedButton(
+              onPressed: _busy ? null : () => _run(actions.signOut),
+              child: Text(context.t('connectedSignOut')),
+            ),
+          ],
+          if (_busy) const Center(child: CircularProgressIndicator()),
+          if (_errorKey case final String key)
+            Text(
+              context.t(key),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConnectedFavoritesScreen extends ConsumerWidget {
+  const ConnectedFavoritesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(connectedAccountProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('connectedFavoritesTitle'))),
+      body: account?.profile != null
+          ? _ConnectedFavoritesList(key: ObjectKey(account))
+          : Center(
+              child: FilledButton(
+                onPressed: () => context.go('/browse/account'),
+                child: Text(context.t('connectedAccountTitle')),
+              ),
+            ),
+    );
+  }
+}
+
+class _ConnectedFavoritesList extends ConsumerStatefulWidget {
+  const _ConnectedFavoritesList({super.key});
+
+  @override
+  ConsumerState<_ConnectedFavoritesList> createState() =>
+      _ConnectedFavoritesScreenState();
+}
+
+class _ConnectedFavoritesScreenState
+    extends ConsumerState<_ConnectedFavoritesList> {
+  final _items = <PublicListing>[];
+  String? _cursor;
+  bool _busy = false;
+  bool _failed = false;
+  bool _loadedFirstPage = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final page = await ref
+          .read(connectedAccountProvider.notifier)
+          .favorites(_cursor);
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(page.items);
+        _cursor = page.nextCursor;
+        _loadedFirstPage = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(String id) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(connectedAccountProvider.notifier)
+          .setFavorite(id, saved: false);
+      if (mounted) setState(() => _items.removeWhere((item) => item.id == id));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t('connectedAccountError'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      for (final item in _items)
+        ListTile(
+          title: Text(item.title),
+          subtitle: ListingPrices(listing: item),
+          onTap: () => context.push('/browse/${Uri.encodeComponent(item.id)}'),
+          trailing: IconButton(
+            tooltip: context.t('connectedRemoveFavorite'),
+            onPressed: _busy ? null : () => _remove(item.id),
+            icon: const Icon(Icons.bookmark_remove_outlined),
+          ),
+        ),
+      if (_busy) const Center(child: CircularProgressIndicator()),
+      if (_failed)
+        ErrorState(message: context.t('publicLoadError'), onRetry: _load),
+      if (!_busy && !_failed && _cursor != null)
+        OutlinedButton(
+          onPressed: _load,
+          child: Text(context.t('publicLoadMore')),
+        ),
+      if (_loadedFirstPage && !_busy && !_failed && _items.isEmpty)
+        EmptyState(
+          icon: Icons.bookmark_border,
+          title: context.t('connectedNoFavorites'),
+        ),
+    ],
+  );
+}
+
+class ConnectedSaveListingButton extends ConsumerStatefulWidget {
+  const ConnectedSaveListingButton({super.key, required this.listingId});
+  final String listingId;
+
+  @override
+  ConsumerState<ConnectedSaveListingButton> createState() =>
+      _ConnectedSaveListingButtonState();
+}
+
+class _ConnectedSaveListingButtonState
+    extends ConsumerState<ConnectedSaveListingButton> {
+  bool _busy = false;
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(connectedAccountProvider.notifier)
+          .setFavorite(widget.listingId, saved: true);
+      if (mounted) _show('connectedSaved');
+    } catch (_) {
+      if (mounted) _show('connectedAccountError');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _show(String key) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.t(key))));
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: _busy ? null : _save,
+    icon: const Icon(Icons.bookmark_add_outlined),
+    label: Text(context.t('connectedSaveListing')),
+  );
+}

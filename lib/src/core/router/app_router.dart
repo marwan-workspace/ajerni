@@ -26,6 +26,18 @@ import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/my_listings_screen.dart';
 import '../../features/profile/settings_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/connected_account_repository.dart';
+import '../../features/auth/connected_account_screen.dart';
+import '../../features/listing/public_discovery_screen.dart';
+import '../../features/listing/connected_owner_listings_screen.dart';
+import '../../features/notifications/connected_inbox_screen.dart';
+import '../../features/offer/connected_rental_offers_screen.dart';
+import '../../features/communication/connected_messages_screen.dart';
+import '../../features/communication/connected_viewings_screen.dart';
+import '../../features/contract/connected_contracts_screen.dart';
+import '../../features/rentals/connected_tenancy_screen.dart';
+import '../../data/repositories/tenancy_repository.dart';
 
 /// Tab roots (Home, Messages, My rentals, Profile) live inside a
 /// [StatefulShellRoute] so each keeps its own back stack. Every other
@@ -33,6 +45,116 @@ import '../../features/admin/admin_home_screen.dart';
 /// route pushed on the root navigator, which is why it correctly covers
 /// the floating tab bar and pops back to the right tab.
 final routerProvider = Provider<GoRouter>((ref) {
+  if (ref.watch(connectedApiUrlProvider).isNotEmpty) {
+    final router = GoRouter(
+      initialLocation: '/browse',
+      routes: [
+        GoRoute(
+          path: '/browse',
+          builder: (context, state) => const PublicDiscoveryScreen(),
+          routes: [
+            if (ref.watch(connectedAuthConfigProvider).isEnabled)
+              GoRoute(
+                path: 'account',
+                builder: (context, state) => const ConnectedAccountScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'tenancy/:area',
+                    builder: (context, state) => ConnectedTenancyScreen(
+                      area: TenancyArea.values.firstWhere(
+                        (area) => area.name == state.pathParameters['area'],
+                        orElse: () => TenancyArea.maintenance,
+                      ),
+                      contract: state.uri.queryParameters['contract'],
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: ':item',
+                        builder: (context, state) => ConnectedTenancyScreen(
+                          area: TenancyArea.values.firstWhere(
+                            (area) => area.name == state.pathParameters['area'],
+                            orElse: () => TenancyArea.maintenance,
+                          ),
+                          item: state.pathParameters['item'],
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'saved',
+                    builder: (context, state) => const ConnectedFavoritesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'listings',
+                    builder: (context, state) =>
+                        const ConnectedOwnerListingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'contracts',
+                    builder: (context, state) => const ConnectedContractsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) => ConnectedContractsScreen(id: state.pathParameters['id']),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (context, state) => const ConnectedInboxScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'viewings/:id',
+                        builder: (context, state) => ConnectedViewingsScreen(
+                          viewingId: state.pathParameters['id'],
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'offers',
+                    builder: (context, state) => const ConnectedRentalOffersScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) =>
+                            ConnectedRentalOffersScreen(id: state.pathParameters['id']),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'messages',
+                    builder: (context, state) => const ConnectedMessagesScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) =>
+                            ConnectedMessagesScreen(id: state.pathParameters['id']),
+                        routes: [
+                          GoRoute(
+                            path: 'viewings',
+                            builder: (context, state) => ConnectedViewingsScreen(
+                              conversationId: state.pathParameters['id'],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            GoRoute(
+              path: ':id',
+              builder: (context, state) =>
+                  PublicListingDetailScreen(id: state.pathParameters['id']!),
+            ),
+          ],
+        ),
+      ],
+    );
+    ref.onDispose(router.dispose);
+    return router;
+  }
   return GoRouter(
     initialLocation: '/welcome',
     routes: [

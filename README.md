@@ -1,65 +1,28 @@
 # Ajerni (أجرني)
 
-A Jordan rental app built around a digital rental contract with e-signature: list a property, negotiate offers, verify identity, sign bilingually (Arabic/English), and keep a tamper-evident record of the signed contract.
+A Jordan-focused Android and iOS real estate marketplace and digital agreement project. Flutter provides the Arabic and English experience. NestJS and Fastify own the business API. Supabase provides Auth, PostgreSQL, and planned private media storage. A private Python/FastAPI service remains an option for specialized AI inference at later gates.
 
-This repo currently holds **Phase A: a frontend-only Flutter app running on mock data.** There is no backend yet — see [Status](#status) below.
+## Current implementation
 
-## Status
+- Connected Flutter supports public discovery, email sign-in, optional email-code signup and recovery, secure mobile sessions, self-profile setup, saved listings, owner listing management, private notifications, rental offers, messages, viewings, agreement draft reviews, active-tenancy workflows, and private listing reports and appeals. See the [connected Flutter setup](docs/engineering/g1-flutter-connected-discovery.md).
+- The backend provides public property reads and verified lessor publishing, private rental offers and communications, version-specific contract reviews, inspection intake, reminders, listing moderation, maintenance, and a simulated rent ledger. The API verifies asymmetric Supabase JWTs and uses an RLS-bound user client for writes.
+- The SQL migrations protect profile PII and private listing fields and filter unavailable listings from public reads. Contract issuance and signing, participant access to validated inspection images, and AI evaluation remain separate delivery gates.
+- See the [G1 operations and mobile handoff](docs/engineering/g1-handoff.md), [branch and tag workflow](docs/engineering/git-workflow.md), and [OpenAPI JSON](docs/api/openapi.json).
 
-- ✅ Flutter UI for the full tenant/owner flow: home, listing details, make/counter offers, owner response, identity verification, contract review, sign, signed contract, rentals/status tracking.
-- ✅ Arabic and English, with real RTL layout (not mirrored English) and a remembered language choice.
-- ✅ Login screen with a **Skip** button (mock, no real auth) and a separate **Admin sign-in** (mock, demo credentials in [`lib/src/data/mock/dev_admin_credentials.dart`](lib/src/data/mock/dev_admin_credentials.dart), dev-only).
-- ✅ All data comes from mock repositories behind repository interfaces — no Supabase/Firebase/backend of any kind yet.
-- ⏳ Everything backend-related (Supabase project, auth, storage, contract signing/hash logic, notifications, etc.) is deliberately out of scope until the owner approves starting it.
+## Run and verify
 
-For the full product brief, MVP scope, architecture decisions, and open questions, read [`Ajerni_Handoff.md`](Ajerni_Handoff.md). Build/collaboration rules for this repo are in [`CLAUDE.md`](CLAUDE.md).
+For a cloud-free development environment, see [Run Ajerni locally](docs/engineering/local-backend.md).
 
-## Tech stack
+Use Node 24 LTS for the backend workflow and a Flutter SDK compatible with Dart 3.11 for mobile. Install backend dependencies from the lockfile. Keep backend configuration in a git-ignored local .env with an HTTPS development Supabase origin and a publishable/anon key. See backend/.env.example. Use an isolated project and synthetic data to test the migrations and real tokens.
 
-- [Flutter](https://flutter.dev) (Dart SDK `^3.11.0`)
-- State management: [Riverpod](https://riverpod.dev)
-- Routing: [go_router](https://pub.dev/packages/go_router)
-- Localization: `flutter_localizations` with hand-written AR/EN translation files (no hard-coded strings)
-
-## Project structure
-
-```
-lib/
-  main.dart
-  src/
-    app.dart                 # App root, theme, localization, routing setup
-    core/
-      l10n/                  # Translations (en/ar) and locale controller
-      providers/              # Riverpod controllers
-      router/                 # go_router configuration
-      theme/                  # Design tokens: colors, text styles, dimens
-      widgets/                 # Shared UI components
-    data/
-      mock/                   # Mock data and dev-only mock admin credentials
-      models/                  # Data models (listing, deal, user, notification, report)
-      repositories/            # Repository interfaces + mock implementations
-    features/                  # One folder per screen/flow (auth, home, listing, offer, contract, ...)
+```powershell
+cd backend
+npm ci
+npm run lint
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+npm run openapi:export
+npm run start:dev
 ```
 
-Colors, fonts, and sizes all live in `lib/src/core/theme/` — screens should never hard-code visual values. Design references (PNG mockups and tokens) are in [`design/`](design/), with English screens in `design/screens/en` and Arabic in `design/screens/ar`.
-
-## Getting started
-
-1. Install [Flutter](https://docs.flutter.dev/get-started/install).
-2. Install dependencies:
-   ```
-   flutter pub get
-   ```
-3. Run the app:
-   ```
-   flutter run
-   ```
-
-## Before committing
-
-```
-flutter analyze
-flutter test
-```
-
-Both should pass before any change is considered done (see [`CLAUDE.md`](CLAUDE.md)).
+The API uses /api/v1. Swagger UI is at /api/docs in non-production environments. The legacy [Phase A handoff](Ajerni_Handoff.md) records design and implementation history. The active roadmap uses gated increments, starting with G1 property and auth integration.
