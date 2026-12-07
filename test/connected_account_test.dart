@@ -15,7 +15,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _api = 'https://api.ajerni.test/api/v1';
 const _auth = 'https://auth.ajerni.test';
 const _key = 'sb_publishable_fixture';
-const _profile = {'id': 'fixture-user', 'full_name': 'Synthetic tenant'};
+const _profile = {
+  'id': 'fixture-user',
+  'full_name': 'Synthetic tenant',
+  'role': 'tenant',
+  'is_verified': false,
+};
 const _listingId = '5ce1280e-7038-48fa-81bc-49988147cb40';
 
 http.Response _session(String name) => http.Response(
@@ -206,6 +211,7 @@ void main() {
     await tester.tap(find.text('Create profile'));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic tenant'), findsOneWidget);
+    expect(find.text('My listings'), findsNothing);
     await tester.tap(find.text('Saved listings'));
     await tester.pumpAndSettle();
     expect(find.text('No saved listings yet'), findsOneWidget);

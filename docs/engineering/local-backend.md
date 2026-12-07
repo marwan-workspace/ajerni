@@ -22,6 +22,8 @@ The runner creates `.ajerni-local-supabase/` with an initial migration from `sup
 
 The smoke check starts a loopback-only API instance on a temporary port. It creates synthetic participants and two report reviewers, checks sign-in and profile permissions, verifies listing report and appeal access and decision retry, and checks a viewing reminder in both inboxes. It also submits an inspection and tests upload ownership, quarantine receipt and download denial using real Storage. Use a fresh development database for this check. It dispatches due viewing reminders and removes its own fixture records in reverse dependency order.
 
+Run `node backend/scripts/local.mjs smoke --with-mobile` after `flutter pub get` to include the connected Flutter repositories. This covers the tenant favorites path and verified lessor draft creation, editing, publication and archival. The runner provisions a temporary lessor through the disposable PostgreSQL connection and removes the account and its test listings when done.
+
 The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERNI_LOCAL_SUPABASE=true`. The runner sets both. The guard continues to require a valid asymmetric JWT with the configured issuer, authenticated audience and role, UUID subject, and expiry. Production deployments still require an HTTPS project URL.
 
 ## Team handoff

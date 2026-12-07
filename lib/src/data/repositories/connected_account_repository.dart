@@ -50,12 +50,20 @@ final connectedAuthConfigProvider = Provider<ConnectedAuthConfig>(
 );
 
 class ConnectedProfile {
-  const ConnectedProfile(this.id, this.fullName);
+  const ConnectedProfile(this.id, this.fullName, this.role, this.isVerified);
   factory ConnectedProfile.fromJson(Map<String, dynamic> json) =>
-      ConnectedProfile(json['id'] as String, json['full_name'] as String);
+      ConnectedProfile(
+        json['id'] as String,
+        json['full_name'] as String,
+        json['role'] as String,
+        json['is_verified'] as bool,
+      );
 
   final String id;
   final String fullName;
+  final String role;
+  final bool isVerified;
+  bool get isLessor => role == 'lessor';
 }
 
 class _Session {
@@ -106,7 +114,7 @@ class ConnectedAccountRepository {
     if (_generation != generation) throw const ConnectedApiException(401);
     _session = session;
     try {
-      final response = await _authorized('GET', ['profiles', 'me']);
+      final response = await sendAuthenticated('GET', ['profiles', 'me']);
       return response.statusCode == 404
           ? null
           : ConnectedProfile.fromJson(readApiObject(response));
@@ -136,7 +144,7 @@ class ConnectedAccountRepository {
   }
 
   Future<ConnectedProfile> provision(String fullName) async {
-    final response = await _authorized(
+    final response = await sendAuthenticated(
       'PUT',
       ['profiles', 'me'],
       body: {'fullName': fullName.trim()},
@@ -145,7 +153,7 @@ class ConnectedAccountRepository {
   }
 
   Future<PublicListingPage> favorites({String? cursor}) async {
-    final response = await _authorized(
+    final response = await sendAuthenticated(
       'GET',
       ['favorites'],
       query: {'limit': '20', if (cursor != null) 'cursor': cursor},
@@ -154,7 +162,7 @@ class ConnectedAccountRepository {
   }
 
   Future<void> setFavorite(String listingId, {required bool saved}) async {
-    final response = await _authorized(saved ? 'PUT' : 'DELETE', [
+    final response = await sendAuthenticated(saved ? 'PUT' : 'DELETE', [
       'favorites',
       listingId,
     ]);
@@ -162,7 +170,7 @@ class ConnectedAccountRepository {
       throw ConnectedApiException(response.statusCode);
   }
 
-  Future<http.Response> _authorized(
+  Future<http.Response> sendAuthenticated(
     String method,
     List<String> path, {
     Map<String, String>? query,
