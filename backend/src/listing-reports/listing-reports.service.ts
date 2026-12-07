@@ -102,7 +102,7 @@ export class ListingReportsService {
         p_limit: limit + 1,
       })
       .returns<QueueRow[]>();
-    if (error || !data) throwDataApiError(error);
+    if (error || !Array.isArray(data)) throwDataApiError(error);
     return {
       items: data.slice(0, limit).map((row) => ({
         ...receipt(row),
