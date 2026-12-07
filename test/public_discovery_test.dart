@@ -101,9 +101,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final results = find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
     for (final name in ['Verified fixture flat', 'Second fixture flat']) {
       final card = find.widgetWithText(ListTile, name);
-      await tester.scrollUntilVisible(card, 120);
+      await tester.scrollUntilVisible(card, 120, scrollable: results);
       final chip = find.descendant(of: card, matching: find.byType(FilterChip));
       await tester.ensureVisible(chip);
       await tester.tap(chip);
