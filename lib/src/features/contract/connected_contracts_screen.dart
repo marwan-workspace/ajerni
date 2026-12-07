@@ -6,7 +6,9 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
+import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../rentals/connected_tenancy_screen.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -277,6 +279,14 @@ class _ContractState extends ConsumerState<_Contract> {
                   chosen == latest,
               refreshContract: _refresh,
             ),
+          if (contract.status != ContractStatus.draft &&
+              contract.status != ContractStatus.pending_signatures)
+            for (final area in TenancyArea.values)
+              OutlinedButton(
+                onPressed: () =>
+                    context.push(tenancyPath(area, contract: contract.id)),
+                child: Text(context.t('tenancy_${area.name}')),
+              ),
           TextButton(
             onPressed: _refresh,
             child: Text(context.t('contractRefresh')),

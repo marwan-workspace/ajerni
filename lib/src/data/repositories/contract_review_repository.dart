@@ -26,6 +26,7 @@ class RentalContract {
     : id = json['id'] as String,
       tenantId = json['tenantId'] as String,
       lessorId = json['lessorId'] as String,
+      agreementType = json['agreementType'] as String,
       status = ContractStatus.values.byName(json['status'] as String),
       versions = ((json['versions'] as List<dynamic>?) ?? const [])
           .map((row) => ContractVersion.fromJson(row as Map<String, dynamic>))
@@ -37,6 +38,7 @@ class RentalContract {
   final String id;
   final String tenantId;
   final String lessorId;
+  final String agreementType;
   final ContractStatus status;
   final List<ContractVersion> versions;
   final String? monthlyRent;
