@@ -6047,6 +6047,94 @@
           "Saved searches"
         ]
       }
+    },
+    "/api/v1/saved-searches/{id}/alerts": {
+      "put": {
+        "operationId": "SavedSearchesController_setAlerts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSavedSearchAlertsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Saved searches"
+        ]
+      }
     }
   },
   "info": {
@@ -7304,7 +7392,8 @@
               "maintenance_requested",
               "maintenance_acknowledged",
               "maintenance_scheduled",
-              "maintenance_completed"
+              "maintenance_completed",
+              "saved_search_match"
             ]
           },
           "resourceId": {
@@ -8416,6 +8505,9 @@
           "maxPriceJod": {
             "type": "string",
             "nullable": true
+          },
+          "alertsEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -8424,7 +8516,8 @@
           "city",
           "purpose",
           "minPriceJod",
-          "maxPriceJod"
+          "maxPriceJod",
+          "alertsEnabled"
         ]
       },
       "SavedSearchPageDto": {
@@ -8480,6 +8573,17 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "SetSavedSearchAlertsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       }
     }

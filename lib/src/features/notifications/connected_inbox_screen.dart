@@ -26,7 +26,8 @@ String _kindLabel(String kind) => switch (kind) {
   'maintenance_requested' ||
   'maintenance_acknowledged' ||
   'maintenance_scheduled' ||
-  'maintenance_completed' => 'inbox_$kind',
+  'maintenance_completed' ||
+  'saved_search_match' => 'inbox_$kind',
   _ => 'inboxUnknown',
 };
 
@@ -218,6 +219,9 @@ class _InboxState extends ConsumerState<_Inbox> {
     }
     if (item.kind == 'contract_version_reviewed') {
       return () => context.push('/browse/account/contracts/$id');
+    }
+    if (item.kind == 'saved_search_match') {
+      return () => context.push('/browse/$id');
     }
     if (item.kind.startsWith('maintenance_')) {
       return () => context.push(

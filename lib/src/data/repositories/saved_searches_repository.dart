@@ -8,6 +8,7 @@ class SavedSearch {
   SavedSearch.fromJson(Map<String, dynamic> data)
     : id = data['id'] as String,
       name = data['name'] as String,
+      alertsEnabled = data['alertsEnabled'] == true,
       filters = PublicListingQuery(
         purpose: DiscoveryPurpose.values.byName(
           data['purpose'] as String? ?? 'all',
@@ -19,6 +20,7 @@ class SavedSearch {
 
   final String id;
   final String name;
+  final bool alertsEnabled;
   final PublicListingQuery filters;
 }
 
@@ -61,6 +63,17 @@ class SavedSearchesRepository {
       'saved-searches',
       id,
     ]);
+    if (response.statusCode != 204) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
+  Future<void> setAlerts(String id, {required bool enabled}) async {
+    final response = await _account.sendAuthenticated(
+      'PUT',
+      ['saved-searches', id, 'alerts'],
+      body: {'enabled': enabled},
+    );
     if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
     }

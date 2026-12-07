@@ -169,7 +169,7 @@ class _SearchPages extends ConsumerStatefulWidget {
 
 class _SearchPagesState extends ConsumerState<_SearchPages> {
   final _cursors = <String?>[null];
-  bool _removing = false;
+  bool _busy = false;
 
   Future<void> _remove(SavedSearch search) async {
     final confirmed = await showDialog<bool>(
@@ -189,17 +189,24 @@ class _SearchPagesState extends ConsumerState<_SearchPages> {
         ],
       ),
     );
-    if (!mounted ||
-        confirmed != true ||
+    if (mounted && confirmed == true) {
+      await _change((repository) => repository.remove(search.id));
+    }
+  }
+
+  Future<void> _change(
+    Future<void> Function(SavedSearchesRepository) operation,
+  ) async {
+    if (_busy ||
         ref.read(connectedAccountProvider)?.profile?.id != widget.owner) {
       return;
     }
-    setState(() => _removing = true);
+    setState(() => _busy = true);
     try {
       final repository = ref.read(savedSearchesRepositoryProvider);
       await ref
           .read(connectedAccountProvider.notifier)
-          .runAuthenticated(() => repository.remove(search.id));
+          .runAuthenticated(() => operation(repository));
       if (mounted) ref.invalidate(_savedSearchPageProvider);
     } catch (_) {
       if (mounted) {
@@ -208,7 +215,7 @@ class _SearchPagesState extends ConsumerState<_SearchPages> {
         );
       }
     } finally {
-      if (mounted) setState(() => _removing = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -235,18 +242,35 @@ class _SearchPagesState extends ConsumerState<_SearchPages> {
               for (final search in data.items)
                 ListTile(
                   title: Text(search.name),
-                  subtitle: search.filters.city.isEmpty
-                      ? null
-                      : Text(search.filters.city),
-                  onTap: _removing
+                  subtitle: Text(
+                    [
+                      if (search.filters.city.isNotEmpty) search.filters.city,
+                      context.t(
+                        search.alertsEnabled
+                            ? 'savedSearchAlertsOn'
+                            : 'savedSearchAlertsOff',
+                      ),
+                    ].join(' · '),
+                  ),
+                  onTap: _busy
                       ? null
                       : () => context.go(
                           '/browse',
                           extra: (owner: widget.owner, filters: search.filters),
                         ),
                   trailing: PopupMenuButton<String>(
-                    enabled: !_removing,
+                    enabled: !_busy,
                     itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'alerts',
+                        child: Text(
+                          context.t(
+                            search.alertsEnabled
+                                ? 'savedSearchDisableAlerts'
+                                : 'savedSearchEnableAlerts',
+                          ),
+                        ),
+                      ),
                       PopupMenuItem(
                         value: 'rename',
                         child: Text(context.t('savedSearchRename')),
@@ -263,6 +287,13 @@ class _SearchPagesState extends ConsumerState<_SearchPages> {
                           ref,
                           search.filters,
                           saved: search,
+                        );
+                      } else if (action == 'alerts') {
+                        _change(
+                          (repository) => repository.setAlerts(
+                            search.id,
+                            enabled: !search.alertsEnabled,
+                          ),
                         );
                       } else {
                         _remove(search);

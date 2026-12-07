@@ -34,6 +34,7 @@ const kinds = [
   'maintenance_acknowledged',
   'maintenance_scheduled',
   'maintenance_completed',
+  'saved_search_match',
 ] as const;
 
 export class NotificationDto {

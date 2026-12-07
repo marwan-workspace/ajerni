@@ -158,6 +158,15 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     return { ...user, token, client };
   }
 
+  async function createVerifiedLessor(name) {
+    const actor = await createAccount(name);
+    assert.match(actor.id, /^[a-f0-9-]{36}$/);
+    localFixtureSql(
+      `update public.profiles set role='lessor', is_verified=true where id='${actor.id}'`,
+    );
+    return actor;
+  }
+
   async function createReviewer(name) {
     const reviewer = await createAccount(name);
     assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
@@ -332,9 +341,90 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       request(searchPath, 204, tenant.token, searchFilters, undefined, 'PUT'),
     ]);
     assert.deepEqual((await request(searches, 200, tenant.token)).items, [
-      { id: searchId, ...searchFilters },
+      { id: searchId, ...searchFilters, alertsEnabled: false },
     ]);
     assert.deepEqual((await request(searches, 200, lessor.token)).items, []);
+    const searchAlerts = `${searchPath}/alerts`;
+    const setSearchAlerts = (search, token, enabled, status = 204) =>
+      request(search, status, token, { enabled }, undefined, 'PUT');
+    await setSearchAlerts(searchAlerts, undefined, true, 401);
+    await setSearchAlerts(searchAlerts, lessor.token, true, 404);
+    await setSearchAlerts(searchAlerts, tenant.token, 'true', 400);
+    await Promise.all([
+      setSearchAlerts(searchAlerts, tenant.token, true),
+      setSearchAlerts(searchAlerts, tenant.token, true),
+    ]);
+    const otherMatchPath = `${searches}/${randomUUID()}`;
+    await request(
+      otherMatchPath,
+      204,
+      tenant.token,
+      searchFilters,
+      undefined,
+      'PUT',
+    );
+    await setSearchAlerts(`${otherMatchPath}/alerts`, tenant.token, true);
+    const publisher = await createVerifiedLessor('alert lessor');
+    const alertListing = randomUUID();
+    const afterOptOut = randomUUID();
+    checked(
+      'Create synthetic alert listings',
+      await admin.from('properties').insert(
+        [alertListing, afterOptOut].map((id) => ({
+          id,
+          owner_id: publisher.id,
+          title: 'Saved search alert fixture',
+          city: 'Amman',
+          address_line: 'Synthetic private alert address',
+          listing_purpose: 'rent',
+          rental_price_monthly: 350.25,
+          status: 'draft',
+        })),
+      ),
+    );
+    undo.unshift(() =>
+      admin.from('properties').delete().in('id', [alertListing, afterOptOut]),
+    );
+    const matchingNotices = async (token, id) =>
+      (await request('/notifications', 200, token)).items.filter(
+        (item) => item.kind === 'saved_search_match' && item.resourceId === id,
+      );
+    assert.deepEqual(await matchingNotices(tenant.token, alertListing), []);
+    await request(
+      `/properties/drafts/${alertListing}/publish`,
+      204,
+      publisher.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    const matches = await matchingNotices(tenant.token, alertListing);
+    assert.equal(matches.length, 1);
+    assert.deepEqual(await matchingNotices(lessor.token, alertListing), []);
+    assert.deepEqual(await matchingNotices(publisher.token, alertListing), []);
+    assert.equal(
+      'addressLine' in matches[0] || 'recipientId' in matches[0],
+      false,
+    );
+    await setSearchAlerts(searchAlerts, tenant.token, false);
+    await setSearchAlerts(`${otherMatchPath}/alerts`, tenant.token, false);
+    await request(
+      `/properties/drafts/${afterOptOut}/publish`,
+      204,
+      publisher.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    assert.deepEqual(await matchingNotices(tenant.token, afterOptOut), []);
+    await request(
+      otherMatchPath,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
     await request(
       searchPath,
       204,
@@ -356,7 +446,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'PUT',
     );
     assert.deepEqual((await request(searches, 200, tenant.token)).items, [
-      { id: searchId, ...changedSearch },
+      { id: searchId, ...changedSearch, alertsEnabled: false },
     ]);
     await request(
       searchPath,
@@ -624,11 +714,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     if (withMobile) {
       const first = await createAuthUser();
       const second = await createAuthUser();
-      const owner = await createAccount('mobile lessor');
-      assert.match(owner.id, /^[a-f0-9-]{36}$/);
-      localFixtureSql(
-        `update public.profiles set role='lessor', is_verified=true where id='${owner.id}'`,
-      );
+      const owner = await createVerifiedLessor('mobile lessor');
       undo.unshift(() =>
         admin.from('properties').delete().eq('owner_id', owner.id),
       );

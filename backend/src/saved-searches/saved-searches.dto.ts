@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Length, Matches } from 'class-validator';
+import { IsBoolean, IsString, Length, Matches } from 'class-validator';
 import { PropertySearchFiltersDto } from '../properties/dto/public-property.dto';
 
 export class SaveSearchDto extends PropertySearchFiltersDto {
@@ -28,6 +28,15 @@ export class SavedSearchDto {
 
   @ApiProperty({ type: String, nullable: true })
   maxPriceJod!: string | null;
+
+  @ApiProperty()
+  alertsEnabled!: boolean;
+}
+
+export class SetSavedSearchAlertsDto {
+  @ApiProperty()
+  @IsBoolean()
+  enabled!: boolean;
 }
 
 export class SavedSearchPageDto {

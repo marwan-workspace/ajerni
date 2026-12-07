@@ -167,6 +167,7 @@ void main() {
       await searches.save(searchId, 'Renamed mobile search', filters);
       final saved = (await searches.list(null)).items.single;
       expect(saved.name, 'Renamed mobile search');
+      expect(saved.alertsEnabled, isFalse);
       expect(saved.filters.filterParameters, filters.filterParameters);
       expect(
         (await PublicListingsRepository(
@@ -175,6 +176,19 @@ void main() {
         contains(propertyId),
       );
       expect((await otherSearches.list(null)).items, isEmpty);
+      await searches.setAlerts(searchId, enabled: true);
+      await expectLater(
+        otherSearches.setAlerts(searchId, enabled: false),
+        throwsA(
+          isA<ConnectedApiException>().having(
+            (error) => error.status,
+            'status',
+            404,
+          ),
+        ),
+      );
+      expect((await searches.list(null)).items.single.alertsEnabled, isTrue);
+      await searches.setAlerts(searchId, enabled: false);
       await otherSearches.remove(searchId);
       expect((await searches.list(null)).items.single.id, searchId);
       await searches.remove(searchId);

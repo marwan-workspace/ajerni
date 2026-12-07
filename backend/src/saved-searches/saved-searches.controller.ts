@@ -17,6 +17,7 @@ import {
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -25,7 +26,11 @@ import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
 import { UuidPageDto } from '../http/paging.dto';
-import { SavedSearchPageDto, SaveSearchDto } from './saved-searches.dto';
+import {
+  SavedSearchPageDto,
+  SaveSearchDto,
+  SetSavedSearchAlertsDto,
+} from './saved-searches.dto';
 import { SavedSearchesService } from './saved-searches.service';
 
 @ApiTags('Saved searches')
@@ -54,6 +59,19 @@ export class SavedSearchesController {
     @Body() input: SaveSearchDto,
   ) {
     return this.searches.save(request.user, id, input);
+  }
+
+  @Put(':id/alerts')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
+  setAlerts(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: SetSavedSearchAlertsDto,
+  ) {
+    return this.searches.setAlerts(request.user, id, input.enabled);
   }
 
   @Delete(':id')
