@@ -167,6 +167,64 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     return actor;
   }
 
+  async function verifyListingPhotoUpload(propertyId, owner, outsider) {
+    const route = `/properties/mine/${propertyId}/photo-uploads`;
+    const key = randomUUID();
+    const contentType = 'image/png';
+    const input = { contentType };
+    await request(route, 401, undefined, input, key);
+    await request(route, 404, outsider.token, input, key);
+    const reserved = await request(route, 201, owner.token, input, key);
+    undo.unshift(() =>
+      admin.from('listing_photo_uploads').delete().eq('id', reserved.id),
+    );
+    assert.equal(reserved.bucket, 'listing-photo-quarantine');
+    assert.equal(reserved.propertyId, propertyId);
+    assert.equal(reserved.status, 'reserved');
+    assert.deepEqual(
+      await request(route, 201, owner.token, input, key),
+      reserved,
+    );
+    await request(route, 409, owner.token, { contentType: 'image/jpeg' }, key);
+
+    const bucket = owner.client.storage.from(reserved.bucket);
+    const outsiderBucket = outsider.client.storage.from(reserved.bucket);
+    const path = reserved.objectPath;
+    undo.unshift(() => admin.storage.from(reserved.bucket).remove([path]));
+    assert.ok(
+      (await outsiderBucket.upload(path, pixel, { contentType })).error,
+    );
+    assert.ok((await bucket.createSignedUploadUrl(path)).error);
+    assert.ok(
+      (await bucket.upload(path, pixel, { contentType: 'application/pdf' }))
+        .error,
+    );
+    assert.ok(
+      (await bucket.upload(path, Buffer.alloc(5242881), { contentType })).error,
+    );
+    checked(
+      'Upload a listing photo into the private bucket',
+      await bucket.upload(path, pixel, { contentType }),
+    );
+
+    const receiptPath = `${route}/${reserved.id}`;
+    assert.equal(
+      (await request(receiptPath, 200, owner.token)).status,
+      'quarantined',
+    );
+    await request(receiptPath, 404, outsider.token);
+    assert.ok((await bucket.download(path)).error);
+    assert.ok((await outsiderBucket.download(path)).error);
+    assert.ok((await bucket.createSignedUrl(path, 60)).error);
+    assert.ok(
+      (await bucket.upload(path, pixel, { contentType, upsert: true })).error,
+    );
+    const publicUrl = bucket.getPublicUrl(path).data.publicUrl;
+    assert.ok(
+      !(await fetch(publicUrl, { signal: AbortSignal.timeout(8000) })).ok,
+    );
+  }
+
   async function createReviewer(name) {
     const reviewer = await createAccount(name);
     assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
@@ -385,6 +443,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     undo.unshift(() =>
       admin.from('properties').delete().in('id', [alertListing, afterOptOut]),
     );
+    await verifyListingPhotoUpload(alertListing, publisher, tenant);
     const matchingNotices = async (token, id) =>
       (await request('/notifications', 200, token)).items.filter(
         (item) => item.kind === 'saved_search_match' && item.resourceId === id,
