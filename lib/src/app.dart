@@ -6,6 +6,9 @@ import 'core/l10n/locale_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'data/repositories/connected_account_repository.dart';
+import 'data/repositories/connected_api.dart';
+import 'features/auth/connected_account_screen.dart';
 
 class AjerniApp extends ConsumerStatefulWidget {
   const AjerniApp({super.key});
@@ -49,6 +52,10 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
   Widget build(BuildContext context) {
     ref.listen<Locale>(localeControllerProvider, (previous, next) => _switchTo(next));
     final router = ref.watch(routerProvider);
+    if (ref.watch(connectedApiUrlProvider).isNotEmpty &&
+        ref.watch(connectedAuthConfigProvider).isEnabled) {
+      ref.watch(connectedSessionRestoreProvider);
+    }
 
     return MaterialApp.router(
       title: 'Ajerni',

@@ -21,14 +21,29 @@ final connectedAccountProvider =
       ConnectedAccountController.new,
     );
 
+final connectedSessionRestoreProvider = FutureProvider<void>(
+  (ref) => ref.read(connectedAccountProvider.notifier).restore(),
+);
+
 class ConnectedAccountController extends Notifier<ConnectedAccount?> {
   int _generation = 0;
 
   @override
-  ConnectedAccount? build() => null;
+  ConnectedAccount? build() {
+    ref.onDispose(() => _generation++);
+    return null;
+  }
 
   ConnectedAccountRepository get _repository =>
       ref.read(connectedAccountRepositoryProvider);
+
+  Future<void> restore() async {
+    final generation = _generation;
+    final restored = await _repository.restore();
+    if (generation == _generation && restored != null) {
+      state = ConnectedAccount(restored.profile);
+    }
+  }
 
   Future<void> signIn(String email, String password) async {
     final generation = ++_generation;
@@ -123,6 +138,7 @@ class _ConnectedAccountScreenState
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(connectedAccountProvider);
+    final restore = ref.watch(connectedSessionRestoreProvider);
     final emailCodes = ref.watch(connectedEmailCodesProvider);
     final actions = ref.read(connectedAccountProvider.notifier);
     final profile = account?.profile;
@@ -131,7 +147,16 @@ class _ConnectedAccountScreenState
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          if (account == null) ...[
+          if (account == null && restore.isLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (account == null) ...[
+            if (restore.hasError)
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => ref.invalidate(connectedSessionRestoreProvider),
+                child: Text(context.t('connectedRetryRestore')),
+              ),
             TextField(
               controller: _email,
               autofillHints: const [AutofillHints.email],

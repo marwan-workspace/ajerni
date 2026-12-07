@@ -32,6 +32,7 @@ const Map<String, String> enStrings = {
   'connectedSaveListing': 'Save listing',
   'connectedRemoveFavorite': 'Remove saved listing',
   'connectedSaved': 'Listing saved',
+  'connectedRetryRestore': 'Retry restoring session',
   'emailCodesRecover': 'Forgot password',
   'emailCodesRegister': 'Create account',
   'emailCodesInvalid': 'Check your email, password, or verification code.',
