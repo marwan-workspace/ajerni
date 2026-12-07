@@ -97,10 +97,16 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
+      - uses: subosito/flutter-action@0ca7a949e71ae44c8e688a51c5e7e93b2c87e295 # v2.22.0
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
       - run: npm ci --prefix backend
       - run: npm run build --prefix backend
       - run: node backend/scripts/local.mjs start
-      - run: node backend/scripts/local.mjs smoke
+      - run: node backend/scripts/local.mjs smoke --with-mobile
       - name: Verify the reminder schedule can be installed and removed
         run: |
           for attempt in 1 2; do

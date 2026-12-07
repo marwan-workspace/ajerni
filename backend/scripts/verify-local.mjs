@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { createClient } from '@supabase/supabase-js';
@@ -36,7 +38,30 @@ function localFixtureSql(sql) {
   return { error: null };
 }
 
-export async function verifyLocalServices(config) {
+async function verifyMobileRepositories(fixtures) {
+  const command = ['test', '--no-pub', 'test/local_connected_smoke_test.dart'];
+  const windows = process.platform === 'win32';
+  const options = {
+    cwd: fileURLToPath(new URL('../../', import.meta.url)),
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) => !/^(SUPABASE_|AJERNI_)/i.test(key),
+        ),
+      ),
+      ...fixtures,
+    },
+    stdio: 'inherit',
+    timeout: 120_000,
+  };
+  const child = windows
+    ? spawn(`flutter ${command.join(' ')}`, { ...options, shell: true })
+    : spawn('flutter', command, options);
+  const [code] = await once(child, 'exit');
+  assert.equal(code, 0, 'Connected Flutter smoke check failed');
+}
+
+export async function verifyLocalServices(config, { withMobile = false } = {}) {
   const origin = config.SUPABASE_URL;
   assert.equal(origin, 'http://127.0.0.1:54321');
   const require = createRequire(import.meta.url);
@@ -79,7 +104,7 @@ export async function verifyLocalServices(config) {
     return payload;
   }
 
-  async function createAccount(role) {
+  async function createAuthUser() {
     const suffix = randomBytes(8).toString('hex');
     const email = `ajerni-${suffix}@example.test`;
     const password = `Aa1!${randomUUID()}`;
@@ -92,10 +117,18 @@ export async function verifyLocalServices(config) {
       }),
     );
     undo.unshift(() => admin.auth.admin.deleteUser(user.id));
+    return { id: user.id, email, password };
+  }
+
+  async function createAccount(role) {
+    const user = await createAuthUser();
     const client = createClient(origin, config.SUPABASE_ANON_KEY, options);
     const { session } = checked(
       'Sign in to local Auth',
-      await client.auth.signInWithPassword({ email, password }),
+      await client.auth.signInWithPassword({
+        email: user.email,
+        password: user.password,
+      }),
     );
     const token = session.access_token;
     const payload = { fullName: `Smoke test ${role}` };
@@ -182,6 +215,21 @@ export async function verifyLocalServices(config) {
     const listing = await request(`/properties/${propertyId}`, 200);
     assert.equal(listing.id, propertyId);
     assert.equal('address_line' in listing || 'owner_id' in listing, false);
+
+    if (withMobile) {
+      const first = await createAuthUser();
+      const second = await createAuthUser();
+      await verifyMobileRepositories({
+        AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
+        AJERNI_SMOKE_AUTH: origin,
+        AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
+        AJERNI_SMOKE_LISTING: propertyId,
+        AJERNI_SMOKE_FIRST_EMAIL: first.email,
+        AJERNI_SMOKE_FIRST_PASSWORD: first.password,
+        AJERNI_SMOKE_SECOND_EMAIL: second.email,
+        AJERNI_SMOKE_SECOND_PASSWORD: second.password,
+      });
+    }
 
     const ownedPath = `/properties/mine/${propertyId}`;
     const owned = await request(ownedPath, 200, lessor.token);

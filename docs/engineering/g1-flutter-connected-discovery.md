@@ -23,3 +23,7 @@ Use the project origin for `AJERNI_AUTH_URL`. It has no `/auth/v1` suffix. Use o
 Email credentials are sent to the configured Supabase Auth origin. Only the user access token goes to the configured NestJS API. Tokens stay in memory, with one shared refresh for simultaneous requests. Closing the app clears the session. Signing out discards local tokens immediately and requests revocation for the current session when the Auth service is reachable. Saves and removals follow the server's idempotent API contract. The UI does not cache private favorites across accounts.
 
 Transport and widget tests cover profile provisioning, authentication headers, refresh overlap and sign-out during refresh. Physical device acceptance, signup, recovery, phone verification, and secure session persistence remain follow-up work.
+
+## Repeat the integrated check
+
+With the local containers running and both the NestJS build and Flutter dependencies installed, run `node backend/scripts/local.mjs smoke --with-mobile` from the project root. The runner starts a loopback-only API, creates two confirmed synthetic users and one shared public listing, passes fixture access to the Flutter repositories in a child process, and removes the fixtures at the end. It verifies empty initial profiles, profile creation and replay, exact JOD values, account-isolated favorites, repeated saves and removals, and the signed-out state. GitHub runs this check against disposable containers. Use the standard smoke command without the flag for backend-only checks.
