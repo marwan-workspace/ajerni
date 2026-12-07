@@ -1,0 +1,86 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+const _loopbackHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
+
+Uri firstPartyUri(String value, {required bool allowDebugHttp}) {
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasFragment ||
+      uri.hasQuery ||
+      (uri.scheme != 'https' &&
+          !(allowDebugHttp &&
+              uri.scheme == 'http' &&
+              _loopbackHosts.contains(uri.host)))) {
+    throw const FormatException('Invalid Ajerni service URL');
+  }
+  return uri;
+}
+
+class ConnectedApi {
+  ConnectedApi(String baseUrl, this._client, {bool allowDebugHttp = kDebugMode})
+    : _base = firstPartyUri(baseUrl, allowDebugHttp: allowDebugHttp);
+
+  final Uri _base;
+  final http.Client _client;
+
+  Future<http.Response> send(
+    String method,
+    List<String> path, {
+    Map<String, String>? query,
+    String? token,
+    Map<String, Object?>? body,
+  }) {
+    final request = http.Request(
+      method,
+      _base.replace(
+        pathSegments: [
+          ..._base.pathSegments.where((segment) => segment.isNotEmpty),
+          ...path,
+        ],
+        queryParameters: query,
+      ),
+    )..followRedirects = false;
+    request.headers['Accept'] = 'application/json';
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    return _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 10));
+  }
+}
+
+class ConnectedApiException implements Exception {
+  const ConnectedApiException(this.status);
+  final int status;
+}
+
+Map<String, dynamic> readApiObject(http.Response response) {
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw ConnectedApiException(response.statusCode);
+  }
+  final value = jsonDecode(utf8.decode(response.bodyBytes));
+  if (value is! Map<String, dynamic>)
+    throw const FormatException('Unexpected Ajerni service response');
+  return value;
+}
+
+final connectedApiUrlProvider = Provider<String>(
+  (ref) => const String.fromEnvironment('AJERNI_API_BASE_URL'),
+);
+
+final connectedApiProvider = Provider<ConnectedApi>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return ConnectedApi(ref.watch(connectedApiUrlProvider), client);
+});

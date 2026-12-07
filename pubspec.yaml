@@ -38,6 +38,7 @@ dependencies:
   cupertino_icons: ^1.0.8
 
   flutter_riverpod: ^2.6.1
+  http: ^1.6.0
   go_router: ^14.8.0
   shared_preferences: ^2.3.4
   crypto: ^3.0.6
