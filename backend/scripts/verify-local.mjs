@@ -155,7 +155,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undefined,
       'PUT',
     );
-    return { id: user.id, token, client };
+    return { ...user, token, client };
   }
 
   async function createReviewer(name) {
@@ -219,6 +219,14 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     if (withMobile) {
       const first = await createAuthUser();
       const second = await createAuthUser();
+      const owner = await createAccount('mobile lessor');
+      assert.match(owner.id, /^[a-f0-9-]{36}$/);
+      localFixtureSql(
+        `update public.profiles set role='lessor', is_verified=true where id='${owner.id}'`,
+      );
+      undo.unshift(() =>
+        admin.from('properties').delete().eq('owner_id', owner.id),
+      );
       await verifyMobileRepositories({
         AJERNI_SMOKE_API: `${await app.getUrl()}/api/v1`,
         AJERNI_SMOKE_AUTH: origin,
@@ -228,6 +236,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_FIRST_PASSWORD: first.password,
         AJERNI_SMOKE_SECOND_EMAIL: second.email,
         AJERNI_SMOKE_SECOND_PASSWORD: second.password,
+        AJERNI_SMOKE_OWNER_EMAIL: owner.email,
+        AJERNI_SMOKE_OWNER_PASSWORD: owner.password,
       });
     }
 

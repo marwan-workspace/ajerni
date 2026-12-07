@@ -42,17 +42,19 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
 
   Future<void> provision(String fullName) async {
     final generation = _generation;
-    final profile = await _whileSignedIn(() => _repository.provision(fullName));
+    final profile = await runAuthenticated(
+      () => _repository.provision(fullName),
+    );
     if (generation == _generation) state = ConnectedAccount(profile);
   }
 
   Future<PublicListingPage> favorites(String? cursor) =>
-      _whileSignedIn(() => _repository.favorites(cursor: cursor));
+      runAuthenticated(() => _repository.favorites(cursor: cursor));
 
   Future<void> setFavorite(String listingId, {required bool saved}) =>
-      _whileSignedIn(() => _repository.setFavorite(listingId, saved: saved));
+      runAuthenticated(() => _repository.setFavorite(listingId, saved: saved));
 
-  Future<T> _whileSignedIn<T>(Future<T> Function() action) async {
+  Future<T> runAuthenticated<T>(Future<T> Function() action) async {
     final generation = _generation;
     try {
       return await action();
@@ -195,6 +197,12 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('connectedFavoritesTitle')),
                 onTap: () => context.push('/browse/account/saved'),
               ),
+              if (profile.isLessor)
+                ListTile(
+                  leading: const Icon(Icons.home_work_outlined),
+                  title: Text(context.t('myListings')),
+                  onTap: () => context.push('/browse/account/listings'),
+                ),
             ],
             OutlinedButton(
               onPressed: _busy ? null : () => _run(actions.signOut),

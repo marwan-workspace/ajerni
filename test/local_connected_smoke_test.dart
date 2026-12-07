@@ -2,11 +2,15 @@ import 'dart:io';
 
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 String _fixture(String name) => Platform.environment['AJERNI_SMOKE_$name']!;
+final _skip = Platform.environment['AJERNI_SMOKE_API'] == null
+    ? 'Run node backend/scripts/local.mjs smoke --with-mobile to create local fixtures'
+    : false;
 
 String _localUrl(String name) {
   final value = _fixture(name);
@@ -82,8 +86,108 @@ void main() {
         throwsA(isA<ConnectedApiException>()),
       );
     },
-    skip: Platform.environment['AJERNI_SMOKE_API'] == null
-        ? 'Run node backend/scripts/local.mjs smoke --with-mobile to create local fixtures'
-        : false,
+    skip: _skip,
+  );
+
+  test(
+    'a verified lessor can create, edit, publish and archive a private listing',
+    () async {
+      final publicKey = _fixture('PUBLIC_KEY');
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      final owner = ConnectedAccountRepository(api, auth, publicKey);
+      final outsider = ConnectedAccountRepository(api, auth, publicKey);
+      addTearDown(owner.signOut);
+      addTearDown(outsider.signOut);
+      final profile = await owner.signIn(
+        _fixture('OWNER_EMAIL'),
+        _fixture('OWNER_PASSWORD'),
+      );
+      expect(profile?.isLessor, isTrue);
+      expect(profile?.isVerified, isTrue);
+      await outsider.signIn(
+        _fixture('SECOND_EMAIL'),
+        _fixture('SECOND_PASSWORD'),
+      );
+
+      const draft = OwnerDraft(
+        title: 'Synthetic mobile owner draft',
+        city: 'Amman',
+        address: 'Synthetic private street address',
+        purpose: PublicListingPurpose.both,
+        rent: '٣٥٠٫٢٥',
+        sale: '81000.500',
+      );
+      final owned = OwnerListingsRepository(owner);
+      final outside = OwnerListingsRepository(outsider);
+      final guest = PublicListingsRepository(api);
+      await expectLater(
+        outside.save(draft),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 403),
+        ),
+      );
+      final id = await owned.save(draft);
+      expect(await guest.find(id), isNull);
+      final saved = await owned.get(id);
+      expect(saved.status, OwnerListingStatus.draft);
+      expect(saved.address, draft.address);
+      expect(saved.listing.monthlyRentJod, '350.250');
+      await expectLater(
+        outside.get(id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      await expectLater(
+        outside.archive(id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      expect(
+        (await owned.list(
+          status: OwnerListingStatus.draft,
+        )).items.single.listing.id,
+        id,
+      );
+
+      const edited = OwnerDraft(
+        title: 'Synthetic mobile owner revision',
+        city: 'Amman',
+        address: 'Synthetic revised street address',
+        purpose: PublicListingPurpose.sale,
+        sale: '82000.000',
+      );
+      expect(await owned.save(edited, id: id), id);
+      expect((await owned.get(id)).address, edited.address);
+      await owned.publish(id);
+      final publicResponse = readApiObject(
+        await api.send('GET', ['properties', id]),
+      );
+      expect(publicResponse['title'], edited.title);
+      expect(publicResponse.containsKey('addressLine'), isFalse);
+      expect(publicResponse.containsKey('address_line'), isFalse);
+      expect((await guest.find(id))?.monthlyRentJod, isNull);
+      expect((await guest.find(id))?.salePriceJod, '82000.000');
+
+      await owned.archive(id);
+      await owned.archive(id);
+      expect((await owned.get(id)).status, OwnerListingStatus.archived);
+      expect(await guest.find(id), isNull);
+    },
+    skip: _skip,
   );
 }
