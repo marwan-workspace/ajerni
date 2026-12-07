@@ -2,9 +2,9 @@ name: Ajerni checks
 
 on:
   pull_request:
-    branches: [main, 'feat/**', 'fix/**', 'test/**', 'codex/**']
+    branches: [main, dev, 'feat/**', 'fix/**', 'test/**', 'codex/**']
   push:
-    branches: [main, 'feat/**', 'fix/**', 'test/**', 'codex/**']
+    branches: [main, dev, 'feat/**', 'fix/**', 'test/**', 'codex/**']
     tags: ['g*-verified', 'v*']
 
 permissions:

@@ -1,6 +1,6 @@
 # Ajerni branches and release tags
 
-`main` is the integration branch. Start a short `feat/` or `fix/` branch for each reviewable increment. Marwan owns backend/database and coordinates crossings. Awni reviews API and mobile integration changes. Bushra checks evidence, docs and affected mobile behavior. Existing local history from `feat/backend-foundation` is the parent of the first G1 branch. Preserve that history when opening the first PR.
+`dev` is the integration branch. `main` remains the default release branch. Start a short feature branch from current `dev`, open the PR against `dev`, and verify the result on `dev` after integration. Marwan owns backend/database and coordinates crossings. Awni reviews API and mobile integration changes. Bushra checks evidence, docs and affected mobile behavior.
 
 | Branch | Purpose |
 | --- | --- |
@@ -8,14 +8,14 @@
 | `feat/g1-flutter-integration` | Awni's follow-up branch for Flutter repositories and session integration, based on the G1 API commit. |
 | `test/g1-supabase-sandbox` | Marwan and Bushra's follow-up branch for reproducible sandbox acceptance and evidence, based on the G1 migrations. |
 
-The follow-up branches share the G1 API baseline. Keep their PRs separate, then update their base to `main` after the backend lands. Do not include credentials or Supabase account records in any branch.
+The verified PR #1-#21 stack is already in the `dev` history. The original draft PRs preserve individual review context. Continue new work from `dev` and bring it to `main` through a reviewed release PR when the gate is accepted. Keep credentials and Supabase account records outside Git.
 
 ## Merge checklist
 
 1. Fetch origin before branching or opening a PR. Review remote refs with `git ls-remote --heads --tags origin`.
-2. Open a draft PR against the immediate dependency when an earlier change is still in review. Retarget to `main` as parents land. Include OpenAPI changes, SQL order and verification evidence.
-3. Require one reviewer outside the author. Checks run for PRs and on pushes to work branches so a branch can be checked before a PR opens. Confirm both **backend** and **postgres-policies** are green for the latest commit and validate any affected client code separately. Keep real credentials and private source documents out of repository history and CI.
-4. Merge after approval. Preserve backend history with a merge commit for the initial integration. Use one consistent PR merge strategy after that.
+2. Open a draft PR against `dev` or an immediate dependency. Retarget to `dev` after its parent lands. Include OpenAPI changes, SQL order and verification evidence.
+3. Require one reviewer outside the author before release. Verify **backend**, **postgres-policies** and **local-backend** on the integration commit and validate affected client code separately. Keep real credentials and private source documents out of repository history and CI.
+4. Integrate verified increments into `dev`. Reserve `main` for the reviewed release PR from `dev` and create release tags only after acceptance.
 5. Once the repository plan permits branch rules, require PR review and both checks on `main`, block force pushes/deletion, and protect release tags. Until then the reviewer and release owner enforce this manually. CI reports a violation after a push without preventing the push.
 
 ## Tags
