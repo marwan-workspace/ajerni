@@ -80,7 +80,7 @@ class PublicListingQuery {
 
   Map<String, String> parameters(String? cursor) => {
     'limit': '20',
-    if (cursor != null) 'cursor': cursor,
+    'cursor': ?cursor,
     ...filterParameters,
   };
 }

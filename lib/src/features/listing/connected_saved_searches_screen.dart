@@ -12,7 +12,9 @@ import '../auth/connected_account_screen.dart';
 final _savedSearchPageProvider = FutureProvider.autoDispose
     .family<SavedSearchPage, String?>((ref, cursor) {
       final account = ref.watch(connectedAccountProvider);
-      if (account?.profile == null) return (items: [], nextCursor: null);
+      if (account?.profile == null) {
+        return const (items: <SavedSearch>[], nextCursor: null);
+      }
       final searches = ref.watch(savedSearchesRepositoryProvider);
       return ref
           .read(connectedAccountProvider.notifier)
