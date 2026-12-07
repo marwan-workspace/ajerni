@@ -31,6 +31,7 @@ import '../../data/repositories/connected_account_repository.dart';
 import '../../features/auth/connected_account_screen.dart';
 import '../../features/listing/public_discovery_screen.dart';
 import '../../features/listing/connected_owner_listings_screen.dart';
+import '../../features/notifications/connected_inbox_screen.dart';
 
 /// Tab roots (Home, Messages, My rentals, Profile) live inside a
 /// [StatefulShellRoute] so each keeps its own back stack. Every other
@@ -59,6 +60,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'listings',
                     builder: (context, state) =>
                         const ConnectedOwnerListingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'notifications',
+                    builder: (context, state) => const ConnectedInboxScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'viewings/:id',
+                        builder: (context, state) => ConnectedInboxScreen(
+                          viewingId: state.pathParameters['id'],
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

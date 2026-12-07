@@ -197,6 +197,11 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('connectedFavoritesTitle')),
                 onTap: () => context.push('/browse/account/saved'),
               ),
+              ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: Text(context.t('notificationsTitle')),
+                onTap: () => context.push('/browse/account/notifications'),
+              ),
               if (profile.isLessor)
                 ListTile(
                   leading: const Icon(Icons.home_work_outlined),
