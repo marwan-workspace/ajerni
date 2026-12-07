@@ -97,6 +97,36 @@ function ids(value) {
   return rows;
 }
 
+async function verifyReminderWorkers(first, second) {
+  await query("update public.viewing_appointments set status='confirmed'," +
+    " starts_at=now()+interval '10 minutes', ends_at=now()+interval '40 minutes' where id='" + first + "';" +
+    "update public.viewing_appointments set status='confirmed'," +
+    " starts_at=now()+interval '45 minutes', ends_at=now()+interval '75 minutes' where id='" + second + "';");
+  const holder = session('ajerni_fixture_reminder_holder');
+  try {
+    holder.child.stdin.write("begin; set local role service_role;\n" +
+      "select public.dispatch_viewing_reminders(1);\nselect 'ajerni_reminder_ready';\n");
+    await waitFor(
+      "select exists (select 1 from pg_stat_activity where application_name='ajerni_fixture_reminder_holder'" +
+      " and state='idle in transaction' and query like '%ajerni_reminder_ready%');",
+      'First reminder worker did not hold an uncommitted batch',
+    );
+    const secondBatch = await query("set statement_timeout='3s'; set role service_role;" +
+      "select public.dispatch_viewing_reminders(1);");
+    if (secondBatch !== '2') throw new Error('Second reminder worker did not skip the locked appointment');
+    holder.child.stdin.end('commit;\n');
+    const firstBatch = await holder.done;
+    if (firstBatch.code !== 0 || firstBatch.out.replaceAll('\r', '') !== '2\najerni_reminder_ready' || await query(
+      "select count(*) = 4 and count(distinct (resource_id, recipient_id)) = 4 from public.notifications" +
+      " where kind='viewing_reminder' and resource_id in ('" + first + "','" + second + "');",
+    ) !== 't') throw new Error('Two reminder workers did not create one notice per recipient and appointment');
+    process.stdout.write('reminders: concurrent batches skipped locked work and delivered each notice once.\n');
+  } finally {
+    if (!holder.child.stdin.destroyed && !holder.child.stdin.writableEnded) holder.child.stdin.end('rollback;\n');
+    await holder.done;
+  }
+}
+
 async function run() {
   if (await query("select to_regnamespace('ajerni_disposable_fixture') is not null;") !== 't') {
     throw new Error('Refusing to seed outside the disposable fixture database');
@@ -128,6 +158,7 @@ async function run() {
     "select exists (select 1 from public.viewing_appointments where id='" + firstViewing + "' and status='confirmed')" +
     " and exists (select 1 from public.viewing_appointments where id='" + secondViewing + "' and status='requested');",
   );
+  await verifyReminderWorkers(firstViewing, secondViewing);
 }
 
 run().catch((err) => {

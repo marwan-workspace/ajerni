@@ -87,6 +87,17 @@ jobs:
       - run: npm run build --prefix backend
       - run: node backend/scripts/local.mjs start
       - run: node backend/scripts/local.mjs smoke
+      - name: Verify the reminder schedule can be installed and removed
+        run: |
+          for attempt in 1 2; do
+            docker exec -i supabase_db_ajerni-local psql -X -v ON_ERROR_STOP=1 -U postgres \
+              < supabase/operations/schedule-viewing-reminders.sql
+          done
+          count=$(docker exec supabase_db_ajerni-local psql -X -Aqt -v ON_ERROR_STOP=1 -U postgres \
+            -c "select count(*) from cron.job where jobname='ajerni-viewing-reminders' and active")
+          test "$count" = 1
+          docker exec supabase_db_ajerni-local psql -X -v ON_ERROR_STOP=1 -U postgres \
+            -c "select cron.unschedule('ajerni-viewing-reminders')"
       - if: always()
         run: node backend/scripts/local.mjs stop
 

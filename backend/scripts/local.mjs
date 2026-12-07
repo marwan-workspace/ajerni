@@ -177,12 +177,27 @@ try {
     case 'smoke':
       await smoke();
       break;
+    case 'reminders': {
+      const config = configuration();
+      const { createClient } = await import('@supabase/supabase-js');
+      const client = createClient(
+        config.SUPABASE_URL,
+        config.SUPABASE_SERVICE_ROLE_KEY,
+        {
+          auth: { persistSession: false, autoRefreshToken: false },
+        },
+      );
+      const { data, error } = await client.rpc('dispatch_viewing_reminders');
+      if (error) throw new Error('Local viewing reminder dispatch failed.');
+      console.log(`Created ${data} in-app viewing reminders.`);
+      break;
+    }
     case 'stop':
       if (existsSync(localConfig)) supabase(['stop']);
       break;
     default:
       throw new Error(
-        'Usage: node backend/scripts/local.mjs <start|api|smoke|stop>',
+        'Usage: node backend/scripts/local.mjs <start|api|smoke|reminders|stop>',
       );
   }
 } catch (error) {

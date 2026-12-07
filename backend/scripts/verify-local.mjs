@@ -148,6 +148,55 @@ export async function verifyLocalServices(config) {
     assert.equal(listing.id, propertyId);
     assert.equal('address_line' in listing || 'owner_id' in listing, false);
 
+    const conversation = await request('/conversations', 201, tenant.token, {
+      propertyId,
+    });
+    undo.unshift(() =>
+      admin.from('listing_conversations').delete().eq('id', conversation.id),
+    );
+    const viewing = await request(
+      '/viewings',
+      201,
+      tenant.token,
+      {
+        conversationId: conversation.id,
+        startsAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        durationMinutes: 30,
+      },
+      randomUUID(),
+    );
+    undo.unshift(() =>
+      admin.from('viewing_appointments').delete().eq('id', viewing.id),
+    );
+    await request(
+      `/viewings/${viewing.id}/confirm`,
+      200,
+      lessor.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    const unauthorizedDispatch = await tenant.client.rpc(
+      'dispatch_viewing_reminders',
+    );
+    assert.equal(unauthorizedDispatch.error?.code, '42501');
+    const batches = await Promise.all([
+      admin.rpc('dispatch_viewing_reminders'),
+      admin.rpc('dispatch_viewing_reminders'),
+    ]);
+    const deliveries = batches
+      .map((result) => checked('Dispatch due viewing reminders', result))
+      .sort();
+    assert.deepEqual(deliveries, [0, 2]);
+    for (const account of [lessor, tenant]) {
+      const inbox = await request('/notifications', 200, account.token);
+      const reminders = inbox.items.filter(
+        (item) =>
+          item.kind === 'viewing_reminder' && item.resourceId === viewing.id,
+      );
+      assert.equal(reminders.length, 1);
+    }
+
     const contractId = randomUUID();
     checked(
       'Create synthetic active agreement',
@@ -232,7 +281,7 @@ export async function verifyLocalServices(config) {
       );
     }
     console.log(
-      'Local Auth, PostgREST, NestJS, RLS and private Storage checks passed.',
+      'Local Auth, PostgREST, NestJS, RLS, viewing reminders and private Storage checks passed.',
     );
   } finally {
     try {

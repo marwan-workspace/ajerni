@@ -28,6 +28,7 @@ const kinds = [
   'viewing_confirmed',
   'viewing_declined',
   'viewing_cancelled',
+  'viewing_reminder',
   'contract_version_reviewed',
 ] as const;
 

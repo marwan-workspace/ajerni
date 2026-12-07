@@ -20,7 +20,7 @@ The runner creates `.ajerni-local-supabase/` with an initial migration from `sup
 
 ## Verify the full path
 
-The smoke check starts a loopback-only API instance on a temporary port. It creates two synthetic accounts, signs in through Supabase Auth, checks the NestJS profiles and listing, and confirms PostgreSQL row and column restrictions. It then submits a synthetic inspection and tests reservation retry, upload ownership, quarantine receipt, and download denial using real Storage. Use this check on development data only. It removes the records it created in reverse dependency order.
+The smoke check starts a loopback-only API instance on a temporary port. It creates two synthetic accounts, checks sign-in and profile permissions, confirms a viewing and verifies delivery to both inboxes. It also submits a synthetic inspection and tests upload ownership, quarantine receipt and download denial using real Storage. Use a fresh development database for the smoke check. It dispatches due viewing reminders and removes its own fixture records in reverse dependency order.
 
 The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERNI_LOCAL_SUPABASE=true`. The runner sets both. The guard continues to require a valid asymmetric JWT with the configured issuer, authenticated audience and role, UUID subject, and expiry. Production deployments still require an HTTPS project URL.
 
