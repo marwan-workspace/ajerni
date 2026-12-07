@@ -267,6 +267,39 @@
               "maxLength": 100,
               "type": "string"
             }
+          },
+          {
+            "name": "purpose",
+            "required": false,
+            "in": "query",
+            "description": "Selects monthly rental or sale price. Includes listings supporting both purposes.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "rent",
+                "sale"
+              ]
+            }
+          },
+          {
+            "name": "minPriceJod",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive JOD lower bound. Requires purpose.",
+            "schema": {
+              "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,2}0?)?$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxPriceJod",
+            "required": false,
+            "in": "query",
+            "description": "Inclusive JOD upper bound. Requires purpose.",
+            "schema": {
+              "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,2}0?)?$",
+              "type": "string"
+            }
           }
         ],
         "responses": {

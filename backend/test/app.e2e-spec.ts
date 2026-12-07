@@ -169,14 +169,19 @@ describe('G1 routing and validation', () => {
       .expect({ items: [], nextCursor: null });
   });
 
-  it.each(['?limit=0', '?limit=51', '?unknown=true', '?cursor=no-id'])(
-    'rejects invalid listing queries %s',
-    async (query) => {
-      await request(app.getHttpServer())
-        .get('/api/v1/properties' + query)
-        .expect(400);
-    },
-  );
+  it.each([
+    '?limit=0',
+    '?limit=51',
+    '?unknown=true',
+    '?cursor=no-id',
+    '?purpose=both',
+    '?minPriceJod=0.001',
+    '?maxPriceJod=-1',
+  ])('rejects invalid listing queries %s', async (query) => {
+    await request(app.getHttpServer())
+      .get('/api/v1/properties' + query)
+      .expect(400);
+  });
 
   it('rejects malformed listing IDs', async () => {
     await request(app.getHttpServer())

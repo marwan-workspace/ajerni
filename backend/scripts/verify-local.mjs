@@ -272,6 +272,61 @@ export async function verifyLocalServices(config) {
     );
     await request(favoritePath, 404, tenant.token, undefined, undefined, 'PUT');
 
+    const saleId = randomUUID();
+    const dualId = randomUUID();
+    checked(
+      'Create public filter fixtures',
+      await admin.from('properties').insert([
+        {
+          id: saleId,
+          owner_id: lessor.id,
+          title: 'Synthetic sale',
+          city: 'Amman',
+          address_line: 'Private sale address',
+          listing_purpose: 'sale',
+          sale_price: 41000.25,
+          status: 'available',
+        },
+        {
+          id: dualId,
+          owner_id: lessor.id,
+          title: 'Synthetic dual-purpose',
+          city: 'Amman',
+          address_line: 'Private dual address',
+          listing_purpose: 'both',
+          sale_price: 45000,
+          rental_price_monthly: 350,
+          status: 'available',
+        },
+      ]),
+    );
+    undo.unshift(() =>
+      admin.from('properties').delete().in('id', [saleId, dualId]),
+    );
+    await request('/properties?minPriceJod=350.000', 400);
+    await request(
+      '/properties?purpose=rent&minPriceJod=350&maxPriceJod=300',
+      400,
+    );
+    const rentals = await request(
+      '/properties?city=Amman&purpose=rent&minPriceJod=350.000&maxPriceJod=350.000',
+      200,
+    );
+    assert.ok(rentals.items.some((item) => item.id === propertyId));
+    assert.ok(rentals.items.some((item) => item.id === dualId));
+    assert.ok(
+      rentals.items.every(
+        (item) =>
+          ![archiveId, saleId].includes(item.id) && !('addressLine' in item),
+      ),
+    );
+    const sale = await request(
+      '/properties?purpose=sale&minPriceJod=41000.250&maxPriceJod=41000.250',
+      200,
+    );
+    assert.ok(sale.items.some((item) => item.id === saleId));
+    assert.ok(sale.items.every((item) => item.id !== dualId));
+
     const reviewer = await createReviewer('reviewer');
     const appealReviewer = await createReviewer('appeal reviewer');
     const reportKey = randomUUID();

@@ -178,6 +178,19 @@ export class PropertiesService {
   }
 
   async list(query: ListPropertiesQuery): Promise<PropertyPage> {
+    if (
+      !query.purpose &&
+      (query.minPriceJod !== undefined || query.maxPriceJod !== undefined)
+    ) {
+      throw new BadRequestException('A price range requires a listing purpose');
+    }
+    if (
+      query.minPriceJod !== undefined &&
+      query.maxPriceJod !== undefined &&
+      Number(query.minPriceJod) > Number(query.maxPriceJod)
+    ) {
+      throw new BadRequestException('The price range is inverted');
+    }
     const limit = query.limit ?? 20;
     let rows = this.supabase
       .getPublicClient()
@@ -189,6 +202,15 @@ export class PropertiesService {
 
     if (query.cursor) rows = rows.gt('id', query.cursor);
     if (query.city) rows = rows.eq('city', query.city);
+    if (query.purpose) {
+      const priceColumn =
+        query.purpose === 'rent' ? 'rental_price_monthly' : 'sale_price';
+      rows = rows.in('listing_purpose', [query.purpose, 'both']);
+      if (query.minPriceJod !== undefined)
+        rows = rows.gte(priceColumn, query.minPriceJod);
+      if (query.maxPriceJod !== undefined)
+        rows = rows.lte(priceColumn, query.maxPriceJod);
+    }
 
     const { data, error } = await rows.returns<PropertyRow[]>();
     if (error || !data)

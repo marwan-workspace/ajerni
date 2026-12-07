@@ -2,13 +2,17 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsInt,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
   Length,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
+
+const pricePattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$/;
 
 export class ListPropertiesQuery {
   @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
@@ -29,6 +33,33 @@ export class ListPropertiesQuery {
   @IsString()
   @Length(1, 100)
   city?: string;
+
+  @ApiPropertyOptional({
+    enum: ['rent', 'sale'],
+    description:
+      'Selects monthly rental or sale price. Includes listings supporting both purposes.',
+  })
+  @IsOptional()
+  @IsIn(['rent', 'sale'])
+  purpose?: 'rent' | 'sale';
+
+  @ApiPropertyOptional({
+    type: String,
+    pattern: pricePattern.source,
+    description: 'Inclusive JOD lower bound. Requires purpose.',
+  })
+  @IsOptional()
+  @Matches(pricePattern)
+  minPriceJod?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    pattern: pricePattern.source,
+    description: 'Inclusive JOD upper bound. Requires purpose.',
+  })
+  @IsOptional()
+  @Matches(pricePattern)
+  maxPriceJod?: string;
 }
 
 export class JodPrice {
