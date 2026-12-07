@@ -216,4 +216,104 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No saved listings yet'), findsOneWidget);
   });
+
+  testWidgets('saves and reopens the applied search through the account', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(480, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    final queries = <Map<String, String>>[];
+    Map<String, dynamic>? saved;
+    final auth = ConnectedApi(
+      _auth,
+      MockClient((_) async => _session('first')),
+    );
+    final api = ConnectedApi(
+      _api,
+      MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/v1/properties') {
+          queries.add(request.url.queryParameters);
+          expect(request.headers['authorization'], isNull);
+          return http.Response('{"items":[],"nextCursor":null}', 200);
+        }
+        expect(request.headers['authorization'], 'Bearer access-first');
+        if (path.endsWith('/profiles/me')) return _verifiedProfile();
+        if (request.method == 'PUT' &&
+            path.startsWith('/api/v1/saved-searches/')) {
+          saved = {
+            'id': request.url.pathSegments.last,
+            ...jsonDecode(request.body) as Map<String, dynamic>,
+          };
+          return http.Response('', 204);
+        }
+        expect(path, '/api/v1/saved-searches');
+        return http.Response(
+          jsonEncode({
+            'items': [saved],
+            'nextCursor': null,
+          }),
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_api),
+          connectedAuthConfigProvider.overrideWithValue(
+            const ConnectedAuthConfig(_auth, _key),
+          ),
+          publicListingsRepositoryProvider.overrideWithValue(
+            PublicListingsRepository(api),
+          ),
+          connectedAccountRepositoryProvider.overrideWithValue(
+            ConnectedAccountRepository(api, auth, _key),
+          ),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'fixture@example.test',
+    );
+    await tester.enterText(find.byType(TextField).at(1), 'fixture-password');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Amman');
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    // Unsaved edits must not replace the last applied filters.
+    await tester.enterText(find.byType(TextField).first, 'Irbid');
+    await tester.tap(find.text('Save current search'));
+    await tester.pumpAndSettle();
+    final form = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: form, matching: find.byType(TextField)),
+      'Amman shortlist',
+    );
+    await tester.tap(find.descendant(of: form, matching: find.text('Save')));
+    await tester.pumpAndSettle();
+    expect(saved, containsPair('city', 'Amman'));
+
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Saved searches'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Amman shortlist'));
+    await tester.pumpAndSettle();
+    expect(find.text('Browse listings'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Amman'), findsOneWidget);
+    expect(queries.last, {'limit': '20', 'city': 'Amman'});
+  });
 }

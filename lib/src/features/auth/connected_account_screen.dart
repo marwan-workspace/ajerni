@@ -257,6 +257,11 @@ class _ConnectedAccountScreenState
                 onTap: () => context.push('/browse/account/saved'),
               ),
               ListTile(
+                leading: const Icon(Icons.manage_search),
+                title: Text(context.t('savedSearchesTitle')),
+                onTap: () => context.push('/browse/account/searches'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.notifications_none),
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),

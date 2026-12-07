@@ -71,13 +71,17 @@ class PublicListingQuery {
     return min.isEmpty || max.isEmpty || double.parse(min) <= double.parse(max);
   }
 
-  Map<String, String> parameters(String? cursor) => {
-    'limit': '20',
-    if (cursor != null) 'cursor': cursor,
+  Map<String, String> get filterParameters => {
     if (city.isNotEmpty) 'city': city,
     if (purpose != DiscoveryPurpose.all) 'purpose': purpose.name,
     if (min.isNotEmpty) 'minPriceJod': min,
     if (max.isNotEmpty) 'maxPriceJod': max,
+  };
+
+  Map<String, String> parameters(String? cursor) => {
+    'limit': '20',
+    'cursor': ?cursor,
+    ...filterParameters,
   };
 }
 

@@ -13,6 +13,7 @@ import { InspectionsModule } from './inspections/inspections.module';
 import { ListingReportsModule } from './listing-reports/listing-reports.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { RentLedgerModule } from './rent-ledger/rent-ledger.module';
+import { SavedSearchesModule } from './saved-searches/saved-searches.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { RentLedgerModule } from './rent-ledger/rent-ledger.module';
     ListingReportsModule,
     MaintenanceModule,
     RentLedgerModule,
+    SavedSearchesModule,
   ],
 })
 export class AppModule {}

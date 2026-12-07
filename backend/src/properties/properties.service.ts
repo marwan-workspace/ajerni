@@ -20,6 +20,7 @@ import {
   ListPropertiesQuery,
   PropertyPage,
   PublicProperty,
+  validatePropertySearchBounds,
 } from './dto/public-property.dto';
 
 const publicColumns =
@@ -178,19 +179,7 @@ export class PropertiesService {
   }
 
   async list(query: ListPropertiesQuery): Promise<PropertyPage> {
-    if (
-      !query.purpose &&
-      (query.minPriceJod !== undefined || query.maxPriceJod !== undefined)
-    ) {
-      throw new BadRequestException('A price range requires a listing purpose');
-    }
-    if (
-      query.minPriceJod !== undefined &&
-      query.maxPriceJod !== undefined &&
-      Number(query.minPriceJod) > Number(query.maxPriceJod)
-    ) {
-      throw new BadRequestException('The price range is inverted');
-    }
+    validatePropertySearchBounds(query);
     const limit = query.limit ?? 20;
     let rows = this.supabase
       .getPublicClient()
