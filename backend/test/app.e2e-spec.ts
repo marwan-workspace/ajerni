@@ -14,6 +14,7 @@ import { InspectionsService } from '../src/inspections/inspections.service';
 import { MessagingService } from '../src/messaging/messaging.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { OffersService } from '../src/offers/offers.service';
+import { ProfilesService } from '../src/profiles/profiles.service';
 import { PropertiesService } from '../src/properties/properties.service';
 import { SupabaseService } from '../src/supabase/supabase.service';
 import { ViewingsService } from '../src/viewings/viewings.service';
@@ -69,6 +70,9 @@ describe('G1 routing and validation', () => {
     inspectionId: draftId,
     status: 'reserved',
   });
+  const provision = jest
+    .fn()
+    .mockResolvedValue({ id: owner, full_name: 'Test User', role: 'tenant' });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -103,6 +107,8 @@ describe('G1 routing and validation', () => {
       )
       .overrideProvider(SupabaseService)
       .useValue({})
+      .overrideProvider(ProfilesService)
+      .useValue({ provision })
       .overrideProvider(PropertiesService)
       .useValue({ list, find: jest.fn(), createDraft })
       .overrideProvider(OffersService)
@@ -159,6 +165,41 @@ describe('G1 routing and validation', () => {
 
   it('requires auth at profiles/me', async () => {
     await request(app.getHttpServer()).get('/api/v1/profiles/me').expect(401);
+  });
+
+  it('provisions a profile only from a valid session and a nonempty name', async () => {
+    const path = '/api/v1/profiles/me';
+    await request(app.getHttpServer())
+      .put(path)
+      .send({ fullName: 'Test User' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        fullName: 'Test User',
+        role: 'admin',
+        id: owner,
+        is_verified: true,
+      })
+      .expect(400);
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ fullName: '   ' })
+      .expect(400);
+    expect(provision).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ fullName: '  Test User  ' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(provision).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      'Test User',
+    );
   });
 
   it('rejects anonymous and expired sessions before accepting drafts', async () => {

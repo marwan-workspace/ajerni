@@ -30,13 +30,20 @@ export async function verifyLocalServices(config) {
   const admin = createClient(origin, config.SUPABASE_SERVICE_ROLE_KEY, options);
   const undo = [];
 
-  async function request(path, status, token, body, key) {
+  async function request(
+    path,
+    status,
+    token,
+    body,
+    key,
+    method = body ? 'POST' : 'GET',
+  ) {
     const headers = {};
     if (token) headers.Authorization = `Bearer ${token}`;
     if (key) headers['Idempotency-Key'] = key;
     if (body) headers['Content-Type'] = 'application/json';
     const response = await fetch(`${await app.getUrl()}/api/v1${path}`, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers,
       body: body && JSON.stringify(body),
       redirect: 'error',
@@ -64,21 +71,37 @@ export async function verifyLocalServices(config) {
       }),
     );
     undo.unshift(() => admin.auth.admin.deleteUser(user.id));
-    checked(
-      'Provision synthetic profile',
-      await admin.from('profiles').insert({
-        id: user.id,
-        full_name: `Smoke test ${role}`,
-        phone_number: `smk-${suffix}`,
-        role,
-      }),
-    );
     const client = createClient(origin, config.SUPABASE_ANON_KEY, options);
     const { session } = checked(
       'Sign in to local Auth',
       await client.auth.signInWithPassword({ email, password }),
     );
-    return { id: user.id, token: session.access_token, client };
+    const token = session.access_token;
+    const payload = { fullName: `Smoke test ${role}` };
+    const profile = await request(
+      '/profiles/me',
+      200,
+      token,
+      payload,
+      undefined,
+      'PUT',
+    );
+    assert.equal(profile.id, user.id);
+    assert.equal(profile.role, 'tenant');
+    assert.equal(profile.is_verified, false);
+    assert.deepEqual(
+      await request('/profiles/me', 200, token, payload, undefined, 'PUT'),
+      profile,
+    );
+    await request(
+      '/profiles/me',
+      409,
+      token,
+      { fullName: 'Second name' },
+      undefined,
+      'PUT',
+    );
+    return { id: user.id, token, client };
   }
 
   try {
