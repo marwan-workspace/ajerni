@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module';
 import { ContractReviewsService } from '../src/contracts/contract-reviews.service';
 import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
+import { InspectionEvidenceService } from '../src/inspections/inspection-evidence.service';
 import { InspectionsService } from '../src/inspections/inspections.service';
 import { MessagingService } from '../src/messaging/messaging.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
@@ -63,6 +64,11 @@ describe('G1 routing and validation', () => {
   const submitInspection = jest
     .fn()
     .mockResolvedValue({ id: draftId, type: 'check_in' });
+  const reserveEvidence = jest.fn().mockResolvedValue({
+    id: draftId,
+    inspectionId: draftId,
+    status: 'reserved',
+  });
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -113,6 +119,8 @@ describe('G1 routing and validation', () => {
       .useValue({ list: listNotifications, markRead: readNotification })
       .overrideProvider(InspectionsService)
       .useValue({ submit: submitInspection })
+      .overrideProvider(InspectionEvidenceService)
+      .useValue({ reserve: reserveEvidence })
       .compile();
     app = fixture.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter(),
@@ -424,6 +432,47 @@ describe('G1 routing and validation', () => {
       { id: owner, accessToken: token },
       owner,
       payload,
+    );
+  });
+
+  it('accepts only authenticated image reservation requests with a UUID key and no caller-controlled path', async () => {
+    const base = '/api/v1/inspections/' + draftId + '/evidence-uploads';
+    const input = { contentType: 'image/jpeg' };
+    const auth = 'Bearer ' + token;
+    await request(app.getHttpServer())
+      .get(base + '/' + draftId)
+      .expect(401);
+    await request(app.getHttpServer()).post(base).send(input).expect(401);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .send(input)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ contentType: 'application/pdf' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ ...input, objectPath: 'fixture.jpg' })
+      .expect(400);
+    expect(reserveEvidence).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send(input)
+      .expect('Cache-Control', 'no-store')
+      .expect(201);
+    expect(reserveEvidence).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      owner,
+      input,
     );
   });
 
