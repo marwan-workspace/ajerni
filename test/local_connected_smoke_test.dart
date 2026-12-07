@@ -672,7 +672,10 @@ void main() {
       outsider.get(TenancyArea.maintenance, ticket.id),
       notFound,
     );
-    final appointment = DateTime.now().toUtc().add(const Duration(days: 1));
+    final appointment = DateTime.fromMillisecondsSinceEpoch(
+      DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch,
+      isUtc: true,
+    );
     for (final step in ['acknowledged', 'scheduled', 'completed']) {
       final command = TenancyCommand(
         TenancyArea.maintenance,
