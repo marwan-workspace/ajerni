@@ -31,6 +31,7 @@ import {
 } from '../http/idempotency-key.decorator';
 import { UuidPageDto } from '../http/paging.dto';
 import {
+  ListingModerationAccessDto,
   ListingReportDto,
   ListingReportPageDto,
   ListingReportQueuePageDto,
@@ -78,6 +79,13 @@ export class ListingReportsController {
 @Controller('moderation/listing-reports')
 export class ListingReportModerationController {
   constructor(private readonly reports: ListingReportsService) {}
+
+  @Get('access')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: ListingModerationAccessDto })
+  access(@Req() req: AuthenticatedRequest) {
+    return this.reports.access(req.user);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

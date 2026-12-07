@@ -638,6 +638,13 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     await request('/moderation/listing-reports', 403, lessor.token);
 
     const queue = '/moderation/listing-reports';
+    await request(`${queue}/access`, 401);
+    assert.deepEqual(await request(`${queue}/access`, 200, lessor.token), {
+      allowed: false,
+    });
+    assert.deepEqual(await request(`${queue}/access`, 200, reviewer.token), {
+      allowed: true,
+    });
     const pending = (await request(queue, 200, reviewer.token)).items.find(
       (item) => item.id === report.id,
     );
@@ -826,6 +833,10 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
         AJERNI_SMOKE_LISTING: propertyId,
         AJERNI_SMOKE_APPEALED_REPORT: report.id,
+        AJERNI_SMOKE_REVIEWER_EMAIL: reviewer.email,
+        AJERNI_SMOKE_REVIEWER_PASSWORD: reviewer.password,
+        AJERNI_SMOKE_APPEAL_REVIEWER_EMAIL: appealReviewer.email,
+        AJERNI_SMOKE_APPEAL_REVIEWER_PASSWORD: appealReviewer.password,
         AJERNI_SMOKE_FIRST_EMAIL: first.email,
         AJERNI_SMOKE_FIRST_PASSWORD: first.password,
         AJERNI_SMOKE_SECOND_EMAIL: second.email,

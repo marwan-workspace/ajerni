@@ -10,6 +10,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/email_codes_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../listing/listing_prices.dart';
+import '../moderation/listing_moderation_screen.dart';
 import 'connected_email_codes_screen.dart';
 
 class ConnectedAccount {
@@ -267,6 +268,7 @@ class _ConnectedAccountScreenState
                 onTap: () => context.push('/browse/account/notifications'),
               ),
               const ConnectedListingReportsTile(),
+              const ListingModerationTile(),
               ListTile(
                 leading: const Icon(Icons.handshake_outlined),
                 title: Text(context.t('offersTab')),
