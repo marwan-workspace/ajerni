@@ -183,6 +183,66 @@ export async function verifyLocalServices(config) {
     assert.equal(listing.id, propertyId);
     assert.equal('address_line' in listing || 'owner_id' in listing, false);
 
+    const ownedPath = `/properties/mine/${propertyId}`;
+    const owned = await request(ownedPath, 200, lessor.token);
+    assert.equal(owned.addressLine, 'Synthetic private address');
+    assert.equal(owned.status, 'available');
+    await request(ownedPath, 404, tenant.token);
+    await request('/properties/mine', 401);
+    assert.ok(
+      (
+        await request('/properties/mine?status=available', 200, lessor.token)
+      ).items.some((item) => item.id === propertyId),
+    );
+
+    const archiveId = randomUUID();
+    checked(
+      'Create archival fixture',
+      await admin.from('properties').insert({
+        id: archiveId,
+        owner_id: lessor.id,
+        title: 'Smoke archive fixture',
+        city: 'Amman',
+        address_line: 'Synthetic archive address',
+        listing_purpose: 'rent',
+        rental_price_monthly: 350,
+        status: 'available',
+      }),
+    );
+    undo.unshift(() => admin.from('properties').delete().eq('id', archiveId));
+    const archivePath = `/properties/mine/${archiveId}`;
+    await request(
+      `${archivePath}/archive`,
+      404,
+      tenant.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    await Promise.all([
+      request(
+        `${archivePath}/archive`,
+        204,
+        lessor.token,
+        undefined,
+        undefined,
+        'POST',
+      ),
+      request(
+        `${archivePath}/archive`,
+        204,
+        lessor.token,
+        undefined,
+        undefined,
+        'POST',
+      ),
+    ]);
+    assert.equal(
+      (await request(archivePath, 200, lessor.token)).status,
+      'archived',
+    );
+    await request(`/properties/${archiveId}`, 404);
+
     const reviewer = await createReviewer('reviewer');
     const appealReviewer = await createReviewer('appeal reviewer');
     const reportKey = randomUUID();

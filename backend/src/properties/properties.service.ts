@@ -6,7 +6,13 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
+import type {
+  OwnedPropertiesQuery,
+  OwnedProperty,
+  OwnedPropertyPage,
+} from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
 import {
   JodPrice,
@@ -26,6 +32,11 @@ type PropertyRow = {
   listing_purpose: PublicProperty['listingPurpose'];
   rental_price_monthly: number | null;
   sale_price: number | null;
+};
+
+type OwnedPropertyRow = PropertyRow & {
+  address_line: string;
+  status: OwnedProperty['status'];
 };
 
 function jod(value: number | null): JodPrice | null {
@@ -81,6 +92,57 @@ function raiseWriteError(error: { code: string }): never {
 @Injectable()
 export class PropertiesService {
   constructor(private readonly supabase: SupabaseService) {}
+
+  private async ownedRows(
+    user: AuthenticatedUser,
+    id: string | null,
+    query: OwnedPropertiesQuery,
+    limit: number,
+  ) {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_owned_properties', {
+        p_cursor: query.cursor ?? null,
+        p_id: id,
+        p_status: query.status ?? null,
+        p_limit: limit,
+      })
+      .returns<OwnedPropertyRow[]>();
+    if (error || !Array.isArray(data)) throwDataApiError(error);
+    return data.map((row) => ({
+      ...toPublicProperty(row),
+      addressLine: row.address_line,
+      status: row.status,
+    }));
+  }
+
+  async ownedList(
+    user: AuthenticatedUser,
+    query: OwnedPropertiesQuery,
+  ): Promise<OwnedPropertyPage> {
+    const limit = query.limit ?? 20;
+    const rows = await this.ownedRows(user, null, query, limit + 1);
+    return {
+      items: rows.slice(0, limit),
+      nextCursor: rows.length > limit ? rows[limit - 1].id : null,
+    };
+  }
+
+  async ownedDetail(
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<OwnedProperty> {
+    const [row] = await this.ownedRows(user, id, {}, 1);
+    if (!row) throw new NotFoundException('Property not found');
+    return row;
+  }
+
+  async archive(user: AuthenticatedUser, id: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('archive_owned_property', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
 
   async list(query: ListPropertiesQuery): Promise<PropertyPage> {
     const limit = query.limit ?? 20;

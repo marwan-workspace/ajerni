@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
@@ -24,6 +25,11 @@ import {
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
+import {
+  OwnedPropertiesQuery,
+  OwnedProperty,
+  OwnedPropertyPage,
+} from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
 import {
   ListPropertiesQuery,
@@ -47,6 +53,48 @@ export class PropertiesController {
   @ApiOkResponse({ type: PublicProperty })
   find(@Param('id', new ParseUUIDPipe()) id: string): Promise<PublicProperty> {
     return this.properties.find(id);
+  }
+
+  @Get('mine')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: OwnedPropertyPage })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  ownedList(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: OwnedPropertiesQuery,
+  ) {
+    return this.properties.ownedList(req.user, query);
+  }
+
+  @Get('mine/:id')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: OwnedProperty })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  ownedDetail(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.ownedDetail(req.user, id);
+  }
+
+  @Post('mine/:id/archive')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({
+    description: 'Archived an eligible listing or acknowledged an exact retry',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  archive(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.archive(req.user, id);
   }
 
   @Post()
