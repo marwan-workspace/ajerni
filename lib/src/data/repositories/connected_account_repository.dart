@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import 'connected_api.dart';
+import 'connected_session_vault.dart';
 import 'public_listings_repository.dart';
 
 bool isSupabasePublicKey(String key) {
@@ -89,7 +90,9 @@ class ConnectedAccountRepository {
     this._auth,
     this._publicKey, {
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
+    ConnectedSessionVault? vault,
+  }) : _now = now ?? DateTime.now,
+       _vault = vault {
     if (!isSupabasePublicKey(_publicKey)) {
       throw const FormatException('Invalid Supabase public key');
     }
@@ -99,6 +102,8 @@ class ConnectedAccountRepository {
   final ConnectedApi _auth;
   final String _publicKey;
   final DateTime Function() _now;
+  final ConnectedSessionVault? _vault;
+  Future<void> _vaultWrites = Future.value();
   _Session? _session;
   Future<_Session>? _refreshing;
   int _generation = 0;
@@ -107,29 +112,74 @@ class ConnectedAccountRepository {
     final generation = ++_generation;
     _session = null;
     _refreshing = null;
+    await _store(generation, null);
     final session = await _requestToken('password', {
       'email': email.trim(),
       'password': password,
     });
-    if (_generation != generation) throw const ConnectedApiException(401);
+    _checkGeneration(generation);
     _session = session;
     try {
-      final response = await sendAuthenticated('GET', ['profiles', 'me']);
-      return response.statusCode == 404
-          ? null
-          : ConnectedProfile.fromJson(readApiObject(response));
+      final profile = await _profile();
+      _checkGeneration(generation);
+      await _store(generation, _session!.refresh);
+      _checkGeneration(generation);
+      return profile;
     } catch (_) {
-      if (_generation == generation) await signOut();
+      if (_generation == generation) {
+        try {
+          await signOut();
+        } on Exception {
+          // The original sign-in error still describes the failure.
+        }
+      }
       rethrow;
     }
   }
 
+  Future<({ConnectedProfile? profile})?> restore() async {
+    if (_vault == null || _session != null) return null;
+    final generation = _generation;
+    await _vaultWrites;
+    final token = await _vault.read();
+    if (token == null || token.isEmpty || _generation != generation)
+      return null;
+    try {
+      await _rotate(token, generation);
+      final profile = await _profile();
+      _checkGeneration(generation);
+      return (profile: profile);
+    } catch (error) {
+      if (_generation != generation) return null;
+      _session = null;
+      if (error is ConnectedApiException &&
+          const {400, 401, 403}.contains(error.status)) {
+        await _store(generation, null);
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<ConnectedProfile?> _profile() async {
+    final response = await sendAuthenticated('GET', ['profiles', 'me']);
+    return response.statusCode == 404
+        ? null
+        : ConnectedProfile.fromJson(readApiObject(response));
+  }
+
   Future<void> signOut() async {
     final session = _session;
-    _generation++;
+    final generation = ++_generation;
     _session = null;
     _refreshing = null;
-    if (session == null) return;
+    await Future.wait([
+      _store(generation, null),
+      if (session != null) _revoke(session),
+    ]);
+  }
+
+  Future<void> _revoke(_Session session) async {
     try {
       await _auth.send(
         'POST',
@@ -190,9 +240,14 @@ class ConnectedAccountRepository {
     );
     if (_generation != generation) throw const ConnectedApiException(401);
     if (response.statusCode == 401 && identical(session, _session)) {
-      _generation++;
+      final invalidated = ++_generation;
       _session = null;
       _refreshing = null;
+      try {
+        await _store(invalidated, null);
+      } on Exception {
+        // The server has already rejected this session.
+      }
     }
     return response;
   }
@@ -204,23 +259,59 @@ class ConnectedAccountRepository {
       return session;
 
     final generation = _generation;
-    final refresh = _refreshing ??= _requestToken('refresh_token', {
-      'refresh_token': session.refresh,
-    });
+    final refresh = _refreshing ??= _rotate(session.refresh, generation);
     try {
       final renewed = await refresh;
-      if (_generation != generation) throw const ConnectedApiException(401);
-      return _session = renewed;
+      _checkGeneration(generation);
+      return renewed;
     } on ConnectedApiException catch (error) {
       if (_generation != generation) throw const ConnectedApiException(401);
       if (const {400, 401, 403}.contains(error.status)) {
         _session = null;
+        try {
+          await _store(generation, null);
+        } on Exception {
+          // Still handle the rejected refresh as a signed-out state.
+        }
         throw const ConnectedApiException(401);
       }
       rethrow;
     } finally {
       if (identical(_refreshing, refresh)) _refreshing = null;
     }
+  }
+
+  void _checkGeneration(int generation) {
+    if (_generation != generation) throw const ConnectedApiException(401);
+  }
+
+  Future<void> _store(int generation, String? refresh) {
+    final vault = _vault;
+    if (vault == null) return Future.value();
+    final update = _vaultWrites.then((_) async {
+      if (_generation == generation) await vault.store(refresh);
+    });
+    _vaultWrites = update.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return update;
+  }
+
+  Future<_Session> _rotate(String refresh, int generation) async {
+    final session = await _requestToken('refresh_token', {
+      'refresh_token': refresh,
+    });
+    _checkGeneration(generation);
+    try {
+      await _store(generation, session.refresh);
+    } catch (_) {
+      await _revoke(session);
+      if (_generation == generation) _session = null;
+      rethrow;
+    }
+    _checkGeneration(generation);
+    return _session = session;
   }
 
   Future<_Session> _requestToken(
@@ -242,12 +333,16 @@ final connectedAccountRepositoryProvider = Provider<ConnectedAccountRepository>(
   (ref) {
     final config = ref.watch(connectedAuthConfigProvider);
     final api = ref.watch(connectedApiProvider);
+    final apiUrl = ref.watch(connectedApiUrlProvider);
     final client = http.Client();
     ref.onDispose(client.close);
     return ConnectedAccountRepository(
       api,
       ConnectedApi(config.origin, client),
       config.publicKey,
+      vault: DeviceSessionVault.isSupported
+          ? DeviceSessionVault(config.origin, apiUrl)
+          : null,
     );
   },
 );

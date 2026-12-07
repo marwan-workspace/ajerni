@@ -20,9 +20,9 @@ flutter run --dart-define=AJERNI_API_BASE_URL=http://10.0.2.2:3000/api/v1 --dart
 
 Use the project origin for `AJERNI_AUTH_URL`. It has no `/auth/v1` suffix. Use only a Supabase publishable or legacy anon key in the mobile build. From **Account**, sign in with the synthetic credentials, initialize a missing profile, save an available listing from its details, then list or remove favorites from **Saved listings**. With the Auth defines omitted, the app starts in connected guest mode.
 
-Email credentials are sent to the configured Supabase Auth origin. Only the user access token goes to the configured NestJS API. Tokens stay in memory, with one shared refresh for simultaneous requests. Closing the app clears the session. Signing out discards local tokens immediately and requests revocation for the current session when the Auth service is reachable. Saves and removals follow the server's idempotent API contract. The UI does not cache private favorites across accounts.
+Email credentials are sent to the configured Supabase Auth origin. Only the user access token goes to the configured NestJS API. Android and iOS retain the refresh token in device secure storage for the configured environment. The app rotates it on restart and reloads the profile from the API before opening private screens. Access tokens stay in memory. Simultaneous requests share one refresh. Sign-out removes the stored refresh token and asks Auth to revoke the current session. Windows and other development targets use an in-memory session.
 
-Transport and widget tests cover profile provisioning, authentication headers, refresh overlap and sign-out during refresh. Physical device acceptance, signup, recovery, phone verification, and secure session persistence remain follow-up work.
+Transport and widget tests cover profile provisioning, authentication headers, refresh overlap, sign-out during refresh, rotation after process restart and removal of expired credentials. Native storage still needs physical Android and iOS acceptance. Hosted email delivery and phone verification still require acceptance.
 
 ## Repeat the integrated check
 
@@ -65,3 +65,15 @@ An unclear response retains the decision and note for a repeat on that screen. A
 Open an active agreement in **Account → My contracts** for maintenance, simulated rent and manual inspections. A tenant submits maintenance and the owner acknowledges, schedules and completes it. The ledger lets the owner post the agreed rent for a due date and reconcile a simulated payment entered by the tenant. No funds move. Either participant can submit a manual inspection with ordered room findings and view the contract's report history.
 
 The same in-screen request can be retried using its original idempotency key. The disposable stack checks the maintenance event order, exact JOD in the simulated ledger, inspection finding order and outsider denial. Inspection photos are still subject to the quarantine and approved viewing policy.
+
+## Email registration and password recovery
+
+Add `--dart-define=AJERNI_EMAIL_CODES_ENABLED=true` to builds connected to an Auth environment configured for email codes. The disposable local stack enables confirmations and renders both templates from `supabase/local/templates`. Mailpit receives local messages at `http://127.0.0.1:54324`. Use the one-time code in the app, then sign in with the account password.
+
+The recovery flow uses a separate short-lived Auth session to update the password and requests revocation of previous sessions after success. In the hosted environment, enable approved SMTP delivery and verify confirmation and recovery with synthetic accounts before enabling the build flag. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates).
+
+## Listing reports and appeals
+
+Use **Report listing** on a public listing after signing in and completing a profile. Pick a reason and optionally add up to 1,000 characters of context. Retrying the same submission from the open form reuses its idempotency key. Open **Account → My listing reports** to refresh or page through private receipts. A dismissed report with no appeal offers a form to request independent review. The receipt shows when the appeal is submitted, the dismissal is confirmed, or the report is escalated.
+
+The app reads receipts from the authenticated API and the database scopes them to the reporter. Reviewers use the separately assigned backend queue. A second assigned reviewer handles appeals. The disposable stack tests replay, reporter-only visibility, an ineligible appeal, and independent review.
