@@ -12,6 +12,7 @@ import '../auth/connected_account_screen.dart';
 import '../communication/connected_messages_screen.dart';
 import '../offer/connected_rental_offers_screen.dart';
 import 'connected_listing_reports.dart';
+import 'listing_comparison_screen.dart';
 import 'listing_prices.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
@@ -119,6 +120,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.sand,
+      bottomNavigationBar: const ListingComparisonAction(),
       appBar: AppBar(
         title: Text(context.t('publicDiscoveryTitle')),
         actions: [
@@ -221,6 +223,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                     children: [
                       Text(listing.city),
                       ListingPrices(listing: listing),
+                      ListingComparisonChip(listingId: listing.id),
                     ],
                   ),
                   trailing: const DirectionalIcon(Icons.chevron_right),
@@ -265,6 +268,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
     final data = ref.watch(publicListingProvider(id));
     return Scaffold(
       backgroundColor: AppColors.sand,
+      bottomNavigationBar: const ListingComparisonAction(),
       appBar: AppBar(title: Text(context.t('publicListingDetails'))),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -303,6 +307,10 @@ class PublicListingDetailScreen extends ConsumerWidget {
                         ],
                       ],
                     ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ListingComparisonChip(listingId: id),
                   ),
                   if (ref.watch(connectedAccountProvider)?.profile != null) ...[
                     const SizedBox(height: 16),

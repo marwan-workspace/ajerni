@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:ajerni_app/src/app.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
+import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
+import 'package:ajerni_app/src/features/listing/listing_comparison_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -22,7 +25,114 @@ final _listing = <String, Object?>{
   'addressLine': 'Private fixture address',
 };
 
+class _ComparisonAccount extends ConnectedAccountController {
+  void signInForTest() => state = const ConnectedAccount(null);
+}
+
 void main() {
+  test('comparison is bounded and clears when the account changes', () {
+    final container = ProviderContainer(
+      overrides: [
+        connectedAccountProvider.overrideWith(_ComparisonAccount.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final selection = container.read(listingComparisonProvider.notifier);
+
+    for (final id in ['1', '2', '3', '4']) {
+      selection.toggle(id);
+    }
+    expect(container.read(listingComparisonProvider), ['1', '2', '3']);
+    selection.toggle('2');
+    selection.toggle('4');
+    expect(container.read(listingComparisonProvider), ['1', '3', '4']);
+
+    final account = container.read(connectedAccountProvider.notifier);
+    (account as _ComparisonAccount).signInForTest();
+    expect(container.read(listingComparisonProvider), isEmpty);
+  });
+
+  testWidgets('compares current public prices and drops unavailable details', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    const secondId = '44c50472-2c33-4b3d-9cf2-5369076026a0';
+    final second = {
+      ..._listing,
+      'id': secondId,
+      'title': 'Second fixture flat',
+      'monthlyRent': {'amount': '411.500', 'currency': 'JOD'},
+    };
+    final detailReads = <String>[];
+    var secondAvailable = true;
+    final repository = PublicListingsRepository(
+      ConnectedApi(
+        _base,
+        MockClient((request) async {
+          expect(request.headers.containsKey('authorization'), false);
+          final path = request.url.path;
+          if (path == '/api/v1/properties') {
+            return http.Response(
+              jsonEncode({
+                'items': [_listing, second],
+                'nextCursor': null,
+              }),
+              200,
+            );
+          }
+          final id = request.url.pathSegments.last;
+          detailReads.add(id);
+          if (id == secondId && !secondAvailable) return http.Response('', 404);
+          return http.Response(
+            jsonEncode(id == secondId ? second : _listing),
+            200,
+          );
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_base),
+          publicListingsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final results = find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    for (final name in ['Verified fixture flat', 'Second fixture flat']) {
+      final card = find.widgetWithText(ListTile, name);
+      await tester.scrollUntilVisible(card, 120, scrollable: results);
+      final chip = find.descendant(of: card, matching: find.byType(FilterChip));
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip.hitTestable());
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Compare listings (2/3)'));
+    await tester.pumpAndSettle();
+    expect(detailReads, unorderedEquals([_id, secondId]));
+    expect(find.textContaining('350.250'), findsOneWidget);
+    expect(find.textContaining('411.500'), findsOneWidget);
+    expect(find.text('Private fixture address'), findsNothing);
+
+    secondAvailable = false;
+    await tester.tap(find.byTooltip('Refresh comparison'));
+    await tester.pumpAndSettle();
+    expect(find.text('This listing is unavailable'), findsOneWidget);
+    expect(find.textContaining('411.500'), findsNothing);
+    expect(find.textContaining('350.250'), findsOneWidget);
+  });
+
   test(
     'keeps independent price bounds, safe URL and exact JOD values',
     () async {

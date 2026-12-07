@@ -30,6 +30,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../features/auth/connected_account_screen.dart';
 import '../../features/listing/public_discovery_screen.dart';
+import '../../features/listing/listing_comparison_screen.dart';
 import '../../features/listing/connected_owner_listings_screen.dart';
 import '../../features/notifications/connected_inbox_screen.dart';
 import '../../features/offer/connected_rental_offers_screen.dart';
@@ -143,6 +144,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ),
                 ],
               ),
+            GoRoute(
+              path: 'compare',
+              builder: (context, state) => const ListingComparisonScreen(),
+            ),
             GoRoute(
               path: ':id',
               builder: (context, state) =>
