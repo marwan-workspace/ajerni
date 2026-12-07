@@ -4,6 +4,7 @@ import 'package:ajerni_app/src/data/repositories/connected_account_repository.da
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_reports_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
@@ -30,6 +31,67 @@ String _localUrl(String name) {
 }
 
 void main() {
+  test('Flutter listing reports and appeal receipts stay private', () async {
+    final client = http.Client();
+    addTearDown(client.close);
+    final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
+    final auth = ConnectedApi(_localUrl('AUTH'), client, allowDebugHttp: true);
+    final reporter = ConnectedAccountRepository(
+      api,
+      auth,
+      _fixture('PUBLIC_KEY'),
+    );
+    final outsider = ConnectedAccountRepository(
+      api,
+      auth,
+      _fixture('PUBLIC_KEY'),
+    );
+    addTearDown(reporter.signOut);
+    addTearDown(outsider.signOut);
+    await reporter.signIn(
+      _fixture('VIEWING_EMAIL'),
+      _fixture('VIEWING_PASSWORD'),
+    );
+    await outsider.signIn(
+      _fixture('CONTACT_EMAIL'),
+      _fixture('CONTACT_PASSWORD'),
+    );
+    final reports = ListingReportsRepository(reporter);
+    final otherReports = ListingReportsRepository(outsider);
+    final existing = _fixture('APPEALED_REPORT');
+    expect(
+      (await reports.list()).items.map((row) => row.id),
+      contains(existing),
+    );
+    expect(await reports.appeal(existing), ListingAppealStatus.escalated);
+    expect(
+      (await otherReports.list()).items.map((row) => row.id),
+      isNot(contains(existing)),
+    );
+    expect(await otherReports.appeal(existing), isNull);
+    final key = newConnectedCommandKey();
+    Future<ListingReportReceipt> submit() => reports.submit(
+      _fixture('LISTING'),
+      ListingReportReason.inappropriateContent,
+      'Synthetic Flutter report',
+      commandKey: key,
+    );
+    final report = await submit();
+    expect(report.status, ListingReportStatus.submitted);
+    expect((await submit()).id, report.id);
+    expect(await reports.appeal(report.id), isNull);
+    await expectLater(
+      reports.submitAppeal(report.id, 'Synthetic appeal for a pending report'),
+      throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          409,
+        ),
+      ),
+    );
+  }, skip: _skip);
+
   test(
     'Flutter reads a real public listing and isolates real saved listings',
     () async {

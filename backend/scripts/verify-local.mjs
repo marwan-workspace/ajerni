@@ -609,6 +609,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_AUTH: origin,
         AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
         AJERNI_SMOKE_LISTING: propertyId,
+        AJERNI_SMOKE_APPEALED_REPORT: report.id,
         AJERNI_SMOKE_FIRST_EMAIL: first.email,
         AJERNI_SMOKE_FIRST_PASSWORD: first.password,
         AJERNI_SMOKE_SECOND_EMAIL: second.email,
@@ -856,6 +857,14 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       );
     }
     if (mobileFixtures) {
+      undo.unshift(() =>
+        admin
+          .from('listing_reports')
+          .delete()
+          .eq('property_id', propertyId)
+          .eq('reporter_id', tenant.id)
+          .neq('id', report.id),
+      );
       undo.unshift(() =>
         localFixtureSql(`
           begin;

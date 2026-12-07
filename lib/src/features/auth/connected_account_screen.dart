@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_account_repository.dart';
+import '../listing/connected_listing_reports.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../listing/listing_prices.dart';
@@ -202,6 +203,7 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),
               ),
+              const ConnectedListingReportsTile(),
               ListTile(
                 leading: const Icon(Icons.handshake_outlined),
                 title: Text(context.t('offersTab')),

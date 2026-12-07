@@ -11,6 +11,7 @@ import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../communication/connected_messages_screen.dart';
 import '../offer/connected_rental_offers_screen.dart';
+import 'connected_listing_reports.dart';
 import 'listing_prices.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
@@ -308,6 +309,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
                     ConnectedSaveListingButton(listingId: id),
                     ConnectedOfferButton(listing: listing),
                     ConnectedContactButton(listingId: id),
+                    ConnectedReportListingButton(propertyId: id),
                   ],
                 ],
               ),
