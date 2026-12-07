@@ -1,0 +1,757 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
+import { createClient } from '@supabase/supabase-js';
+
+const pixel = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=',
+  'base64',
+);
+
+function checked(label, result) {
+  if (result.error) throw new Error(`${label}: ${result.error.message}`);
+  return result.data;
+}
+
+function localFixtureSql(sql) {
+  const result = spawnSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'supabase_db_ajerni-local',
+      'psql',
+      '-Xq',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+    ],
+    { input: sql, encoding: 'utf8' },
+  );
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+  return { error: null };
+}
+
+export async function verifyLocalServices(config) {
+  const origin = config.SUPABASE_URL;
+  assert.equal(origin, 'http://127.0.0.1:54321');
+  const require = createRequire(import.meta.url);
+  const { AppModule } = require('../dist/app.module.js');
+  const { configureApp } = require('../dist/http/configure-app.js');
+  const app = await NestFactory.create(AppModule, new FastifyAdapter(), {
+    abortOnError: false,
+    logger: ['error'],
+  });
+  configureApp(app);
+  const options = { auth: { persistSession: false, autoRefreshToken: false } };
+  const admin = createClient(origin, config.SUPABASE_SERVICE_ROLE_KEY, options);
+  const undo = [];
+
+  async function request(
+    path,
+    status,
+    token,
+    body,
+    key,
+    method = body ? 'POST' : 'GET',
+  ) {
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (key) headers['Idempotency-Key'] = key;
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(`${await app.getUrl()}/api/v1${path}`, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+    const payload = response.status === 204 ? null : await response.json();
+    assert.equal(
+      response.status,
+      status,
+      `${path}: ${response.status} ${JSON.stringify(payload)}`,
+    );
+    return payload;
+  }
+
+  async function createAccount(role) {
+    const suffix = randomBytes(8).toString('hex');
+    const email = `ajerni-${suffix}@example.test`;
+    const password = `Aa1!${randomUUID()}`;
+    const { user } = checked(
+      'Create synthetic user',
+      await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+      }),
+    );
+    undo.unshift(() => admin.auth.admin.deleteUser(user.id));
+    const client = createClient(origin, config.SUPABASE_ANON_KEY, options);
+    const { session } = checked(
+      'Sign in to local Auth',
+      await client.auth.signInWithPassword({ email, password }),
+    );
+    const token = session.access_token;
+    const payload = { fullName: `Smoke test ${role}` };
+    const profile = await request(
+      '/profiles/me',
+      200,
+      token,
+      payload,
+      undefined,
+      'PUT',
+    );
+    assert.equal(profile.id, user.id);
+    assert.equal(profile.role, 'tenant');
+    assert.equal(profile.is_verified, false);
+    assert.deepEqual(
+      await request('/profiles/me', 200, token, payload, undefined, 'PUT'),
+      profile,
+    );
+    await request(
+      '/profiles/me',
+      409,
+      token,
+      { fullName: 'Second name' },
+      undefined,
+      'PUT',
+    );
+    return { id: user.id, token, client };
+  }
+
+  async function createReviewer(name) {
+    const reviewer = await createAccount(name);
+    assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
+    localFixtureSql(
+      `insert into ajerni_internal.listing_report_reviewers(profile_id) values ('${reviewer.id}')`,
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_reviewers where profile_id='${reviewer.id}'`,
+      ),
+    );
+    return reviewer;
+  }
+
+  try {
+    await app.listen(0, '127.0.0.1');
+    assert.equal((await request('/health', 200)).status, 'ok');
+    const lessor = await createAccount('lessor');
+    const tenant = await createAccount('tenant');
+    for (const account of [lessor, tenant]) {
+      const profile = await request('/profiles/me', 200, account.token);
+      assert.equal(profile.id, account.id);
+      assert.equal(
+        'phone_number' in profile || 'national_id' in profile,
+        false,
+      );
+    }
+    await request('/profiles/me', 401);
+    const others = checked(
+      'Profile row isolation',
+      await tenant.client.from('profiles').select('id').eq('id', lessor.id),
+    );
+    assert.deepEqual(others, []);
+    const privateProfile = await tenant.client
+      .from('profiles')
+      .select('phone_number,national_id')
+      .eq('id', tenant.id);
+    assert.equal(privateProfile.error?.code, '42501');
+
+    const propertyId = randomUUID();
+    checked(
+      'Create synthetic listing',
+      await admin.from('properties').insert({
+        id: propertyId,
+        owner_id: lessor.id,
+        title: 'Smoke test listing',
+        city: 'Amman',
+        address_line: 'Synthetic private address',
+        listing_purpose: 'rent',
+        rental_price_monthly: 350,
+        status: 'available',
+      }),
+    );
+    undo.unshift(() => admin.from('properties').delete().eq('id', propertyId));
+    const listing = await request(`/properties/${propertyId}`, 200);
+    assert.equal(listing.id, propertyId);
+    assert.equal('address_line' in listing || 'owner_id' in listing, false);
+
+    const ownedPath = `/properties/mine/${propertyId}`;
+    const owned = await request(ownedPath, 200, lessor.token);
+    assert.equal(owned.addressLine, 'Synthetic private address');
+    assert.equal(owned.status, 'available');
+    await request(ownedPath, 404, tenant.token);
+    await request('/properties/mine', 401);
+    assert.ok(
+      (
+        await request('/properties/mine?status=available', 200, lessor.token)
+      ).items.some((item) => item.id === propertyId),
+    );
+
+    const archiveId = randomUUID();
+    checked(
+      'Create archival fixture',
+      await admin.from('properties').insert({
+        id: archiveId,
+        owner_id: lessor.id,
+        title: 'Smoke archive fixture',
+        city: 'Amman',
+        address_line: 'Synthetic archive address',
+        listing_purpose: 'rent',
+        rental_price_monthly: 350,
+        status: 'available',
+      }),
+    );
+    undo.unshift(() => admin.from('properties').delete().eq('id', archiveId));
+    const archivePath = `/properties/mine/${archiveId}`;
+    const favoritePath = `/favorites/${archiveId}`;
+    await request('/favorites', 401);
+    await Promise.all([
+      request(favoritePath, 204, tenant.token, undefined, undefined, 'PUT'),
+      request(favoritePath, 204, tenant.token, undefined, undefined, 'PUT'),
+    ]);
+    const favoritePage = await request('/favorites', 200, tenant.token);
+    assert.equal(
+      favoritePage.items.filter((item) => item.id === archiveId).length,
+      1,
+    );
+    assert.equal('addressLine' in favoritePage.items[0], false);
+    assert.deepEqual(
+      (await request('/favorites', 200, lessor.token)).items,
+      [],
+    );
+    await request(
+      `${archivePath}/archive`,
+      404,
+      tenant.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    await Promise.all([
+      request(
+        `${archivePath}/archive`,
+        204,
+        lessor.token,
+        undefined,
+        undefined,
+        'POST',
+      ),
+      request(
+        `${archivePath}/archive`,
+        204,
+        lessor.token,
+        undefined,
+        undefined,
+        'POST',
+      ),
+    ]);
+    assert.equal(
+      (await request(archivePath, 200, lessor.token)).status,
+      'archived',
+    );
+    await request(`/properties/${archiveId}`, 404);
+    assert.deepEqual(
+      (await request('/favorites', 200, tenant.token)).items,
+      [],
+    );
+    await request(
+      favoritePath,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
+    await request(favoritePath, 404, tenant.token, undefined, undefined, 'PUT');
+
+    const saleId = randomUUID();
+    const dualId = randomUUID();
+    checked(
+      'Create public filter fixtures',
+      await admin.from('properties').insert([
+        {
+          id: saleId,
+          owner_id: lessor.id,
+          title: 'Synthetic sale',
+          city: 'Amman',
+          address_line: 'Private sale address',
+          listing_purpose: 'sale',
+          sale_price: 41000.25,
+          status: 'available',
+        },
+        {
+          id: dualId,
+          owner_id: lessor.id,
+          title: 'Synthetic dual-purpose',
+          city: 'Amman',
+          address_line: 'Private dual address',
+          listing_purpose: 'both',
+          sale_price: 45000,
+          rental_price_monthly: 350,
+          status: 'available',
+        },
+      ]),
+    );
+    undo.unshift(() =>
+      admin.from('properties').delete().in('id', [saleId, dualId]),
+    );
+    await request('/properties?minPriceJod=350.000', 400);
+    await request(
+      '/properties?purpose=rent&minPriceJod=350&maxPriceJod=300',
+      400,
+    );
+    const rentals = await request(
+      '/properties?city=Amman&purpose=rent&minPriceJod=350.000&maxPriceJod=350.000',
+      200,
+    );
+    assert.ok(rentals.items.some((item) => item.id === propertyId));
+    assert.ok(rentals.items.some((item) => item.id === dualId));
+    assert.ok(
+      rentals.items.every(
+        (item) =>
+          ![archiveId, saleId].includes(item.id) && !('addressLine' in item),
+      ),
+    );
+    const sale = await request(
+      '/properties?purpose=sale&minPriceJod=41000.250&maxPriceJod=41000.250',
+      200,
+    );
+    assert.ok(sale.items.some((item) => item.id === saleId));
+    assert.ok(sale.items.every((item) => item.id !== dualId));
+
+    const reviewer = await createReviewer('reviewer');
+    const appealReviewer = await createReviewer('appeal reviewer');
+    const reportKey = randomUUID();
+    const reportInput = {
+      propertyId,
+      reason: 'misleading_information',
+      details: 'Synthetic listing concern',
+    };
+    const report = await request(
+      '/listing-reports',
+      201,
+      tenant.token,
+      reportInput,
+      reportKey,
+    );
+    assert.match(report.id, /^[a-f0-9-]{36}$/);
+    undo.unshift(() =>
+      admin.from('listing_reports').delete().eq('id', report.id),
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_decisions where report_id='${report.id}'`,
+      ),
+    );
+    undo.unshift(() =>
+      admin.from('listing_report_appeals').delete().eq('report_id', report.id),
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_appeal_decisions where report_id='${report.id}'`,
+      ),
+    );
+    assert.equal(report.status, 'submitted');
+    assert.equal('details' in report, false);
+    assert.deepEqual(
+      await request(
+        '/listing-reports',
+        201,
+        tenant.token,
+        reportInput,
+        reportKey,
+      ),
+      report,
+    );
+    await request(
+      '/listing-reports',
+      409,
+      tenant.token,
+      { ...reportInput, reason: 'other' },
+      reportKey,
+    );
+    assert.deepEqual(
+      (await request('/listing-reports', 200, lessor.token)).items,
+      [],
+    );
+    await request('/moderation/listing-reports', 403, lessor.token);
+
+    const queue = '/moderation/listing-reports';
+    const pending = (await request(queue, 200, reviewer.token)).items.find(
+      (item) => item.id === report.id,
+    );
+    assert.equal(pending?.details, reportInput.details);
+    assert.equal('reporterId' in pending, false);
+    const decision = {
+      decision: 'dismissed',
+      rationale: 'Synthetic human review',
+    };
+    const decisionRoute = `${queue}/${report.id}/decision`;
+    await request(decisionRoute, 403, tenant.token, decision);
+    await Promise.all([
+      request(decisionRoute, 204, reviewer.token, decision),
+      request(decisionRoute, 204, reviewer.token, decision),
+    ]);
+    const reviewed = (
+      await request(`${queue}?status=dismissed`, 200, reviewer.token)
+    ).items.find((item) => item.id === report.id);
+    assert.equal(reviewed?.reviewedBy, reviewer.id);
+    assert.equal(reviewed?.rationale, decision.rationale);
+    const appealPath = `/listing-reports/${report.id}/appeal`;
+    const grounds = {
+      grounds: 'Synthetic evidence needs an independent review',
+    };
+    const [appeal, retry] = await Promise.all([
+      request(appealPath, 200, tenant.token, grounds, undefined, 'PUT'),
+      request(appealPath, 200, tenant.token, grounds, undefined, 'PUT'),
+    ]);
+    assert.deepEqual(appeal, retry);
+    assert.equal(appeal.status, 'submitted');
+    assert.equal('grounds' in appeal, false);
+    await request(appealPath, 404, lessor.token);
+    await request(
+      appealPath,
+      409,
+      tenant.token,
+      { grounds: 'Different grounds' },
+      undefined,
+      'PUT',
+    );
+
+    const appealQueue = '/moderation/listing-report-appeals';
+    const previousReview = await request(appealQueue, 200, reviewer.token);
+    assert.equal(
+      previousReview.items.some((item) => item.reportId === report.id),
+      false,
+    );
+    const appealItem = (
+      await request(appealQueue, 200, appealReviewer.token)
+    ).items.find((item) => item.reportId === report.id);
+    assert.equal(appealItem?.dismissalRationale, decision.rationale);
+    assert.equal(appealItem?.grounds, grounds.grounds);
+    assert.equal('reporterId' in appealItem, false);
+    const appealDecision = {
+      decision: 'escalated',
+      rationale: 'Independent review found new evidence',
+    };
+    const appealDecisionRoute = `${appealQueue}/${report.id}/decision`;
+    await request(appealDecisionRoute, 404, reviewer.token, appealDecision);
+    await Promise.all([
+      request(appealDecisionRoute, 204, appealReviewer.token, appealDecision),
+      request(appealDecisionRoute, 204, appealReviewer.token, appealDecision),
+    ]);
+    assert.equal(
+      (await request(appealPath, 200, tenant.token)).status,
+      'escalated',
+    );
+    const appealedReport = (
+      await request(`${queue}?status=escalated`, 200, appealReviewer.token)
+    ).items.find((item) => item.id === report.id);
+    assert.equal(appealedReport?.reviewedBy, appealReviewer.id);
+    assert.equal(appealedReport?.rationale, appealDecision.rationale);
+    const reportReceipt = (
+      await request('/listing-reports', 200, tenant.token)
+    ).items.find((item) => item.id === report.id);
+    assert.equal(reportReceipt?.status, 'escalated');
+    assert.equal('rationale' in reportReceipt, false);
+    await request(`/properties/${propertyId}`, 200);
+
+    const conversation = await request('/conversations', 201, tenant.token, {
+      propertyId,
+    });
+    undo.unshift(() =>
+      admin.from('listing_conversations').delete().eq('id', conversation.id),
+    );
+    const viewing = await request(
+      '/viewings',
+      201,
+      tenant.token,
+      {
+        conversationId: conversation.id,
+        startsAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        durationMinutes: 30,
+      },
+      randomUUID(),
+    );
+    undo.unshift(() =>
+      admin.from('viewing_appointments').delete().eq('id', viewing.id),
+    );
+    await request(
+      `/viewings/${viewing.id}/confirm`,
+      200,
+      lessor.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    const unauthorizedDispatch = await tenant.client.rpc(
+      'dispatch_viewing_reminders',
+    );
+    assert.equal(unauthorizedDispatch.error?.code, '42501');
+    const batches = await Promise.all([
+      admin.rpc('dispatch_viewing_reminders'),
+      admin.rpc('dispatch_viewing_reminders'),
+    ]);
+    const deliveries = batches
+      .map((result) => checked('Dispatch due viewing reminders', result))
+      .sort();
+    assert.deepEqual(deliveries, [0, 2]);
+    for (const account of [lessor, tenant]) {
+      const inbox = await request('/notifications', 200, account.token);
+      const reminders = inbox.items.filter(
+        (item) =>
+          item.kind === 'viewing_reminder' && item.resourceId === viewing.id,
+      );
+      assert.equal(reminders.length, 1);
+    }
+
+    const contractId = randomUUID();
+    checked(
+      'Create synthetic active agreement',
+      await admin.from('contracts').insert({
+        id: contractId,
+        property_id: propertyId,
+        lessor_id: lessor.id,
+        tenant_id: tenant.id,
+        agreement_type: 'rent',
+        total_agreed_price: 350,
+        monthly_rent: 350.25,
+        start_date: '2025-01-01',
+        status: 'active',
+      }),
+    );
+    undo.unshift(() => admin.from('contracts').delete().eq('id', contractId));
+
+    const charge = await request(
+      '/rent-ledger',
+      201,
+      lessor.token,
+      { contractId, dueOn: '2026-02-10' },
+      randomUUID(),
+    );
+    undo.unshift(() => admin.from('rent_charges').delete().eq('id', charge.id));
+    undo.unshift(() =>
+      admin.from('rent_charge_events').delete().eq('charge_id', charge.id),
+    );
+    assert.deepEqual(charge.amount, { amount: '350.250', currency: 'JOD' });
+    assert.equal(charge.mode, 'simulated');
+    await request(
+      '/rent-ledger',
+      409,
+      lessor.token,
+      { contractId, dueOn: '2026-02-11' },
+      randomUUID(),
+    );
+    const chargePath = `/rent-ledger/${charge.id}`;
+    await request(chargePath, 404, reviewer.token);
+    await request(
+      `${chargePath}/reconcile`,
+      409,
+      lessor.token,
+      undefined,
+      randomUUID(),
+      'POST',
+    );
+    const simulationKey = randomUUID();
+    await Promise.all([
+      request(
+        `${chargePath}/simulate-payment`,
+        200,
+        tenant.token,
+        undefined,
+        simulationKey,
+        'POST',
+      ),
+      request(
+        `${chargePath}/simulate-payment`,
+        200,
+        tenant.token,
+        undefined,
+        simulationKey,
+        'POST',
+      ),
+    ]);
+    const reconciled = await request(
+      `${chargePath}/reconcile`,
+      200,
+      lessor.token,
+      undefined,
+      randomUUID(),
+      'POST',
+    );
+    assert.equal(reconciled.status, 'reconciled');
+    assert.deepEqual(
+      reconciled.events.map((event) => event.action),
+      ['payment_simulated', 'reconciled'],
+    );
+
+    const maintenance = await request(
+      '/maintenance',
+      201,
+      tenant.token,
+      {
+        contractId,
+        title: 'Synthetic sink leak',
+        description: 'Synthetic fixture detail',
+        priority: 'routine',
+      },
+      randomUUID(),
+    );
+    undo.unshift(() =>
+      admin.from('maintenance_requests').delete().eq('id', maintenance.id),
+    );
+    undo.unshift(() =>
+      admin
+        .from('maintenance_events')
+        .delete()
+        .eq('maintenance_id', maintenance.id),
+    );
+    assert.equal(maintenance.status, 'submitted');
+    const maintenancePath = `/maintenance/${maintenance.id}`;
+    const maintenanceStatusPath = `${maintenancePath}/status`;
+    await request(maintenancePath, 404, reviewer.token);
+    await request(
+      maintenanceStatusPath,
+      404,
+      tenant.token,
+      { status: 'acknowledged' },
+      randomUUID(),
+    );
+    await request(
+      maintenanceStatusPath,
+      409,
+      lessor.token,
+      { status: 'completed' },
+      randomUUID(),
+    );
+    const acknowledgmentKey = randomUUID();
+    await Promise.all([
+      request(
+        maintenanceStatusPath,
+        200,
+        lessor.token,
+        { status: 'acknowledged' },
+        acknowledgmentKey,
+      ),
+      request(
+        maintenanceStatusPath,
+        200,
+        lessor.token,
+        { status: 'acknowledged' },
+        acknowledgmentKey,
+      ),
+    ]);
+    await request(
+      maintenanceStatusPath,
+      200,
+      lessor.token,
+      {
+        status: 'scheduled',
+        scheduledFor: new Date(Date.now() + 3600000).toISOString(),
+      },
+      randomUUID(),
+    );
+    await request(
+      maintenanceStatusPath,
+      200,
+      lessor.token,
+      { status: 'completed' },
+      randomUUID(),
+    );
+    const ticket = await request(maintenancePath, 200, tenant.token);
+    assert.deepEqual(
+      ticket.events.map((event) => event.status),
+      ['submitted', 'acknowledged', 'scheduled', 'completed'],
+    );
+    const updates = (
+      await request('/notifications', 200, tenant.token)
+    ).items.filter((item) => item.resourceId === maintenance.id);
+    assert.equal(updates.length, 3);
+    const inspection = await request(
+      '/inspections',
+      201,
+      tenant.token,
+      {
+        contractId,
+        type: 'check_in',
+        findings: [{ room: 'Hall', item: 'Tile', condition: 'good' }],
+      },
+      randomUUID(),
+    );
+    undo.unshift(() =>
+      admin.from('inspections').delete().eq('id', inspection.id),
+    );
+    undo.unshift(() =>
+      admin
+        .from('inspection_findings')
+        .delete()
+        .eq('inspection_id', inspection.id),
+    );
+    const route = `/inspections/${inspection.id}/evidence-uploads`;
+    const key = randomUUID();
+    const contentType = 'image/png';
+    const reserved = await request(
+      route,
+      201,
+      tenant.token,
+      { contentType },
+      key,
+    );
+    undo.unshift(() =>
+      admin.from('inspection_evidence_uploads').delete().eq('id', reserved.id),
+    );
+    assert.equal(reserved.bucket, 'inspection-evidence-quarantine');
+    assert.equal(reserved.status, 'reserved');
+    assert.deepEqual(
+      await request(route, 201, tenant.token, { contentType }, key),
+      reserved,
+    );
+
+    const wrongAccount = await lessor.client.storage
+      .from(reserved.bucket)
+      .upload(reserved.objectPath, pixel, { contentType });
+    assert.ok(
+      wrongAccount.error,
+      'Another participant was able to upload to the reserved path',
+    );
+    checked(
+      'Upload reserved bytes to local Storage',
+      await tenant.client.storage
+        .from(reserved.bucket)
+        .upload(reserved.objectPath, pixel, { contentType }),
+    );
+    undo.unshift(() =>
+      admin.storage.from(reserved.bucket).remove([reserved.objectPath]),
+    );
+    const receipt = await request(`${route}/${reserved.id}`, 200, tenant.token);
+    assert.equal(receipt.status, 'quarantined');
+    await request(`${route}/${reserved.id}`, 404, lessor.token);
+    for (const account of [lessor, tenant]) {
+      const download = await account.client.storage
+        .from(reserved.bucket)
+        .download(reserved.objectPath);
+      assert.ok(
+        download.error,
+        'A participant was able to download quarantined bytes',
+      );
+    }
+    console.log(
+      'Local Auth, PostgREST, NestJS, RLS, viewing reminders, listing review and appeals, and private Storage checks passed.',
+    );
+  } finally {
+    try {
+      for (const remove of undo)
+        checked('Clean up synthetic fixture', await remove());
+    } finally {
+      await app.close();
+    }
+  }
+}

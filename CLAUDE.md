@@ -1,12 +1,9 @@
-# Ajerni (أجرني) Flutter app
+# Ajerni repository guidance
 
-Read `Ajerni_Handoff.md` first. It is the full brief. Key rules:
+Use the current [README](README.md) and [G1 handoff](docs/engineering/g1-handoff.md) for implementation. The old Phase A handoff preserves original design material.
 
-1. **MVP only** (handoff section 3). No Phase 2, no YOLO, no RAG, no payments or escrow.
-2. **Frontend only for now.** Mock data through repository interfaces. **Do not add Supabase, Firebase or any backend** until the owner says so.
-3. **Match the design** in `design/screens/en` and `design/screens/ar`, using `design/DESIGN_TOKENS.md`. All colors, fonts and sizes live in one theme file; no hard-coded values in screens.
-4. **Arabic and English** from the start: real RTL, all text in translation files, language switch remembered.
-5. **Login screen with a Skip button.** No real auth. A separate "Admin sign in" (email and password, mock) with the demo credentials in the handoff, stored only in a dev-only mock file.
-6. Use the `apple-hig-design` skill for UX and the open-source taste skill for polish, but the Ajerni screens win where they differ.
-7. Run `flutter analyze` and `flutter test` before saying something is done. Ask before adding packages. Never invent facts: if something is missing, ask the owner.
-8. Do not commit or push unless asked.
+- Maintain a mobile-only Flutter app, modular NestJS/Fastify business API, and Supabase Auth/PostgreSQL/Storage. Add private Python inference only when an approved AI increment needs it.
+- Coordinate Flutter and screen changes with the mobile owners. Preserve design assets, theme tokens, Arabic and English text, and RTL handling.
+- Keep preview and production credentials out of the app and Git. Use synthetic datasets for test and demo. Keep server authorization and database RLS aligned.
+- Check backend lint, tests, PostgreSQL policies, and OpenAPI drift when changing API or SQL. Run Flutter analysis and tests for mobile changes. Ask before adding packages.
+- Keep work on a feature branch. Obtain explicit approval before committing, pushing, or deploying. Review the branch and tag workflow before publishing.

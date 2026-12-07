@@ -1,0 +1,114 @@
+-- Disposable synthetic fixtures. Apply all migrations first.
+begin;
+
+insert into auth.users(id) values
+  ('81000000-0000-4000-8000-000000000001'),
+  ('81000000-0000-4000-8000-000000000002'),
+  ('81000000-0000-4000-8000-000000000003');
+insert into public.profiles(id, full_name, phone_number, role) values
+  ('81000000-0000-4000-8000-000000000001','Review owner','review-fixture-1','lessor'),
+  ('81000000-0000-4000-8000-000000000002','Review tenant','review-fixture-2','tenant'),
+  ('81000000-0000-4000-8000-000000000003','Review outsider','review-fixture-3','tenant');
+insert into public.properties (id, owner_id, title, city, address_line, listing_purpose, rental_price_monthly, status)
+values ('82000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000001',
+  'Review listing','Amman','Synthetic address','rent',350,'available');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select set_config('fixture.review_offer',public.write_rental_offer(
+  '83000000-0000-4000-8000-000000000001','create','82000000-0000-4000-8000-000000000001',
+  p_monthly_rent => '345',p_starts_on => '2027-04-01'
+)->>'id',true);
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+select public.write_rental_offer('83000000-0000-4000-8000-000000000002','accept',
+  p_offer_id => current_setting('fixture.review_offer')::uuid,p_expected_revision => 1);
+select set_config('fixture.review_contract',
+  public.draft_contract_from_offer(current_setting('fixture.review_offer')::uuid)::text,true);
+select set_config('fixture.review_version',
+  (select id::text from public.contract_versions where contract_id=current_setting('fixture.review_contract')::uuid),true);
+
+do $$
+declare
+  draft uuid := current_setting('fixture.review_contract')::uuid;
+  version uuid := current_setting('fixture.review_version')::uuid;
+  approval uuid;
+begin
+  approval := public.record_contract_version_review(draft,version,'approved',null);
+  if approval is null or approval is distinct from public.record_contract_version_review(draft,version,'approved',null) then
+    raise exception 'Identical approval retry was not deduplicated';
+  end if;
+  begin
+    perform public.record_contract_version_review(draft,version,'changes_requested','Conflicting retry');
+    raise exception 'Existing approval was changed' using errcode = 'XX000';
+  exception when raise_exception then null;
+  end;
+  if has_table_privilege(current_user,'public.contract_version_reviews','insert')
+     or has_table_privilege(current_user,'public.contract_version_reviews','update') then
+    raise exception 'Direct review write privilege exists';
+  end if;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+do $$
+begin
+  if exists (select 1 from public.contract_version_reviews) then
+    raise exception 'Outsider can read private review';
+  end if;
+  begin
+    perform public.record_contract_version_review(current_setting('fixture.review_contract')::uuid,
+      current_setting('fixture.review_version')::uuid,'approved',null);
+    raise exception 'Outsider can approve contract' using errcode = 'XX000';
+  exception when no_data_found then null;
+  end;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+select public.record_contract_version_review(current_setting('fixture.review_contract')::uuid,
+  current_setting('fixture.review_version')::uuid,'approved','Reviewed fixture terms');
+do $$
+begin
+  if (select count(id) from public.contract_version_reviews where decision='approved') <> 2
+     or (select status from public.contracts where id=current_setting('fixture.review_contract')::uuid) <> 'draft' then
+    raise exception 'Two approvals were not recorded or changed contract status';
+  end if;
+end;
+$$;
+
+reset role;
+-- Simulate a future writer issuing another version. The production API only records reviews.
+insert into public.contract_versions(id,contract_id,version_no,source_offer_id,source_offer_revision,
+  monthly_rent,start_date,end_date,created_by)
+select '84000000-0000-4000-8000-000000000002',contract_id,2,source_offer_id,source_offer_revision,
+  monthly_rent,start_date,end_date,created_by
+from public.contract_versions where id=current_setting('fixture.review_version')::uuid;
+
+set local role authenticated;
+do $$
+declare
+  second uuid := '84000000-0000-4000-8000-000000000002';
+begin
+  if exists (select 1 from public.contract_version_reviews where version_id=second) then
+    raise exception 'Older approvals carried over to the new version';
+  end if;
+  perform public.record_contract_version_review(current_setting('fixture.review_contract')::uuid,
+    second,'changes_requested','Review a newer fixture');
+  if not exists (select 1 from public.contract_version_reviews where version_id=second
+    and reviewer_id=auth.uid() and decision='changes_requested') then
+    raise exception 'Requested changes were not recorded for the exact version';
+  end if;
+end;
+$$;
+
+set local role anon;
+do $$
+begin
+  if has_function_privilege(current_user,'public.record_contract_version_review(uuid,uuid,text,text)','execute')
+     or has_column_privilege(current_user,'public.contract_version_reviews','note','select') then
+    raise exception 'Anonymous version review privilege exists';
+  end if;
+end;
+$$;
+rollback;
