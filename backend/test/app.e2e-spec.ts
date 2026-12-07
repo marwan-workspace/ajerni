@@ -11,6 +11,7 @@ import { ContractsService } from '../src/contracts/contracts.service';
 import { configureApp } from '../src/http/configure-app';
 import { InspectionEvidenceService } from '../src/inspections/inspection-evidence.service';
 import { InspectionsService } from '../src/inspections/inspections.service';
+import { ListingReportsService } from '../src/listing-reports/listing-reports.service';
 import { MessagingService } from '../src/messaging/messaging.service';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { OffersService } from '../src/offers/offers.service';
@@ -73,6 +74,13 @@ describe('G1 routing and validation', () => {
   const provision = jest
     .fn()
     .mockResolvedValue({ id: owner, full_name: 'Test User', role: 'tenant' });
+  const submitReport = jest
+    .fn()
+    .mockResolvedValue({ id: draftId, status: 'submitted' });
+  const reviewQueue = jest
+    .fn()
+    .mockResolvedValue({ items: [], nextCursor: null });
+  const decideReport = jest.fn().mockResolvedValue(undefined);
 
   beforeAll(async () => {
     const { exportJWK, generateKeyPair, SignJWT } = await import('jose');
@@ -109,6 +117,12 @@ describe('G1 routing and validation', () => {
       .useValue({})
       .overrideProvider(ProfilesService)
       .useValue({ provision })
+      .overrideProvider(ListingReportsService)
+      .useValue({
+        submit: submitReport,
+        queue: reviewQueue,
+        decide: decideReport,
+      })
       .overrideProvider(PropertiesService)
       .useValue({ list, find: jest.fn(), createDraft })
       .overrideProvider(OffersService)
@@ -165,6 +179,57 @@ describe('G1 routing and validation', () => {
 
   it('requires auth at profiles/me', async () => {
     await request(app.getHttpServer()).get('/api/v1/profiles/me').expect(401);
+  });
+
+  it('requires a session and retry key for a listing report', async () => {
+    const url = '/api/v1/listing-reports';
+    const input = { propertyId: draftId, reason: 'suspected_fraud' };
+    await request(app.getHttpServer()).post(url).send(input).expect(401);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .send(input)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', draftId)
+      .send({ ...input, status: 'escalated' })
+      .expect(400);
+    expect(submitReport).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', 'Bearer ' + token)
+      .set('Idempotency-Key', draftId)
+      .send(input)
+      .expect('Cache-Control', 'no-store')
+      .expect(201);
+    expect(submitReport).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      draftId,
+      input,
+    );
+  });
+
+  it('validates review filters and limits the decision to report triage', async () => {
+    const url = '/api/v1/moderation/listing-reports';
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer())
+      .get(`${url}?status=approved`)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(400);
+    expect(reviewQueue).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(`${url}/${draftId}/decision`)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ decision: 'suspended', rationale: 'Synthetic case' })
+      .expect(400);
+    expect(decideReport).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .post(`${url}/${draftId}/decision`)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ decision: 'escalated', rationale: 'Synthetic case' })
+      .expect(204);
   });
 
   it('provisions a profile only from a valid session and a nonempty name', async () => {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { NestFactory } from '@nestjs/core';
@@ -13,6 +14,26 @@ const pixel = Buffer.from(
 function checked(label, result) {
   if (result.error) throw new Error(`${label}: ${result.error.message}`);
   return result.data;
+}
+
+function localFixtureSql(sql) {
+  const result = spawnSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'supabase_db_ajerni-local',
+      'psql',
+      '-Xq',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      'postgres',
+    ],
+    { input: sql, encoding: 'utf8' },
+  );
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+  return { error: null };
 }
 
 export async function verifyLocalServices(config) {
@@ -49,7 +70,7 @@ export async function verifyLocalServices(config) {
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     });
-    const payload = await response.json();
+    const payload = response.status === 204 ? null : await response.json();
     assert.equal(
       response.status,
       status,
@@ -147,6 +168,91 @@ export async function verifyLocalServices(config) {
     const listing = await request(`/properties/${propertyId}`, 200);
     assert.equal(listing.id, propertyId);
     assert.equal('address_line' in listing || 'owner_id' in listing, false);
+
+    const reviewer = await createAccount('reviewer');
+    assert.match(reviewer.id, /^[a-f0-9-]{36}$/);
+    localFixtureSql(
+      `insert into ajerni_internal.listing_report_reviewers(profile_id) values ('${reviewer.id}')`,
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_reviewers where profile_id='${reviewer.id}'`,
+      ),
+    );
+    const reportKey = randomUUID();
+    const reportInput = {
+      propertyId,
+      reason: 'misleading_information',
+      details: 'Synthetic listing concern',
+    };
+    const report = await request(
+      '/listing-reports',
+      201,
+      tenant.token,
+      reportInput,
+      reportKey,
+    );
+    assert.match(report.id, /^[a-f0-9-]{36}$/);
+    undo.unshift(() =>
+      admin.from('listing_reports').delete().eq('id', report.id),
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_report_decisions where report_id='${report.id}'`,
+      ),
+    );
+    assert.equal(report.status, 'submitted');
+    assert.equal('details' in report, false);
+    assert.deepEqual(
+      await request(
+        '/listing-reports',
+        201,
+        tenant.token,
+        reportInput,
+        reportKey,
+      ),
+      report,
+    );
+    await request(
+      '/listing-reports',
+      409,
+      tenant.token,
+      { ...reportInput, reason: 'other' },
+      reportKey,
+    );
+    assert.deepEqual(
+      (await request('/listing-reports', 200, lessor.token)).items,
+      [],
+    );
+    await request('/moderation/listing-reports', 403, lessor.token);
+
+    const queue = '/moderation/listing-reports';
+    const pending = (await request(queue, 200, reviewer.token)).items.find(
+      (item) => item.id === report.id,
+    );
+    assert.equal(pending?.details, reportInput.details);
+    assert.equal('reporterId' in pending, false);
+    const decision = {
+      decision: 'escalated',
+      rationale: 'Synthetic human review',
+    };
+    const decisionRoute = `${queue}/${report.id}/decision`;
+    await request(decisionRoute, 403, tenant.token, decision);
+    await Promise.all([
+      request(decisionRoute, 204, reviewer.token, decision),
+      request(decisionRoute, 204, reviewer.token, decision),
+    ]);
+    const reviewed = (
+      await request(`${queue}?status=escalated`, 200, reviewer.token)
+    ).items.find((item) => item.id === report.id);
+    assert.equal(reviewed?.reviewedBy, reviewer.id);
+    assert.equal(reviewed?.rationale, decision.rationale);
+    const reportReceipt = (
+      await request('/listing-reports', 200, tenant.token)
+    ).items.find((item) => item.id === report.id);
+    assert.equal(reportReceipt?.status, 'escalated');
+    assert.equal('rationale' in reportReceipt, false);
+    await request(`/properties/${propertyId}`, 200);
 
     const conversation = await request('/conversations', 201, tenant.token, {
       propertyId,
@@ -281,7 +387,7 @@ export async function verifyLocalServices(config) {
       );
     }
     console.log(
-      'Local Auth, PostgREST, NestJS, RLS, viewing reminders and private Storage checks passed.',
+      'Local Auth, PostgREST, NestJS, RLS, viewing reminders, listing review and private Storage checks passed.',
     );
   } finally {
     try {
