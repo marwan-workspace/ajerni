@@ -242,10 +242,17 @@ void main() {
         }
         expect(request.headers['authorization'], 'Bearer access-first');
         if (path.endsWith('/profiles/me')) return _verifiedProfile();
+        if (request.method == 'PUT' && path.endsWith('/alerts')) {
+          expect(request.url.pathSegments[3], saved?['id']);
+          saved?['alertsEnabled'] =
+              (jsonDecode(request.body) as Map<String, dynamic>)['enabled'];
+          return http.Response('', 204);
+        }
         if (request.method == 'PUT' &&
             path.startsWith('/api/v1/saved-searches/')) {
           saved = {
             'id': request.url.pathSegments.last,
+            'alertsEnabled': false,
             ...jsonDecode(request.body) as Map<String, dynamic>,
           };
           return http.Response('', 204);
@@ -310,6 +317,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Saved searches'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Alerts off'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enable alerts'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Alerts on'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disable alerts'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Alerts off'), findsOneWidget);
     await tester.tap(find.text('Amman shortlist'));
     await tester.pumpAndSettle();
     expect(find.text('Browse listings'), findsOneWidget);

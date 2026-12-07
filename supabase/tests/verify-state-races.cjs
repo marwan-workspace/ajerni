@@ -20,8 +20,9 @@ function connection(args) {
 const connect = connection(process.argv.slice(2));
 const owner = 'c1100000-0000-4000-8000-000000000001';
 const property = 'c1200000-0000-4000-8000-000000000001';
-const beginOwner = "begin;\nset local lock_timeout='15s';\nset local statement_timeout='20s';\n" +
-  "set local role authenticated;\nselect set_config('request.jwt.claim.sub','" + owner + "',true);\n";
+const beginAs = (actor) => "begin;\nset local lock_timeout='15s';\nset local statement_timeout='20s';\n" +
+  "set local role authenticated;\nselect set_config('request.jwt.claim.sub','" + actor + "',true);\n";
+const beginOwner = beginAs(owner);
 
 function session(app) {
   const [command, args] = connect(app);
@@ -58,13 +59,13 @@ async function waitFor(sql, message) {
   throw new Error(message);
 }
 
-async function race(name, winner, contender, expectedCode, verify) {
+async function race(name, winner, contender, expectedCode, verify, holderBegin = beginOwner) {
   const holderName = 'ajerni_fixture_' + name + '_holder';
   const contenderName = 'ajerni_fixture_' + name + '_contender';
   const holder = session(holderName);
   let challenger;
   try {
-    holder.child.stdin.write(beginOwner + winner + "\nselect 'ajerni_holder_ready';\n");
+    holder.child.stdin.write(holderBegin + winner + "\nselect 'ajerni_holder_ready';\n");
     await waitFor(
       "select exists (select 1 from pg_stat_activity where application_name='" + holderName +
       "' and state='idle in transaction' and query like '%ajerni_holder_ready%');",
@@ -80,11 +81,17 @@ async function race(name, winner, contender, expectedCode, verify) {
     );
     holder.child.stdin.end('commit;\n');
     const [first, second] = await Promise.all([holder.done, challenger.done]);
-    if (first.code !== 0 || second.code !== 3 || !second.error.includes('ERROR:  ' + expectedCode + ':')) {
+    const expectedOutcome = expectedCode === null
+      ? second.code === 0
+      : second.code === 3 && second.error.includes('ERROR:  ' + expectedCode + ':');
+    if (first.code !== 0 || !expectedOutcome) {
       throw new Error(name + ' unexpected race outcome: ' + JSON.stringify({ first, second }));
     }
     if (await query(verify) !== 't') throw new Error(name + ' final state invariant failed');
-    process.stdout.write(name + ': observed two competing transactions; exactly one succeeded.\n');
+    const outcome = expectedCode === null
+      ? 'both succeeded with the expected final state.'
+      : 'exactly one succeeded.';
+    process.stdout.write(name + ': observed two overlapping transactions; ' + outcome + '\n');
   } finally {
     if (!holder.child.stdin.destroyed && !holder.child.stdin.writableEnded) holder.child.stdin.end('rollback;\n');
     await Promise.all([holder.done, challenger?.done]);
@@ -159,6 +166,26 @@ async function run() {
     " and exists (select 1 from public.viewing_appointments where id='" + secondViewing + "' and status='requested');",
   );
   await verifyReminderWorkers(firstViewing, secondViewing);
+
+  const subscriber = 'c1100000-0000-4000-8000-000000000002';
+  const search = 'c1600000-0000-4000-8000-000000000001';
+  const draft = 'c1200000-0000-4000-8000-000000000002';
+  await query(`
+    update public.profiles set is_verified=true where id='${owner}';
+    insert into public.saved_searches(profile_id,id,name,city,alerts_enabled)
+    values ('${subscriber}','${search}','Concurrent opt-out','Amman',true);
+    insert into public.properties(id,owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
+    values ('${draft}','${owner}','Concurrent publication','Amman','Synthetic address','rent',350,'draft');
+  `);
+  await race('search_opt_out',
+    `select public.set_saved_search_alerts('${search}',false);`,
+    `select public.publish_property('${draft}');`,
+    null,
+    `select exists (select 1 from public.properties where id='${draft}' and status='available')
+      and exists (select 1 from public.saved_searches where id='${search}' and not alerts_enabled)
+      and not exists (select 1 from public.notifications where kind='saved_search_match' and resource_id='${draft}');`,
+    beginAs(subscriber),
+  );
 }
 
 run().catch((err) => {

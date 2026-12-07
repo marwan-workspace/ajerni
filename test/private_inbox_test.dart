@@ -16,6 +16,7 @@ const _auth = 'https://auth.ajerni.test';
 const _key = 'sb_publishable_fixture';
 const _noticeId = '1be8d216-2946-4817-ab72-be64b8f19b01';
 const _viewingId = 'a9654ba4-32d0-4da7-b275-83bba4975142';
+const _listingId = '764a17f8-6b68-487d-8199-f3dc33e0a57e';
 const _time = '2026-12-07T10:00:00Z';
 
 http.Response _json(Object data) => http.Response(jsonEncode(data), 200);
@@ -37,6 +38,7 @@ void main() {
     );
     var acknowledgements = 0;
     var viewingRequests = 0;
+    var listingRequests = 0;
     final api = ConnectedApi(
       _api,
       MockClient((request) async {
@@ -44,6 +46,11 @@ void main() {
         if (path == '/api/v1/properties') {
           expect(request.headers['authorization'], isNull);
           return _json({'items': [], 'nextCursor': null});
+        }
+        if (path == '/api/v1/properties/$_listingId') {
+          listingRequests++;
+          expect(request.headers['authorization'], isNull);
+          return http.Response('', 404);
         }
         expect(request.headers['authorization'], 'Bearer fixture-user-token');
         if (path == '/api/v1/profiles/me') {
@@ -82,6 +89,14 @@ void main() {
                 'createdAt': _time,
                 'readAt': acknowledgements == 0 ? null : _time,
               },
+            if (request.url.queryParameters['unread'] != 'true')
+              {
+                'id': '52f39f45-97aa-4edd-ba1b-dc664f880497',
+                'kind': 'saved_search_match',
+                'resourceId': _listingId,
+                'createdAt': _time,
+                'readAt': _time,
+              },
           ],
           'nextCursor': null,
         });
@@ -117,6 +132,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(viewingRequests, 1);
     expect(find.text('Viewing cancelled'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New listing matches a saved search'));
+    await tester.pumpAndSettle();
+    expect(listingRequests, 1);
+    expect(find.text('This listing is unavailable'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unread only'));

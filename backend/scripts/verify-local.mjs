@@ -332,9 +332,88 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       request(searchPath, 204, tenant.token, searchFilters, undefined, 'PUT'),
     ]);
     assert.deepEqual((await request(searches, 200, tenant.token)).items, [
-      { id: searchId, ...searchFilters },
+      { id: searchId, ...searchFilters, alertsEnabled: false },
     ]);
     assert.deepEqual((await request(searches, 200, lessor.token)).items, []);
+    const searchAlerts = `${searchPath}/alerts`;
+    const setSearchAlerts = (search, token, enabled, status = 204) =>
+      request(search, status, token, { enabled }, undefined, 'PUT');
+    await setSearchAlerts(searchAlerts, undefined, true, 401);
+    await setSearchAlerts(searchAlerts, lessor.token, true, 404);
+    await setSearchAlerts(searchAlerts, tenant.token, 'true', 400);
+    await Promise.all([
+      setSearchAlerts(searchAlerts, tenant.token, true),
+      setSearchAlerts(searchAlerts, tenant.token, true),
+    ]);
+    const otherMatchPath = `${searches}/${randomUUID()}`;
+    await request(
+      otherMatchPath,
+      204,
+      tenant.token,
+      searchFilters,
+      undefined,
+      'PUT',
+    );
+    await setSearchAlerts(`${otherMatchPath}/alerts`, tenant.token, true);
+    const alertListing = randomUUID();
+    const afterOptOut = randomUUID();
+    checked(
+      'Create synthetic alert listings',
+      await admin.from('properties').insert(
+        [alertListing, afterOptOut].map((id) => ({
+          id,
+          owner_id: lessor.id,
+          title: 'Saved search alert fixture',
+          city: 'Amman',
+          address_line: 'Synthetic private alert address',
+          listing_purpose: 'rent',
+          rental_price_monthly: 350.25,
+          status: 'draft',
+        })),
+      ),
+    );
+    undo.unshift(() =>
+      admin.from('properties').delete().in('id', [alertListing, afterOptOut]),
+    );
+    const matchingNotices = async (token, id) =>
+      (await request('/notifications', 200, token)).items.filter(
+        (item) => item.kind === 'saved_search_match' && item.resourceId === id,
+      );
+    assert.deepEqual(await matchingNotices(tenant.token, alertListing), []);
+    await request(
+      `/properties/drafts/${alertListing}/publish`,
+      204,
+      lessor.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    const matches = await matchingNotices(tenant.token, alertListing);
+    assert.equal(matches.length, 1);
+    assert.deepEqual(await matchingNotices(lessor.token, alertListing), []);
+    assert.equal(
+      'addressLine' in matches[0] || 'recipientId' in matches[0],
+      false,
+    );
+    await setSearchAlerts(searchAlerts, tenant.token, false);
+    await setSearchAlerts(`${otherMatchPath}/alerts`, tenant.token, false);
+    await request(
+      `/properties/drafts/${afterOptOut}/publish`,
+      204,
+      lessor.token,
+      undefined,
+      undefined,
+      'POST',
+    );
+    assert.deepEqual(await matchingNotices(tenant.token, afterOptOut), []);
+    await request(
+      otherMatchPath,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
     await request(
       searchPath,
       204,
@@ -356,7 +435,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'PUT',
     );
     assert.deepEqual((await request(searches, 200, tenant.token)).items, [
-      { id: searchId, ...changedSearch },
+      { id: searchId, ...changedSearch, alertsEnabled: false },
     ]);
     await request(
       searchPath,

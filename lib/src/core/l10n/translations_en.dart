@@ -90,6 +90,7 @@ const Map<String, String> enStrings = {
   'inbox_maintenance_acknowledged': 'Maintenance acknowledged',
   'inbox_maintenance_scheduled': 'Maintenance scheduled',
   'inbox_maintenance_completed': 'Maintenance completed',
+  'inbox_saved_search_match': 'New listing matches a saved search',
   'inboxViewingTitle': 'Viewing details',
   'inboxViewingUnavailable': 'This viewing is unavailable.',
   'inboxViewingDeviceTime': '{time} (device time)',
@@ -282,6 +283,10 @@ const Map<String, String> enStrings = {
   'savedSearchRecorded': 'Search saved.',
   'savedSearchPrevious': 'Previous page',
   'savedSearchNext': 'More saved searches',
+  'savedSearchAlertsOn': 'Alerts on',
+  'savedSearchAlertsOff': 'Alerts off',
+  'savedSearchEnableAlerts': 'Enable alerts',
+  'savedSearchDisableAlerts': 'Disable alerts',
   'publicRentPrice': '{amount} JOD per month',
   'publicSalePrice': '{amount} JOD sale price',
 

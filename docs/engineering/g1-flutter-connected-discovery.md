@@ -78,7 +78,9 @@ Select **Compare** from search results or listing details, then open **Compare l
 
 ## Saving a search
 
-Sign in and complete the profile. Apply the browse filters, then choose **Save current search** and enter a name. Use **Account → Saved searches** to reopen the same filters, rename a search, or remove it. The API scopes private reads and writes to the caller. The client retains its search ID while the save dialog is open so a retry uses the same record. Saved-search notifications are a separate increment.
+Sign in and complete the profile. Apply the browse filters, then choose **Save current search** and enter a name. Use **Account → Saved searches** to reopen the same filters, rename a search, or remove it. The API scopes private reads and writes to the caller. The client retains its search ID while the save dialog is open so a retry uses the same record.
+
+Choose **Enable alerts** or **Disable alerts** in a saved search’s menu. Alerts are off by default and appear in **Account → Notifications** when a new public listing matches. Matching several searches produces one notice per account and listing. The notice opens the current listing, so an archived listing displays as unavailable. [Alert audit](g6-saved-search-alerts-audit.md)
 
 ## Listing reports and appeals
 

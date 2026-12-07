@@ -89,6 +89,7 @@ const Map<String, String> arStrings = {
   'inbox_maintenance_acknowledged': 'تم استلام طلب الصيانة',
   'inbox_maintenance_scheduled': 'تم تحديد موعد الصيانة',
   'inbox_maintenance_completed': 'اكتملت الصيانة',
+  'inbox_saved_search_match': 'عقار جديد يطابق بحثًا محفوظًا',
   'inboxViewingTitle': 'تفاصيل المعاينة',
   'inboxViewingUnavailable': 'هذه المعاينة غير متاحة.',
   'inboxViewingDeviceTime': '{time} (بتوقيت الجهاز)',
@@ -280,6 +281,10 @@ const Map<String, String> arStrings = {
   'savedSearchRecorded': 'تم حفظ البحث.',
   'savedSearchPrevious': 'الصفحة السابقة',
   'savedSearchNext': 'المزيد من عمليات البحث المحفوظة',
+  'savedSearchAlertsOn': 'التنبيهات مفعّلة',
+  'savedSearchAlertsOff': 'التنبيهات متوقّفة',
+  'savedSearchEnableAlerts': 'تفعيل التنبيهات',
+  'savedSearchDisableAlerts': 'إيقاف التنبيهات',
   'publicRentPrice': '{amount} دينار شهرياً',
   'publicSalePrice': 'سعر البيع {amount} دينار',
 

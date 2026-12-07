@@ -17,6 +17,7 @@ type SavedSearchRow = {
   purpose: SavedSearchDto['purpose'];
   min_price_jod: string | null;
   max_price_jod: string | null;
+  alerts_enabled: boolean;
 };
 
 @Injectable()
@@ -44,6 +45,7 @@ export class SavedSearchesService {
         purpose: row.purpose,
         minPriceJod: row.min_price_jod,
         maxPriceJod: row.max_price_jod,
+        alertsEnabled: row.alerts_enabled,
       })),
       nextCursor: data.length > limit ? data[limit - 1].id : null,
     };
@@ -72,6 +74,17 @@ export class SavedSearchesService {
     const { error } = await this.supabase
       .getUserClient(user.accessToken)
       .rpc('remove_saved_search', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
+
+  async setAlerts(
+    user: AuthenticatedUser,
+    id: string,
+    enabled: boolean,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('set_saved_search_alerts', { p_id: id, p_enabled: enabled });
     if (error) throwDataApiError(error);
   }
 }
