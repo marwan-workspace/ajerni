@@ -8,6 +8,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../../data/repositories/rental_offers_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../contract/connected_contracts_screen.dart';
 
 String _errorKey(Object error) => switch (error) {
   FormatException() ||
@@ -306,6 +307,8 @@ class _OfferDetailState extends ConsumerState<_OfferDetail> {
               own: revision.proposerId == widget.actor,
             ),
           const SizedBox(height: 12),
+          if (offer.status == RentalOfferStatus.accepted)
+            OpenAcceptedOfferDraft(offerId: offer.id),
           if (offer.mayRespond(widget.actor)) ...[
             FilledButton(
               onPressed: disabled

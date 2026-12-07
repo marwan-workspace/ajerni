@@ -53,3 +53,9 @@ The disposable smoke test verifies reopening the same thread, bilateral messagin
 Open **Viewings** in a listing conversation. Inquirers can request a future appointment between 15 and 120 minutes. The client displays device time and sends the exact selected instant in UTC. Owners can confirm or decline pending requests. Either participant can cancel an upcoming requested or confirmed appointment. The details screen refreshes against the server when a status changes or a conflict occurs. Once a request has been submitted, an uncertain result can be retried with the same key and terms.
 
 The disposable integration checks both roles, outsider denial, exact instant and duration, repeated requests and cancellation, and rejection of a conflicting confirmation. Device acceptance across locales and timezones remains open.
+
+## Accepted-offer drafts and reviews
+
+Open **Contract draft** on an accepted offer, or use **Account → My contracts**. Both participants open the same draft and see the frozen rent and dates from the accepted revision. A participant can approve the current draft terms or request changes with a private note. Prior versions and their decisions remain visible in the version selector. Review notices open the same private contract detail.
+
+An unclear response retains the decision and note for a repeat on that screen. A conflicting decision requires a refresh. Both approvals leave the contract in draft. Signing requires reviewed templates, consent and signer verification, plus protected artifact issuance.

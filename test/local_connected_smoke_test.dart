@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
@@ -276,7 +277,7 @@ void main() {
   );
 
   test(
-    'both parties can negotiate and accept one exact rental revision',
+    'both parties can negotiate, draft and review the same exact rental terms',
     () async {
       final apiClient = http.Client();
       final authClient = http.Client();
@@ -292,7 +293,7 @@ void main() {
         authClient,
         allowDebugHttp: true,
       );
-      Future<RentalOffersRepository> signIn(String who) async {
+      Future<ConnectedAccountRepository> signIn(String who) async {
         final account = ConnectedAccountRepository(
           api,
           auth,
@@ -305,12 +306,15 @@ void main() {
         );
         if (profile == null)
           await account.provision('Synthetic mobile offer $who');
-        return RentalOffersRepository(account);
+        return account;
       }
 
-      final owner = await signIn('OWNER');
-      final bidder = await signIn('SECOND');
-      final outsider = await signIn('FIRST');
+      final ownerAccount = await signIn('OWNER');
+      final bidderAccount = await signIn('SECOND');
+      final outsiderAccount = await signIn('FIRST');
+      final owner = RentalOffersRepository(ownerAccount);
+      final bidder = RentalOffersRepository(bidderAccount);
+      final outsider = RentalOffersRepository(outsiderAccount);
       final property = _fixture('NEGOTIATION_LISTING');
       final create = RentalOfferCommand.create(
         property,
@@ -366,6 +370,68 @@ void main() {
         '355.500',
       ]);
       expect(await PublicListingsRepository(api).find(property), isNull);
+
+      final ownerContracts = ContractReviewRepository(ownerAccount);
+      final bidderContracts = ContractReviewRepository(bidderAccount);
+      final outsiderContracts = ContractReviewRepository(outsiderAccount);
+      final draft = await bidderContracts.openDraft(id);
+      expect((await ownerContracts.openDraft(id)).id, draft.id);
+      expect((await ownerContracts.list()).items.single.id, draft.id);
+      expect((await outsiderContracts.list()).items, isEmpty);
+      final missing = throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          404,
+        ),
+      );
+      await expectLater(outsiderContracts.openDraft(id), missing);
+      await expectLater(outsiderContracts.get(draft.id), missing);
+      final version = draft.versions.single;
+      expect(version.sourceRevision, 2);
+      expect(version.monthlyRent, '355.500');
+      expect(version.endsOn, DateTime(2027, 7, 1));
+      await expectLater(
+        outsiderContracts.reviews(draft.id, version.id),
+        missing,
+      );
+      await expectLater(
+        outsiderContracts.record(
+          draft.id,
+          version.id,
+          ContractReviewDecision.approved,
+          null,
+        ),
+        missing,
+      );
+      final initial = await ownerContracts.reviews(draft.id, version.id);
+      expect(initial.state, ContractReviewState.awaiting_review);
+      final first = await bidderContracts.record(
+        draft.id,
+        version.id,
+        ContractReviewDecision.approved,
+        'Reviewed the agreed terms',
+      );
+      expect(
+        (await bidderContracts.record(
+          draft.id,
+          version.id,
+          ContractReviewDecision.approved,
+          'Reviewed the agreed terms',
+        )).id,
+        first.id,
+      );
+      await ownerContracts.record(
+        draft.id,
+        version.id,
+        ContractReviewDecision.approved,
+        null,
+      );
+      expect(
+        (await ownerContracts.reviews(draft.id, version.id)).state,
+        ContractReviewState.both_approved,
+      );
+      expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
     },
     skip: _skip,
   );

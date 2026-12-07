@@ -208,6 +208,11 @@ class _ConnectedAccountScreenState
                 onTap: () => context.push('/browse/account/offers'),
               ),
               ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(context.t('connectedContracts')),
+                onTap: () => context.push('/browse/account/contracts'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.chat_bubble_outline),
                 title: Text(context.t('chatMessages')),
                 onTap: () => context.push('/browse/account/messages'),
