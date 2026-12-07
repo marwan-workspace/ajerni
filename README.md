@@ -4,9 +4,9 @@ A Jordan-focused Android and iOS real estate marketplace and digital agreement p
 
 ## Current implementation
 
-- Flutter screens still use mock repositories. Coordinate real network and role-mapping changes with Awni and Bushra.
-- The G1 backend branch adds public property reads, authenticated lessor drafts, and publication by a verified lessor who owns the draft. The API verifies asymmetric Supabase JWTs and uses an RLS-bound user client for writes.
-- The SQL migrations protect profile PII and private listing attributes, and exclude draft or unavailable listings from public reads. Offers, signing, inspections, and AI remain later implementation gates.
+- Flutter can connect to public discovery, email sign-in, self-profile setup and private saved listings. Other screens remain available in the prototype. See [connected Flutter setup](docs/engineering/g1-flutter-connected-discovery.md).
+- The backend provides public property reads and verified lessor publishing, private rental offers and communications, version-specific contract reviews, inspection intake, reminders, listing moderation, maintenance, and a simulated rent ledger. The API verifies asymmetric Supabase JWTs and uses an RLS-bound user client for writes.
+- The SQL migrations protect profile PII and private listing fields and filter unavailable listings from public reads. Contract issuance and signing, participant access to validated inspection images, and AI evaluation remain separate delivery gates.
 - See the [G1 operations and mobile handoff](docs/engineering/g1-handoff.md), [branch and tag workflow](docs/engineering/git-workflow.md), and [OpenAPI JSON](docs/api/openapi.json).
 
 ## Run and verify

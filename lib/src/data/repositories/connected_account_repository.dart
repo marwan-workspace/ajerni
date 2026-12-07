@@ -1,0 +1,243 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import 'connected_api.dart';
+import 'public_listings_repository.dart';
+
+bool isSupabasePublicKey(String key) {
+  if (RegExp(r'^sb_publishable_[A-Za-z0-9_-]+$').hasMatch(key)) return true;
+  final parts = key.split('.');
+  if (parts.length != 3 ||
+      !parts.every((part) => RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(part))) {
+    return false;
+  }
+  try {
+    final claims = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    return claims is Map<String, dynamic> && claims['role'] == 'anon';
+  } on FormatException {
+    return false;
+  }
+}
+
+class ConnectedAuthConfig {
+  const ConnectedAuthConfig(this.origin, this.publicKey);
+  final String origin;
+  final String publicKey;
+
+  bool get isEnabled {
+    if (!isSupabasePublicKey(publicKey)) return false;
+    try {
+      return firstPartyUri(
+        origin,
+        allowDebugHttp: kDebugMode,
+      ).pathSegments.every((segment) => segment.isEmpty);
+    } on FormatException {
+      return false;
+    }
+  }
+}
+
+final connectedAuthConfigProvider = Provider<ConnectedAuthConfig>(
+  (ref) => const ConnectedAuthConfig(
+    String.fromEnvironment('AJERNI_AUTH_URL'),
+    String.fromEnvironment('AJERNI_SUPABASE_PUBLIC_KEY'),
+  ),
+);
+
+class ConnectedProfile {
+  const ConnectedProfile(this.id, this.fullName);
+  factory ConnectedProfile.fromJson(Map<String, dynamic> json) =>
+      ConnectedProfile(json['id'] as String, json['full_name'] as String);
+
+  final String id;
+  final String fullName;
+}
+
+class _Session {
+  _Session(Map<String, dynamic> json, DateTime now)
+    : access = json['access_token'] as String,
+      refresh = json['refresh_token'] as String,
+      expiry = now.add(Duration(seconds: json['expires_in'] as int)) {
+    if (!RegExp(r'^[A-Za-z0-9._~-]+$').hasMatch(access) ||
+        refresh.isEmpty ||
+        !expiry.isAfter(now)) {
+      throw const FormatException('Invalid Ajerni session');
+    }
+  }
+
+  final String access;
+  final String refresh;
+  final DateTime expiry;
+}
+
+class ConnectedAccountRepository {
+  ConnectedAccountRepository(
+    this._api,
+    this._auth,
+    this._publicKey, {
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now {
+    if (!isSupabasePublicKey(_publicKey)) {
+      throw const FormatException('Invalid Supabase public key');
+    }
+  }
+
+  final ConnectedApi _api;
+  final ConnectedApi _auth;
+  final String _publicKey;
+  final DateTime Function() _now;
+  _Session? _session;
+  Future<_Session>? _refreshing;
+  int _generation = 0;
+
+  Future<ConnectedProfile?> signIn(String email, String password) async {
+    final generation = ++_generation;
+    _session = null;
+    _refreshing = null;
+    final session = await _requestToken('password', {
+      'email': email.trim(),
+      'password': password,
+    });
+    if (_generation != generation) throw const ConnectedApiException(401);
+    _session = session;
+    try {
+      final response = await _authorized('GET', ['profiles', 'me']);
+      return response.statusCode == 404
+          ? null
+          : ConnectedProfile.fromJson(readApiObject(response));
+    } catch (_) {
+      if (_generation == generation) await signOut();
+      rethrow;
+    }
+  }
+
+  Future<void> signOut() async {
+    final session = _session;
+    _generation++;
+    _session = null;
+    _refreshing = null;
+    if (session == null) return;
+    try {
+      await _auth.send(
+        'POST',
+        ['auth', 'v1', 'logout'],
+        query: {'scope': 'local'},
+        token: session.access,
+        publicKey: _publicKey,
+      );
+    } on Exception {
+      // Local credentials are already discarded. Revocation can fail offline.
+    }
+  }
+
+  Future<ConnectedProfile> provision(String fullName) async {
+    final response = await _authorized(
+      'PUT',
+      ['profiles', 'me'],
+      body: {'fullName': fullName.trim()},
+    );
+    return ConnectedProfile.fromJson(readApiObject(response));
+  }
+
+  Future<PublicListingPage> favorites({String? cursor}) async {
+    final response = await _authorized(
+      'GET',
+      ['favorites'],
+      query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+    );
+    return PublicListingPage.fromJson(readApiObject(response));
+  }
+
+  Future<void> setFavorite(String listingId, {required bool saved}) async {
+    final response = await _authorized(saved ? 'PUT' : 'DELETE', [
+      'favorites',
+      listingId,
+    ]);
+    if (response.statusCode != 204)
+      throw ConnectedApiException(response.statusCode);
+  }
+
+  Future<http.Response> _authorized(
+    String method,
+    List<String> path, {
+    Map<String, String>? query,
+    Map<String, Object?>? body,
+  }) async {
+    final generation = _generation;
+    final session = await _activeSession();
+    if (_generation != generation) throw const ConnectedApiException(401);
+    final response = await _api.send(
+      method,
+      path,
+      query: query,
+      token: session.access,
+      body: body,
+    );
+    if (_generation != generation) throw const ConnectedApiException(401);
+    if (response.statusCode == 401 && identical(session, _session)) {
+      _generation++;
+      _session = null;
+      _refreshing = null;
+    }
+    return response;
+  }
+
+  Future<_Session> _activeSession() async {
+    final session = _session;
+    if (session == null) throw const ConnectedApiException(401);
+    if (session.expiry.isAfter(_now().add(const Duration(seconds: 30))))
+      return session;
+
+    final generation = _generation;
+    final refresh = _refreshing ??= _requestToken('refresh_token', {
+      'refresh_token': session.refresh,
+    });
+    try {
+      final renewed = await refresh;
+      if (_generation != generation) throw const ConnectedApiException(401);
+      return _session = renewed;
+    } on ConnectedApiException catch (error) {
+      if (_generation != generation) throw const ConnectedApiException(401);
+      if (const {400, 401, 403}.contains(error.status)) {
+        _session = null;
+        throw const ConnectedApiException(401);
+      }
+      rethrow;
+    } finally {
+      if (identical(_refreshing, refresh)) _refreshing = null;
+    }
+  }
+
+  Future<_Session> _requestToken(
+    String grant,
+    Map<String, Object?> body,
+  ) async {
+    final response = await _auth.send(
+      'POST',
+      ['auth', 'v1', 'token'],
+      query: {'grant_type': grant},
+      publicKey: _publicKey,
+      body: body,
+    );
+    return _Session(readApiObject(response), _now());
+  }
+}
+
+final connectedAccountRepositoryProvider = Provider<ConnectedAccountRepository>(
+  (ref) {
+    final config = ref.watch(connectedAuthConfigProvider);
+    final api = ref.watch(connectedApiProvider);
+    final client = http.Client();
+    ref.onDispose(client.close);
+    return ConnectedAccountRepository(
+      api,
+      ConnectedApi(config.origin, client),
+      config.publicKey,
+    );
+  },
+);

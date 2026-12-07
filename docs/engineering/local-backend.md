@@ -27,5 +27,5 @@ The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERN
 ## Team handoff
 
 - **Marwan** owns this development environment, backend permissions, migration replay, and the hosted rollout decision.
-- **Awni** can use the local OpenAPI contract for integration. Flutter still uses mock repositories and needs runtime endpoint configuration and real session flows.
-- **Bushra** can record the two-account smoke evidence and repeat the mobile acceptance checks when Awni connects Flutter.
+- **Awni** can run the connected email, self-profile, discovery and saved-listing flows against the local stack using the [Flutter setup](g1-flutter-connected-discovery.md). Use the local OpenAPI contract when connecting owner and participant flows.
+- **Bushra** can record two-account smoke evidence and verify the connected Flutter flows on target devices in Arabic and English.

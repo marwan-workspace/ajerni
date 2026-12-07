@@ -6,7 +6,10 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
+import '../auth/connected_account_screen.dart';
+import 'listing_prices.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
   const PublicDiscoveryScreen({super.key});
@@ -116,6 +119,12 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
       appBar: AppBar(
         title: Text(context.t('publicDiscoveryTitle')),
         actions: [
+          if (ref.watch(connectedAuthConfigProvider).isEnabled)
+            IconButton(
+              tooltip: context.t('connectedAccountTitle'),
+              onPressed: () => context.push('/browse/account'),
+              icon: const Icon(Icons.person_outline),
+            ),
           IconButton(
             tooltip: context.t('publicChangeLanguage'),
             onPressed: () =>
@@ -292,25 +301,13 @@ class PublicListingDetailScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  if (ref.watch(connectedAccountProvider)?.profile != null) ...[
+                    const SizedBox(height: 16),
+                    ConnectedSaveListingButton(listingId: id),
+                  ],
                 ],
               ),
       ),
     );
   }
-}
-
-class ListingPrices extends StatelessWidget {
-  const ListingPrices({super.key, required this.listing});
-  final PublicListing listing;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (listing.monthlyRentJod case final String amount)
-        Text(context.t('publicRentPrice', {'amount': ltr(amount)})),
-      if (listing.salePriceJod case final String amount)
-        Text(context.t('publicSalePrice', {'amount': ltr(amount)})),
-    ],
-  );
 }
