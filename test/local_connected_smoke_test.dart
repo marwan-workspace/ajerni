@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
@@ -359,6 +360,94 @@ void main() {
         '355.500',
       ]);
       expect(await PublicListingsRepository(api).find(property), isNull);
+    },
+    skip: _skip,
+  );
+
+  test(
+    'real listing threads deliver private messages with repeat-safe sends',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      Future<ConnectedAccountRepository> signIn(String who) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        await account.signIn(
+          _fixture('${who}_EMAIL'),
+          _fixture('${who}_PASSWORD'),
+        );
+        return account;
+      }
+
+      final tenantAccount = await signIn('VIEWING');
+      final contactAccount = await signIn('CONTACT');
+      final outsiderAccount = await signIn('FIRST');
+      final tenant = ListingMessagesRepository(tenantAccount);
+      final contact = ListingMessagesRepository(contactAccount);
+      final outsider = ListingMessagesRepository(outsiderAccount);
+      final thread = _fixture('CONVERSATION');
+      final property = _fixture('LISTING');
+      expect((await tenant.open(property)).id, thread);
+      expect((await tenant.open(property)).id, thread);
+      expect(
+        (await contact.list()).items.any((item) => item.id == thread),
+        isTrue,
+      );
+      expect(
+        (await outsider.list()).items.any((item) => item.id == thread),
+        isFalse,
+      );
+
+      final submission = MessageSubmission(' Synthetic message from a tenant ');
+      final sent = await tenant.send(thread, submission);
+      expect((await tenant.send(thread, submission)).id, sent.id);
+      expect(sent.body, 'Synthetic message from a tenant');
+      final reply = await contact.send(
+        thread,
+        MessageSubmission('Synthetic reply from the owner'),
+      );
+      final messages = (await tenant.messages(thread)).items;
+      expect(messages.map((item) => item.id), [reply.id, sent.id]);
+      final otherMessages = await contact.messages(thread);
+      expect(otherMessages.items.map((item) => item.id), [reply.id, sent.id]);
+      final notices = (await PrivateInboxRepository(
+        contactAccount,
+      ).list()).items;
+      expect(
+        notices.where(
+          (item) =>
+              item.kind == 'message_received' && item.resourceId == thread,
+        ),
+        hasLength(1),
+      );
+      final notFound = throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          404,
+        ),
+      );
+      await expectLater(outsider.messages(thread), notFound);
+      await expectLater(
+        outsider.send(thread, MessageSubmission('Synthetic denied message')),
+        notFound,
+      );
     },
     skip: _skip,
   );

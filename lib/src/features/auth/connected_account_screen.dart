@@ -207,6 +207,11 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('offersTab')),
                 onTap: () => context.push('/browse/account/offers'),
               ),
+              ListTile(
+                leading: const Icon(Icons.chat_bubble_outline),
+                title: Text(context.t('chatMessages')),
+                onTap: () => context.push('/browse/account/messages'),
+              ),
               if (profile.isLessor)
                 ListTile(
                   leading: const Icon(Icons.home_work_outlined),
