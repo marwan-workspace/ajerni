@@ -60,6 +60,13 @@ jobs:
             echo "Applying $sql"
             docker exec -i "$PG_SERVICE" psql -X -v ON_ERROR_STOP=1 -U postgres < "$sql"
           done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify overlapping transactions
+        env:
+          PG_SERVICE: ${{ job.services.postgres.id }}
+        run: node supabase/tests/verify-state-races.cjs --docker "$PG_SERVICE"
 
   verify-tag:
     if: startsWith(github.ref, 'refs/tags/')

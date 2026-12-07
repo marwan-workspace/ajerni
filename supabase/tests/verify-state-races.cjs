@@ -1,0 +1,136 @@
+const { spawn } = require('node:child_process');
+const { readFile } = require('node:fs/promises');
+const { join } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+
+function connection(args) {
+  if (args.length === 2 && args[0] === '--docker' && /^[a-f0-9]{12,64}$/.test(args[1])) {
+    return (app) => ['docker', ['exec', '-i', '-e', 'PGAPPNAME=' + app, args[1], 'psql', '-U', 'postgres']];
+  }
+  if (args.length !== 3 || args[0] !== '--psql') throw new Error('Supply a disposable fixture connection');
+  const target = new URL(args[2]);
+  if (target.protocol !== 'postgresql:' || target.hostname !== '127.0.0.1'
+      || target.username !== 'fixture_admin' || target.password || target.search || target.hash
+      || target.pathname !== '/postgres' || !target.port) {
+    throw new Error('Local mode requires the loopback fixture database');
+  }
+  return () => [args[1], ['-d', target.href]];
+}
+
+const connect = connection(process.argv.slice(2));
+const owner = 'c1100000-0000-4000-8000-000000000001';
+const property = 'c1200000-0000-4000-8000-000000000001';
+const beginOwner = "begin;\nset local lock_timeout='15s';\nset local statement_timeout='20s';\n" +
+  "set local role authenticated;\nselect set_config('request.jwt.claim.sub','" + owner + "',true);\n";
+
+function session(app) {
+  const [command, args] = connect(app);
+  const child = spawn(command, [...args, '-X', '-Atq', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], {
+    env: { ...process.env, PGAPPNAME: app },
+    windowsHide: true,
+  });
+  let out = '';
+  let error = '';
+  child.stdout.setEncoding('utf8').on('data', (value) => { out += value; });
+  child.stderr.setEncoding('utf8').on('data', (value) => { error += value; });
+  child.stdin.on('error', (err) => { error += err.message; });
+  const done = new Promise((resolve) => {
+    child.on('error', (err) => { error += err.message; });
+    child.on('close', (code) => resolve({ code, out: out.trim(), error: error.trim() }));
+  });
+  return { child, done };
+}
+
+async function query(sql) {
+  const observer = session('ajerni_fixture_observer');
+  observer.child.stdin.end(sql + '\n');
+  const result = await observer.done;
+  if (result.code !== 0) throw new Error(result.error || 'Fixture observer failed');
+  return result.out;
+}
+
+async function waitFor(sql, message) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    if (await query(sql) === 't') return;
+    await delay(120);
+  }
+  throw new Error(message);
+}
+
+async function race(name, winner, contender, expectedCode, verify) {
+  const holderName = 'ajerni_fixture_' + name + '_holder';
+  const contenderName = 'ajerni_fixture_' + name + '_contender';
+  const holder = session(holderName);
+  let challenger;
+  try {
+    holder.child.stdin.write(beginOwner + winner + "\nselect 'ajerni_holder_ready';\n");
+    await waitFor(
+      "select exists (select 1 from pg_stat_activity where application_name='" + holderName +
+      "' and state='idle in transaction' and query like '%ajerni_holder_ready%');",
+      name + ' winner did not hold an uncommitted decision',
+    );
+    challenger = session(contenderName);
+    challenger.child.stdin.end(beginOwner + contender + '\ncommit;\n');
+    await waitFor(
+      "select exists (select 1 from pg_stat_activity c join pg_stat_activity h " +
+      "on h.pid = any(pg_blocking_pids(c.pid)) where c.application_name='" + contenderName +
+      "' and h.application_name='" + holderName + "');",
+      name + ' challenge did not block on the winner transaction',
+    );
+    holder.child.stdin.end('commit;\n');
+    const [first, second] = await Promise.all([holder.done, challenger.done]);
+    if (first.code !== 0 || second.code !== 3 || !second.error.includes('ERROR:  ' + expectedCode + ':')) {
+      throw new Error(name + ' unexpected race outcome: ' + JSON.stringify({ first, second }));
+    }
+    if (await query(verify) !== 't') throw new Error(name + ' final state invariant failed');
+    process.stdout.write(name + ': observed two competing transactions; exactly one succeeded.\n');
+  } finally {
+    if (!holder.child.stdin.destroyed && !holder.child.stdin.writableEnded) holder.child.stdin.end('rollback;\n');
+    await Promise.all([holder.done, challenger?.done]);
+  }
+}
+
+function ids(value) {
+  const rows = value.split(/\r?\n/);
+  if (rows.length !== 2 || rows.some((id) => !/^[a-f0-9-]{36}$/.test(id))) throw new Error('Expected two fixture UUIDs');
+  return rows;
+}
+
+async function run() {
+  if (await query("select to_regnamespace('ajerni_disposable_fixture') is not null;") !== 't') {
+    throw new Error('Refusing to seed outside the disposable fixture database');
+  }
+  await query(await readFile(join(__dirname, 'fixture-state-races.sql'), 'utf8'));
+
+  const [firstOffer, secondOffer] = ids(await query(
+    "select id from public.rental_offers where property_id='" + property + "' order by bidder_id;",
+  ));
+  const accept = (id, key) => "select public.write_rental_offer('" + key +
+    "','accept', p_offer_id => '" + id + "', p_expected_revision => 1);";
+  await race('offer',
+    accept(firstOffer, 'c1500000-0000-4000-8000-000000000001'),
+    accept(secondOffer, 'c1500000-0000-4000-8000-000000000002'),
+    'P0001',
+    "select (select count(*) from public.rental_offers where property_id='" + property +
+    "' and status='accepted' and accepted_revision=1)=1 and exists " +
+    "(select 1 from public.rental_offers where id='" + firstOffer + "' and status='accepted') and exists " +
+    "(select 1 from public.rental_offers where id='" + secondOffer + "' and status='pending') and exists " +
+    "(select 1 from public.properties where id='" + property + "' and status='reserved');",
+  );
+
+  const [firstViewing, secondViewing] = ids(await query(
+    "select v.id from public.viewing_appointments v join public.listing_conversations c on c.id = v.conversation_id " +
+    "where c.property_id='" + property + "' order by v.inquirer_id;",
+  ));
+  const confirm = (id) => "select public.decide_listing_viewing('" + id + "','confirm');";
+  await race('viewing', confirm(firstViewing), confirm(secondViewing), '23P01',
+    "select exists (select 1 from public.viewing_appointments where id='" + firstViewing + "' and status='confirmed')" +
+    " and exists (select 1 from public.viewing_appointments where id='" + secondViewing + "' and status='requested');",
+  );
+}
+
+run().catch((err) => {
+  process.stderr.write(err.message + '\n');
+  process.exitCode = 1;
+});

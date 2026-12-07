@@ -40,6 +40,8 @@ try {
         $output = & $psql -X -q -v ON_ERROR_STOP=1 -d $fixture -f $file
         if ($LASTEXITCODE -ne 0) { $output | Write-Output; throw 'Fixture SQL failed' }
     }
+    & node (Join-Path $PSScriptRoot 'verify-state-races.cjs') --psql $psql $fixture
+    if ($LASTEXITCODE -ne 0) { throw 'Concurrent fixture audit failed' }
     Write-Output 'Migration replay and PostgreSQL fixture suites passed.'
 } finally {
     if ($started -or (Test-Path -LiteralPath (Join-Path $dataPath 'postmaster.pid'))) {

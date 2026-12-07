@@ -3,6 +3,7 @@
 create role anon nologin;
 create role authenticated nologin;
 create schema auth;
+create schema ajerni_disposable_fixture;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid
 language sql stable as $$
