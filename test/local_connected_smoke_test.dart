@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
@@ -239,7 +240,9 @@ void main() {
             item.kind == 'viewing_reminder' && item.resourceId == viewingId,
       );
       expect(notice.readAt, isNull);
-      final viewing = await inbox.viewing(notice.resourceId);
+      final viewing = await ListingViewingsRepository(
+        recipient,
+      ).get(notice.resourceId);
       expect(viewing.status, ViewingStatus.confirmed);
       expect(viewing.durationMinutes, 30);
       expect(
@@ -249,7 +252,10 @@ void main() {
       final notFound = throwsA(
         isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
       );
-      await expectLater(otherInbox.viewing(viewingId), notFound);
+      await expectLater(
+        ListingViewingsRepository(outsider).get(viewingId),
+        notFound,
+      );
       await expectLater(otherInbox.markRead(notice.id), notFound);
       final readAt = await inbox.markRead(notice.id);
       expect(await inbox.markRead(notice.id), readAt);
@@ -447,6 +453,105 @@ void main() {
       await expectLater(
         outsider.send(thread, MessageSubmission('Synthetic denied message')),
         notFound,
+      );
+    },
+    skip: _skip,
+  );
+
+  test(
+    'real viewings preserve appointment times, actor permissions and state',
+    () async {
+      final apiClient = http.Client();
+      final authClient = http.Client();
+      addTearDown(apiClient.close);
+      addTearDown(authClient.close);
+      final api = ConnectedApi(
+        _localUrl('API'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        authClient,
+        allowDebugHttp: true,
+      );
+      Future<ListingViewingsRepository> signIn(String who) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        await account.signIn(
+          _fixture('${who}_EMAIL'),
+          _fixture('${who}_PASSWORD'),
+        );
+        return ListingViewingsRepository(account);
+      }
+
+      final tenant = await signIn('VIEWING');
+      final owner = await signIn('CONTACT');
+      final outsider = await signIn('FIRST');
+      final thread = _fixture('CONVERSATION');
+      final existing = await tenant.get(_fixture('VIEWING_ID'));
+      final badAppointment = ViewingSubmission(
+        conversationId: thread,
+        startsAt: existing.startsAt.add(const Duration(minutes: 10)),
+        duration: 25,
+      );
+      final conflict = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 409),
+      );
+      final denied = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 403),
+      );
+      final notFound = throwsA(
+        isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+      );
+      await expectLater(owner.request(badAppointment), denied);
+      await expectLater(outsider.list(thread), notFound);
+      final overlap = await tenant.request(badAppointment);
+      await expectLater(
+        tenant.decide(overlap.id, ViewingAction.confirm),
+        denied,
+      );
+      await expectLater(
+        owner.decide(overlap.id, ViewingAction.confirm),
+        conflict,
+      );
+      expect(
+        (await owner.decide(overlap.id, ViewingAction.decline)).status,
+        ViewingStatus.declined,
+      );
+
+      final start = existing.startsAt.add(const Duration(hours: 3));
+      final submission = ViewingSubmission(
+        conversationId: thread,
+        startsAt: start.toLocal(),
+        duration: 42,
+      );
+      final waiting = await tenant.request(submission);
+      expect(waiting.startsAt.toUtc(), start.toUtc());
+      expect(waiting.durationMinutes, 42);
+      expect((await tenant.request(submission)).id, waiting.id);
+      expect(
+        (await owner.decide(waiting.id, ViewingAction.confirm)).status,
+        ViewingStatus.confirmed,
+      );
+      expect(
+        (await tenant.decide(waiting.id, ViewingAction.cancel)).status,
+        ViewingStatus.cancelled,
+      );
+      expect(
+        (await tenant.decide(waiting.id, ViewingAction.cancel)).status,
+        ViewingStatus.cancelled,
+      );
+      expect(
+        (await owner.list(thread)).items.any(
+          (item) =>
+              item.id == waiting.id && item.status == ViewingStatus.cancelled,
+        ),
+        isTrue,
       );
     },
     skip: _skip,

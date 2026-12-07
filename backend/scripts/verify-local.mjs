@@ -515,7 +515,10 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       randomUUID(),
     );
     undo.unshift(() =>
-      admin.from('viewing_appointments').delete().eq('id', viewing.id),
+      admin
+        .from('viewing_appointments')
+        .delete()
+        .eq('conversation_id', conversation.id),
     );
     await request(
       `/viewings/${viewing.id}/confirm`,

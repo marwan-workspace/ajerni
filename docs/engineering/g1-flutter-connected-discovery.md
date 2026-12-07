@@ -40,10 +40,16 @@ Use **Make an offer** on an available rental listing. Enter the monthly rent and
 
 Each confirmed command carries a fresh UUID idempotency key and the applicable revision number. If the result is uncertain, the screen retains that exact request for a manual retry. A conflict refreshes detail and requires review of the current revision. Leaving a submission screen discards its in-memory retry state. Check the offer list before submitting another request if the result was uncertain.
 
-Disposable integration tests verify both parties, outsider denial, exact revision acceptance, replay and public disappearance after reservation. The widget test verifies that a failed withdrawal retries with the same key and revision. Physical device acceptance, viewing actions, and contract issuance remain separate.
+Disposable integration tests verify both parties, outsider denial, exact revision acceptance, replay and public disappearance after reservation. The widget test verifies that a failed withdrawal retries with the same key and revision. Physical device acceptance and contract issuance remain separate.
 
 ## Listing messages
 
 Open **Message owner** on an available listing or choose an existing thread under **Account → Messages**. Message notifications open the same conversation. Participants can read paged history, refresh for new replies and send text in Arabic or English. If a send result is uncertain, retrying from that screen retains the original text and idempotency key.
 
 The disposable smoke test verifies reopening the same thread, bilateral messaging, recipient notification, denied outsider reads and sends, and one delivered copy after a repeated request. Live subscriptions, attachments, abuse controls, and device acceptance remain follow-up work.
+
+## Viewing appointments
+
+Open **Viewings** in a listing conversation. Inquirers can request a future appointment between 15 and 120 minutes. The client displays device time and sends the exact selected instant in UTC. Owners can confirm or decline pending requests. Either participant can cancel an upcoming requested or confirmed appointment. The details screen refreshes against the server when a status changes or a conflict occurs. Once a request has been submitted, an uncertain result can be retried with the same key and terms.
+
+The disposable integration checks both roles, outsider denial, exact instant and duration, repeated requests and cancellation, and rejection of a conflicting confirmation. Device acceptance across locales and timezones remains open.

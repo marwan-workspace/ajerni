@@ -58,6 +58,7 @@ void main() {
                 'id': _thread,
                 'propertyId': _property,
                 'ownerId': 'fixture-owner',
+                'inquirerId': 'fixture-tenant',
               },
             ],
             'nextCursor': null,
