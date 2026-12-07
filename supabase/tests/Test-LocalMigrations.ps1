@@ -29,7 +29,7 @@ try {
     }
     $started = $true
 
-    $files = @(Join-Path $PSScriptRoot 'fixture-auth.sql')
+    $files = @((Join-Path $PSScriptRoot 'fixture-auth.sql'), (Join-Path $PSScriptRoot 'fixture-storage.sql'))
     $files += Join-Path $PSScriptRoot '../schema.sql'
     $files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../migrations') -File -Filter '*.sql' |
         Sort-Object Name | Select-Object -ExpandProperty FullName
