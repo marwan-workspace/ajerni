@@ -7,6 +7,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/deposit_ledger_repository.dart';
 import '../../data/repositories/owner_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
+import 'simulated_deposit_receipt.dart';
 import 'tenancy_forms.dart';
 
 class ConnectedDepositLedger extends ConsumerStatefulWidget {
@@ -118,6 +119,7 @@ class _LedgerState extends ConsumerState<ConnectedDepositLedger> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           _Amounts(ledger.amount, ledger.returned),
+          SimulatedDepositReceipt(ledger: ledger),
           Wrap(
             spacing: 8,
             children: [
@@ -279,6 +281,7 @@ class _DepositActionState extends ConsumerState<_DepositActionDialog> {
                   children: [
                     Text(context.t('depositSimulation')),
                     _Amounts(ledger.amount, ledger.returned),
+                    SimulatedDepositReceipt(ledger: ledger),
                     if (action.takesAmount)
                       TextField(
                         controller: _amount,

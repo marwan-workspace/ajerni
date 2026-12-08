@@ -23,7 +23,8 @@ enum DepositAction {
 
 class DepositEvent {
   DepositEvent.fromJson(Map<String, dynamic> json)
-    : action = DepositAction.fromApi(json['action'] as String),
+    : id = json['id'] as String?,
+      action = DepositAction.fromApi(json['action'] as String),
       actor = json['actor'] as String,
       amount = json['amountJod'] as String,
       returned = json['returnJod'] as String?,
@@ -31,6 +32,7 @@ class DepositEvent {
       time = DateTime.parse(json['createdAt'] as String);
 
   final DepositAction action;
+  final String? id;
   final String actor;
   final String amount;
   final String? returned;
