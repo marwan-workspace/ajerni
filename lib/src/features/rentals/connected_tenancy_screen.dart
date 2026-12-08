@@ -400,6 +400,11 @@ class _ItemState extends ConsumerState<_Item> {
             ),
             ConnectedMaintenancePhotos(requestId: item.id, actor: widget.actor),
           ],
+          if (next == 'simulate-payment')
+            OutlinedButton(
+              onPressed: () => _advance(item, 'simulate-cliq'),
+              child: Text(context.t('tenancyAction_simulate-cliq')),
+            ),
           if (next != null)
             FilledButton(
               onPressed: () => _advance(item, next),

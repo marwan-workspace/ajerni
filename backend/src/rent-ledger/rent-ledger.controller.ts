@@ -87,6 +87,20 @@ export class RentLedgerController {
     return this.ledger.record(req.user, id, key, 'payment_simulated');
   }
 
+  @Post(':id/simulate-cliq')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiHeader(idempotencyHeader)
+  @ApiOkResponse({ type: RentCharge })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  simulateCliq(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdempotencyKey(ParseUUIDPipe) key: string,
+  ) {
+    return this.ledger.record(req.user, id, key, 'cliq_demo');
+  }
+
   @Post(':id/reconcile')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')

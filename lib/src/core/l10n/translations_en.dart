@@ -281,6 +281,8 @@ const Map<String, String> enStrings = {
   'maintenancePhotoAdd': 'Add photo',
   'maintenancePhotoUnsupported': 'Choose a JPEG or PNG that fits the photo size limit.',
   'maintenancePhotoUnavailable': 'This request is closed or has reached its photo limit.',
+  'tenancyAction_simulate-cliq': 'Simulate CliQ payment',
+  'rentReceiptCliqDemo': 'CliQ demo payment',
   'rentReceiptTitle': 'Simulated rent receipt',
   'rentReceiptReference': 'Receipt reference {id}',
   'rentReceiptAmount': 'Amount {amount} JOD',

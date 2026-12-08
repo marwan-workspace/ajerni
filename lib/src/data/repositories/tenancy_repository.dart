@@ -16,12 +16,14 @@ class TenancyEvent {
   TenancyEvent.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String?,
       label = (json['action'] ?? json['status']) as String,
+      paymentMethod = json['paymentMethod'] as String?,
       note = json['note'] as String?,
       time = DateTime.parse(
         (json['scheduledFor'] ?? json['createdAt']) as String,
       );
   final String? id;
   final String label;
+  final String? paymentMethod;
   final String? note;
   final DateTime time;
 }
