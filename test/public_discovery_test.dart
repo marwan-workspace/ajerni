@@ -80,6 +80,36 @@ void main() {
         'maxPriceJod': '350',
         'amenities': 'furnished',
       });
+      final phrase = find.widgetWithText(
+        TextField,
+        'Describe the property you want',
+      );
+      await tester.enterText(phrase, 'rent in Amman or Aqaba under 300 USD');
+      await tester.tap(find.text('Suggest filters'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'The phrase mentions more than one city. Choose a city in the filters.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'The budget is unclear or unsupported. Enter a range in JOD.',
+        ),
+        findsOneWidget,
+      );
+      expect(queries, hasLength(2));
+      await tester.enterText(phrase, 'rent in Irbid');
+      await tester.tap(find.text('Suggest filters'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Your existing filters took priority over suggestions for those fields.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Amman'), findsOneWidget);
     },
   );
   test('comparison is bounded and clears when the account changes', () {

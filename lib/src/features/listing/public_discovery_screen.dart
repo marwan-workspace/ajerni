@@ -50,7 +50,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   int _generation = 0;
   ListingRadius? _radius;
   bool _showMap = false;
-  String? _suggestionMessage;
+  List<String> _suggestionMessages = const [];
 
   @override
   void initState() {
@@ -130,17 +130,38 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
       _amenities
         ..clear()
         ..addAll(filled.amenities);
-      _suggestionMessage =
-          suggestion.hasBudget && filled.purpose == DiscoveryPurpose.all
-          ? 'listingQueryPurposeNeeded'
-          : suggestion.uncertain ||
-                (suggestion.hasBudget &&
-                    suggestion.purpose != null &&
-                    suggestion.purpose != filled.purpose)
-          ? 'listingQueryPartial'
-          : suggestion.hasFilters || suggestion.hasBudget
-          ? 'listingQueryReady'
-          : 'listingQueryEmpty';
+      _suggestionMessages = [
+        for (final issue in suggestion.issues)
+          switch (issue) {
+            ListingSearchIssue.purpose => 'listingQueryAmbiguousPurpose',
+            ListingSearchIssue.city => 'listingQueryAmbiguousCity',
+            ListingSearchIssue.neighborhood =>
+              'listingQueryAmbiguousNeighborhood',
+            ListingSearchIssue.budget => 'listingQueryAmbiguousBudget',
+          },
+        if (suggestion.hasBudget &&
+            filled.purpose == DiscoveryPurpose.all &&
+            !suggestion.issues.contains(ListingSearchIssue.purpose))
+          'listingQueryPurposeNeeded',
+        if ((suggestion.purpose != null &&
+                suggestion.purpose != filled.purpose) ||
+            (suggestion.city != null && suggestion.city != filled.city) ||
+            (suggestion.neighborhood != null &&
+                suggestion.neighborhood != filled.neighborhood) ||
+            ((current.min.isNotEmpty || current.max.isNotEmpty) &&
+                suggestion.hasBudget &&
+                (suggestion.min != filled.min ||
+                    suggestion.max != filled.max)) ||
+            !filled.amenities.containsAll(suggestion.amenities))
+          'listingQueryKeptFilters',
+      ];
+      if (_suggestionMessages.isEmpty) {
+        _suggestionMessages = [
+          suggestion.hasFilters || suggestion.hasBudget
+              ? 'listingQueryReady'
+              : 'listingQueryEmpty',
+        ];
+      }
     });
   }
 
@@ -153,6 +174,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
         maxLength: 240,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _suggestFilters(),
+        onChanged: (_) => setState(() => _suggestionMessages = const []),
         decoration: InputDecoration(
           labelText: context.t('listingQueryText'),
           border: const OutlineInputBorder(),
@@ -162,8 +184,19 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
         onPressed: _suggestFilters,
         child: Text(context.t('listingQuerySuggest')),
       ),
-      if (_suggestionMessage case final String message)
-        Text(context.t(message), semanticsLabel: context.t(message)),
+      Semantics(
+        liveRegion: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final message in _suggestionMessages)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(context.t(message)),
+              ),
+          ],
+        ),
+      ),
       const SizedBox(height: 12),
     ],
   );

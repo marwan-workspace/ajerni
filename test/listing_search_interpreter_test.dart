@@ -9,7 +9,7 @@ Map<String, Object?> _filters(ListingSearchSuggestion value) => {
   'min': value.min,
   'max': value.max,
   'amenities': value.amenities,
-  'uncertain': value.uncertain,
+  'issues': value.issues,
 };
 
 void main() {
@@ -81,7 +81,7 @@ void main() {
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
         amenities: {'balcony'},
-        uncertain: true,
+        issues: {ListingSearchIssue.city},
       ),
     ),
     (
@@ -89,7 +89,7 @@ void main() {
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
         city: 'Amman',
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
@@ -97,33 +97,36 @@ void main() {
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.sale,
         city: 'Zarqa',
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
       'rent under 300 or under 450',
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
       'rent between 500 and 300',
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
       'rent not under 400',
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
       '350 JOD in Amman',
-      const ListingSearchSuggestion(city: 'Amman', uncertain: true),
+      const ListingSearchSuggestion(
+        city: 'Amman',
+        issues: {ListingSearchIssue.budget},
+      ),
     ),
     ('two bedrooms near the university', const ListingSearchSuggestion()),
     (
@@ -167,7 +170,7 @@ void main() {
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
         city: 'Amman',
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
@@ -216,7 +219,7 @@ void main() {
       const ListingSearchSuggestion(
         purpose: DiscoveryPurpose.rent,
         city: 'Jerash',
-        uncertain: true,
+        issues: {ListingSearchIssue.budget},
       ),
     ),
     (
@@ -243,6 +246,42 @@ void main() {
           expect(_filters(interpretListingSearch(phrase)), _filters(expected)),
     );
   }
+
+  test('reports separate conflicts and skips a budget with two purposes', () {
+    final result = interpretListingSearch(
+      'rent or buy in Amman or Aqaba, in Abdoun or Sweifieh, under 400 JOD',
+    );
+    expect(result.issues, {
+      ListingSearchIssue.purpose,
+      ListingSearchIssue.city,
+      ListingSearchIssue.neighborhood,
+    });
+    expect(
+      result
+          .fillEmpty(const PublicListingQuery(purpose: DiscoveryPurpose.rent))
+          .max,
+      isEmpty,
+    );
+  });
+
+  test('explains ambiguous limits and geography in Arabic', () {
+    final result = interpretListingSearch('ايجار بعمان او بجرش تحت ٣٥٠ دولار');
+    expect(result.issues, {ListingSearchIssue.city, ListingSearchIssue.budget});
+    expect(
+      result.fillEmpty(const PublicListingQuery()).purpose,
+      DiscoveryPurpose.rent,
+    );
+  });
+
+  test('keeps a neighborhood suggestion with its named city', () {
+    final suggestion = interpretListingSearch('rent in Amman, Abdoun');
+    expect(suggestion.neighborhood, 'Abdoun');
+    final result = suggestion.fillEmpty(
+      const PublicListingQuery(city: 'Irbid'),
+    );
+    expect(result.city, 'Irbid');
+    expect(result.neighborhood, isEmpty);
+  });
 
   test(
     'fills blank filters and keeps manual purpose, city, amenities, money, and radius',

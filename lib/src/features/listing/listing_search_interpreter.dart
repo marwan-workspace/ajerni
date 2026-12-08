@@ -1,5 +1,7 @@
 import '../../data/repositories/public_listings_repository.dart';
 
+enum ListingSearchIssue { purpose, city, neighborhood, budget }
+
 class ListingSearchSuggestion {
   const ListingSearchSuggestion({
     this.purpose,
@@ -8,7 +10,7 @@ class ListingSearchSuggestion {
     this.min = '',
     this.max = '',
     this.amenities = const {},
-    this.uncertain = false,
+    this.issues = const {},
   });
 
   final DiscoveryPurpose? purpose;
@@ -17,7 +19,7 @@ class ListingSearchSuggestion {
   final String min;
   final String max;
   final Set<String> amenities;
-  final bool uncertain;
+  final Set<ListingSearchIssue> issues;
 
   bool get hasBudget => min.isNotEmpty || max.isNotEmpty;
   bool get hasFilters =>
@@ -32,13 +34,18 @@ class ListingSearchSuggestion {
         : manual.purpose;
     final applyBudget =
         effectivePurpose != DiscoveryPurpose.all &&
+        !issues.contains(ListingSearchIssue.purpose) &&
         (purpose == null || purpose == effectivePurpose) &&
         manual.min.isEmpty &&
         manual.max.isEmpty;
+    final neighborhoodMatchesCity =
+        manual.city.isEmpty ||
+        city == null ||
+        manual.city.toLowerCase() == city!.toLowerCase();
     return PublicListingQuery(
       purpose: effectivePurpose,
       city: manual.city.isEmpty ? city ?? '' : manual.city,
-      neighborhood: manual.neighborhood.isEmpty
+      neighborhood: manual.neighborhood.isEmpty && neighborhoodMatchesCity
           ? neighborhood ?? ''
           : manual.neighborhood,
       min: applyBudget ? min : manual.min,
@@ -196,11 +203,12 @@ ListingSearchSuggestion interpretListingSearch(String source) {
     amenities: Set.unmodifiable(amenities),
     min: budget.min,
     max: budget.max,
-    uncertain:
-        budget.uncertain ||
-        (rent && sale) ||
-        city.length > 1 ||
-        neighborhood.length > 1,
+    issues: Set.unmodifiable({
+      if (rent && sale) ListingSearchIssue.purpose,
+      if (city.length > 1) ListingSearchIssue.city,
+      if (neighborhood.length > 1) ListingSearchIssue.neighborhood,
+      if (budget.uncertain) ListingSearchIssue.budget,
+    }),
   );
 }
 
