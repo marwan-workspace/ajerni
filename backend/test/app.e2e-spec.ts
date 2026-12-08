@@ -37,6 +37,13 @@ describe('G1 routing and validation', () => {
     monthlyRentJod: '350.250',
   };
   const list = jest.fn().mockResolvedValue({ items: [], nextCursor: null });
+  const readDiscovery = jest.fn().mockResolvedValue({
+    neighborhood: null,
+    amenities: [],
+    latitudeE2: null,
+    longitudeE2: null,
+  });
+  const saveDiscovery = jest.fn().mockResolvedValue(undefined);
   const createDraft = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'draft' });
@@ -135,7 +142,13 @@ describe('G1 routing and validation', () => {
         access: moderationAccess,
       })
       .overrideProvider(PropertiesService)
-      .useValue({ list, find: jest.fn(), createDraft })
+      .useValue({
+        list,
+        find: jest.fn(),
+        createDraft,
+        ownedDiscovery: readDiscovery,
+        saveOwnedDiscovery: saveDiscovery,
+      })
       .overrideProvider(OffersService)
       .useValue({ command: offerCommand })
       .overrideProvider(MessagingService)
@@ -170,7 +183,76 @@ describe('G1 routing and validation', () => {
     await request(app.getHttpServer())
       .get('/api/v1/properties')
       .expect(200)
+      .expect('cache-control', 'no-store')
       .expect({ items: [], nextCursor: null });
+  });
+
+  it('validates and forwards public map filters', async () => {
+    await request(app.getHttpServer())
+      .get(base)
+      .query({
+        neighborhood: 'Jabal Amman',
+        amenities: 'parking,balcony',
+        centerLatitudeE2: 3194,
+        centerLongitudeE2: 3592,
+        radiusKm: 5,
+      })
+      .expect(200);
+    expect(list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        neighborhood: 'Jabal Amman',
+        amenities: 'parking,balcony',
+        centerLatitudeE2: 3194,
+        centerLongitudeE2: 3592,
+        radiusKm: 5,
+      }),
+    );
+    await request(app.getHttpServer())
+      .get(base)
+      .query({ amenities: 'unknown' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get(base)
+      .query({ radiusKm: 101 })
+      .expect(400);
+  });
+
+  it('guards owner map settings and rejects raw coordinates', async () => {
+    const path = `${base}/mine/${draftId}/discovery`;
+    await request(app.getHttpServer()).get(path).expect(401);
+    await request(app.getHttpServer())
+      .put(path)
+      .send({ amenities: [] })
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${token}`)
+      .expect('cache-control', 'no-store')
+      .expect(200);
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        amenities: ['parking'],
+        latitude: 31.960152,
+        longitude: 35.975453,
+      })
+      .expect(400);
+    const approved = {
+      amenities: ['parking'],
+      latitudeE2: 3194,
+      longitudeE2: 3592,
+    };
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send(approved)
+      .expect(204);
+    expect(saveDiscovery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accessToken: token }),
+      draftId,
+      expect.objectContaining(approved),
+    );
   });
 
   it.each([

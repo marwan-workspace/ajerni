@@ -300,6 +300,54 @@
               "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,2}0?)?$",
               "type": "string"
             }
+          },
+          {
+            "name": "neighborhood",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "amenities",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated amenities. All requested amenities must match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "centerLatitudeE2",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 2900,
+              "maximum": 3360,
+              "type": "number"
+            }
+          },
+          {
+            "name": "centerLongitudeE2",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 3480,
+              "maximum": 3960,
+              "type": "number"
+            }
+          },
+          {
+            "name": "radiusKm",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -671,6 +719,157 @@
             }
           },
           "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
+    "/api/v1/properties/mine/{id}/discovery": {
+      "get": {
+        "operationId": "PropertiesController_ownedDiscovery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedListingDiscovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Properties"
+        ]
+      },
+      "put": {
+        "operationId": "PropertiesController_updateDiscovery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnedListingDiscovery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
             "description": "",
             "content": {
               "application/json": {
@@ -7765,6 +7964,23 @@
           "currency"
         ]
       },
+      "PublicListingPin": {
+        "type": "object",
+        "properties": {
+          "latitudeE2": {
+            "type": "number",
+            "description": "Latitude in hundredths of a degree, snapped to a 0.02-degree grid"
+          },
+          "longitudeE2": {
+            "type": "number",
+            "description": "Longitude in hundredths of a degree, snapped to a 0.02-degree grid"
+          }
+        },
+        "required": [
+          "latitudeE2",
+          "longitudeE2"
+        ]
+      },
       "PublicProperty": {
         "type": "object",
         "properties": {
@@ -7807,6 +8023,25 @@
                 "$ref": "#/components/schemas/JodPrice"
               }
             ]
+          },
+          "neighborhood": {
+            "type": "string"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "parking",
+                "elevator",
+                "furnished",
+                "balcony",
+                "air_conditioning"
+              ]
+            }
+          },
+          "mapPin": {
+            "$ref": "#/components/schemas/PublicListingPin"
           }
         },
         "required": [
@@ -7882,6 +8117,25 @@
               }
             ]
           },
+          "neighborhood": {
+            "type": "string"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "parking",
+                "elevator",
+                "furnished",
+                "balcony",
+                "air_conditioning"
+              ]
+            }
+          },
+          "mapPin": {
+            "$ref": "#/components/schemas/PublicListingPin"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -7927,6 +8181,45 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "OwnedListingDiscovery": {
+        "type": "object",
+        "properties": {
+          "neighborhood": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "amenities": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "enum": [
+                "parking",
+                "elevator",
+                "furnished",
+                "balcony",
+                "air_conditioning"
+              ]
+            }
+          },
+          "latitudeE2": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 2900,
+            "maximum": 3360
+          },
+          "longitudeE2": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 3480,
+            "maximum": 3960
+          }
+        },
+        "required": [
+          "amenities"
         ]
       },
       "SavePropertyDraft": {
@@ -8025,6 +8318,25 @@
                 "$ref": "#/components/schemas/JodPrice"
               }
             ]
+          },
+          "neighborhood": {
+            "type": "string"
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "parking",
+                "elevator",
+                "furnished",
+                "balcony",
+                "air_conditioning"
+              ]
+            }
+          },
+          "mapPin": {
+            "$ref": "#/components/schemas/PublicListingPin"
           },
           "status": {
             "type": "string",

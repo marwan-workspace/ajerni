@@ -10,6 +10,7 @@ import '../../data/repositories/owner_listings_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
 import 'connected_listing_gallery.dart';
+import 'owner_listing_discovery_screen.dart';
 import 'listing_prices.dart';
 
 String _status(BuildContext context, OwnerListingStatus status) =>
@@ -314,7 +315,21 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
               Text(description),
             const SizedBox(height: 16),
             if (ref.watch(connectedAccountProvider)?.profile?.id
-                case final String actorId)
+                case final String actorId) ...[
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => OwnerListingDiscoveryScreen(
+                            actorId: actorId,
+                            listingId: widget.id,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.map_outlined),
+                label: Text(context.t('mapListingDiscovery')),
+              ),
               OutlinedButton.icon(
                 onPressed: _busy
                     ? null
@@ -332,6 +347,7 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
                 icon: const Icon(Icons.photo_library_outlined),
                 label: Text(context.t('listingPhotosTitle')),
               ),
+            ],
             if (item.status == OwnerListingStatus.draft) ...[
               OutlinedButton(
                 onPressed: _busy ? null : () => _edit(item),
