@@ -61,4 +61,46 @@ do $$ begin
   end if;
 end; $$;
 
+-- A CliQ demo stays local and shares the same once-only payment history.
+select set_config('request.jwt.claim.sub','ed180000-0000-4000-8000-000000000001',true);
+select set_config('fixture.cliq_charge',public.create_rent_charge('ed182000-0000-4000-8000-000000000001',
+  'ed183000-0000-4000-8000-000000000010','2026-03-10')::text,true);
+do $$ begin
+  if (select payment_method from public.rent_charge_events where charge_id=current_setting('fixture.rent_charge')::uuid
+    and action='payment_simulated') is distinct from 'manual_demo' then
+    raise exception 'Legacy simulated payment method was lost';
+  end if;
+  begin
+    perform public.record_cliq_demo_payment(current_setting('fixture.cliq_charge')::uuid,gen_random_uuid());
+    raise exception 'Lessor was allowed to simulate CliQ' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+end; $$;
+select set_config('request.jwt.claim.sub','ed180000-0000-4000-8000-000000000002',true);
+do $$
+declare
+  charge uuid := current_setting('fixture.cliq_charge')::uuid;
+  retry_key uuid := 'ed183000-0000-4000-8000-000000000011';
+begin
+  perform public.record_cliq_demo_payment(charge,retry_key);
+  perform public.record_cliq_demo_payment(charge,retry_key);
+  begin
+    perform public.record_simulated_rent_event(charge,retry_key,'payment_simulated');
+    raise exception 'The same key accepted another source' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  if (select count(*) from public.rent_charge_events where charge_id=charge
+    and payment_method='cliq_demo')<>1 then raise exception 'CliQ demo replay duplicated the payment'; end if;
+end;
+$$;
+select set_config('request.jwt.claim.sub','ed180000-0000-4000-8000-000000000003',true);
+do $$ begin
+  if exists(select from public.rent_charge_events) then raise exception 'Outsider saw the payment source'; end if;
+  begin
+    perform public.record_cliq_demo_payment(current_setting('fixture.cliq_charge')::uuid,gen_random_uuid());
+    raise exception 'Outsider simulated CliQ' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+end; $$;
+
 rollback;

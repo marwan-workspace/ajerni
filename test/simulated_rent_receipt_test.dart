@@ -16,6 +16,7 @@ TenancyItem _charge(String status, {required bool reconciled}) =>
         {
           'id': 'payment-reference',
           'action': 'payment_simulated',
+          'paymentMethod': 'cliq_demo',
           'createdAt': '2026-12-08T10:00:00Z',
         },
         if (reconciled)
@@ -50,6 +51,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('350.250'), findsOneWidget);
+    expect(find.text('CliQ demo payment'), findsOneWidget);
     expect(find.text('Simulation only. No money moves.'), findsOneWidget);
   });
 }

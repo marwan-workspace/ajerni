@@ -280,6 +280,8 @@ const Map<String, String> arStrings = {
   'maintenancePhotoAdd': 'إضافة صورة',
   'maintenancePhotoUnsupported': 'اختر صورة JPEG أو PNG بالحجم المسموح.',
   'maintenancePhotoUnavailable': 'هذا الطلب مغلق أو بلغ الحد الأقصى للصور.',
+  'tenancyAction_simulate-cliq': 'محاكاة الدفع عبر كليك',
+  'rentReceiptCliqDemo': 'دفع تجريبي عبر كليك',
   'rentReceiptTitle': 'إيصال إيجار تجريبي',
   'rentReceiptReference': 'مرجع الإيصال {id}',
   'rentReceiptAmount': 'المبلغ {amount} دينار أردني',

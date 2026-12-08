@@ -1389,6 +1389,70 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       assert.equal(returned.events.length, 6);
     }
 
+    {
+      const demo = await request(
+        '/rent-ledger',
+        201,
+        lessor.token,
+        {
+          contractId,
+          dueOn: '2026-03-10',
+        },
+        randomUUID(),
+      );
+      undo.unshift(() => admin.from('rent_charges').delete().eq('id', demo.id));
+      undo.unshift(() =>
+        admin.from('rent_charge_events').delete().eq('charge_id', demo.id),
+      );
+      const endpoint = '/rent-ledger/' + demo.id;
+      const action = endpoint + '/simulate-cliq';
+      await request(action, 401, undefined, undefined, randomUUID(), 'POST');
+      await request(
+        action,
+        404,
+        reviewer.token,
+        undefined,
+        randomUUID(),
+        'POST',
+      );
+      const key = randomUUID();
+      const payment = await request(
+        action,
+        200,
+        tenant.token,
+        undefined,
+        key,
+        'POST',
+      );
+      assert.equal(payment.mode, 'simulated');
+      assert.equal(payment.events[0].paymentMethod, 'cliq_demo');
+      assert.deepEqual(
+        await request(action, 200, tenant.token, undefined, key, 'POST'),
+        payment,
+      );
+      await request(
+        endpoint + '/simulate-payment',
+        409,
+        tenant.token,
+        undefined,
+        key,
+        'POST',
+      );
+      const finalReceipt = await request(
+        endpoint + '/reconcile',
+        200,
+        lessor.token,
+        undefined,
+        randomUUID(),
+        'POST',
+      );
+      assert.equal(finalReceipt.status, 'reconciled');
+      assert.deepEqual(
+        finalReceipt.events.map((event) => event.paymentMethod),
+        ['cliq_demo', null],
+      );
+    }
+
     const maintenance = await request(
       '/maintenance',
       201,
