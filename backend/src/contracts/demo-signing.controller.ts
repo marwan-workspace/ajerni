@@ -30,7 +30,7 @@ import {
   ConfirmDemoSignatureDto,
   DemoSigningChallengeDto,
   DemoSigningStatusDto,
-  RequestDemoSigningCodeDto,
+  FrozenVersionDigestDto,
 } from './dto/demo-signing.dto';
 
 @ApiTags('Local Demo Signing')
@@ -63,7 +63,7 @@ export class DemoSigningController {
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) contract: string,
     @Param('versionId', ParseUUIDPipe) version: string,
-    @Body() input: RequestDemoSigningCodeDto,
+    @Body() input: FrozenVersionDigestDto,
   ) {
     return this.signing.requestCode(
       req.user,

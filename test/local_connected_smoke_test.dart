@@ -854,6 +854,48 @@ void main() {
         other: true,
       ));
       expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
+
+      await expectLater(
+        outsiderContracts.issueDemoPdf(draft.id, signingVersion, digest),
+        missing,
+      );
+      final issued = await Future.wait([
+        ownerContracts.issueDemoPdf(draft.id, signingVersion, digest),
+        bidderContracts.issueDemoPdf(draft.id, signingVersion, digest),
+      ]);
+      expect(issued.first, issued.last);
+      final bytes = await ownerContracts.downloadDemoPdf(
+        draft.id,
+        signingVersion,
+        expectedPdfSha256: issued.first.sha256,
+      );
+      expect(
+        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        bytes,
+      );
+      await expectLater(
+        outsiderContracts.downloadDemoPdf(draft.id, signingVersion),
+        missing,
+      );
+      await expectLater(
+        ownerContracts.downloadDemoPdf(
+          draft.id,
+          signingVersion,
+          expectedPdfSha256: '0' * 64,
+        ),
+        throwsFormatException,
+      );
+
+      final proof = await api.send('GET', [
+        'demo-agreement-verification',
+        issued.first.id,
+      ]);
+      expect(proof.statusCode, 200);
+      expect(proof.headers['cache-control'], 'no-store');
+      expect(proof.body, contains(issued.first.sha256));
+      expect(proof.body, isNot(contains(draft.tenantId)));
+      expect(proof.body, isNot(contains(draft.lessorId)));
+      expect(proof.body, isNot(contains('359.750')));
     },
     skip: _skip,
   );

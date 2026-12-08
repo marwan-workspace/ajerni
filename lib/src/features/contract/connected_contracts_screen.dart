@@ -476,12 +476,13 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               ),
             ),
           if (reviews.frozenSha256 case final String digest
-              when demoSigningEnabled && widget.canReview)
+              when demoSigningEnabled)
             DemoSigningPanel(
               contract: widget.id,
               version: widget.version.id,
               digest: digest,
               actor: widget.actor,
+              canSign: widget.canReview,
             ),
           for (final review in reviews.items)
             ListTile(

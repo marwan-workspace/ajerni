@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../data/repositories/connected_api.dart';
@@ -18,12 +19,14 @@ class DemoSigningPanel extends ConsumerStatefulWidget {
     required this.version,
     required this.digest,
     required this.actor,
+    this.canSign = true,
   });
 
   final String contract;
   final String version;
   final String digest;
   final String actor;
+  final bool canSign;
 
   @override
   ConsumerState<DemoSigningPanel> createState() => _DemoSigningPanelState();
@@ -53,8 +56,9 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
   }
 
   Future<void> _run(
-    Future<void> Function(ContractReviewRepository repository) action,
-  ) async {
+    Future<void> Function(ContractReviewRepository repository) action, {
+    String? missingMessage,
+  }) async {
     if (_busy || !_sameActor) return;
     setState(() {
       _busy = true;
@@ -72,6 +76,8 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
             ConnectedApiException(status: 429) => 'demoSigningSlowDown',
             ConnectedApiException(status: 400) => 'demoSigningInvalidCode',
             ConnectedApiException(status: 409) => 'demoSigningChanged',
+            ConnectedApiException(status: 404) =>
+              missingMessage ?? 'demoSigningError',
             _ => 'demoSigningError',
           },
         );
@@ -127,9 +133,43 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
     });
   }
 
+  Future<void> _savePdf() => _run((repo) async {
+    final issued = widget.canSign
+        ? await repo.issueDemoPdf(
+            widget.contract,
+            widget.version,
+            widget.digest,
+          )
+        : null;
+    if (!mounted || !_sameActor) return;
+    final bytes = await repo.downloadDemoPdf(
+      widget.contract,
+      widget.version,
+      expectedPdfSha256: issued?.sha256,
+    );
+    if (!mounted || !_sameActor) return;
+    final result = await FlutterFileDialog.saveFile(
+      params: SaveFileDialogParams(
+        data: bytes,
+        fileName: 'ajerni-demo-agreement.pdf',
+        mimeTypesFilter: ['application/pdf'],
+        localOnly: true,
+      ),
+    );
+    if (result != null && mounted && _sameActor) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.t('demoDocumentSaved'))));
+    }
+  }, missingMessage: 'demoDocumentUnavailable');
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
+    final supportsSave =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -157,7 +197,13 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
                       : 'demoSigningIntro',
                 ),
               ),
-              if (!status.yours) ...[
+              if (status.yours && status.other && supportsSave)
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _savePdf,
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(context.t('demoDocumentSave')),
+                ),
+              if (!status.yours && widget.canSign) ...[
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,

@@ -2,17 +2,13 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
-import {
-  getSupabaseOrigin,
-  LOCAL_SUPABASE_ORIGIN,
-} from '../supabase/supabase-origin';
+import { requireLocalAgreementDemo } from './local-agreement-demo';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
   ConfirmDemoSignatureDto,
@@ -31,17 +27,6 @@ export class DemoSigningService {
     private readonly supabase: SupabaseService,
   ) {}
 
-  private requireDisposableStack() {
-    if (
-      this.config.get('NODE_ENV') !== 'development' ||
-      this.config.get('AJERNI_LOCAL_SUPABASE') !== 'true' ||
-      this.config.get('AJERNI_LOCAL_DEMO_SIGNING') !== 'true' ||
-      getSupabaseOrigin(this.config) !== LOCAL_SUPABASE_ORIGIN
-    ) {
-      throw new NotFoundException('Demo signing is unavailable');
-    }
-  }
-
   private binding(user: AuthenticatedUser, contract: string, version: string) {
     return { p_contract: contract, p_version: version, p_actor: user.id };
   }
@@ -59,7 +44,7 @@ export class DemoSigningService {
     contract: string,
     version: string,
   ): Promise<DemoSigningStatusDto> {
-    this.requireDisposableStack();
+    requireLocalAgreementDemo(this.config);
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('read_demo_signing_status', this.binding(user, contract, version))
@@ -74,7 +59,7 @@ export class DemoSigningService {
     version: string,
     expectedSha256: string,
   ): Promise<DemoSigningChallengeDto> {
-    this.requireDisposableStack();
+    requireLocalAgreementDemo(this.config);
     const { data, error: authError } = await this.supabase
       .getUserClient(user.accessToken)
       .auth.getUser(user.accessToken);
@@ -113,7 +98,7 @@ export class DemoSigningService {
     version: string,
     input: ConfirmDemoSignatureDto,
   ): Promise<DemoSigningStatusDto> {
-    this.requireDisposableStack();
+    requireLocalAgreementDemo(this.config);
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('confirm_demo_signing_challenge', {

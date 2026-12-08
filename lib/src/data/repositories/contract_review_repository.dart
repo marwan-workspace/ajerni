@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_account_repository.dart';
@@ -262,6 +265,50 @@ class ContractReviewRepository {
       ),
     ),
   );
+
+  Future<({String id, String sha256})> issueDemoPdf(
+    String contract,
+    String version,
+    String digest,
+  ) async {
+    final response = readApiObject(
+      await _account.sendAuthenticated(
+        'POST',
+        ['contracts', contract, 'versions', version, 'demo-document'],
+        body: {'expectedSha256': digest},
+      ),
+    );
+    return (id: response['id'] as String, sha256: response['sha256'] as String);
+  }
+
+  Future<Uint8List> downloadDemoPdf(
+    String contract,
+    String version, {
+    String? expectedPdfSha256,
+  }) async {
+    final response = await _account.sendAuthenticated('GET', [
+      'contracts',
+      contract,
+      'versions',
+      version,
+      'demo-document',
+      'content',
+    ]);
+    if (response.statusCode != 200) {
+      throw ConnectedApiException(response.statusCode);
+    }
+    final bytes = response.bodyBytes;
+    if (response.headers['content-type']?.startsWith('application/pdf') !=
+            true ||
+        bytes.length < 5 ||
+        bytes.length > 1048576 ||
+        String.fromCharCodes(bytes.take(5)) != '%PDF-' ||
+        (expectedPdfSha256 != null &&
+            sha256.convert(bytes).toString() != expectedPdfSha256)) {
+      throw const FormatException('Invalid issued demo PDF');
+    }
+    return bytes;
+  }
 
   Future<RecordedContractReview> record(
     String id,
