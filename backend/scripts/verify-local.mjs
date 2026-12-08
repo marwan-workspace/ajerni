@@ -439,6 +439,52 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       (await request('/favorites', 200, lessor.token)).items,
       [],
     );
+    const collections = '/favorites/collections';
+    const collectionId = randomUUID();
+    const collection = `${collections}/${collectionId}`;
+    await request(collections, 401);
+    await request(
+      collection,
+      204,
+      tenant.token,
+      { name: 'Archive shortlist' },
+      undefined,
+      'PUT',
+    );
+    await request(
+      collection,
+      204,
+      tenant.token,
+      { name: 'Archive shortlist' },
+      undefined,
+      'PUT',
+    );
+    await request(
+      `${collection}/listings/${archiveId}`,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'PUT',
+    );
+    await request(`${collection}/listings`, 404, lessor.token);
+    assert.deepEqual(
+      await request(
+        `${collections}?propertyId=${archiveId}`,
+        200,
+        tenant.token,
+      ),
+      {
+        items: [
+          {
+            id: collectionId,
+            name: 'Archive shortlist',
+            listingCount: 1,
+            containsListing: true,
+          },
+        ],
+      },
+    );
     await request(
       `${archivePath}/archive`,
       404,
@@ -470,6 +516,18 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'archived',
     );
     await request(`/properties/${archiveId}`, 404);
+    assert.deepEqual(
+      await request(`${collection}/listings`, 200, tenant.token),
+      { items: [], nextCursor: null },
+    );
+    await request(
+      collection,
+      204,
+      tenant.token,
+      undefined,
+      undefined,
+      'DELETE',
+    );
     assert.deepEqual(
       (await request('/favorites', 200, tenant.token)).items,
       [],

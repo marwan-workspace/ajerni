@@ -15,6 +15,7 @@ import type {
   OwnedPropertyPage,
 } from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
+import type { FavoriteCollections } from './dto/favorite-collection.dto';
 import {
   JodPrice,
   ListPropertiesQuery,
@@ -98,20 +99,85 @@ export class PropertiesService {
   async listFavorites(
     user: AuthenticatedUser,
     query: UuidPageDto,
+    collectionId?: string,
   ): Promise<PropertyPage> {
     const limit = query.limit ?? 20;
     const { data, error } = await this.supabase
       .getUserClient(user.accessToken)
-      .rpc('read_property_favorites', {
-        p_cursor: query.cursor ?? null,
-        p_limit: limit + 1,
-      })
+      .rpc(
+        collectionId ? 'read_favorite_collection' : 'read_property_favorites',
+        {
+          p_cursor: query.cursor ?? null,
+          p_limit: limit + 1,
+          ...(collectionId ? { p_collection_id: collectionId } : {}),
+        },
+      )
       .returns<PropertyRow[]>();
     if (error || !Array.isArray(data)) throwDataApiError(error);
     return {
       items: data.slice(0, limit).map(toPublicProperty),
       nextCursor: data.length > limit ? data[limit - 1].id : null,
     };
+  }
+
+  async listCollections(
+    user: AuthenticatedUser,
+    propertyId?: string,
+  ): Promise<FavoriteCollections> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('list_favorite_collections', { p_property_id: propertyId ?? null })
+      .returns<
+        {
+          id: string;
+          name: string;
+          listing_count: number;
+          contains_listing: boolean;
+        }[]
+      >();
+    if (error || !Array.isArray(data)) throwDataApiError(error);
+    return {
+      items: data.map((row) => ({
+        id: row.id,
+        name: row.name,
+        listingCount: row.listing_count,
+        containsListing: row.contains_listing,
+      })),
+    };
+  }
+
+  async saveCollection(
+    user: AuthenticatedUser,
+    id: string,
+    name: string,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('save_favorite_collection', { p_id: id, p_name: name });
+    if (error) throwDataApiError(error);
+  }
+
+  async deleteCollection(user: AuthenticatedUser, id: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('delete_favorite_collection', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
+
+  async setCollectionItem(
+    user: AuthenticatedUser,
+    id: string,
+    propertyId: string,
+    saved: boolean,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('set_favorite_collection_item', {
+        p_collection_id: id,
+        p_property_id: propertyId,
+        p_saved: saved,
+      });
+    if (error) throwDataApiError(error);
   }
 
   async setFavorite(

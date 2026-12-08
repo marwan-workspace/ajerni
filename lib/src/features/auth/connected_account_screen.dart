@@ -8,10 +8,12 @@ import '../../data/repositories/connected_account_repository.dart';
 import '../listing/connected_listing_reports.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/email_codes_repository.dart';
+import '../../data/repositories/favorite_collections_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../listing/listing_prices.dart';
 import '../moderation/listing_moderation_screen.dart';
 import 'connected_email_codes_screen.dart';
+import 'favorite_collections_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -309,15 +311,46 @@ class _ConnectedAccountScreenState
 }
 
 class ConnectedFavoritesScreen extends ConsumerWidget {
-  const ConnectedFavoritesScreen({super.key});
+  const ConnectedFavoritesScreen({
+    super.key,
+    this.collection,
+    this.collectionActorId,
+  });
+  final FavoriteCollection? collection;
+  final String? collectionActorId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
+    final actorId = account?.profile?.id;
+    final canOpen =
+        actorId != null && (collection == null || actorId == collectionActorId);
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('connectedFavoritesTitle'))),
-      body: account?.profile != null
-          ? _ConnectedFavoritesList(key: ObjectKey(account))
+      appBar: AppBar(
+        title: Text(
+          canOpen && collection != null
+              ? collection!.name
+              : context.t('connectedFavoritesTitle'),
+        ),
+        actions: [
+          if (canOpen && collection == null)
+            IconButton(
+              tooltip: context.t('collectionsTitle'),
+              icon: const Icon(Icons.folder_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FavoriteCollectionsScreen(actorId: actorId),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: canOpen
+          ? _ConnectedFavoritesList(
+              key: ObjectKey(account),
+              collectionId: collection?.id,
+              actorId: actorId,
+            )
           : Center(
               child: FilledButton(
                 onPressed: () => context.go('/browse/account'),
@@ -329,7 +362,13 @@ class ConnectedFavoritesScreen extends ConsumerWidget {
 }
 
 class _ConnectedFavoritesList extends ConsumerStatefulWidget {
-  const _ConnectedFavoritesList({super.key});
+  const _ConnectedFavoritesList({
+    super.key,
+    required this.actorId,
+    this.collectionId,
+  });
+  final String actorId;
+  final String? collectionId;
 
   @override
   ConsumerState<_ConnectedFavoritesList> createState() =>
@@ -357,9 +396,15 @@ class _ConnectedFavoritesScreenState
       _failed = false;
     });
     try {
-      final page = await ref
-          .read(connectedAccountProvider.notifier)
-          .favorites(_cursor);
+      final actor = ref.read(connectedAccountProvider.notifier);
+      final id = widget.collectionId;
+      final page = await (id == null
+          ? actor.favorites(_cursor)
+          : actor.runAuthenticated(
+              () => ref
+                  .read(favoriteCollectionsProvider)
+                  .listings(id, cursor: _cursor),
+            ));
       if (!mounted) return;
       setState(() {
         _items.addAll(page.items);
@@ -377,9 +422,17 @@ class _ConnectedFavoritesScreenState
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(connectedAccountProvider.notifier)
-          .setFavorite(id, saved: false);
+      final actor = ref.read(connectedAccountProvider.notifier);
+      final collectionId = widget.collectionId;
+      if (collectionId == null) {
+        await actor.setFavorite(id, saved: false);
+      } else {
+        await actor.runAuthenticated(
+          () => ref
+              .read(favoriteCollectionsProvider)
+              .setListing(collectionId, id, false),
+        );
+      }
       if (mounted) setState(() => _items.removeWhere((item) => item.id == id));
     } catch (_) {
       if (mounted) {
@@ -401,10 +454,34 @@ class _ConnectedFavoritesScreenState
           title: Text(item.title),
           subtitle: ListingPrices(listing: item),
           onTap: () => context.push('/browse/${Uri.encodeComponent(item.id)}'),
-          trailing: IconButton(
-            tooltip: context.t('connectedRemoveFavorite'),
-            onPressed: _busy ? null : () => _remove(item.id),
-            icon: const Icon(Icons.bookmark_remove_outlined),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.collectionId == null)
+                IconButton(
+                  tooltip: context.t('collectionsOrganize'),
+                  icon: const Icon(Icons.drive_file_move_outline),
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FavoriteCollectionsScreen(
+                              actorId: widget.actorId,
+                              listingId: item.id,
+                            ),
+                          ),
+                        ),
+                ),
+              IconButton(
+                tooltip: context.t(
+                  widget.collectionId == null
+                      ? 'connectedRemoveFavorite'
+                      : 'collectionsRemoveListing',
+                ),
+                onPressed: _busy ? null : () => _remove(item.id),
+                icon: const Icon(Icons.bookmark_remove_outlined),
+              ),
+            ],
           ),
         ),
       if (_busy) const Center(child: CircularProgressIndicator()),
