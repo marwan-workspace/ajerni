@@ -9,6 +9,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
+import 'connected_inspection_comparison.dart';
 import 'connected_inspection_photos.dart';
 import 'connected_inspection_review.dart';
 import 'tenancy_forms.dart';
@@ -192,6 +193,13 @@ class _ItemsState extends ConsumerState<_Items> {
             FilledButton(
               onPressed: _busy ? null : _create,
               child: Text(context.t('tenancyCreate_${widget.area.name}')),
+            ),
+          if (widget.area == TenancyArea.inspections &&
+              contract?.includes(widget.actor) == true)
+            ConnectedInspectionComparison(
+              contractId: widget.contractId,
+              actor: widget.actor,
+              reports: _items,
             ),
           for (final item in _items)
             ListTile(

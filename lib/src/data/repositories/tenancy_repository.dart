@@ -53,6 +53,7 @@ class TenancyItem {
       title = json['title'] as String?,
       description = (json['description'] ?? json['summaryNotes']) as String?,
       priority = json['priority'] as String?,
+      submittedAt = _date(json['submittedAt']),
       due = _date(json['dueOn']),
       scheduled = _date(json['scheduledFor']),
       rent = _simulatedAmount(json),
@@ -69,6 +70,7 @@ class TenancyItem {
   final String? title;
   final String? description;
   final String? priority;
+  final DateTime? submittedAt;
   final DateTime? due;
   final DateTime? scheduled;
   final String? rent;
