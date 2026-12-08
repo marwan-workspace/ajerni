@@ -196,6 +196,44 @@ void main() {
         amenities: {'balcony'},
       ),
     ),
+    (
+      'Apartment for sale in the 7th Circle over 75,000 JOD',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.sale,
+        neighborhood: '7th Circle',
+        min: '75000',
+      ),
+    ),
+    (
+      'إيجار بالدوار السابع',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        neighborhood: '7th Circle',
+      ),
+    ),
+    (
+      'بدنا نستأجر بجرش ميّة وخمسين دينار',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Jerash',
+        uncertain: true,
+      ),
+    ),
+    (
+      'ما بدي مفروش، إيجار بعجلون تحت ٢٢٠ دينار',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Ajloun',
+        max: '220',
+      ),
+    ),
+    (
+      'إيجار بعمان بدون شرفة، وموقف',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Amman',
+      ),
+    ),
   ];
 
   for (final (phrase, expected) in cases) {

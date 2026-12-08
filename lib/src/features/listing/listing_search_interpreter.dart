@@ -65,6 +65,8 @@ const _cities = {
 };
 
 const _neighborhoods = {
+  '7th Circle':
+      r'7th circle|seventh circle|circle 7|الدوار السابع|دوار السابع|الدوار 7|دوار 7',
   'Jabal Amman': r'jabal amman|جبل عمان',
   'Abdoun': r'abdoun|عبدون',
   'Sweifieh': r'sweifieh|swefieh|الصويفيه|الصويفية',
@@ -88,12 +90,18 @@ RegExp _words(String alternatives) => RegExp(
   '(?:^|[^' + _letters + '])(?:' + alternatives + r')(?=$|[^' + _letters + '])',
 );
 
-bool _isNegated(String text, int start) =>
-    _scope
-        .allMatches(text.substring(0, start + 1))
-        .lastOrNull
-        ?.namedGroup('negative') !=
-    null;
+final _arabicIntentBoundary = RegExp(
+  r'،\s*(?=(?:ايجار|للايجار|بيع|للبيع|شراء)(?:\s|$))',
+);
+
+bool _isNegated(String text, int start) {
+  final boundary = _arabicIntentBoundary
+      .allMatches(text)
+      .takeWhile((match) => match.start <= start)
+      .lastOrNull;
+  final clause = text.substring(boundary?.start ?? 0, start + 1);
+  return _scope.allMatches(clause).lastOrNull?.namedGroup('negative') != null;
+}
 
 bool _positiveMention(String text, String words) => _words(
   words,
@@ -134,6 +142,9 @@ final _lower = RegExp(
       r')(?![0-9.,])',
 );
 final _quoted = RegExp('(' + _amount + r')\s*' + _unit);
+final _spelledJod = RegExp(
+  r'(?:^|\s)(?:مية|مئة|مائه|الف|مليون|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين)(?:\s+و?(?:عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين))?\s+دينار(?:\s|$)',
+);
 final _foreign = RegExp(r'[$€£]').hasMatch;
 
 String _normalize(String source) {
@@ -160,7 +171,7 @@ ListingSearchSuggestion interpretListingSearch(String source) {
   if (text.isEmpty) return const ListingSearchSuggestion();
   final rent = _positiveMention(
     text,
-    r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?|(?:بدي|اريد(?: ان)?)\s+استاجر',
+    r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?|(?:بدي|بدنا|اريد(?: ان)?|نريد(?: ان)?)\s+(?:استاجر|نستاجر)',
   );
   final sale = _positiveMention(text, r'buy|sale|selling|للبيع|بيع|شراء');
   final city = _cities.entries
@@ -196,6 +207,7 @@ ListingSearchSuggestion interpretListingSearch(String source) {
 ({String min, String max, bool uncertain}) _budget(String text) {
   const empty = (min: '', max: '', uncertain: false);
   const unclear = (min: '', max: '', uncertain: true);
+  if (_spelledJod.hasMatch(text)) return unclear;
   if (!RegExp(r'[0-9]').hasMatch(text)) return empty;
   if (_foreign(text) ||
       _words(
