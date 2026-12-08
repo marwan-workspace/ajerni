@@ -371,6 +371,8 @@ const Map<String, String> enStrings = {
   'contractReviewState_one_approved': 'One party approved the terms',
   'contractReviewState_both_approved': 'Both parties approved the draft terms',
   'contractReviewState_changes_requested': 'Changes requested',
+  'agreementPreviewTitle': 'Bilingual agreement draft',
+  'agreementPreviewNotice': 'Demo wording for this version. Review the draft before recording your decision.',
   'contractReviewConfirm': 'Record your review for version {version}? The decision stays with this version.',
   'contractSaveReview': 'Record review',
   'contractReviewConflict': 'This draft or its review state changed. Refresh to see the latest version.',

@@ -77,6 +77,7 @@ export class ContractsController {
   }
 
   @Post('from-offer')
+  @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: ContractDetailDto })
   @ApiConflictResponse({ type: ApiErrorResponse })
   draft(@Req() req: AuthenticatedRequest, @Body() input: DraftFromOfferDto) {

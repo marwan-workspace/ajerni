@@ -583,6 +583,19 @@ void main() {
       await expectLater(outsiderContracts.get(draft.id), missing);
       final version = draft.versions.single;
       expect(version.sourceRevision, 2);
+      final preview = version.agreementPreview!;
+      expect(preview.templateId, 'residential-rental-demo-v1');
+      expect(preview.sections, hasLength(7));
+      expect(preview.sections[3].ar.title, 'الفواتير وقراءات العدادات');
+      expect(
+        (await ownerContracts.get(draft.id))
+            .versions
+            .single
+            .agreementPreview!
+            .sections
+            .map((section) => section.en.body),
+        preview.sections.map((section) => section.en.body),
+      );
       expect(version.monthlyRent, '355.500');
       expect(version.endsOn, DateTime(2027, 7, 1));
       await expectLater(
@@ -669,6 +682,10 @@ void main() {
       expect(newVersion.number, 2);
       expect(newVersion.monthlyRent, '359.750');
       expect(newVersion.sourceRevision, 2);
+      expect(
+        newVersion.agreementPreview!.sections.map((section) => section.ar.body),
+        preview.sections.map((section) => section.ar.body),
+      );
       expect(
         (await (ownerWon ? ownerContracts : bidderContracts).propose(
           draft.id,

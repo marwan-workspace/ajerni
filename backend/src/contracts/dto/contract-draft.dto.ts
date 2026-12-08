@@ -49,6 +49,30 @@ export class ContractSummaryDto {
   createdAt!: string;
 }
 
+export class AgreementPreviewTextDto {
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty()
+  body!: string;
+}
+
+export class AgreementPreviewSectionDto {
+  @ApiProperty({ type: AgreementPreviewTextDto })
+  en!: AgreementPreviewTextDto;
+
+  @ApiProperty({ type: AgreementPreviewTextDto })
+  ar!: AgreementPreviewTextDto;
+}
+
+export class AgreementPreviewDto {
+  @ApiProperty({ example: 'residential-rental-demo-v1' })
+  templateId!: string;
+
+  @ApiProperty({ type: [AgreementPreviewSectionDto] })
+  sections!: AgreementPreviewSectionDto[];
+}
+
 export class ContractVersionDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -68,6 +92,8 @@ export class ContractVersionDto {
   createdBy!: string;
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;
+  @ApiProperty({ type: AgreementPreviewDto, nullable: true })
+  agreementPreview!: AgreementPreviewDto | null;
 }
 
 export class ContractDetailDto extends ContractSummaryDto {

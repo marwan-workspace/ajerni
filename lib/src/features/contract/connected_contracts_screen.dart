@@ -9,6 +9,7 @@ import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../rentals/connected_tenancy_screen.dart';
+import 'agreement_preview_panel.dart';
 import 'contract_revision_editor.dart';
 
 String _path(String id) =>
@@ -321,6 +322,11 @@ class _ContractState extends ConsumerState<_Contract> {
               onPressed: () => _openRevision(latest),
               child: Text(context.t('contractProposeRevision')),
             ),
+          if (chosen case ContractVersion(
+            id: final id,
+            agreementPreview: final AgreementPreview preview,
+          ))
+            AgreementPreviewPanel(key: ValueKey(id), preview: preview),
           const SizedBox(height: 12),
           if (chosen != null)
             _ReviewPanel(

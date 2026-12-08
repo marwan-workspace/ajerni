@@ -61,7 +61,18 @@ begin
      or has_column_privilege(current_user,'public.contracts','contract_pdf_url','select') then
     raise exception 'Direct term editing or artifact access remains enabled';
   end if;
+  if not exists (
+    select 1 from public.contract_versions where contract_id = draft_id and version_no = 1
+      and agreement_preview->>'templateId' = 'residential-rental-demo-v1'
+      and jsonb_array_length(agreement_preview->'sections') = 7
+      and agreement_preview #>> '{sections,3,ar,title}' = 'الفواتير وقراءات العدادات'
+  ) then
+    raise exception 'Expected a bilingual template snapshot';
+  end if;
   perform set_config('fixture.contract_id',draft_id::text,true);
+  perform set_config('fixture.agreement_preview', (
+    select agreement_preview::text from public.contract_versions where contract_id = draft_id
+  ), true);
 end;
 $$;
 
@@ -71,6 +82,11 @@ begin
   if public.draft_contract_from_offer(current_setting('fixture.contract_offer')::uuid)
     is distinct from current_setting('fixture.contract_id')::uuid then
     raise exception 'Owner retry did not reuse the original draft';
+  end if;
+  if (select agreement_preview from public.contract_versions
+      where contract_id = current_setting('fixture.contract_id')::uuid)
+    is distinct from current_setting('fixture.agreement_preview')::jsonb then
+    raise exception 'Participants read different wording';
   end if;
 end;
 $$;
