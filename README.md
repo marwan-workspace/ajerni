@@ -6,8 +6,8 @@ A Jordan-focused Android and iOS real estate marketplace and digital agreement p
 
 - Connected Flutter supports public discovery, email sign-in, optional email-code signup and recovery, secure mobile sessions, self-profile setup, saved listings, owner listing management, private notifications, rental offers, messages, viewings, agreement draft reviews, active-tenancy workflows, and private listing reports and appeals. See the [connected Flutter setup](docs/engineering/g1-flutter-connected-discovery.md).
 - The backend provides public property reads and verified lessor publishing, private rental offers and communications, version-specific contract reviews, inspection intake, reminders, listing moderation, maintenance, and a simulated rent ledger. The API verifies asymmetric Supabase JWTs and uses an RLS-bound user client for writes.
-- The SQL migrations protect profile PII and private listing fields and filter unavailable listings from public reads. Contract issuance and signing, participant access to validated inspection images, and AI evaluation remain separate delivery gates.
-- See the [G1 operations and mobile handoff](docs/engineering/g1-handoff.md), [branch and tag workflow](docs/engineering/git-workflow.md), and [OpenAPI JSON](docs/api/openapi.json).
+- The SQL migrations protect profile PII and private listing fields and filter unavailable listings from public reads. Participants can view processed inspection photos, review recorded findings, and compare handover reports. Contract issuance, signing, and broader AI evaluation remain separate delivery gates.
+- See the [feature version catalog](docs/engineering/feature-versions.md), [operations and mobile handoff](docs/engineering/g1-handoff.md), [branch and tag workflow](docs/engineering/git-workflow.md), and [OpenAPI JSON](docs/api/openapi.json).
 
 ## Run and verify
 
