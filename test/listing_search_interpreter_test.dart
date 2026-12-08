@@ -187,6 +187,15 @@ void main() {
         max: '450',
       ),
     ),
+    (
+      'بدي استأجر بالزرقاء بسعر ما يتجاوز ٢٥٠ دينار مع شرفة',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Zarqa',
+        max: '250',
+        amenities: {'balcony'},
+      ),
+    ),
   ];
 
   for (final (phrase, expected) in cases) {

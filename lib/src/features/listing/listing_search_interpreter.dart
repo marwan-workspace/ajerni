@@ -99,7 +99,8 @@ bool _positiveMention(String text, String words) => _words(
   words,
 ).allMatches(text).any((match) => !_isNegated(text, match.start));
 
-const _arabicMaximum = r'(?:بسعر\s+ما|لا)\s+(?:يزيد|تزيد|يتجاوز|تتجاوز)\s+عن';
+const _arabicMaximum =
+    r'(?:بسعر\s+ما|لا)\s+(?:(?:يزيد|تزيد)\s+عن|(?:يتجاوز|تتجاوز)(?:\s+عن)?)';
 
 final _scope = RegExp(
   r'(?:^|[\s,،;.!?])(?:' +
