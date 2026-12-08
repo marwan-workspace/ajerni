@@ -1312,6 +1312,83 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       ['payment_simulated', 'reconciled'],
     );
 
+    {
+      const path = '/deposit-ledger/' + contractId;
+      const recordDeposit = (status, actor, input, key = randomUUID()) =>
+        request(path + '/events', status, actor, input, key, 'POST');
+      undo.unshift(() =>
+        localFixtureSql(
+          "delete from ajerni_internal.simulated_deposit_events where contract_id='" +
+            contractId +
+            "';",
+        ),
+      );
+      await request(path, 401);
+      await request(path, 404, reviewer.token);
+      const empty = await request(path, 200, lessor.token);
+      assert.deepEqual(empty.actions, ['propose_hold']);
+
+      const hold = { action: 'propose_hold', amountJod: '345.125' };
+      const key = randomUUID();
+      const heldProposals = await Promise.all([
+        recordDeposit(200, lessor.token, hold, key),
+        recordDeposit(200, lessor.token, hold, key),
+      ]);
+      const [proposal, replay] = heldProposals;
+      assert.equal(proposal.latestEventId, replay.latestEventId);
+      assert.equal(replay.events.length, 1);
+      assert.equal(replay.amountJod, '345.125');
+
+      const confirmation = {
+        action: 'confirm_hold',
+        expectedEventId: proposal.latestEventId,
+      };
+      await recordDeposit(404, lessor.token, confirmation);
+      await recordDeposit(409, tenant.token, {
+        ...confirmation,
+        expectedEventId: null,
+      });
+      const held = await recordDeposit(200, tenant.token, confirmation);
+      assert.equal(held.state, 'held');
+
+      const returnTerms = {
+        action: 'propose_settlement',
+        expectedEventId: held.latestEventId,
+        amountJod: '310.001',
+      };
+      await recordDeposit(400, lessor.token, returnTerms);
+      const returnProposal = await recordDeposit(200, lessor.token, {
+        ...returnTerms,
+        note: 'Synthetic deduction',
+      });
+      await recordDeposit(400, tenant.token, {
+        action: 'dispute_settlement',
+        expectedEventId: returnProposal.latestEventId,
+        note: ' ',
+      });
+      const disputed = await recordDeposit(200, tenant.token, {
+        action: 'dispute_settlement',
+        expectedEventId: returnProposal.latestEventId,
+        note: 'Fixture parties disagree',
+      });
+      const fullReturn = await recordDeposit(200, lessor.token, {
+        ...returnTerms,
+        expectedEventId: disputed.latestEventId,
+        amountJod: '345.125',
+      });
+      await recordDeposit(409, tenant.token, {
+        action: 'confirm_settlement',
+        expectedEventId: returnProposal.latestEventId,
+      });
+      const returned = await recordDeposit(200, tenant.token, {
+        action: 'confirm_settlement',
+        expectedEventId: fullReturn.latestEventId,
+      });
+      assert.equal(returned.returnJod, '345.125');
+      assert.equal(returned.state, 'returned');
+      assert.equal(returned.events.length, 6);
+    }
+
     const maintenance = await request(
       '/maintenance',
       201,

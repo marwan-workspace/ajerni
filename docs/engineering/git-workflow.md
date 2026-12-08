@@ -20,14 +20,9 @@ The verified PR #1-#21 stack is already in the `dev` history. The original draft
 
 ## Tags
 
-- `audit/baseline-2026-12-07` is an annotated reference to the inspected pre-hardening backend commit. It does not mark a verified release.
-- `g1-backend-verified` is the first proposed team tag. Apply it only to an approved commit on `main` after API checks, migration replay and isolated Supabase integration. Use annotated tags to record verification scope. Apply later gate tags on their own accepted merges.
-- Use `v0.1.0` for the first versioned client/backend release after the full G1 acceptance, including seeded two-role checks on mobile. The version is a proposed convention. Never move a published release tag. If a tag is incorrect, document the issue and publish a new version.
-- Keep `v*` and `g*-verified` tags annotated and on the history of `main`. The tag job verifies that condition and the ordinary test jobs rerun. Push tags individually to keep historical and local-only markers private.
-
-### Workstream trace tags
-
-Use annotated `work/<feature>-marwan`, `work/<feature>-awni` or `work/<feature>-bushra` tags for verified increments. The suffix identifies the team workstream. Git records the actual author separately. Point a tag at the exact verified commit, record the PR and checks in the annotation, and publish only the intended tag ref. A work tag can point to a draft PR and has no deployment or release effect.
+- [The feature version catalog](feature-versions.md) maps numbered tags to feature names and PR evidence. Use an annotated `history/v0.N.0` tag for each verified feature, incrementing the minor number. Record the feature name, workstream, pull request and evidence in the annotation. Use the patch number for corrections within that feature version.
+- Use an annotated bare `vMAJOR.MINOR.PATCH` only for an accepted release on `main`. The release tag selects the highest included feature minor. CI checks that bare version tags point to commits on the history of `main`. Push only the intended tag ref and verify the remote target.
+- `audit/baseline-2026-12-07` preserves the inspected pre-hardening backend for the audit trail. Archived work tag names and original commits are retained in the team’s version index and local Git bundle. Record new workstream assignments in feature annotations and the catalog.
 
 ### Technology guide handoff
 
@@ -35,4 +30,4 @@ Bushra's documentation workstream includes the shared `Ajerni - Technology and L
 
 SHA-256 `49ab5c0c9754b1ca68bf19899ea5a1837f30adf97ee56f016762ff4e69dba929`.
 
-Wait for checks and teammate review before any merge or verified release tag.
+Wait for integration checks before merging and for teammate review before promoting a release to `main`.

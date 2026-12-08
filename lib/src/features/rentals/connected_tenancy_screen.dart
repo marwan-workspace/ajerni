@@ -9,6 +9,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
+import 'connected_deposit_ledger.dart';
 import 'connected_inspection_comparison.dart';
 import 'connected_inspection_photos.dart';
 import 'connected_inspection_review.dart';
@@ -189,6 +190,13 @@ class _ItemsState extends ConsumerState<_Items> {
         children: [
           if (widget.area == TenancyArea.rent)
             Text(context.t('tenancySimulation')),
+          if (widget.area == TenancyArea.rent &&
+              contract?.agreementType == 'rent' &&
+              contract?.includes(widget.actor) == true)
+            ConnectedDepositLedger(
+              contractId: widget.contractId,
+              actor: widget.actor,
+            ),
           if (create)
             FilledButton(
               onPressed: _busy ? null : _create,
