@@ -202,6 +202,15 @@ class ConnectedAccountRepository {
     return ConnectedProfile.fromJson(readApiObject(response));
   }
 
+  Future<ConnectedProfile> rename(String fullName) async {
+    final response = await sendAuthenticated(
+      'PATCH',
+      ['profiles', 'me'],
+      body: {'fullName': fullName.trim()},
+    );
+    return ConnectedProfile.fromJson(readApiObject(response));
+  }
+
   Future<PublicListingPage> favorites({String? cursor}) async {
     final response = await sendAuthenticated(
       'GET',
