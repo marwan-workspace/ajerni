@@ -99,14 +99,18 @@ bool _positiveMention(String text, String words) => _words(
   words,
 ).allMatches(text).any((match) => !_isNegated(text, match.start));
 
+const _arabicMaximum = r'(?:بسعر\s+ما|لا)\s+(?:يزيد|تزيد|يتجاوز|تتجاوز)\s+عن';
+
 final _scope = RegExp(
-  r'(?:^|[\s,،;.!?])(?:(?<negative>no|not|without|غير|بدون|بلا|مش|لا)|but|with|لكن|مع)(?=$|[\s,،;.!?])|[;.!?]',
+  r'(?:^|[\s,،;.!?])(?:' +
+      _arabicMaximum +
+      r'|ما\s+بين|(?<negative>no|not|without|غير|بدون|بلا|مش|لا|ما)|but|with|لكن|مع)(?=$|[\s,،;.!?])|[;.!?]',
 );
 
 const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
 const _unit = r'(?:jod|jd|دينار(?: اردني)?|د[.]ا)';
 final _range = RegExp(
-  r'(?:between|from|بين|من)\s+(' +
+  r'(?:between|from|(?:ما\s+)?بين|من)\s+(' +
       _amount +
       r')\s*(?:' +
       _unit +
@@ -115,7 +119,11 @@ final _range = RegExp(
       r')(?![0-9.,])',
 );
 final _upper = RegExp(
-  r'(?:under|below|up to|at most|maximum|max|budget|اقل من|تحت|لحد|حد اقصي|ميزانيتي)\s*[:=]?\s*(' +
+  r'(?:under|below|up to|at most|maximum|max|budget|اقل من|تحت|لحد|حد اقصي|ميزانيتي|(?:^|[^' +
+      _letters +
+      r'])' +
+      _arabicMaximum +
+      r')\s*[:=]?\s*(' +
       _amount +
       r')(?![0-9.,])',
 );
@@ -151,15 +159,15 @@ ListingSearchSuggestion interpretListingSearch(String source) {
   if (text.isEmpty) return const ListingSearchSuggestion();
   final rent = _positiveMention(
     text,
-    r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?',
+    r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?|(?:بدي|اريد(?: ان)?)\s+استاجر',
   );
   final sale = _positiveMention(text, r'buy|sale|selling|للبيع|بيع|شراء');
   final city = _cities.entries
-      .where((entry) => _positiveMention(text, entry.value))
+      .where((entry) => _positiveMention(text, 'و?ب?(?:${entry.value})'))
       .map((entry) => entry.key)
       .toList();
   final neighborhood = _neighborhoods.entries
-      .where((entry) => _positiveMention(text, entry.value))
+      .where((entry) => _positiveMention(text, 'و?ب?(?:${entry.value})'))
       .map((entry) => entry.key)
       .toList();
   final amenities = _amenities.entries
