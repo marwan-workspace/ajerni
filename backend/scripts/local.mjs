@@ -158,6 +158,7 @@ async function smoke({ withMobile }) {
     throw new Error('Run npm run build in backend first.');
   process.chdir(backend);
   Object.assign(process.env, config, {
+    AJERNI_LOCAL_DEMO_SIGNING: 'true',
     OBSERVE_APP_KEY: '',
     OBSERVE_APP_SECRET: '',
   });
@@ -178,7 +179,13 @@ try {
       break;
     }
     case 'api': {
-      const [code] = await once(startApi(configuration(), 3000), 'exit');
+      const config = {
+        ...configuration(),
+        AJERNI_LOCAL_DEMO_SIGNING: String(
+          process.argv.includes('--with-demo-signing'),
+        ),
+      };
+      const [code] = await once(startApi(config, 3000), 'exit');
       process.exitCode = code ?? 1;
       break;
     }
@@ -205,7 +212,7 @@ try {
       break;
     default:
       throw new Error(
-        'Usage: node backend/scripts/local.mjs <start|api|smoke [--with-mobile]|reminders|stop>',
+        'Usage: node backend/scripts/local.mjs <start|api [--with-demo-signing]|smoke [--with-mobile]|reminders|stop>',
       );
   }
 } catch (error) {

@@ -669,6 +669,32 @@ describe('G1 routing and validation', () => {
     );
   });
 
+  it('guards demo signing, requires explicit consent, and disables it for the hosted API', async () => {
+    const base =
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-signing';
+    const payload = {
+      expectedSha256: 'a'.repeat(64),
+      challengeId: draftId,
+      code: '123456',
+      consent: true,
+    };
+    await request(app.getHttpServer()).get(base).expect(401);
+    await request(app.getHttpServer())
+      .get(base)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(base + '/confirm')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...payload, consent: false })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base + '/confirm')
+      .set('Authorization', 'Bearer ' + token)
+      .send(payload)
+      .expect(404);
+  });
+
   it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
     const base = '/api/v1/notifications';
     await request(app.getHttpServer()).get(base).expect(401);
