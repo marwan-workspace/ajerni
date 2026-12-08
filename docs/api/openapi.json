@@ -11706,6 +11706,23 @@
           "createdAt"
         ]
       },
+      "FrozenReviewCopyDto": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "frozenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "sha256",
+          "frozenAt"
+        ]
+      },
       "VersionReviewsDto": {
         "type": "object",
         "properties": {
@@ -11723,11 +11740,21 @@
             "items": {
               "$ref": "#/components/schemas/VersionReviewDto"
             }
+          },
+          "frozenReviewCopy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FrozenReviewCopyDto"
+              }
+            ]
           }
         },
         "required": [
           "state",
-          "reviews"
+          "reviews",
+          "frozenReviewCopy"
         ]
       },
       "RecordVersionReviewDto": {
