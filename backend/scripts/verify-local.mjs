@@ -1481,6 +1481,66 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       assert.equal(metadata.width, 3);
       assert.equal(metadata.height, 2);
     }
+    {
+      const endpoint = `${maintenancePath}/assignment`;
+      const assignment = { coordinator: 'tenant', expectedEventId: null };
+      await request(endpoint, 401);
+      await request(endpoint, 404, reviewer.token);
+      await request(
+        endpoint,
+        404,
+        tenant.token,
+        assignment,
+        randomUUID(),
+        'PUT',
+      );
+      const key = randomUUID();
+      const first = await request(
+        endpoint,
+        200,
+        lessor.token,
+        assignment,
+        key,
+        'PUT',
+      );
+      const repeat = await request(
+        endpoint,
+        200,
+        lessor.token,
+        assignment,
+        key,
+        'PUT',
+      );
+      assert.deepEqual(first, repeat);
+      assert.equal(first.coordinator, 'tenant');
+      assert.equal(first.events.length, 1);
+      await request(
+        endpoint,
+        409,
+        lessor.token,
+        { coordinator: 'lessor' },
+        randomUUID(),
+        'PUT',
+      );
+      const cleared = await request(
+        endpoint,
+        200,
+        lessor.token,
+        {
+          coordinator: 'unassigned',
+          expectedEventId: first.latestEventId,
+        },
+        randomUUID(),
+        'PUT',
+      );
+      assert.equal(cleared.coordinator, null);
+      const history = await request(endpoint, 200, tenant.token);
+      assert.equal(history.mayAssign, false);
+      assert.deepEqual(
+        history.events.map((event) => event.coordinator),
+        [null, 'tenant'],
+      );
+    }
     const maintenanceStatusPath = `${maintenancePath}/status`;
     await request(maintenancePath, 404, reviewer.token);
     await request(

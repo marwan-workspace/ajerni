@@ -13,6 +13,7 @@ import 'connected_deposit_ledger.dart';
 import 'connected_inspection_comparison.dart';
 import 'connected_inspection_photos.dart';
 import 'connected_inspection_review.dart';
+import 'connected_maintenance_assignment.dart';
 import 'connected_maintenance_photos.dart';
 import 'simulated_rent_receipt.dart';
 import 'tenancy_forms.dart';
@@ -392,8 +393,13 @@ class _ItemState extends ConsumerState<_Item> {
               inspectionId: item.id,
               actor: widget.actor,
             ),
-          if (widget.area == TenancyArea.maintenance)
+          if (widget.area == TenancyArea.maintenance) ...[
+            ConnectedMaintenanceAssignment(
+              requestId: item.id,
+              actor: widget.actor,
+            ),
             ConnectedMaintenancePhotos(requestId: item.id, actor: widget.actor),
+          ],
           if (next != null)
             FilledButton(
               onPressed: () => _advance(item, next),
