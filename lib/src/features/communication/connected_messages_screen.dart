@@ -7,6 +7,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_messages_repository.dart';
 import '../auth/connected_account_screen.dart';
+import 'connected_conversation_reports.dart';
 
 String _threadPath(String id) =>
     '/browse/account/messages/${Uri.encodeComponent(id)}';
@@ -314,6 +315,16 @@ class _ThreadState extends ConsumerState<_Thread> {
                 icon: const Icon(Icons.event_outlined),
                 label: Text(context.t('viewingsTitle')),
               ),
+            if (_accessible)
+              TextButton.icon(
+                onPressed: () => openConversationReport(
+                  context,
+                  thread: widget.id,
+                  actor: widget.actor,
+                ),
+                icon: const Icon(Icons.flag_outlined),
+                label: Text(context.t('conversationReportAccount')),
+              ),
             TextButton.icon(
               onPressed: _loading || _sending ? null : () => _load(reset: true),
               icon: const Icon(Icons.refresh),
@@ -346,6 +357,18 @@ class _ThreadState extends ConsumerState<_Thread> {
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
                           SelectableText(message.body),
+                          if (_accessible && message.senderId != widget.actor)
+                            TextButton(
+                              onPressed: () => openConversationReport(
+                                context,
+                                thread: widget.id,
+                                actor: widget.actor,
+                                message: message.id,
+                              ),
+                              child: Text(
+                                context.t('conversationReportMessage'),
+                              ),
+                            ),
                           Text(
                             MaterialLocalizations.of(
                               context,

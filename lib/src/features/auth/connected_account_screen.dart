@@ -12,6 +12,7 @@ import '../../data/repositories/favorite_collections_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../listing/listing_prices.dart';
 import '../moderation/listing_moderation_screen.dart';
+import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
 
@@ -270,6 +271,16 @@ class _ConnectedAccountScreenState
                 onTap: () => context.push('/browse/account/notifications'),
               ),
               const ConnectedListingReportsTile(),
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(context.t('conversationReportsTitle')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ConversationReportsScreen(actor: profile.id),
+                  ),
+                ),
+              ),
               const ListingModerationTile(),
               ListTile(
                 leading: const Icon(Icons.handshake_outlined),
