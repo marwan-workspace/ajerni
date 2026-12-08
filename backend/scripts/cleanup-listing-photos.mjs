@@ -6,7 +6,21 @@ const require = createRequire(import.meta.url);
 const { getSupabaseOrigin } = require('../dist/supabase/supabase-origin.js');
 const keyPattern = /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(?:jpg|png)$/;
 
+const scope = process.argv[2] ?? 'listing';
+const targets = {
+  listing: {
+    rpc: 'close_stale_listing_photo_uploads',
+    bucket: 'listing-photo-quarantine',
+  },
+  inspection: {
+    rpc: 'close_stale_inspection_photo_uploads',
+    bucket: 'inspection-evidence-quarantine',
+  },
+};
+
 async function cleanup() {
+  const target = Object.hasOwn(targets, scope) && targets[scope];
+  if (!target) throw new Error('Unsupported photo cleanup scope');
   const config = new ConfigService();
   const client = createClient(
     getSupabaseOrigin(config),
@@ -19,7 +33,7 @@ async function cleanup() {
       },
     },
   );
-  const { data, error } = await client.rpc('close_stale_listing_photo_uploads');
+  const { data, error } = await client.rpc(target.rpc);
   if (error || !Array.isArray(data))
     throw new Error('Could not select closed uploads');
   const paths = data.map((row) => row.object_path);
@@ -30,17 +44,15 @@ async function cleanup() {
     throw new Error('Unexpected quarantine keys');
   }
   if (paths.length) {
-    const removed = await client.storage
-      .from('listing-photo-quarantine')
-      .remove(paths);
+    const removed = await client.storage.from(target.bucket).remove(paths);
     if (removed.error) throw new Error('Could not remove closed uploads');
   }
-  console.log(`Processed ${paths.length} closed listing photo uploads.`);
+  console.log(`Processed ${paths.length} closed photo uploads.`);
 }
 
 cleanup().catch(() => {
   process.stderr.write(
-    'Listing photo storage cleanup failed. The next run can retry.\n',
+    'Photo storage cleanup failed. The next run can retry.\n',
   );
   process.exitCode = 1;
 });
