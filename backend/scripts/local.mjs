@@ -205,6 +205,9 @@ try {
       const { data, error } = await client.rpc('dispatch_viewing_reminders');
       if (error) throw new Error('Local viewing reminder dispatch failed.');
       console.log(`Created ${data} in-app viewing reminders.`);
+      const lease = await client.rpc('dispatch_lease_expiry_reminders');
+      if (lease.error) throw new Error('Local lease expiry dispatch failed.');
+      console.log(`Created ${lease.data} in-app lease expiry reminders.`);
       break;
     }
     case 'stop':

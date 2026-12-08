@@ -182,6 +182,7 @@ const Map<String, String> enStrings = {
   'inbox_viewing_declined': 'Viewing declined',
   'inbox_viewing_cancelled': 'Viewing cancelled',
   'inbox_viewing_reminder': 'Upcoming viewing',
+  'inbox_lease_expiry_reminder': 'Lease ends soon',
   'inbox_contract_version_reviewed': 'Contract version reviewed',
   'inbox_maintenance_requested': 'Maintenance requested',
   'inbox_maintenance_acknowledged': 'Maintenance acknowledged',

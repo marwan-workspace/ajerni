@@ -181,6 +181,7 @@ const Map<String, String> arStrings = {
   'inbox_viewing_declined': 'تم رفض المعاينة',
   'inbox_viewing_cancelled': 'تم إلغاء المعاينة',
   'inbox_viewing_reminder': 'موعد معاينة قريب',
+  'inbox_lease_expiry_reminder': 'ينتهي عقد الإيجار قريبًا',
   'inbox_contract_version_reviewed': 'تمت مراجعة نسخة العقد',
   'inbox_maintenance_requested': 'تم طلب صيانة',
   'inbox_maintenance_acknowledged': 'تم استلام طلب الصيانة',

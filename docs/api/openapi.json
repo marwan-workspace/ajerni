@@ -12488,7 +12488,8 @@
               "maintenance_acknowledged",
               "maintenance_scheduled",
               "maintenance_completed",
-              "saved_search_match"
+              "saved_search_match",
+              "lease_expiry_reminder"
             ]
           },
           "resourceId": {

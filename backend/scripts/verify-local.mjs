@@ -1383,10 +1383,32 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         total_agreed_price: 350,
         monthly_rent: 350.25,
         start_date: '2025-01-01',
+        end_date: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
         status: 'active',
       }),
     );
     undo.unshift(() => admin.from('contracts').delete().eq('id', contractId));
+
+    const deniedExpiryDispatch = await tenant.client.rpc(
+      'dispatch_lease_expiry_reminders',
+    );
+    assert.equal(deniedExpiryDispatch.error?.code, '42501');
+    const expiryCounts = (
+      await Promise.all([
+        admin.rpc('dispatch_lease_expiry_reminders'),
+        admin.rpc('dispatch_lease_expiry_reminders'),
+      ])
+    ).map((result) => checked('Dispatch lease expiry reminders', result)).sort();
+    assert.deepEqual(expiryCounts, [0, 2]);
+    for (const account of [tenant, lessor, rateTenant]) {
+      const inbox = await request('/notifications', 200, account.token);
+      assert.equal(
+        inbox.items.filter((item) =>
+          item.kind === 'lease_expiry_reminder' && item.resourceId === contractId,
+        ).length,
+        account === rateTenant ? 0 : 1,
+      );
+    }
 
     const charge = await request(
       '/rent-ledger',
