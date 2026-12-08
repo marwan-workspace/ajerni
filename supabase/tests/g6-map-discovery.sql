@@ -119,4 +119,28 @@ begin
 end;
 $$;
 
+-- Same neighborhood across languages, without weakening the public filter.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'e9100000-0000-4000-8000-000000000001', true);
+select public.set_owned_listing_discovery('e9200000-0000-4000-8000-000000000002',
+  'الدَّوّار السّابع', '{parking}', 3254, 3586);
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+do $$
+declare
+  listing uuid := 'e9200000-0000-4000-8000-000000000002';
+begin
+  if not exists (select from public.search_available_properties(listing,null,1,'Irbid','rent',null,300,
+       ' 7th   Circle ','{parking}',null,null,null) as result_listing where result_listing.neighborhood = 'الدَّوّار السّابع')
+     or not exists (select from public.search_available_properties(listing,null,1,null,'rent',null,null,
+       'الدوار ٧',null,null,null,null))
+     or exists (select from public.search_available_properties(listing,null,1,null,'rent',null,null,
+       '8th Circle',null,null,null,null))
+     or exists (select from public.search_available_properties(listing,null,1,'Amman','rent',null,null,
+       'seventh circle',null,null,null,null)) then
+    raise exception 'Neighborhood matching altered names, weakened filters or missed an alias';
+  end if;
+end;
+$$;
+
 rollback;
