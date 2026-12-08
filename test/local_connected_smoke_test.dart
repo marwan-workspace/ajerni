@@ -4,6 +4,7 @@ import 'package:ajerni_app/src/data/repositories/connected_account_repository.da
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
 import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_gallery_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_moderation_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_reports_repository.dart';
@@ -34,6 +35,22 @@ String _localUrl(String name) {
 }
 
 void main() {
+  test('Flutter guest reads the processed listing photo', () async {
+    final client = http.Client();
+    addTearDown(client.close);
+    final repository = ListingGalleryRepository(
+      ConnectedApi(_localUrl('API'), client, allowDebugHttp: true),
+      () => throw StateError('Public gallery must not need an account'),
+    );
+    final propertyId = _fixture('GALLERY_LISTING');
+    final items = await repository.list(propertyId);
+    expect(items.single.id, _fixture('GALLERY_PHOTO'));
+    expect(items.single.caption, 'Synthetic gallery photo');
+    final bytes = await repository.read(propertyId, items.single.id);
+    expect(String.fromCharCodes(bytes.take(4)), 'RIFF');
+    expect(String.fromCharCodes(bytes.skip(8).take(4)), 'WEBP');
+  }, skip: _skip);
+
   test(
     'Flutter staff sees permitted queues and independent appeal decisions',
     () async {

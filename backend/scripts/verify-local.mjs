@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { createClient } from '@supabase/supabase-js';
+import sharp from 'sharp';
 
 const pixel = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=',
@@ -172,6 +173,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     const key = randomUUID();
     const contentType = 'image/png';
     const input = { contentType };
+    const source = await sharp({
+      create: { width: 24, height: 16, channels: 3, background: 'white' },
+    })
+      .png()
+      .toBuffer();
     await request(route, 401, undefined, input, key);
     await request(route, 404, outsider.token, input, key);
     const reserved = await request(route, 201, owner.token, input, key);
@@ -204,7 +210,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     checked(
       'Upload a listing photo into the private bucket',
-      await bucket.upload(path, pixel, { contentType }),
+      await bucket.upload(path, source, { contentType }),
     );
 
     const receiptPath = `${route}/${reserved.id}`;
@@ -223,6 +229,112 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     assert.ok(
       !(await fetch(publicUrl, { signal: AbortSignal.timeout(8000) })).ok,
     );
+
+    const ownerGallery = `/properties/mine/${propertyId}/photos`;
+    const publicGallery = `/properties/${propertyId}/photos`;
+    const finalize = `${ownerGallery}/${reserved.id}/finalize`;
+    await request(finalize, 401, undefined, undefined, undefined, 'PUT');
+    await request(finalize, 404, outsider.token, undefined, undefined, 'PUT');
+    const photo = await request(
+      finalize,
+      200,
+      owner.token,
+      undefined,
+      undefined,
+      'PUT',
+    );
+    assert.match(photo.id, /^[a-f0-9-]{36}$/);
+    undo.unshift(() =>
+      localFixtureSql(
+        `delete from ajerni_internal.listing_photos where id='${photo.id}';`,
+      ),
+    );
+    assert.deepEqual(photo, { id: reserved.id, position: 1, caption: '' });
+    assert.deepEqual(
+      await request(finalize, 200, owner.token, undefined, undefined, 'PUT'),
+      photo,
+    );
+    assert.equal(
+      (await request(receiptPath, 200, owner.token)).status,
+      'closed',
+    );
+    assert.ok((await admin.storage.from(reserved.bucket).download(path)).error);
+    await request(
+      `${ownerGallery}/${photo.id}/caption`,
+      204,
+      owner.token,
+      { caption: 'Synthetic gallery photo' },
+      undefined,
+      'PUT',
+    );
+    await request(
+      `${ownerGallery}/order`,
+      204,
+      owner.token,
+      { ids: [photo.id] },
+      undefined,
+      'PUT',
+    );
+    assert.deepEqual(await request(publicGallery, 200), { items: [] });
+    await request(`${publicGallery}/${photo.id}/content`, 404);
+    await request(`${ownerGallery}/${photo.id}/content`, 404, outsider.token);
+    const preview = await fetch(
+      `${await app.getUrl()}/api/v1${ownerGallery}/${photo.id}/content`,
+      {
+        headers: { Authorization: `Bearer ${owner.token}` },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    assert.equal(preview.status, 200);
+    assert.match(preview.headers.get('content-type'), /^image\/webp/);
+    assert.equal(
+      (await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).format,
+      'webp',
+    );
+
+    const abandoned = await request(
+      route,
+      201,
+      owner.token,
+      input,
+      randomUUID(),
+    );
+    assert.match(abandoned.id, /^[a-f0-9-]{36}$/);
+    undo.unshift(() =>
+      admin.from('listing_photo_uploads').delete().eq('id', abandoned.id),
+    );
+    undo.unshift(() =>
+      admin.storage.from(abandoned.bucket).remove([abandoned.objectPath]),
+    );
+    checked(
+      'Upload an abandoned synthetic photo',
+      await bucket.upload(abandoned.objectPath, source, { contentType }),
+    );
+    localFixtureSql(
+      `update public.listing_photo_uploads set expires_at=clock_timestamp()-interval '25 hours' where id='${abandoned.id}';`,
+    );
+    const closed = checked(
+      'Close the expired upload',
+      await admin.rpc('close_stale_listing_photo_uploads'),
+    );
+    assert.deepEqual(closed, [{ object_path: abandoned.objectPath }]);
+    checked(
+      'Remove closed raw bytes',
+      await admin.storage
+        .from(abandoned.bucket)
+        .remove(closed.map((entry) => entry.object_path)),
+    );
+    const finalReceipt = await request(
+      `${route}/${abandoned.id}`,
+      200,
+      owner.token,
+    );
+    assert.equal(finalReceipt.status, 'closed');
+    assert.ok(
+      (await bucket.upload(abandoned.objectPath, source, { contentType }))
+        .error,
+    );
+    return photo.id;
   }
 
   async function createReviewer(name) {
@@ -443,7 +555,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     undo.unshift(() =>
       admin.from('properties').delete().in('id', [alertListing, afterOptOut]),
     );
-    await verifyListingPhotoUpload(alertListing, publisher, tenant);
+    const galleryPhoto = await verifyListingPhotoUpload(
+      alertListing,
+      publisher,
+      tenant,
+    );
     const matchingNotices = async (token, id) =>
       (await request('/notifications', 200, token)).items.filter(
         (item) => item.kind === 'saved_search_match' && item.resourceId === id,
@@ -457,6 +573,10 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undefined,
       'POST',
     );
+    const gallery = await request(`/properties/${alertListing}/photos`, 200);
+    assert.deepEqual(gallery.items, [
+      { id: galleryPhoto, position: 1, caption: 'Synthetic gallery photo' },
+    ]);
     const matches = await matchingNotices(tenant.token, alertListing);
     assert.equal(matches.length, 1);
     assert.deepEqual(await matchingNotices(lessor.token, alertListing), []);
@@ -832,6 +952,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_AUTH: origin,
         AJERNI_SMOKE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
         AJERNI_SMOKE_LISTING: propertyId,
+        AJERNI_SMOKE_GALLERY_LISTING: alertListing,
+        AJERNI_SMOKE_GALLERY_PHOTO: galleryPhoto,
         AJERNI_SMOKE_APPEALED_REPORT: report.id,
         AJERNI_SMOKE_REVIEWER_EMAIL: reviewer.email,
         AJERNI_SMOKE_REVIEWER_PASSWORD: reviewer.password,

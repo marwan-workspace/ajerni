@@ -39,7 +39,9 @@ class ConnectedApi {
     String? publicKey,
     String? commandKey,
     Map<String, Object?>? body,
+    ({List<int> data, String contentType})? upload,
   }) {
+    assert(body == null || upload == null);
     final request = http.Request(
       method,
       _base.replace(
@@ -57,6 +59,11 @@ class ConnectedApi {
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
+    }
+    if (upload != null) {
+      request.headers['Content-Type'] = upload.contentType;
+      request.headers['x-upsert'] = 'false';
+      request.bodyBytes = upload.data;
     }
     return _client
         .send(request)

@@ -12,6 +12,7 @@ import '../auth/connected_account_screen.dart';
 import '../communication/connected_messages_screen.dart';
 import '../offer/connected_rental_offers_screen.dart';
 import 'connected_listing_reports.dart';
+import 'connected_listing_gallery.dart';
 import 'connected_saved_searches_screen.dart';
 import 'listing_comparison_screen.dart';
 import 'listing_prices.dart';
@@ -322,6 +323,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
             : ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  PublicListingGallery(listingId: id),
                   InfoCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
