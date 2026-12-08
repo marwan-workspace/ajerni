@@ -1216,6 +1216,12 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         .delete()
         .eq('id', rateConversation.id),
     );
+    undo.unshift(() =>
+      admin
+        .from('listing_messages')
+        .delete()
+        .eq('conversation_id', rateConversation.id),
+    );
     await localFixtureSql(`
       insert into public.listing_messages (conversation_id, sender_id, request_id, body)
       select '${rateConversation.id}', '${rateTenant.id}', gen_random_uuid(), 'Synthetic rate fixture ' || n
