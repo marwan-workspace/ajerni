@@ -8457,6 +8457,215 @@
         ]
       }
     },
+    "/api/v1/deposit-ledger/{contractId}": {
+      "get": {
+        "operationId": "DepositLedgerController_read",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 2147483647,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositLedgerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Simulated deposit ledger"
+        ]
+      }
+    },
+    "/api/v1/deposit-ledger/{contractId}/events": {
+      "post": {
+        "operationId": "DepositLedgerController_record",
+        "parameters": [
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Caller-generated UUID reused only for the same command",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepositLedgerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Simulated deposit ledger"
+        ]
+      }
+    },
     "/api/v1/saved-searches": {
       "get": {
         "operationId": "SavedSearchesController_list",
@@ -11764,6 +11973,192 @@
         "required": [
           "contractId",
           "dueOn"
+        ]
+      },
+      "DepositEventDto": {
+        "type": "object",
+        "properties": {
+          "amountJod": {
+            "type": "string",
+            "nullable": true,
+            "example": "350.125"
+          },
+          "returnJod": {
+            "type": "string",
+            "nullable": true,
+            "example": "325.100"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "hold_pending",
+              "held",
+              "hold_disputed",
+              "settlement_pending",
+              "returned",
+              "deducted",
+              "settlement_disputed"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "propose_hold",
+              "confirm_hold",
+              "dispute_hold",
+              "propose_settlement",
+              "confirm_settlement",
+              "dispute_settlement"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "lessor",
+              "tenant"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amountJod",
+          "returnJod",
+          "state",
+          "id",
+          "action",
+          "actor",
+          "note",
+          "createdAt"
+        ]
+      },
+      "DepositLedgerDto": {
+        "type": "object",
+        "properties": {
+          "amountJod": {
+            "type": "string",
+            "nullable": true,
+            "example": "350.125"
+          },
+          "returnJod": {
+            "type": "string",
+            "nullable": true,
+            "example": "325.100"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "hold_pending",
+              "held",
+              "hold_disputed",
+              "settlement_pending",
+              "returned",
+              "deducted",
+              "settlement_disputed"
+            ]
+          },
+          "contractId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "simulated"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "JOD"
+            ]
+          },
+          "latestEventId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "propose_hold",
+                "confirm_hold",
+                "dispute_hold",
+                "propose_settlement",
+                "confirm_settlement",
+                "dispute_settlement"
+              ]
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositEventDto"
+            }
+          },
+          "nextBefore": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "amountJod",
+          "returnJod",
+          "state",
+          "contractId",
+          "mode",
+          "currency",
+          "latestEventId",
+          "actions",
+          "events",
+          "nextBefore"
+        ]
+      },
+      "RecordDepositDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "propose_hold",
+              "confirm_hold",
+              "dispute_hold",
+              "propose_settlement",
+              "confirm_settlement",
+              "dispute_settlement"
+            ]
+          },
+          "expectedEventId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountJod": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,3})?$",
+            "example": "345.125"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "SavedSearchDto": {

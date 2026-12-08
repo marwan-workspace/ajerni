@@ -187,6 +187,20 @@ async function run() {
     beginAs(subscriber),
   );
 
+  const rental = 'c1800000-0000-4000-8000-000000000001';
+  await query(`insert into public.contracts
+    (id,property_id,lessor_id,tenant_id,agreement_type,total_agreed_price,start_date,status)
+    values ('${rental}','${property}','${owner}','${subscriber}','rent',4200,current_date,'active');`);
+  const hold = (key, fils) => `select public.record_simulated_deposit(
+    '${rental}','${key}','propose_hold',null,${fils},null);`;
+  await race('deposit_proposal',
+    hold('c1800000-0000-4000-8000-000000000002', 315005),
+    hold('c1800000-0000-4000-8000-000000000003', 330000),
+    'P0001',
+    `select count(*)=1 and min(deposit_fils)=315005
+      from ajerni_internal.simulated_deposit_events where contract_id='${rental}';`,
+  );
+
   const uploadKey = 'c1700000-0000-4000-8000-000000000001';
   const reservePhoto = `select public.reserve_listing_photo('${draft}', '${uploadKey}', 'image/png');`;
   await race('photo_retry', reservePhoto, reservePhoto, null,

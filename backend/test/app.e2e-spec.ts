@@ -830,6 +830,78 @@ describe('G1 routing and validation', () => {
       .expect(409);
   });
 
+  it('protects the deposit ledger and sends exact fils to the user RPC', async () => {
+    const endpoint = '/api/v1/deposit-ledger/' + draftId.toUpperCase();
+    const auth = 'Bearer ' + token;
+    const data = {
+      contractId: draftId,
+      mode: 'simulated',
+      currency: 'JOD',
+      state: 'hold_pending',
+      latestEventId: owner,
+      amountJod: '345.125',
+      returnJod: null,
+      actions: [],
+      events: [],
+      nextBefore: null,
+    };
+    listingPhotoRpc.mockReset();
+    const authPost = () =>
+      request(app.getHttpServer())
+        .post(endpoint + '/events')
+        .set('Authorization', auth)
+        .set('Idempotency-Key', owner);
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint + '?before=0')
+      .set('Authorization', auth)
+      .expect(400);
+    await authPost()
+      .send({ action: 'propose_hold', amountJod: '345.1259' })
+      .expect(400);
+    await authPost()
+      .send({ action: 'propose_hold', amountJod: 345.125 })
+      .expect(400);
+    expect(listingPhotoRpc).not.toHaveBeenCalled();
+
+    listingPhotoRpc
+      .mockResolvedValueOnce({ error: null })
+      .mockReturnValueOnce({
+        overrideTypes: async () => ({ data, error: null }),
+      })
+      .mockResolvedValueOnce({ error: { code: 'P0001' } })
+      .mockReturnValueOnce({
+        overrideTypes: async () => ({ data: null, error: { code: 'P0002' } }),
+      });
+    await authPost()
+      .send({ action: 'propose_hold', amountJod: '345.125' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200, data);
+    expect(listingPhotoRpc).toHaveBeenNthCalledWith(
+      1,
+      'record_simulated_deposit',
+      {
+        p_contract: draftId.toUpperCase(),
+        p_key: owner,
+        p_action: 'propose_hold',
+        p_expected_event: null,
+        p_amount_fils: 345125,
+        p_note: null,
+      },
+    );
+    await authPost()
+      .send({ action: 'confirm_hold', expectedEventId: owner })
+      .expect(409);
+    await request(app.getHttpServer())
+      .get(endpoint + '?before=18')
+      .set('Authorization', auth)
+      .expect(404);
+    expect(listingPhotoRpc).toHaveBeenLastCalledWith('read_simulated_deposit', {
+      p_contract: draftId.toUpperCase(),
+      p_before: 18,
+    });
+  });
+
   it.each(['contracts'])('has no create route for %s', async (resource) => {
     await request(app.getHttpServer())
       .post('/api/v1/' + resource)
