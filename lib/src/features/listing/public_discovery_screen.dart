@@ -17,6 +17,7 @@ import 'connected_saved_searches_screen.dart';
 import 'listing_comparison_screen.dart';
 import 'listing_area_map.dart';
 import 'listing_prices.dart';
+import 'listing_search_interpreter.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
   const PublicDiscoveryScreen({
@@ -32,6 +33,7 @@ class PublicDiscoveryScreen extends ConsumerStatefulWidget {
 }
 
 class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
+  final _phrase = TextEditingController();
   final _city = TextEditingController();
   final _min = TextEditingController();
   final _max = TextEditingController();
@@ -48,6 +50,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   int _generation = 0;
   ListingRadius? _radius;
   bool _showMap = false;
+  String? _suggestionMessage;
 
   @override
   void initState() {
@@ -65,6 +68,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
 
   @override
   void dispose() {
+    _phrase.dispose();
     _city.dispose();
     _min.dispose();
     _max.dispose();
@@ -103,16 +107,69 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     }
   }
 
+  PublicListingQuery _draft() => PublicListingQuery(
+    purpose: _purpose,
+    city: _city.text.trim(),
+    min: _min.text.trim(),
+    max: _max.text.trim(),
+    neighborhood: _neighborhood.text.trim(),
+    amenities: Set.unmodifiable(_amenities),
+    radius: _radius,
+  );
+
+  void _suggestFilters() {
+    final suggestion = interpretListingSearch(_phrase.text);
+    final current = _draft();
+    final filled = suggestion.fillEmpty(current);
+    setState(() {
+      _purpose = filled.purpose;
+      _city.text = filled.city;
+      _min.text = filled.min;
+      _max.text = filled.max;
+      _neighborhood.text = filled.neighborhood;
+      _amenities
+        ..clear()
+        ..addAll(filled.amenities);
+      _suggestionMessage =
+          suggestion.hasBudget && filled.purpose == DiscoveryPurpose.all
+          ? 'listingQueryPurposeNeeded'
+          : suggestion.uncertain ||
+                (suggestion.hasBudget &&
+                    suggestion.purpose != null &&
+                    suggestion.purpose != filled.purpose)
+          ? 'listingQueryPartial'
+          : suggestion.hasFilters || suggestion.hasBudget
+          ? 'listingQueryReady'
+          : 'listingQueryEmpty';
+    });
+  }
+
+  Widget _naturalLanguageSearch() => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    title: Text(context.t('listingQueryTitle')),
+    children: [
+      TextField(
+        controller: _phrase,
+        maxLength: 240,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _suggestFilters(),
+        decoration: InputDecoration(
+          labelText: context.t('listingQueryText'),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      OutlinedButton(
+        onPressed: _suggestFilters,
+        child: Text(context.t('listingQuerySuggest')),
+      ),
+      if (_suggestionMessage case final String message)
+        Text(context.t(message), semanticsLabel: context.t(message)),
+      const SizedBox(height: 12),
+    ],
+  );
+
   void _apply() {
-    final query = PublicListingQuery(
-      purpose: _purpose,
-      city: _city.text.trim(),
-      min: _min.text.trim(),
-      max: _max.text.trim(),
-      neighborhood: _neighborhood.text.trim(),
-      amenities: Set.unmodifiable(_amenities),
-      radius: _radius,
-    );
+    final query = _draft();
     setState(() => _invalid = !query.isValid);
     if (_invalid) return;
     FocusScope.of(context).unfocus();
@@ -251,9 +308,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _naturalLanguageSearch(),
                   _field(_city, 'publicCity'),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<DiscoveryPurpose>(
+                    key: ValueKey(_purpose),
                     initialValue: _purpose,
                     decoration: InputDecoration(
                       labelText: context.t('publicPurpose'),
