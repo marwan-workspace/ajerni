@@ -16,6 +16,7 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -28,6 +29,7 @@ import {
   NotificationPageDto,
   NotificationPreferencesDto,
   NotificationsQueryDto,
+  ReadNotificationsDto,
 } from './notifications.dto';
 import { NotificationsService } from './notifications.service';
 
@@ -67,6 +69,18 @@ export class NotificationsController {
     @Body() body: NotificationPreferencesDto,
   ) {
     return this.notifications.savePreferences(req.user, body);
+  }
+
+  @Post('read-all')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
+  markAllRead(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: ReadNotificationsDto,
+  ) {
+    return this.notifications.markAllRead(req.user, body.throughId);
   }
 
   @Post(':id/read')

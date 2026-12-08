@@ -196,6 +196,8 @@ class _InboxState extends ConsumerState<_Inbox> {
   final _items = <InboxNotice>[];
   String? _cursor;
   String? _marking;
+  bool _markingAll = false;
+  bool get _busy => _loading || _marking != null || _markingAll;
   bool _unreadOnly = false;
   bool _loading = false;
   bool _failed = false;
@@ -207,7 +209,7 @@ class _InboxState extends ConsumerState<_Inbox> {
   }
 
   Future<void> _load({required bool reset}) async {
-    if (_loading || _marking != null) return;
+    if (_busy) return;
     setState(() {
       if (reset) {
         _items.clear();
@@ -233,7 +235,7 @@ class _InboxState extends ConsumerState<_Inbox> {
   }
 
   Future<void> _markRead(InboxNotice item) async {
-    if (_loading || _marking != null) return;
+    if (_busy) return;
     setState(() => _marking = item.id);
     try {
       final readAt = await ref._inboxRequest((repo) => repo.markRead(item.id));
@@ -258,9 +260,28 @@ class _InboxState extends ConsumerState<_Inbox> {
     }
   }
 
+  Future<void> _markAllRead() async {
+    if (_busy || _items.isEmpty) return;
+    final latest = _items.first.id;
+    setState(() => _markingAll = true);
+    try {
+      await ref._inboxRequest((repo) => repo.markAllRead(latest));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t('inboxReadAllFailed'))),
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _markingAll = false);
+    }
+    if (mounted) await _load(reset: true);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final busy = _loading || _marking != null;
+    final busy = _busy;
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
       child: ListView(
@@ -278,6 +299,14 @@ class _InboxState extends ConsumerState<_Inbox> {
                     _load(reset: true);
                   },
           ),
+          if (_items.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: busy ? null : _markAllRead,
+                child: Text(context.t('markAllRead')),
+              ),
+            ),
           for (final item in _items)
             Card(
               child: ListTile(

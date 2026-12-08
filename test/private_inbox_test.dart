@@ -37,6 +37,7 @@ void main() {
       ),
     );
     var acknowledgements = 0;
+    var bulkAcknowledgements = 0;
     var viewingRequests = 0;
     var listingRequests = 0;
     final api = ConnectedApi(
@@ -77,9 +78,23 @@ void main() {
           acknowledgements++;
           return _json({'id': _noticeId, 'readAt': _time});
         }
+        if (path == '/api/v1/notifications/read-all') {
+          expect(request.method, 'POST');
+          expect(jsonDecode(request.body), {'throughId': _noticeId});
+          bulkAcknowledgements++;
+          return http.Response('', 204);
+        }
         expect(path, '/api/v1/notifications');
         return _json({
           'items': [
+            if (bulkAcknowledgements > 0)
+              {
+                'id': '37640b45-95a3-46ce-9c0f-c42d36348598',
+                'kind': 'message_received',
+                'resourceId': _viewingId,
+                'createdAt': _time,
+                'readAt': null,
+              },
             if (acknowledgements == 0 ||
                 request.url.queryParameters['unread'] != 'true')
               {
@@ -146,5 +161,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(acknowledgements, 1);
     expect(find.text('Upcoming viewing'), findsNothing);
+    await tester.tap(find.text('Unread only'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark all as read'));
+    await tester.pumpAndSettle();
+    expect(bulkAcknowledgements, 1);
+    expect(find.text('New listing message'), findsOneWidget);
   });
 }

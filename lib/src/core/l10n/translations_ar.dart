@@ -165,6 +165,7 @@ const Map<String, String> arStrings = {
   'ownerCreateUncertain': 'ربما تم حفظ المسودة. ارجع إلى إعلاناتي وتحقق قبل إنشاء مسودة أخرى.',
   'inboxUnreadOnly': 'غير المقروءة فقط',
   'inboxMarkRead': 'وضع علامة مقروء',
+  'inboxReadAllFailed': 'تعذّر تعليم الإشعارات كمقروءة. حاول مجددًا.',
   'inboxReadFailed': 'تعذر وضع علامة مقروء على الإشعار. حاول مجددًا.',
   'inboxLoadFailed': 'تعذر تحميل هذه المعلومات. حاول مجددًا.',
   'inboxSignInRequired': 'سجّل الدخول وأكمل ملفك الشخصي لعرض الإشعارات.',
