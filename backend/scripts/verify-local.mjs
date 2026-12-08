@@ -1414,6 +1414,58 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         .delete()
         .eq('inspection_id', inspection.id),
     );
+    {
+      const reviewPath = '/inspections/' + inspection.id + '/review';
+      undo.unshift(() =>
+        localFixtureSql(
+          "delete from ajerni_internal.inspection_reviews where inspection_id='" +
+            inspection.id +
+            "';",
+        ),
+      );
+      await request(reviewPath, 401);
+      await request(reviewPath, 404, reviewer.token);
+      assert.deepEqual(await request(reviewPath, 200, lessor.token), {
+        mayRespond: true,
+        response: null,
+      });
+      await request(
+        reviewPath,
+        404,
+        tenant.token,
+        { decision: 'acknowledged' },
+        undefined,
+        'PUT',
+      );
+      await request(
+        reviewPath,
+        400,
+        lessor.token,
+        { decision: 'disagreed' },
+        undefined,
+        'PUT',
+      );
+      const payload = {
+        decision: 'disagreed',
+        note: 'Synthetic review response',
+      };
+      const [first, second] = await Promise.all([
+        request(reviewPath, 200, lessor.token, payload, undefined, 'PUT'),
+        request(reviewPath, 200, lessor.token, payload, undefined, 'PUT'),
+      ]);
+      assert.deepEqual(first, second);
+      assert.equal(first.mayRespond, false);
+      assert.equal(first.response.decision, 'disagreed');
+      assert.deepEqual(await request(reviewPath, 200, tenant.token), first);
+      await request(
+        reviewPath,
+        409,
+        lessor.token,
+        { decision: 'acknowledged' },
+        undefined,
+        'PUT',
+      );
+    }
     const route = `/inspections/${inspection.id}/evidence-uploads`;
     const key = randomUUID();
     const contentType = 'image/png';

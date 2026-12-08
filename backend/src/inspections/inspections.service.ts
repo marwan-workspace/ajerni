@@ -11,6 +11,11 @@ import type {
   SubmitInspectionDto,
 } from './dto/handover-inspection.dto';
 
+import type {
+  InspectionReviewDto,
+  RespondToInspectionDto,
+} from './dto/inspection-review.dto';
+
 const columns = 'id,contract_id,inspector_id,type,inspection_date';
 type InspectionRow = {
   id: string;
@@ -91,6 +96,43 @@ export class InspectionsService {
         (a, b) => a.position - b.position,
       ),
     };
+  }
+
+  async review(
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<InspectionReviewDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_inspection_review', { p_id: id })
+      .overrideTypes<unknown, { merge: false }>();
+    if (
+      error ||
+      !data ||
+      typeof data !== 'object' ||
+      !('mayRespond' in data) ||
+      typeof data.mayRespond !== 'boolean' ||
+      !('response' in data)
+    ) {
+      throwDataApiError(error);
+    }
+    return data as InspectionReviewDto;
+  }
+
+  async respond(
+    user: AuthenticatedUser,
+    id: string,
+    input: RespondToInspectionDto,
+  ): Promise<InspectionReviewDto> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('respond_to_inspection', {
+        p_id: id,
+        p_decision: input.decision,
+        p_note: input.note ?? null,
+      });
+    if (error) throwDataApiError(error);
+    return this.review(user, id);
   }
 
   async submit(

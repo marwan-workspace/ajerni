@@ -10,6 +10,7 @@ import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
 import 'connected_inspection_photos.dart';
+import 'connected_inspection_review.dart';
 import 'tenancy_forms.dart';
 
 String tenancyPath(TenancyArea area, {String? contract, String? item}) => Uri(
@@ -360,6 +361,11 @@ class _ItemState extends ConsumerState<_Item> {
                   if (finding.note case final String note) note,
                 ].join('\n'),
               ),
+            ),
+          if (widget.area == TenancyArea.inspections)
+            ConnectedInspectionReview(
+              inspectionId: item.id,
+              actor: widget.actor,
             ),
           if (widget.area == TenancyArea.inspections)
             ConnectedInspectionPhotos(

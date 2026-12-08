@@ -89,6 +89,33 @@ class TenancyItem {
   }
 }
 
+enum InspectionReviewDecision { acknowledged, disagreed }
+
+class InspectionReview {
+  InspectionReview.fromJson(Map<String, dynamic> json)
+    : mayRespond = json['mayRespond'] as bool,
+      response = switch (json['response']) {
+        final Map<String, dynamic> value => InspectionResponse.fromJson(value),
+        _ => null,
+      };
+
+  final bool mayRespond;
+  final InspectionResponse? response;
+}
+
+class InspectionResponse {
+  InspectionResponse.fromJson(Map<String, dynamic> json)
+    : decision = InspectionReviewDecision.values.byName(
+        json['decision'] as String,
+      ),
+      note = json['note'] as String?,
+      recordedAt = DateTime.parse(json['recordedAt'] as String);
+
+  final InspectionReviewDecision decision;
+  final String? note;
+  final DateTime recordedAt;
+}
+
 class TenancyCommand {
   TenancyCommand(this.area, {this.id, this.action, Map<String, Object?>? body})
     : body = body == null ? null : Map.unmodifiable(body),
@@ -103,6 +130,31 @@ class TenancyCommand {
 class TenancyRepository {
   const TenancyRepository(this._account);
   final ConnectedAccountRepository _account;
+
+  Future<InspectionReview> inspectionReview(String id) async =>
+      InspectionReview.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated('GET', [
+            'inspections',
+            id,
+            'review',
+          ]),
+        ),
+      );
+
+  Future<InspectionReview> respondToInspection(
+    String id,
+    InspectionReviewDecision decision,
+    String note,
+  ) async => InspectionReview.fromJson(
+    readApiObject(
+      await _account.sendAuthenticated(
+        'PUT',
+        ['inspections', id, 'review'],
+        body: {'decision': decision.name, 'note': note},
+      ),
+    ),
+  );
 
   Future<({List<TenancyItem> items, String? nextCursor})> list(
     TenancyArea area,
