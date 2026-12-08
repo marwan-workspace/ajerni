@@ -84,6 +84,9 @@ describe('G1 routing and validation', () => {
   const provision = jest
     .fn()
     .mockResolvedValue({ id: owner, full_name: 'Test User', role: 'tenant' });
+  const rename = jest
+    .fn()
+    .mockResolvedValue({ id: owner, full_name: 'New name', role: 'tenant' });
   const submitReport = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'submitted' });
@@ -131,7 +134,7 @@ describe('G1 routing and validation', () => {
       .overrideProvider(SupabaseService)
       .useValue({ getUserClient })
       .overrideProvider(ProfilesService)
-      .useValue({ provision })
+      .useValue({ provision, rename })
       .overrideProvider(ListingReportAppealsService)
       .useValue({ submit: submitAppeal, decide: decideAppeal })
       .overrideProvider(ListingReportsService)
@@ -423,6 +426,39 @@ describe('G1 routing and validation', () => {
     expect(provision).toHaveBeenCalledWith(
       { id: owner, accessToken: token },
       'Test User',
+    );
+  });
+
+  it('edits only the authenticated profile name', async () => {
+    const path = '/api/v1/profiles/me';
+    await request(app.getHttpServer())
+      .patch(path)
+      .send({ fullName: 'New name' })
+      .expect(401);
+    for (const body of [
+      { fullName: 'New name', role: 'admin' },
+      { fullName: 'New name', id: owner },
+      { fullName: 'New name', phone_number: 'fake' },
+      { fullName: ' ' },
+      { fullName: 'New' + String.fromCharCode(10) + 'name' },
+      { fullName: null },
+    ]) {
+      await request(app.getHttpServer())
+        .patch(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(body)
+        .expect(400);
+    }
+    expect(rename).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ fullName: '  New name  ' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { id: owner, full_name: 'New name', role: 'tenant' });
+    expect(rename).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      'New name',
     );
   });
 

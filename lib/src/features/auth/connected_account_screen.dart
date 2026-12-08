@@ -70,6 +70,16 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
     if (generation == _generation) state = ConnectedAccount(profile);
   }
 
+  Future<void> rename(String actorId, String fullName) async {
+    if (state?.profile?.id != actorId) throw const ConnectedApiException(401);
+    final generation = _generation;
+    final profile = await runAuthenticated(() => _repository.rename(fullName));
+    if (generation != _generation || profile.id != actorId) {
+      throw const ConnectedApiException(401);
+    }
+    state = ConnectedAccount(profile);
+  }
+
   Future<PublicListingPage> favorites(String? cursor) =>
       runAuthenticated(() => _repository.favorites(cursor: cursor));
 
@@ -254,6 +264,10 @@ class _ConnectedAccountScreenState
               Text(
                 profile.fullName,
                 style: Theme.of(context).textTheme.titleLarge,
+              ),
+              _ConnectedProfileEditor(
+                key: ValueKey(profile.id),
+                profile: profile,
               ),
               ListTile(
                 leading: const Icon(Icons.bookmark_border),
@@ -508,6 +522,77 @@ class _ConnectedFavoritesScreenState
           icon: Icons.bookmark_border,
           title: context.t('connectedNoFavorites'),
         ),
+    ],
+  );
+}
+
+class _ConnectedProfileEditor extends ConsumerStatefulWidget {
+  const _ConnectedProfileEditor({super.key, required this.profile});
+  final ConnectedProfile profile;
+
+  @override
+  ConsumerState<_ConnectedProfileEditor> createState() =>
+      _ConnectedProfileEditorState();
+}
+
+class _ConnectedProfileEditorState
+    extends ConsumerState<_ConnectedProfileEditor> {
+  late final _name = TextEditingController(text: widget.profile.fullName);
+  bool _saving = false;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await ref
+          .read(connectedAccountProvider.notifier)
+          .rename(widget.profile.id, _name.text);
+      if (!mounted) return;
+      _name.text = _name.text.trim();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.t('profileUpdated'))));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    leading: const Icon(Icons.edit_outlined),
+    title: Text(context.t('editProfile')),
+    maintainState: true,
+    children: [
+      TextField(
+        controller: _name,
+        maxLength: 150,
+        enabled: !_saving,
+        onChanged: (_) => setState(() => _failed = false),
+        decoration: InputDecoration(
+          labelText: context.t('connectedFullName'),
+          errorText: _failed ? context.t('connectedAccountError') : null,
+        ),
+      ),
+      FilledButton(
+        onPressed:
+            _saving ||
+                _name.text.trim().isEmpty ||
+                _name.text.trim() == widget.profile.fullName
+            ? null
+            : _save,
+        child: Text(context.t('save')),
+      ),
     ],
   );
 }

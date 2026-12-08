@@ -184,6 +184,14 @@ void main() {
         expect(request.headers['authorization'], 'Bearer access-first');
         if (request.url.path.endsWith('/profiles/me')) {
           if (request.method == 'GET') return http.Response('{}', 404);
+          if (request.method == 'PATCH') {
+            expect(jsonDecode(request.body), {'fullName': 'Renamed tenant'});
+            return http.Response(
+              jsonEncode({..._profile, 'full_name': 'Renamed tenant'}),
+              200,
+            );
+          }
+          expect(request.method, 'PUT');
           expect(jsonDecode(request.body), {'fullName': 'Synthetic tenant'});
           return _verifiedProfile();
         }
@@ -268,6 +276,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Synthetic tenant'), findsOneWidget);
     expect(find.text('My listings'), findsNothing);
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '  Renamed tenant  ');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed tenant'), findsOneWidget);
     await tester.tap(find.text('Saved listings'));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic saved listing'), findsOneWidget);

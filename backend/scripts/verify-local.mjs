@@ -365,6 +365,25 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       );
     }
     await request('/profiles/me', 401);
+    const originalTenant = await request('/profiles/me', 200, tenant.token);
+    const renamed = await request(
+      '/profiles/me',
+      200,
+      tenant.token,
+      { fullName: '  ملف تجريبي  ' },
+      undefined,
+      'PATCH',
+    );
+    assert.deepEqual(renamed, { ...originalTenant, full_name: 'ملف تجريبي' });
+    assert.deepEqual(await request('/profiles/me', 200, tenant.token), renamed);
+    await request(
+      '/profiles/me',
+      400,
+      tenant.token,
+      { fullName: 'Invalid', role: 'admin' },
+      undefined,
+      'PATCH',
+    );
     const others = checked(
       'Profile row isolation',
       await tenant.client.from('profiles').select('id').eq('id', lessor.id),
