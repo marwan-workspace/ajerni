@@ -48,7 +48,21 @@ class ConnectedInboxScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('notificationsTitle'))),
+      appBar: AppBar(
+        title: Text(context.t('notificationsTitle')),
+        actions: [
+          if (account?.profile != null)
+            IconButton(
+              tooltip: context.t('inboxPreferencesTitle'),
+              icon: const Icon(Icons.tune),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _InboxPreferencesScreen(account: account!),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: account?.profile == null
           ? EmptyState(
               icon: Icons.lock_outline,
@@ -59,6 +73,114 @@ class ConnectedInboxScreen extends ConsumerWidget {
               ),
             )
           : _Inbox(key: ObjectKey(account)),
+    );
+  }
+}
+
+class _InboxPreferencesScreen extends ConsumerStatefulWidget {
+  const _InboxPreferencesScreen({required this.account});
+  final ConnectedAccount account;
+
+  @override
+  ConsumerState<_InboxPreferencesScreen> createState() =>
+      _InboxPreferencesScreenState();
+}
+
+class _InboxPreferencesScreenState
+    extends ConsumerState<_InboxPreferencesScreen> {
+  InboxPreferences? _saved;
+  InboxPreferences? _draft;
+  bool _busy = true;
+  bool _failed = false;
+
+  bool get _sameAccount =>
+      identical(ref.read(connectedAccountProvider), widget.account);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({InboxPreferences? change}) async {
+    if (!_sameAccount) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final preferences = await ref._inboxRequest(
+        (repo) => change == null
+            ? repo.getPreferences()
+            : repo.savePreferences(change),
+      );
+      if (!mounted || !_sameAccount) return;
+      setState(() => _saved = _draft = preferences);
+    } catch (_) {
+      if (mounted && _sameAccount) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = ref.watch(connectedAccountProvider);
+    final draft = _draft;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('inboxPreferencesTitle'))),
+      body: !identical(account, widget.account)
+          ? Center(child: Text(context.t('inboxSignInRequired')))
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (_busy) const LinearProgressIndicator(),
+                if (_failed && draft == null)
+                  ErrorState(
+                    message: context.t('inboxPreferencesFailed'),
+                    onRetry: _load,
+                  ),
+                if (draft != null) ...[
+                  Text(context.t('inboxPreferencesHint')),
+                  SwitchListTile(
+                    title: Text(context.t('inboxViewingReminders')),
+                    value: draft.viewingReminders,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _draft = InboxPreferences(
+                              viewingReminders: value,
+                              savedSearchAlerts: draft.savedSearchAlerts,
+                            );
+                          }),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.t('inboxSavedSearchAlerts')),
+                    value: draft.savedSearchAlerts,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _draft = InboxPreferences(
+                              viewingReminders: draft.viewingReminders,
+                              savedSearchAlerts: value,
+                            );
+                          }),
+                  ),
+                  if (_failed) Text(context.t('inboxPreferencesFailed')),
+                  FilledButton(
+                    onPressed:
+                        _busy ||
+                            (draft.viewingReminders ==
+                                    _saved?.viewingReminders &&
+                                draft.savedSearchAlerts ==
+                                    _saved?.savedSearchAlerts)
+                        ? null
+                        : () => _load(change: draft),
+                    child: Text(context.t('save')),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }

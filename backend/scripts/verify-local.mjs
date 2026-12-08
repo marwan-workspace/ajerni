@@ -1151,6 +1151,29 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undefined,
       'POST',
     );
+    const preferencesPath = '/notifications/preferences';
+    const defaults = { viewingReminders: true, savedSearchAlerts: true };
+    const muted = { ...defaults, viewingReminders: false };
+    assert.deepEqual(
+      await request(preferencesPath, 200, lessor.token),
+      defaults,
+    );
+    assert.deepEqual(
+      await request(
+        preferencesPath,
+        200,
+        lessor.token,
+        muted,
+        undefined,
+        'PUT',
+      ),
+      muted,
+    );
+    assert.deepEqual(await request(preferencesPath, 200, lessor.token), muted);
+    assert.deepEqual(
+      await request(preferencesPath, 200, tenant.token),
+      defaults,
+    );
     const unauthorizedDispatch = await tenant.client.rpc(
       'dispatch_viewing_reminders',
     );
@@ -1162,14 +1185,22 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     const deliveries = batches
       .map((result) => checked('Dispatch due viewing reminders', result))
       .sort();
-    assert.deepEqual(deliveries, [0, 2]);
+    assert.deepEqual(deliveries, [0, 1]);
     for (const account of [lessor, tenant]) {
       const inbox = await request('/notifications', 200, account.token);
       const reminders = inbox.items.filter(
         (item) =>
           item.kind === 'viewing_reminder' && item.resourceId === viewing.id,
       );
-      assert.equal(reminders.length, 1);
+      assert.equal(reminders.length, account === tenant ? 1 : 0);
+      const viewingNotice =
+        account === tenant ? 'viewing_confirmed' : 'viewing_requested';
+      assert(
+        inbox.items.some(
+          (item) =>
+            item.kind === viewingNotice && item.resourceId === viewing.id,
+        ),
+      );
     }
 
     let mobileFixtures;

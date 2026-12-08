@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, Matches } from 'class-validator';
 import { PageLimitDto } from '../http/paging.dto';
+
+export class NotificationPreferencesDto {
+  @ApiProperty()
+  @IsBoolean()
+  viewingReminders!: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  savedSearchAlerts!: boolean;
+}
 
 export class NotificationsQueryDto extends PageLimitDto {
   @ApiPropertyOptional({

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -6,12 +7,15 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -22,6 +26,7 @@ import { ApiErrorResponse } from '../http/api-error.filter';
 import {
   NotificationAcknowledgementDto,
   NotificationPageDto,
+  NotificationPreferencesDto,
   NotificationsQueryDto,
 } from './notifications.dto';
 import { NotificationsService } from './notifications.service';
@@ -42,6 +47,26 @@ export class NotificationsController {
     @Query() query: NotificationsQueryDto,
   ) {
     return this.notifications.list(req.user, query);
+  }
+
+  @Get('preferences')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: NotificationPreferencesDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
+  preferences(@Req() req: AuthenticatedRequest) {
+    return this.notifications.preferences(req.user);
+  }
+
+  @Put('preferences')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: NotificationPreferencesDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
+  savePreferences(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: NotificationPreferencesDto,
+  ) {
+    return this.notifications.savePreferences(req.user, body);
   }
 
   @Post(':id/read')
