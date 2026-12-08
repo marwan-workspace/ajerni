@@ -93,8 +93,8 @@ void main() {
         keys.add(request.headers['idempotency-key']);
         if (keys.length == 1)
           return _json({
-            'error': {'code': 'SERVICE_UNAVAILABLE'},
-          }, 503);
+            'error': {'code': 'RATE_LIMITED'},
+          }, 429);
         return _json({
           'id': 'fixture-message',
           'senderId': 'fixture-tenant',
@@ -134,6 +134,7 @@ void main() {
     await tester.enterText(find.byType(TextField), _content);
     await tester.tap(find.text('Send message'));
     await tester.pumpAndSettle();
+    expect(find.text('Too many attempts. Try again later.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     await tester.tap(find.text('Retry same message'));
     await tester.pumpAndSettle();

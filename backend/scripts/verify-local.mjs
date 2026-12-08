@@ -1203,6 +1203,63 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       );
     }
 
+    const rateTenant = await createAccount('tenant');
+    const rateConversation = await request(
+      '/conversations',
+      201,
+      rateTenant.token,
+      { propertyId },
+    );
+    undo.unshift(() =>
+      admin
+        .from('listing_conversations')
+        .delete()
+        .eq('id', rateConversation.id),
+    );
+    await localFixtureSql(`
+      insert into public.listing_messages (conversation_id, sender_id, request_id, body)
+      select '${rateConversation.id}', '${rateTenant.id}', gen_random_uuid(), 'Synthetic rate fixture ' || n
+      from generate_series(1,29) n;
+    `);
+    const rateRoute = '/conversations/' + rateConversation.id + '/messages';
+    const rateBody = { body: 'Synthetic last allowed message' };
+    const rateUrl = `${await app.getUrl()}/api/v1${rateRoute}`;
+    const competing = await Promise.all(
+      [randomUUID(), randomUUID()].map(async (key) => {
+        const response = await fetch(rateUrl, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${rateTenant.token}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': key,
+          },
+          body: JSON.stringify(rateBody),
+          signal: AbortSignal.timeout(8000),
+        });
+        return { key, status: response.status, payload: await response.json() };
+      }),
+    );
+    assert.deepEqual(
+      competing.map((result) => result.status).sort(),
+      [201, 429],
+    );
+    const { key: rateKey, payload: allowed } = competing.find(
+      (result) => result.status === 201,
+    );
+    const rejected = competing.find((result) => result.status === 429);
+    assert.equal(rejected.payload.error.code, 'RATE_LIMITED');
+    assert.equal(
+      (await request(rateRoute, 201, rateTenant.token, rateBody, rateKey)).id,
+      allowed.id,
+    );
+    await request(
+      rateRoute,
+      201,
+      lessor.token,
+      { body: 'Synthetic participant reply' },
+      randomUUID(),
+    );
+
     let mobileFixtures;
     if (withMobile) {
       const first = await createAuthUser();

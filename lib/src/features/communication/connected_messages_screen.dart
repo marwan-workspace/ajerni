@@ -284,7 +284,9 @@ class _ThreadState extends ConsumerState<_Thread> {
           _loadError = 'chatUnavailable';
         }
         if (error is FormatException ||
-            (error is ConnectedApiException && error.status < 500)) {
+            (error is ConnectedApiException &&
+                error.status < 500 &&
+                error.status != 429)) {
           _pending = null;
         }
         _sendError = switch (error) {

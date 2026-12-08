@@ -18,6 +18,7 @@ import {
   ApiHeader,
   ApiOkResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
@@ -86,6 +87,7 @@ export class MessagingController {
   @ApiHeader(idempotencyHeader)
   @ApiCreatedResponse({ type: MessageDto })
   @ApiConflictResponse({ type: ApiErrorResponse })
+  @ApiTooManyRequestsResponse({ type: ApiErrorResponse })
   send(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
