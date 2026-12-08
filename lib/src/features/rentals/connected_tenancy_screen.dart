@@ -13,6 +13,7 @@ import 'connected_deposit_ledger.dart';
 import 'connected_inspection_comparison.dart';
 import 'connected_inspection_photos.dart';
 import 'connected_inspection_review.dart';
+import 'simulated_rent_receipt.dart';
 import 'tenancy_forms.dart';
 
 String tenancyPath(TenancyArea area, {String? contract, String? item}) => Uri(
@@ -344,6 +345,8 @@ class _ItemState extends ConsumerState<_Item> {
             Text(context.t('tenancySimulation')),
             Text(context.t('publicRentPrice', {'amount': ltr(amount)})),
           ],
+          if (widget.area == TenancyArea.rent)
+            SimulatedRentReceiptPanel(charge: item),
           if (item.due case final DateTime due)
             Text(
               context.t('tenancyDue', {
