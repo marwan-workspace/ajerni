@@ -1092,6 +1092,20 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       assert.equal('evidence' in privateReceipt, false);
       assert.equal('rationale' in privateReceipt, false);
       assert.equal('subjectId' in privateReceipt, false);
+
+      // Restore the shared conversation before the separate Flutter messaging fixture runs.
+      localFixtureSql(
+        "delete from ajerni_internal.conversation_reports where conversation_id='" +
+          conversation.id +
+          "';",
+      );
+      checked(
+        'Remove synthetic report message',
+        await admin
+          .from('listing_messages')
+          .delete()
+          .eq('id', evidenceMessage.id),
+      );
     }
     const viewing = await request(
       '/viewings',
