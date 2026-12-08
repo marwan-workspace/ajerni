@@ -1412,6 +1412,69 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     assert.equal(maintenance.status, 'submitted');
     const maintenancePath = `/maintenance/${maintenance.id}`;
+    {
+      const endpoint = `${maintenancePath}/photos`;
+      const jpeg = await sharp(pixel)
+        .jpeg()
+        .withMetadata({ orientation: 6 })
+        .toBuffer();
+      const input = {
+        contentType: 'image/jpeg',
+        image: jpeg.toString('base64'),
+      };
+      await request(endpoint, 401);
+      await request(endpoint, 404, reviewer.token);
+      await request(endpoint, 404, reviewer.token, input, randomUUID());
+      await request(
+        endpoint,
+        400,
+        tenant.token,
+        { ...input, contentType: 'image/png' },
+        randomUUID(),
+      );
+      await request(
+        endpoint,
+        400,
+        tenant.token,
+        {
+          ...input,
+          image: Buffer.alloc(512 * 1024 + 3).toString('base64'),
+        },
+        randomUUID(),
+      );
+      const key = randomUUID();
+      const [first, repeated] = await Promise.all([
+        request(endpoint, 201, tenant.token, input, key),
+        request(endpoint, 201, tenant.token, input, key),
+      ]);
+      assert.equal(first.id, repeated.id);
+      const png = await sharp(pixel).png().toBuffer();
+      const changed = {
+        contentType: 'image/png',
+        image: png.toString('base64'),
+      };
+      await request(endpoint, 409, tenant.token, changed, key);
+      const second = await request(endpoint, 201, lessor.token, changed, key);
+      const listing = await request(endpoint, 200, lessor.token);
+      assert.deepEqual(
+        listing.items.map((photo) => photo.id),
+        [first.id, second.id],
+      );
+      const content = endpoint + '/' + first.id + '/content';
+      await request(content, 404, reviewer.token);
+      const response = await fetch((await app.getUrl()) + '/api/v1' + content, {
+        headers: { Authorization: 'Bearer ' + lessor.token },
+        signal: AbortSignal.timeout(8000),
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('content-type'), 'image/webp');
+      const metadata = await sharp(
+        Buffer.from(await response.arrayBuffer()),
+      ).metadata();
+      assert.equal(metadata.format, 'webp');
+      assert.equal(metadata.exif, undefined);
+    }
     const maintenanceStatusPath = `${maintenancePath}/status`;
     await request(maintenancePath, 404, reviewer.token);
     await request(

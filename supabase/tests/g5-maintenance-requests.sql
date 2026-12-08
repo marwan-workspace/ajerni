@@ -54,10 +54,82 @@ select public.advance_maintenance_request(current_setting('fixture.maintenance')
 select public.advance_maintenance_request(current_setting('fixture.maintenance')::uuid,'ed173000-0000-4000-8000-000000000006','completed',null,null);
 
 reset role;
+do $$ begin
+  if has_table_privilege('authenticated','ajerni_internal.maintenance_photos','select,insert,update,delete')
+     or has_function_privilege('authenticated','public.store_maintenance_photo(uuid,uuid,uuid,text,text)','execute')
+     or has_function_privilege('anon','public.read_maintenance_photo(uuid,uuid)','execute') then
+    raise exception 'Maintenance photo permissions are too broad';
+  end if;
+end; $$;
+
+set local role service_role;
+do $$
+declare
+  request_id uuid := current_setting('fixture.maintenance')::uuid;
+  owner_id uuid := 'ed170000-0000-4000-8000-000000000001';
+  key uuid := 'ed174000-0000-4000-8000-000000000001';
+  source_hash text := repeat('b',64);
+  webp text := encode(decode('524946460400000057454250','hex'),'base64');
+  photo uuid;
+begin
+  photo := public.store_maintenance_photo(owner_id,request_id,key,source_hash,webp);
+  if photo is distinct from public.store_maintenance_photo(owner_id,request_id,key,source_hash,webp) then
+    raise exception 'Photo replay did not return the saved ID';
+  end if;
+  perform set_config('fixture.maintenance_photo',photo::text,true);
+
+  begin
+    perform public.store_maintenance_photo(owner_id,request_id,key,repeat('c',64),webp);
+    raise exception 'A request key accepted a different image' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  begin
+    perform public.store_maintenance_photo('ed170000-0000-4000-8000-000000000003',request_id,gen_random_uuid(),source_hash,webp);
+    raise exception 'Outsider was attributed a maintenance photo' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+  for slot in 2..8 loop
+    perform public.store_maintenance_photo(owner_id,request_id,gen_random_uuid(),source_hash,webp);
+  end loop;
+  begin
+    perform public.store_maintenance_photo(owner_id,request_id,gen_random_uuid(),source_hash,webp);
+    raise exception 'Maintenance photo cap was skipped' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+end;
+$$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ed170000-0000-4000-8000-000000000003',true);
+do $$
+declare
+  request_id uuid := current_setting('fixture.maintenance')::uuid;
+begin
+  if public.read_maintenance_photo(request_id,current_setting('fixture.maintenance_photo')::uuid) is not null then
+    raise exception 'Outsider read a private maintenance photo';
+  end if;
+  begin
+    perform public.list_maintenance_photos(request_id);
+    raise exception 'Outsider listed maintenance photos' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.prepare_maintenance_photo(request_id,gen_random_uuid(),repeat('a',64));
+    raise exception 'Outsider prepared a maintenance photo' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+end;
+$$;
+
+reset role;
 update public.contracts set status='completed' where id='ed172000-0000-4000-8000-000000000001';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','ed170000-0000-4000-8000-000000000002',true);
 do $$ begin
+  if public.read_maintenance_photo(current_setting('fixture.maintenance')::uuid,current_setting('fixture.maintenance_photo')::uuid) is null
+    or public.list_maintenance_photos(current_setting('fixture.maintenance')::uuid)->>'canUpload' is distinct from 'false' then
+    raise exception 'Completed agreement lost photo read access or accepted uploads';
+  end if;
   if (select array_agg(status order by sequence) from public.maintenance_events) is distinct from
     array['submitted','acknowledged','scheduled','completed']::text[]
     or (select count(*) from public.notifications where resource_id=current_setting('fixture.maintenance')::uuid) <> 3 then
