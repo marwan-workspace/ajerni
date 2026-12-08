@@ -9,6 +9,7 @@ import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../rentals/connected_tenancy_screen.dart';
+import 'contract_revision_editor.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -197,8 +198,28 @@ class _ContractState extends ConsumerState<_Contract> {
     _record = ref._contracts((repo) => repo.get(widget.id));
   }
 
-  void _refresh() =>
-      setState(() => _record = ref._contracts((repo) => repo.get(widget.id)));
+  void _refresh() {
+    final request = ref._contracts((repo) => repo.get(widget.id));
+    setState(() {
+      _record = request;
+    });
+  }
+
+  Future<void> _openRevision(ContractVersion version) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ContractRevisionEditor(
+          id: widget.id,
+          version: version,
+          actor: widget.actor,
+        ),
+      ),
+    );
+    if (mounted && changed == true) {
+      _selected = null;
+      _refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<RentalContract>(
@@ -219,6 +240,11 @@ class _ContractState extends ConsumerState<_Contract> {
       final chosen =
           versions.where((version) => version.id == _selected).firstOrNull ??
           latest;
+      final previous = chosen == null
+          ? null
+          : versions
+                .where((version) => version.number == chosen.number - 1)
+                .firstOrNull;
       final dates = MaterialLocalizations.of(context);
       return ListView(
         padding: const EdgeInsets.all(20),
@@ -265,6 +291,35 @@ class _ContractState extends ConsumerState<_Contract> {
               case final DateTime end)
             Text(
               context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
+            ),
+          if (previous != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                context.t('contractRevisionFrom', {'version': previous.number}),
+              ),
+              subtitle: Text(
+                [
+                  context.t('publicRentPrice', {
+                    'amount': ltr(previous.monthlyRent),
+                  }),
+                  context.t('startsOn', {
+                    'date': dates.formatShortDate(previous.startsOn),
+                  }),
+                  if (previous.endsOn case final DateTime end)
+                    context.t('offerEndsOn', {
+                      'date': dates.formatShortDate(end),
+                    }),
+                ].join('\n'),
+              ),
+            ),
+          if (latest != null &&
+              contract.status == ContractStatus.draft &&
+              contract.agreementType == 'rent' &&
+              contract.includes(widget.actor))
+            OutlinedButton(
+              onPressed: () => _openRevision(latest),
+              child: Text(context.t('contractProposeRevision')),
             ),
           const SizedBox(height: 12),
           if (chosen != null)

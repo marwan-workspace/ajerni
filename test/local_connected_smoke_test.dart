@@ -626,6 +626,72 @@ void main() {
         ContractReviewState.both_approved,
       );
       expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
+
+      final revisedTerms = RentalOfferTerms(
+        monthlyRent: '359.750',
+        startsOn: DateTime(2027, 1, 5),
+        endsOn: DateTime(2027, 7, 5),
+      );
+      await expectLater(
+        outsiderContracts.propose(
+          draft.id,
+          version.id,
+          revisedTerms,
+          newConnectedCommandKey(),
+        ),
+        missing,
+      );
+      final firstKey = newConnectedCommandKey();
+      final secondKey = newConnectedCommandKey();
+      Future<ContractVersion?> attempt(
+        ContractReviewRepository repository,
+        String key,
+      ) async {
+        try {
+          return await repository.propose(
+            draft.id,
+            version.id,
+            revisedTerms,
+            key,
+          );
+        } on ConnectedApiException catch (error) {
+          expect(error.status, 409);
+          return null;
+        }
+      }
+
+      final contenders = await Future.wait([
+        attempt(ownerContracts, firstKey),
+        attempt(bidderContracts, secondKey),
+      ]);
+      final newVersion = contenders.whereType<ContractVersion>().single;
+      final ownerWon = contenders.first != null;
+      expect(newVersion.number, 2);
+      expect(newVersion.monthlyRent, '359.750');
+      expect(newVersion.sourceRevision, 2);
+      expect(
+        (await (ownerWon ? ownerContracts : bidderContracts).propose(
+          draft.id,
+          version.id,
+          revisedTerms,
+          ownerWon ? firstKey : secondKey,
+        )).id,
+        newVersion.id,
+      );
+      expect(
+        (await ownerContracts.get(
+          draft.id,
+        )).versions.map((item) => item.monthlyRent),
+        ['355.500', '359.750'],
+      );
+      expect(
+        (await ownerContracts.reviews(draft.id, version.id)).state,
+        ContractReviewState.both_approved,
+      );
+      expect(
+        (await bidderContracts.reviews(draft.id, newVersion.id)).state,
+        ContractReviewState.awaiting_review,
+      );
     },
     skip: _skip,
   );

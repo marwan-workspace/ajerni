@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_account_repository.dart';
 import 'connected_api.dart';
+import 'rental_offers_repository.dart' show RentalOfferTerms;
 
 enum ContractStatus {
   draft,
@@ -133,6 +134,22 @@ class ContractReviewRepository {
           ),
         ),
       );
+
+  Future<ContractVersion> propose(
+    String id,
+    String expectedVersionId,
+    RentalOfferTerms terms,
+    String requestId,
+  ) async {
+    final input = terms.toJson()..remove('notes');
+    final result = await _account.sendAuthenticated(
+      'POST',
+      ['contracts', id, 'versions'],
+      commandKey: requestId,
+      body: {...input, 'expectedVersionId': expectedVersionId},
+    );
+    return ContractVersion.fromJson(readApiObject(result));
+  }
 
   Future<ContractReviews> reviews(String id, String version) async =>
       ContractReviews.fromJson(
