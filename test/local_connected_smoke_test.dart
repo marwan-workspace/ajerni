@@ -613,6 +613,7 @@ void main() {
       );
       final initial = await ownerContracts.reviews(draft.id, version.id);
       expect(initial.state, ContractReviewState.awaiting_review);
+      expect(initial.frozenSha256, isNull);
       final first = await bidderContracts.record(
         draft.id,
         version.id,
@@ -628,6 +629,10 @@ void main() {
         )).id,
         first.id,
       );
+      expect(
+        (await bidderContracts.reviews(draft.id, version.id)).frozenSha256,
+        isNull,
+      );
       await ownerContracts.record(
         draft.id,
         version.id,
@@ -637,6 +642,15 @@ void main() {
       expect(
         (await ownerContracts.reviews(draft.id, version.id)).state,
         ContractReviewState.both_approved,
+      );
+      final frozen = (await ownerContracts.reviews(
+        draft.id,
+        version.id,
+      )).frozenSha256;
+      expect(frozen, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(
+        (await bidderContracts.reviews(draft.id, version.id)).frozenSha256,
+        frozen,
       );
       expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
 
@@ -705,9 +719,32 @@ void main() {
         (await ownerContracts.reviews(draft.id, version.id)).state,
         ContractReviewState.both_approved,
       );
+      final nextReview = await bidderContracts.reviews(draft.id, newVersion.id);
+      expect(nextReview.state, ContractReviewState.awaiting_review);
+      expect(nextReview.frozenSha256, isNull);
+      await Future.wait([
+        ownerContracts.record(
+          draft.id,
+          newVersion.id,
+          ContractReviewDecision.approved,
+          null,
+        ),
+        bidderContracts.record(
+          draft.id,
+          newVersion.id,
+          ContractReviewDecision.approved,
+          null,
+        ),
+      ]);
+      final nextFrozen = (await bidderContracts.reviews(
+        draft.id,
+        newVersion.id,
+      )).frozenSha256;
+      expect(nextFrozen, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(nextFrozen, isNot(frozen));
       expect(
-        (await bidderContracts.reviews(draft.id, newVersion.id)).state,
-        ContractReviewState.awaiting_review,
+        (await ownerContracts.reviews(draft.id, version.id)).frozenSha256,
+        frozen,
       );
     },
     skip: _skip,

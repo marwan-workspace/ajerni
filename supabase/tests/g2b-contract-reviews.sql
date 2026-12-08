@@ -43,6 +43,13 @@ begin
     raise exception 'Existing approval was changed' using errcode = 'XX000';
   exception when raise_exception then null;
   end;
+  if exists (select version_id from public.contract_demo_review_copies) then
+    raise exception 'One approval froze a demo review copy';
+  end if;
+  if has_column_privilege(current_user,'public.contract_demo_review_copies','snapshot_text','select')
+     or has_table_privilege(current_user,'public.contract_demo_review_copies','insert,update') then
+    raise exception 'Participants can directly read snapshot bytes or mutate the review copy';
+  end if;
   if has_table_privilege(current_user,'public.contract_version_reviews','insert')
      or has_table_privilege(current_user,'public.contract_version_reviews','update') then
     raise exception 'Direct review write privilege exists';
@@ -73,6 +80,10 @@ begin
   if (select count(id) from public.contract_version_reviews where decision='approved') <> 2
      or (select status from public.contracts where id=current_setting('fixture.review_contract')::uuid) <> 'draft' then
     raise exception 'Two approvals were not recorded or changed contract status';
+  end if;
+  if not exists (select version_id from public.contract_demo_review_copies
+    where version_id = current_setting('fixture.review_version')::uuid and sha256 ~ '^[0-9a-f]{64}$') then
+    raise exception 'The two approvals did not freeze a review copy';
   end if;
 end;
 $$;
@@ -117,6 +128,9 @@ $$;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 do $$
 begin
+  if exists (select version_id from public.contract_demo_review_copies) then
+    raise exception 'An outsider read review-copy metadata';
+  end if;
   begin
     perform public.propose_contract_version(current_setting('fixture.review_contract')::uuid,
       current_setting('fixture.second_version')::uuid,gen_random_uuid(),'348','2027-04-02',null);
@@ -143,7 +157,8 @@ do $$
 declare
   second uuid := current_setting('fixture.second_version')::uuid;
 begin
-  if exists (select 1 from public.contract_version_reviews where version_id=second) then
+  if exists (select version_id from public.contract_demo_review_copies where version_id=second)
+     or exists (select 1 from public.contract_version_reviews where version_id=second) then
     raise exception 'Older approvals carried over to the new version';
   end if;
   perform public.record_contract_version_review(current_setting('fixture.review_contract')::uuid,
@@ -161,6 +176,24 @@ begin
   if has_function_privilege(current_user,'public.record_contract_version_review(uuid,uuid,text,text)','execute')
      or has_column_privilege(current_user,'public.contract_version_reviews','note','select') then
     raise exception 'Anonymous version review privilege exists';
+  end if;
+end;
+$$;
+
+reset role;
+do $$
+declare
+  saved public.contract_demo_review_copies%rowtype;
+  original uuid := current_setting('fixture.review_version')::uuid;
+begin
+  select * into strict saved from public.contract_demo_review_copies where version_id = original;
+  if saved.sha256 <> encode(sha256(convert_to(saved.snapshot_text, 'UTF8')), 'hex')
+     or saved.snapshot_text::jsonb->>'versionId' is distinct from original::text
+     or saved.snapshot_text::jsonb->>'monthlyRentJod' is distinct from '345.000'
+     or saved.snapshot_text::jsonb #>> '{agreementPreview,sections,3,ar,title}'
+       is distinct from 'الفواتير وقراءات العدادات'
+     or (select count(*) from public.contract_demo_review_copies) <> 1 then
+    raise exception 'Stored review digest or exact version contents are incorrect';
   end if;
 end;
 $$;

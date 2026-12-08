@@ -465,6 +465,15 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(context.t('contractReviewState_${reviews.state.name}')),
+          if (reviews.frozenSha256 case final String digest)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.t('agreementReviewCopyFrozen')),
+              subtitle: SelectableText(
+                digest,
+                textDirection: TextDirection.ltr,
+              ),
+            ),
           for (final review in reviews.items)
             ListTile(
               contentPadding: EdgeInsets.zero,

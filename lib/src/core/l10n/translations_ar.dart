@@ -370,6 +370,7 @@ const Map<String, String> arStrings = {
   'contractReviewState_one_approved': 'وافق طرف واحد على الشروط',
   'contractReviewState_both_approved': 'وافق الطرفان على شروط المسودة',
   'contractReviewState_changes_requested': 'طُلبت تعديلات',
+  'agreementReviewCopyFrozen': 'ثُبّتت نسخة المراجعة التجريبية',
   'agreementPreviewTitle': 'مسودة عقد الإيجار باللغتين',
   'agreementPreviewNotice': 'صياغة تجريبية لهذه النسخة. راجع المسودة قبل تسجيل قرارك.',
   'contractReviewConfirm': 'هل تريد تسجيل المراجعة للإصدار {version}؟ يبقى القرار مرتبطًا بهذا الإصدار.',

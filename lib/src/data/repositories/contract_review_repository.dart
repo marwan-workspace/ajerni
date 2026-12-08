@@ -122,6 +122,9 @@ class RecordedContractReview {
 class ContractReviews {
   ContractReviews.fromJson(Map<String, dynamic> json)
     : state = ContractReviewState.values.byName(json['state'] as String),
+      frozenSha256 =
+          (json['frozenReviewCopy'] as Map<String, dynamic>?)?['sha256']
+              as String?,
       items = (json['reviews'] as List<dynamic>)
           .map(
             (row) =>
@@ -130,6 +133,7 @@ class ContractReviews {
           .toList(growable: false);
 
   final ContractReviewState state;
+  final String? frozenSha256;
   final List<RecordedContractReview> items;
 }
 
