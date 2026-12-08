@@ -6,6 +6,11 @@ import {
 } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { UuidPageDto } from '../../http/paging.dto';
+import {
+  ListingAreaFilterDto,
+  PublicListingPin,
+  listingAmenities,
+} from './listing-discovery.dto';
 
 const pricePattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$/;
 
@@ -47,6 +52,7 @@ export class PropertySearchFiltersDto {
 export class ListPropertiesQuery extends IntersectionType(
   UuidPageDto,
   PropertySearchFiltersDto,
+  ListingAreaFilterDto,
 ) {}
 
 export function validatePropertySearchBounds(query: PropertySearchFiltersDto) {
@@ -89,6 +95,15 @@ export class PublicProperty {
 
   @ApiProperty({ type: JodPrice, nullable: true })
   salePrice!: JodPrice | null;
+
+  @ApiPropertyOptional()
+  neighborhood?: string;
+
+  @ApiPropertyOptional({ enum: listingAmenities, isArray: true })
+  amenities?: string[];
+
+  @ApiPropertyOptional({ type: PublicListingPin })
+  mapPin?: PublicListingPin;
 }
 
 export class PropertyPage {

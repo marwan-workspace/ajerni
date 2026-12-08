@@ -205,6 +205,104 @@ void main() {
     );
   });
 
+  testWidgets('map groups public pins and keeps older listings in list view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    final queries = <Map<String, String>>[];
+    final repository = PublicListingsRepository(
+      ConnectedApi(
+        _base,
+        MockClient((request) async {
+          queries.add(request.url.queryParameters);
+          const pin = {'latitudeE2': 3194, 'longitudeE2': 3592};
+          return http.Response(
+            jsonEncode({
+              'items': [
+                _listing,
+                {
+                  ..._listing,
+                  'id': 'pinned-1',
+                  'title': 'Near the park',
+                  'mapPin': pin,
+                },
+                {
+                  ..._listing,
+                  'id': 'pinned-2',
+                  'title': 'Near the station',
+                  'mapPin': pin,
+                },
+              ],
+              'nextCursor': null,
+            }),
+            200,
+          );
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_base),
+          publicListingsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Verified fixture flat'), findsOneWidget);
+    await tester.tap(find.text('Map'));
+    await tester.pumpAndSettle();
+    final coverage = find.text('2 of 3 loaded listings have a public map pin.');
+    await tester.ensureVisible(coverage);
+    await tester.pumpAndSettle();
+    expect(coverage, findsOneWidget);
+    await tester.tap(find.byTooltip('2 listings in this area'));
+    await tester.pumpAndSettle();
+    expect(find.text('Near the park'), findsOneWidget);
+    expect(find.text('Near the station'), findsOneWidget);
+    expect(find.text('Verified fixture flat'), findsNothing);
+    expect(queries, [
+      {'limit': '20'},
+    ]);
+  });
+
+  test(
+    'serializes advanced browse filters without changing saved searches',
+    () {
+      const filters = PublicListingQuery(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Amman',
+        min: '300',
+        neighborhood: 'Jabal Amman',
+        amenities: {'parking', 'balcony'},
+        radius: ListingRadius(ListingMapPoint(3194, 3592), 10),
+      );
+      expect(filters.isValid, true);
+      expect(filters.hasAreaFilters, true);
+      expect(filters.parameters(null), {
+        'limit': '20',
+        'purpose': 'rent',
+        'city': 'Amman',
+        'minPriceJod': '300',
+        'neighborhood': 'Jabal Amman',
+        'amenities': 'parking,balcony',
+        'centerLatitudeE2': '3194',
+        'centerLongitudeE2': '3592',
+        'radiusKm': '10',
+      });
+      expect(filters.filterParameters, {
+        'purpose': 'rent',
+        'city': 'Amman',
+        'minPriceJod': '300',
+      });
+    },
+  );
+
   testWidgets(
     'connected guest can open a listing and receives only its public fields',
     (tester) async {

@@ -416,6 +416,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         title: 'Smoke archive fixture',
         city: 'Amman',
         address_line: 'Synthetic archive address',
+        latitude: 31.960152,
+        longitude: 35.975453,
         listing_purpose: 'rent',
         rental_price_monthly: 350,
         status: 'available',
@@ -423,6 +425,64 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     undo.unshift(() => admin.from('properties').delete().eq('id', archiveId));
     const archivePath = `/properties/mine/${archiveId}`;
+    const discoveryPath = `${archivePath}/discovery`;
+    await request(discoveryPath, 401);
+    await request(discoveryPath, 404, tenant.token);
+    assert.deepEqual(await request(discoveryPath, 200, lessor.token), {
+      neighborhood: null,
+      amenities: [],
+      latitudeE2: null,
+      longitudeE2: null,
+    });
+    const pin = { latitudeE2: 3194, longitudeE2: 3592 };
+    const settings = {
+      neighborhood: 'Synthetic district',
+      amenities: ['parking'],
+      ...pin,
+    };
+    await request(discoveryPath, 404, tenant.token, settings, undefined, 'PUT');
+    await request(
+      discoveryPath,
+      400,
+      lessor.token,
+      { ...settings, latitudeE2: 3195 },
+      undefined,
+      'PUT',
+    );
+    await request(discoveryPath, 204, lessor.token, settings, undefined, 'PUT');
+    const mapQuery =
+      '/properties?neighborhood=synthetic%20district&amenities=parking&centerLatitudeE2=3194&centerLongitudeE2=3592&radiusKm=5&purpose=rent&minPriceJod=350&maxPriceJod=350';
+    const publicMapListing = (await request(mapQuery, 200)).items.find(
+      (item) => item.id === archiveId,
+    );
+    assert.deepEqual(publicMapListing?.mapPin, pin);
+    assert.deepEqual(publicMapListing.monthlyRent, {
+      amount: '350.000',
+      currency: 'JOD',
+    });
+    assert.ok(
+      ['addressLine', 'ownerId', 'latitude', 'longitude'].every(
+        (field) => !(field in publicMapListing),
+      ),
+    );
+    await request('/properties?centerLatitudeE2=3194&radiusKm=5', 400);
+    await request(
+      discoveryPath,
+      204,
+      lessor.token,
+      { ...settings, latitudeE2: null, longitudeE2: null },
+      undefined,
+      'PUT',
+    );
+    assert.ok(
+      !(await request(mapQuery, 200)).items.some(
+        (item) => item.id === archiveId,
+      ),
+    );
+    assert.equal(
+      (await request(`/properties/${archiveId}`, 200)).mapPin,
+      undefined,
+    );
     const favoritePath = `/favorites/${archiveId}`;
     await request('/favorites', 401);
     await Promise.all([
