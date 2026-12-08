@@ -746,6 +746,114 @@ void main() {
         (await ownerContracts.reviews(draft.id, version.id)).frozenSha256,
         frozen,
       );
+
+      final digest = nextFrozen!;
+      final signingVersion = newVersion.id;
+      final mail = ConnectedApi(
+        _localUrl('MAIL'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      Future<String> signingCode(String email, String challenge) async {
+        for (var i = 0; i < 12; i++) {
+          final reply = await mail.send(
+            'GET',
+            ['view', 'latest.txt'],
+            query: {
+              'query': 'to:$email subject:"Ajerni demo agreement signing code"',
+            },
+          );
+          if (reply.statusCode == 200 && reply.body.contains(challenge)) {
+            final value = RegExp(
+              r'Your demo signing code:\s*([0-9]{6})',
+            ).firstMatch(reply.body)?.group(1);
+            if (value != null) return value;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        fail('Expected the synthetic signing code in the local inbox');
+      }
+
+      await expectLater(
+        outsiderContracts.demoSigningStatus(draft.id, signingVersion),
+        missing,
+      );
+      await expectLater(
+        outsiderContracts.requestDemoCode(draft.id, signingVersion, digest),
+        missing,
+      );
+      expect(await ownerContracts.demoSigningStatus(draft.id, signingVersion), (
+        yours: false,
+        other: false,
+      ));
+      final ownerChallenge = await ownerContracts.requestDemoCode(
+        draft.id,
+        signingVersion,
+        digest,
+      );
+      final ownerCode = await signingCode(
+        _fixture('OWNER_EMAIL'),
+        ownerChallenge,
+      );
+      final invalid = throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          400,
+        ),
+      );
+      await expectLater(
+        bidderContracts.confirmDemoSignature(
+          draft.id,
+          signingVersion,
+          digest,
+          ownerChallenge,
+          ownerCode,
+        ),
+        invalid,
+      );
+      final ownerReceipt = await ownerContracts.confirmDemoSignature(
+        draft.id,
+        signingVersion,
+        digest,
+        ownerChallenge,
+        ownerCode,
+      );
+      expect(ownerReceipt, (yours: true, other: false));
+      expect(
+        await ownerContracts.confirmDemoSignature(
+          draft.id,
+          signingVersion,
+          digest,
+          ownerChallenge,
+          ownerCode,
+        ),
+        ownerReceipt,
+      );
+      final bidderChallenge = await bidderContracts.requestDemoCode(
+        draft.id,
+        signingVersion,
+        digest,
+      );
+      final bidderCode = await signingCode(
+        _fixture('SECOND_EMAIL'),
+        bidderChallenge,
+      );
+      expect(
+        await bidderContracts.confirmDemoSignature(
+          draft.id,
+          signingVersion,
+          digest,
+          bidderChallenge,
+          bidderCode,
+        ),
+        (yours: true, other: true),
+      );
+      expect(await ownerContracts.demoSigningStatus(draft.id, signingVersion), (
+        yours: true,
+        other: true,
+      ));
+      expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
     },
     skip: _skip,
   );

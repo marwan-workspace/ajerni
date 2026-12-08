@@ -11,6 +11,7 @@ import '../auth/connected_account_screen.dart';
 import '../rentals/connected_tenancy_screen.dart';
 import 'agreement_preview_panel.dart';
 import 'contract_revision_editor.dart';
+import 'demo_signing_panel.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -473,6 +474,14 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
                 digest,
                 textDirection: TextDirection.ltr,
               ),
+            ),
+          if (reviews.frozenSha256 case final String digest
+              when demoSigningEnabled && widget.canReview)
+            DemoSigningPanel(
+              contract: widget.id,
+              version: widget.version.id,
+              digest: digest,
+              actor: widget.actor,
             ),
           for (final review in reviews.items)
             ListTile(

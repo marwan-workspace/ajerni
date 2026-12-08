@@ -1,0 +1,154 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { throwDataApiError } from '../supabase/data-api-error';
+import {
+  getSupabaseOrigin,
+  LOCAL_SUPABASE_ORIGIN,
+} from '../supabase/supabase-origin';
+import { SupabaseService } from '../supabase/supabase.service';
+import type {
+  ConfirmDemoSignatureDto,
+  DemoSigningChallengeDto,
+  DemoSigningStatusDto,
+} from './dto/demo-signing.dto';
+
+const localMailpit = 'http://127.0.0.1:54324/api/v1/send';
+
+@Injectable()
+export class DemoSigningService {
+  private readonly key = randomBytes(32);
+
+  constructor(
+    private readonly config: ConfigService,
+    private readonly supabase: SupabaseService,
+  ) {}
+
+  private requireDisposableStack() {
+    if (
+      this.config.get('NODE_ENV') !== 'development' ||
+      this.config.get('AJERNI_LOCAL_SUPABASE') !== 'true' ||
+      this.config.get('AJERNI_LOCAL_DEMO_SIGNING') !== 'true' ||
+      getSupabaseOrigin(this.config) !== LOCAL_SUPABASE_ORIGIN
+    ) {
+      throw new NotFoundException('Demo signing is unavailable');
+    }
+  }
+
+  private binding(user: AuthenticatedUser, contract: string, version: string) {
+    return { p_contract: contract, p_version: version, p_actor: user.id };
+  }
+
+  private mac(challenge: string, code: string) {
+    return createHmac('sha256', this.key)
+      .update(challenge)
+      .update(':')
+      .update(code)
+      .digest('hex');
+  }
+
+  async status(
+    user: AuthenticatedUser,
+    contract: string,
+    version: string,
+  ): Promise<DemoSigningStatusDto> {
+    this.requireDisposableStack();
+    const { data, error } = await this.supabase
+      .getAdminClient()
+      .rpc('read_demo_signing_status', this.binding(user, contract, version))
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as DemoSigningStatusDto;
+  }
+
+  async requestCode(
+    user: AuthenticatedUser,
+    contract: string,
+    version: string,
+    expectedSha256: string,
+  ): Promise<DemoSigningChallengeDto> {
+    this.requireDisposableStack();
+    const { data, error: authError } = await this.supabase
+      .getUserClient(user.accessToken)
+      .auth.getUser(user.accessToken);
+    if (authError)
+      throw new ServiceUnavailableException('Unable to check the demo account');
+    const email = data.user?.email?.toLowerCase();
+    if (
+      data.user?.id !== user.id ||
+      !data.user.email_confirmed_at ||
+      !email ||
+      !/^[a-z0-9._+-]+@example\.test$/.test(email)
+    ) {
+      throw new ForbiddenException(
+        'A confirmed example.test account is required',
+      );
+    }
+
+    const challengeId = randomUUID();
+    const code = randomInt(1_000_000).toString().padStart(6, '0');
+    const { error } = await this.supabase
+      .getAdminClient()
+      .rpc('issue_demo_signing_challenge', {
+        ...this.binding(user, contract, version),
+        p_sha256: expectedSha256,
+        p_challenge: challengeId,
+        p_mac: this.mac(challengeId, code),
+      });
+    if (error) throwDataApiError(error);
+    await this.deliver(email, challengeId, code);
+    return { challengeId };
+  }
+
+  async confirm(
+    user: AuthenticatedUser,
+    contract: string,
+    version: string,
+    input: ConfirmDemoSignatureDto,
+  ): Promise<DemoSigningStatusDto> {
+    this.requireDisposableStack();
+    const { data, error } = await this.supabase
+      .getAdminClient()
+      .rpc('confirm_demo_signing_challenge', {
+        ...this.binding(user, contract, version),
+        p_sha256: input.expectedSha256,
+        p_challenge: input.challengeId,
+        p_mac: this.mac(input.challengeId.toLowerCase(), input.code),
+        p_consent: input.consent,
+      })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error) throwDataApiError(error);
+    if (data !== true)
+      throw new BadRequestException('The signing code is invalid or expired');
+    return this.status(user, contract, version);
+  }
+
+  private async deliver(email: string, challengeId: string, code: string) {
+    try {
+      const response = await fetch(localMailpit, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          From: { Email: 'signing@example.test' },
+          To: [{ Email: email }],
+          Subject: 'Ajerni demo agreement signing code',
+          Text: 'Your demo signing code: ' + code + '\nRequest: ' + challengeId,
+        }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) throw new Error('Mailpit rejected the message');
+    } catch {
+      throw new ServiceUnavailableException(
+        'The local demo inbox is unavailable',
+      );
+    }
+  }
+}

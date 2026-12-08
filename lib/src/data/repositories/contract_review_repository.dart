@@ -137,6 +137,8 @@ class ContractReviews {
   final List<RecordedContractReview> items;
 }
 
+typedef DemoSigningStatus = ({bool yours, bool other});
+
 class ContractReviewRepository {
   const ContractReviewRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -202,6 +204,64 @@ class ContractReviewRepository {
           ]),
         ),
       );
+
+  List<String> _signingPath(String contract, String version) => [
+    'contracts',
+    contract,
+    'versions',
+    version,
+    'demo-signing',
+  ];
+
+  DemoSigningStatus _signingStatus(Map<String, dynamic> reply) => (
+    yours: reply['yourSignedAt'] != null,
+    other: reply['otherSignedAt'] != null,
+  );
+
+  Future<DemoSigningStatus> demoSigningStatus(
+    String contract,
+    String version,
+  ) async => _signingStatus(
+    readApiObject(
+      await _account.sendAuthenticated('GET', _signingPath(contract, version)),
+    ),
+  );
+
+  Future<String> requestDemoCode(
+    String contract,
+    String version,
+    String digest,
+  ) async {
+    final reply = readApiObject(
+      await _account.sendAuthenticated(
+        'POST',
+        [..._signingPath(contract, version), 'challenges'],
+        body: {'expectedSha256': digest},
+      ),
+    );
+    return reply['challengeId'] as String;
+  }
+
+  Future<DemoSigningStatus> confirmDemoSignature(
+    String contract,
+    String version,
+    String digest,
+    String challenge,
+    String code,
+  ) async => _signingStatus(
+    readApiObject(
+      await _account.sendAuthenticated(
+        'POST',
+        [..._signingPath(contract, version), 'confirm'],
+        body: {
+          'expectedSha256': digest,
+          'challengeId': challenge,
+          'code': code,
+          'consent': true,
+        },
+      ),
+    ),
+  );
 
   Future<RecordedContractReview> record(
     String id,
