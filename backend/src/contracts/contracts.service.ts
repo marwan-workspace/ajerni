@@ -4,6 +4,7 @@ import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
+  AgreementPreviewDto,
   ContractDetailDto,
   ContractPageDto,
   ContractSummaryDto,
@@ -13,7 +14,7 @@ import type {
 import type { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
 
 const versionColumns =
-  'id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at';
+  'id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at,agreement_preview';
 const columns =
   'id,property_id,lessor_id,tenant_id,offer_id,agreement_type,monthly_rent,accepted_offer_revision,start_date,end_date,status,created_at';
 type ContractRow = {
@@ -40,6 +41,7 @@ type VersionRow = {
   end_date: string | null;
   created_by: string;
   created_at: string;
+  agreement_preview: AgreementPreviewDto | null;
 };
 
 function summary(row: ContractRow) {
@@ -71,6 +73,7 @@ function toVersion(version: VersionRow): ContractVersionDto {
     endsOn: version.end_date,
     createdBy: version.created_by,
     createdAt: version.created_at,
+    agreementPreview: version.agreement_preview,
   };
 }
 

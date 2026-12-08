@@ -52,6 +52,34 @@ class RentalContract {
 DateTime? _date(Object? value) =>
     value is String ? DateTime.parse(value) : null;
 
+typedef AgreementPreviewText = ({String title, String body});
+
+class AgreementPreviewSection {
+  AgreementPreviewSection.fromJson(Map<String, dynamic> json)
+    : en = _text(json['en'] as Map<String, dynamic>),
+      ar = _text(json['ar'] as Map<String, dynamic>);
+
+  final AgreementPreviewText en;
+  final AgreementPreviewText ar;
+
+  static AgreementPreviewText _text(Map<String, dynamic> json) =>
+      (title: json['title'] as String, body: json['body'] as String);
+}
+
+class AgreementPreview {
+  AgreementPreview.fromJson(Map<String, dynamic> json)
+    : templateId = json['templateId'] as String,
+      sections = List.unmodifiable(
+        (json['sections'] as List<dynamic>).map(
+          (section) =>
+              AgreementPreviewSection.fromJson(section as Map<String, dynamic>),
+        ),
+      );
+
+  final String templateId;
+  final List<AgreementPreviewSection> sections;
+}
+
 class ContractVersion {
   ContractVersion.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
@@ -59,7 +87,13 @@ class ContractVersion {
       sourceRevision = json['sourceOfferRevision'] as int,
       monthlyRent = json['monthlyRentJod'] as String,
       startsOn = DateTime.parse(json['startsOn'] as String),
-      endsOn = _date(json['endsOn']);
+      endsOn = _date(json['endsOn']),
+      agreementPreview = switch (json['agreementPreview']) {
+        final Map<String, dynamic> preview => AgreementPreview.fromJson(
+          preview,
+        ),
+        _ => null,
+      };
 
   final String id;
   final int number;
@@ -67,6 +101,7 @@ class ContractVersion {
   final String monthlyRent;
   final DateTime startsOn;
   final DateTime? endsOn;
+  final AgreementPreview? agreementPreview;
 }
 
 class RecordedContractReview {

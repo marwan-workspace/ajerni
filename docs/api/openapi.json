@@ -11427,6 +11427,55 @@
           "nextCursor"
         ]
       },
+      "AgreementPreviewTextDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ]
+      },
+      "AgreementPreviewSectionDto": {
+        "type": "object",
+        "properties": {
+          "en": {
+            "$ref": "#/components/schemas/AgreementPreviewTextDto"
+          },
+          "ar": {
+            "$ref": "#/components/schemas/AgreementPreviewTextDto"
+          }
+        },
+        "required": [
+          "en",
+          "ar"
+        ]
+      },
+      "AgreementPreviewDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "example": "residential-rental-demo-v1"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgreementPreviewSectionDto"
+            }
+          }
+        },
+        "required": [
+          "templateId",
+          "sections"
+        ]
+      },
       "ContractVersionDto": {
         "type": "object",
         "properties": {
@@ -11464,6 +11513,15 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "agreementPreview": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgreementPreviewDto"
+              }
+            ]
           }
         },
         "required": [
@@ -11475,7 +11533,8 @@
           "startsOn",
           "endsOn",
           "createdBy",
-          "createdAt"
+          "createdAt",
+          "agreementPreview"
         ]
       },
       "ContractDetailDto": {
