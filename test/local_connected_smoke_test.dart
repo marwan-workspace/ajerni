@@ -980,6 +980,13 @@ void main() {
     );
     expect(reconciled.status, 'reconciled');
     expect(reconciled.events, hasLength(2));
+    final cliq = await tenant.get(TenancyArea.rent, _fixture('CLIQ_CHARGE'));
+    expect(cliq.status, 'reconciled');
+    expect(cliq.events.map((event) => event.paymentMethod), [
+      'cliq_demo',
+      null,
+    ]);
+    await expectLater(outsider.get(TenancyArea.rent, cliq.id), notFound);
 
     final inspection = TenancyCommand(
       TenancyArea.inspections,

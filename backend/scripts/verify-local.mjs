@@ -1396,7 +1396,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         lessor.token,
         {
           contractId,
-          dueOn: '2026-03-10',
+          // The connected Flutter fixture creates its own March charge.
+          dueOn: '2026-04-10',
         },
         randomUUID(),
       );
@@ -1447,6 +1448,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         'POST',
       );
       assert.equal(finalReceipt.status, 'reconciled');
+      if (mobileFixtures) mobileFixtures.AJERNI_SMOKE_CLIQ_CHARGE = demo.id;
       assert.deepEqual(
         finalReceipt.events.map((event) => event.paymentMethod),
         ['cliq_demo', null],
