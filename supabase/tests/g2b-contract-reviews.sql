@@ -101,6 +101,9 @@ declare
   sha text := (select sha256 from public.contract_demo_review_copies where version_id = version);
   good text := repeat('a', 64);
   bad text := repeat('b', 64);
+  doc uuid;
+  pdf bytea := convert_to('%PDF-1.7 synthetic acceptance fixture', 'UTF8');
+  pdf_sha text;
 begin
   if has_function_privilege('authenticated','public.issue_demo_signing_challenge(uuid,uuid,uuid,text,uuid,text)','execute')
      or has_function_privilege('authenticated','public.confirm_demo_signing_challenge(uuid,uuid,uuid,text,uuid,text,boolean)','execute')
@@ -157,6 +160,11 @@ begin
   if not public.confirm_demo_signing_challenge(draft, version, lessor, sha, lessor_challenge, good, true) then
     raise exception 'The lessor code did not confirm';
   end if;
+  begin
+    perform public.reserve_demo_agreement_document(draft, version, lessor, sha);
+    raise exception 'A single signature permitted PDF issuance' using errcode = 'XX000';
+  exception when raise_exception then null;
+  end;
   if not public.confirm_demo_signing_challenge(draft, version, tenant, sha, tenant_challenge, bad, true) then
     raise exception 'The tenant code did not confirm';
   end if;
@@ -170,6 +178,38 @@ begin
      or (select status from public.contracts where id = draft) <> 'draft' then
     raise exception 'The demo signature status or live contract status is incorrect';
   end if;
+
+  if has_table_privilege('authenticated','ajerni_internal.demo_agreement_documents','select')
+     or has_function_privilege('authenticated','public.read_demo_agreement_document(uuid,uuid,uuid)','execute')
+     or has_function_privilege('anon','public.verify_demo_agreement_document(uuid)','execute') then
+    raise exception 'Direct access bypasses the demo document service';
+  end if;
+  doc := (public.reserve_demo_agreement_document(draft, version, lessor, sha)->>'id')::uuid;
+  if doc is null or (public.reserve_demo_agreement_document(draft, version, tenant, sha)->>'id')::uuid is distinct from doc
+     or public.verify_demo_agreement_document(doc) is not null then
+    raise exception 'Document reservation is public or returned different references';
+  end if;
+  begin
+    perform public.read_demo_agreement_document(draft, version, tenant);
+    raise exception 'An unissued document was delivered';
+  exception when no_data_found then null;
+  end;
+  pdf_sha := public.issue_demo_agreement_document(draft, version, tenant, sha, doc, encode(pdf,'base64'));
+  if pdf_sha is distinct from encode(sha256(pdf),'hex')
+     or public.verify_demo_agreement_document(doc) is distinct from pdf_sha
+     or decode(public.read_demo_agreement_document(draft, version, lessor),'base64') is distinct from pdf then
+    raise exception 'PDF bytes and public digest do not match';
+  end if;
+  if public.issue_demo_agreement_document(draft, version, lessor, sha, doc,
+      encode(convert_to('%PDF-1.7 changed retry','UTF8'),'base64')) is distinct from pdf_sha
+    or decode(public.read_demo_agreement_document(draft, version, tenant),'base64') is distinct from pdf then
+    raise exception 'A repeated issue request replaced the previously stored PDF';
+  end if;
+  begin
+    perform public.read_demo_agreement_document(draft, version, outsider);
+    raise exception 'An outsider read the PDF';
+  exception when no_data_found then null;
+  end;
 end;
 $$;
 set local role authenticated;

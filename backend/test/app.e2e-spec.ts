@@ -695,6 +695,21 @@ describe('G1 routing and validation', () => {
       .expect(404);
   });
 
+  it('requires authentication for the private PDF and disables demo verification on hosted APIs', async () => {
+    const doc =
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-document';
+    await request(app.getHttpServer())
+      .get(doc + '/content')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(doc + '/content')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/api/v1/demo-agreement-verification/' + draftId)
+      .expect(404);
+  });
+
   it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
     const base = '/api/v1/notifications';
     await request(app.getHttpServer()).get(base).expect(401);
