@@ -1414,7 +1414,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     const maintenancePath = `/maintenance/${maintenance.id}`;
     {
       const endpoint = `${maintenancePath}/photos`;
-      const jpeg = await sharp(pixel)
+      const source = sharp({
+        create: { width: 2, height: 3, channels: 3, background: '#446688' },
+      });
+      const jpeg = await source
+        .clone()
         .jpeg()
         .withMetadata({ orientation: 6 })
         .toBuffer();
@@ -1448,7 +1452,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         request(endpoint, 201, tenant.token, input, key),
       ]);
       assert.equal(first.id, repeated.id);
-      const png = await sharp(pixel).png().toBuffer();
+      const png = await source.clone().png().toBuffer();
       const changed = {
         contentType: 'image/png',
         image: png.toString('base64'),
@@ -1474,6 +1478,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       ).metadata();
       assert.equal(metadata.format, 'webp');
       assert.equal(metadata.exif, undefined);
+      assert.equal(metadata.width, 3);
+      assert.equal(metadata.height, 2);
     }
     const maintenanceStatusPath = `${maintenancePath}/status`;
     await request(maintenancePath, 404, reviewer.token);
