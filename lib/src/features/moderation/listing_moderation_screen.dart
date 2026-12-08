@@ -1,0 +1,445 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/l10n/app_localizations.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/listing_moderation_repository.dart';
+import '../auth/connected_account_screen.dart';
+import '../listing/public_discovery_screen.dart';
+
+final _moderationAccess = FutureProvider.autoDispose<bool>((ref) async {
+  final account = ref.watch(connectedAccountProvider);
+  if (account?.profile == null) return false;
+  final repository = ref.watch(listingModerationRepositoryProvider);
+  return repository.hasAccess();
+});
+
+class ListingModerationTile extends ConsumerWidget {
+  const ListingModerationTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+    if (actor == null || ref.watch(_moderationAccess).asData?.value != true) {
+      return const SizedBox.shrink();
+    }
+    return ListTile(
+      leading: const Icon(Icons.gavel_outlined),
+      title: Text(context.t('moderationTitle')),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ListingModerationScreen(actorId: actor),
+        ),
+      ),
+    );
+  }
+}
+
+class ListingModerationScreen extends ConsumerStatefulWidget {
+  const ListingModerationScreen({super.key, required this.actorId});
+
+  final String actorId;
+
+  @override
+  ConsumerState<ListingModerationScreen> createState() =>
+      _ModerationScreenState();
+}
+
+class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
+  ModerationQueue _queue = ModerationQueue.reports;
+  String _status = 'submitted';
+
+  @override
+  Widget build(BuildContext context) {
+    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('moderationTitle'))),
+      body: actor != widget.actorId
+          ? Center(child: Text(context.t('connectedSignIn')))
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final queue in ModerationQueue.values)
+                        ChoiceChip(
+                          label: Text(context.t('moderation_${queue.name}')),
+                          selected: _queue == queue,
+                          onSelected: (_) => setState(() {
+                            _queue = queue;
+                            _status = 'submitted';
+                          }),
+                        ),
+                      DropdownButton<String>(
+                        value: _status,
+                        items: [
+                          for (final status in _queue.statuses)
+                            DropdownMenuItem(
+                              value: status,
+                              child: Text(
+                                context.t('moderationStatus_$status'),
+                              ),
+                            ),
+                        ],
+                        onChanged: (status) {
+                          if (status != null) setState(() => _status = status);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: _ModerationList(
+                    key: ValueKey((_queue, _status)),
+                    actorId: widget.actorId,
+                    queue: _queue,
+                    status: _status,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _ModerationList extends ConsumerStatefulWidget {
+  const _ModerationList({
+    super.key,
+    required this.actorId,
+    required this.queue,
+    required this.status,
+  });
+  final String actorId;
+  final ModerationQueue queue;
+  final String status;
+
+  @override
+  ConsumerState<_ModerationList> createState() => _ModerationListState();
+}
+
+enum _DecisionResult { saved, stale, forbidden }
+
+class _ModerationListState extends ConsumerState<_ModerationList> {
+  final _items = <String, ModerationItem>{};
+  String? _cursor;
+  bool _loading = false;
+  bool _failed = false;
+  bool _forbidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(refresh: true);
+  }
+
+  Future<void> _load({bool refresh = false}) async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final repository = ref.read(listingModerationRepositoryProvider);
+      final page = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(
+            () => repository.list(
+              widget.queue,
+              widget.status,
+              cursor: refresh ? null : _cursor,
+            ),
+          );
+      if (!mounted) return;
+      setState(() {
+        if (refresh) _items.clear();
+        _items.addEntries(page.items.map((item) => MapEntry(item.id, item)));
+        _cursor = page.nextCursor;
+      });
+    } on ConnectedApiException catch (error) {
+      if (!mounted) return;
+      if (error.status == 403) {
+        _deny();
+      } else {
+        setState(() => _failed = true);
+      }
+    } on Exception {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _deny() {
+    setState(() {
+      _items.clear();
+      _cursor = null;
+      _forbidden = true;
+    });
+    ref.invalidate(_moderationAccess);
+  }
+
+  Future<void> _open(ModerationItem item) async {
+    final result = await showDialog<_DecisionResult>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => Consumer(
+        builder: (context, ref, _) {
+          final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+          if (actor != widget.actorId) {
+            return AlertDialog(
+              content: Text(context.t('connectedSignIn')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    MaterialLocalizations.of(context).closeButtonLabel,
+                  ),
+                ),
+              ],
+            );
+          }
+          return _ModerationDetail(
+            actorId: widget.actorId,
+            item: item,
+            queue: widget.queue,
+          );
+        },
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result == _DecisionResult.forbidden) {
+      _deny();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.t(
+            result == _DecisionResult.saved
+                ? 'moderationSaved'
+                : 'moderationChanged',
+          ),
+        ),
+      ),
+    );
+    await _load(refresh: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_forbidden) return Center(child: Text(context.t('moderationDenied')));
+    return RefreshIndicator(
+      onRefresh: () => _load(refresh: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          for (final item in _items.values)
+            ListTile(
+              title: Text(context.t('reportReason_${item.reason.wireName}')),
+              subtitle: Text(
+                MaterialLocalizations.of(
+                  context,
+                ).formatMediumDate(item.createdAt.toLocal()),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _loading ? null : () => _open(item),
+            ),
+          if (_loading) const Center(child: CircularProgressIndicator()),
+          if (_failed)
+            ErrorState(
+              message: context.t('connectedAccountError'),
+              onRetry: () => _load(refresh: true),
+            ),
+          if (!_loading && !_failed && _items.isEmpty)
+            Center(child: Text(context.t('moderationEmpty'))),
+          if (!_loading && !_failed && _cursor != null)
+            TextButton(
+              onPressed: _load,
+              child: Text(context.t('listingReportsMore')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModerationDetail extends ConsumerStatefulWidget {
+  const _ModerationDetail({
+    required this.actorId,
+    required this.item,
+    required this.queue,
+  });
+  final String actorId;
+  final ModerationItem item;
+  final ModerationQueue queue;
+
+  @override
+  ConsumerState<_ModerationDetail> createState() => _ModerationDetailState();
+}
+
+class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
+  final _form = GlobalKey<FormState>();
+  final _rationale = TextEditingController();
+  String? _decision;
+  ({String decision, String rationale})? _attempt;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _rationale.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving ||
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actorId ||
+        !_form.currentState!.validate())
+      return;
+    final attempt = _attempt ??= (
+      decision: _decision!,
+      rationale: _rationale.text.trim(),
+    );
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final repository = ref.read(listingModerationRepositoryProvider);
+      await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(
+            () => repository.decide(
+              widget.queue,
+              widget.item.id,
+              attempt.decision,
+              attempt.rationale,
+            ),
+          );
+      if (mounted) Navigator.pop(context, _DecisionResult.saved);
+    } on ConnectedApiException catch (error) {
+      if (!mounted) return;
+      if (error.status == 403) {
+        Navigator.pop(context, _DecisionResult.forbidden);
+      } else if (error.status == 404 || error.status == 409) {
+        Navigator.pop(context, _DecisionResult.stale);
+      } else if (error.status == 400) {
+        setState(() {
+          _attempt = null;
+          _error = 'moderationInvalid';
+        });
+      } else {
+        setState(() => _error = 'moderationRetry');
+      }
+    } on Exception {
+      if (mounted) setState(() => _error = 'moderationRetry');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final pending = item.status == 'submitted';
+    return PopScope(
+      canPop: !_saving,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(context.t('reportReason_${item.reason.wireName}')),
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.t('moderationProperty')),
+              Text(item.propertyId, textDirection: TextDirection.ltr),
+              TextButton(
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              PublicListingDetailScreen(id: item.propertyId),
+                        ),
+                      ),
+                child: Text(context.t('moderationOpenListing')),
+              ),
+              for (final entry in {
+                'moderationReportDetails': item.details,
+                'moderationAppealGrounds': item.grounds,
+                'moderationOriginalDecision': item.dismissalRationale,
+                'moderationRationale': item.rationale,
+              }.entries)
+                if (entry.value != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    context.t(entry.key),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  Text(entry.value!),
+                ],
+              if (pending) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _decision,
+                  decoration: InputDecoration(
+                    labelText: context.t('moderationDecision'),
+                  ),
+                  items: [
+                    for (final decision in widget.queue.decisions)
+                      DropdownMenuItem(
+                        value: decision,
+                        child: Text(context.t('moderationStatus_$decision')),
+                      ),
+                  ],
+                  onChanged: _attempt == null
+                      ? (value) => setState(() => _decision = value)
+                      : null,
+                  validator: (value) => value == null
+                      ? context.t('moderationChooseDecision')
+                      : null,
+                ),
+                TextFormField(
+                  controller: _rationale,
+                  readOnly: _attempt != null,
+                  maxLength: 500,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: context.t('moderationRationale'),
+                  ),
+                  validator: (value) {
+                    final text = value?.trim() ?? '';
+                    return text.isEmpty || text.runes.length > 500
+                        ? context.t('moderationInvalid')
+                        : null;
+                  },
+                ),
+              ],
+              if (_error != null) Text(context.t(_error!)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+          ),
+          if (pending)
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(
+                context.t(
+                  _attempt == null ? 'moderationSave' : 'moderationRetryAction',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

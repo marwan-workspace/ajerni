@@ -74,6 +74,7 @@ $$;
 select set_config('request.jwt.claim.sub','ae110000-0000-4000-8000-000000000004',true);
 do $$
 begin
+  if public.has_listing_moderation_access() then raise exception 'Unassigned admin has staff access'; end if;
   begin
     perform public.list_listing_report_queue('submitted',null,5);
     raise exception 'Unassigned admin can access queue' using errcode='XX000';
@@ -94,6 +95,7 @@ do $$
 declare
   report uuid := current_setting('fixture.listing_report')::uuid;
 begin
+  if not public.has_listing_moderation_access() then raise exception 'Assigned reviewer has no staff access'; end if;
   if (select count(*) from public.list_listing_report_queue('submitted',null,5)) <> 1
      or not exists (select 1 from public.list_listing_report_queue('submitted',null,5)
        where id=report and details='Synthetic evidence') then raise exception 'Queue projection or conflict of interest failed'; end if;
@@ -130,6 +132,10 @@ $$;
 set local role authenticated;
 do $$
 begin
+  if public.has_listing_moderation_access()
+     or has_function_privilege('anon', 'public.has_listing_moderation_access()', 'execute') then
+    raise exception 'Revoked or anonymous actor has staff access';
+  end if;
   begin
     perform public.list_listing_report_queue('escalated',null,5);
     raise exception 'Revoked reviewer can read the queue' using errcode='XX000';

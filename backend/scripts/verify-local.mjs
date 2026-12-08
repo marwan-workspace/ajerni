@@ -291,6 +291,49 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       (await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).format,
       'webp',
     );
+
+    const abandoned = await request(
+      route,
+      201,
+      owner.token,
+      input,
+      randomUUID(),
+    );
+    assert.match(abandoned.id, /^[a-f0-9-]{36}$/);
+    undo.unshift(() =>
+      admin.from('listing_photo_uploads').delete().eq('id', abandoned.id),
+    );
+    undo.unshift(() =>
+      admin.storage.from(abandoned.bucket).remove([abandoned.objectPath]),
+    );
+    checked(
+      'Upload an abandoned synthetic photo',
+      await bucket.upload(abandoned.objectPath, source, { contentType }),
+    );
+    localFixtureSql(
+      `update public.listing_photo_uploads set expires_at=clock_timestamp()-interval '25 hours' where id='${abandoned.id}';`,
+    );
+    const closed = checked(
+      'Close the expired upload',
+      await admin.rpc('close_stale_listing_photo_uploads'),
+    );
+    assert.deepEqual(closed, [{ object_path: abandoned.objectPath }]);
+    checked(
+      'Remove closed raw bytes',
+      await admin.storage
+        .from(abandoned.bucket)
+        .remove(closed.map((entry) => entry.object_path)),
+    );
+    const finalReceipt = await request(
+      `${route}/${abandoned.id}`,
+      200,
+      owner.token,
+    );
+    assert.equal(finalReceipt.status, 'closed');
+    assert.ok(
+      (await bucket.upload(abandoned.objectPath, source, { contentType }))
+        .error,
+    );
     return photo.id;
   }
 
@@ -715,6 +758,13 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     await request('/moderation/listing-reports', 403, lessor.token);
 
     const queue = '/moderation/listing-reports';
+    await request(`${queue}/access`, 401);
+    assert.deepEqual(await request(`${queue}/access`, 200, lessor.token), {
+      allowed: false,
+    });
+    assert.deepEqual(await request(`${queue}/access`, 200, reviewer.token), {
+      allowed: true,
+    });
     const pending = (await request(queue, 200, reviewer.token)).items.find(
       (item) => item.id === report.id,
     );
@@ -905,6 +955,10 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         AJERNI_SMOKE_GALLERY_LISTING: alertListing,
         AJERNI_SMOKE_GALLERY_PHOTO: galleryPhoto,
         AJERNI_SMOKE_APPEALED_REPORT: report.id,
+        AJERNI_SMOKE_REVIEWER_EMAIL: reviewer.email,
+        AJERNI_SMOKE_REVIEWER_PASSWORD: reviewer.password,
+        AJERNI_SMOKE_APPEAL_REVIEWER_EMAIL: appealReviewer.email,
+        AJERNI_SMOKE_APPEAL_REVIEWER_PASSWORD: appealReviewer.password,
         AJERNI_SMOKE_FIRST_EMAIL: first.email,
         AJERNI_SMOKE_FIRST_PASSWORD: first.password,
         AJERNI_SMOKE_SECOND_EMAIL: second.email,

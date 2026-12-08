@@ -6,6 +6,7 @@ import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart
 import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_gallery_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_moderation_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_reports_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
@@ -49,6 +50,70 @@ void main() {
     expect(String.fromCharCodes(bytes.take(4)), 'RIFF');
     expect(String.fromCharCodes(bytes.skip(8).take(4)), 'WEBP');
   }, skip: _skip);
+
+  test(
+    'Flutter staff sees permitted queues and independent appeal decisions',
+    () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        client,
+        allowDebugHttp: true,
+      );
+      Future<ListingModerationRepository> signIn(String prefix) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        await account.signIn(
+          _fixture('${prefix}_EMAIL'),
+          _fixture('${prefix}_PASSWORD'),
+        );
+        return ListingModerationRepository(account);
+      }
+
+      final outsider = await signIn('CONTACT');
+      final original = await signIn('REVIEWER');
+      final independent = await signIn('APPEAL_REVIEWER');
+      final id = _fixture('APPEALED_REPORT');
+      expect(await outsider.hasAccess(), isFalse);
+      expect(await original.hasAccess(), isTrue);
+      expect(await independent.hasAccess(), isTrue);
+      await expectLater(
+        outsider.list(ModerationQueue.reports, 'submitted'),
+        throwsA(
+          isA<ConnectedApiException>().having(
+            (value) => value.status,
+            'status',
+            403,
+          ),
+        ),
+      );
+      final originalAppeals = await original.list(
+        ModerationQueue.appeals,
+        'escalated',
+      );
+      expect(originalAppeals.items.map((item) => item.id), isNot(contains(id)));
+      final appeals = await independent.list(
+        ModerationQueue.appeals,
+        'escalated',
+      );
+      final appeal = appeals.items.singleWhere((item) => item.id == id);
+      expect(appeal.dismissalRationale, 'Synthetic human review');
+      expect(appeal.rationale, 'Independent review found new evidence');
+      await independent.decide(
+        ModerationQueue.appeals,
+        id,
+        'escalated',
+        appeal.rationale!,
+      );
+    },
+    skip: _skip,
+  );
 
   test('Flutter listing reports and appeal receipts stay private', () async {
     final client = http.Client();
