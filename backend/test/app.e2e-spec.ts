@@ -166,12 +166,11 @@ describe('G1 routing and validation', () => {
       .useValue({
         list: listNotifications,
         markRead: readNotification,
-        preferences: jest
-          .fn()
-          .mockResolvedValue({
-            viewingReminders: true,
-            savedSearchAlerts: true,
-          }),
+        markAllRead: jest.fn().mockResolvedValue(undefined),
+        preferences: jest.fn().mockResolvedValue({
+          viewingReminders: true,
+          savedSearchAlerts: true,
+        }),
         savePreferences: jest
           .fn()
           .mockImplementation(async (_user: unknown, input: unknown) => input),
@@ -703,6 +702,24 @@ describe('G1 routing and validation', () => {
       { id: owner, accessToken: token },
       draftId,
     );
+  });
+
+  it('requires an authenticated snapshot boundary to mark the inbox as read', async () => {
+    const path = '/api/v1/notifications/read-all';
+    await request(app.getHttpServer())
+      .post(path)
+      .send({ throughId: draftId })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ throughId: 'invalid' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ throughId: draftId })
+      .expect(204);
   });
 
   it('requires auth and a complete boolean pair for inbox preferences', async () => {

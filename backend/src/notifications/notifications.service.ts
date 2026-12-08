@@ -85,6 +85,13 @@ export class NotificationsService {
     return data as NotificationPreferencesDto;
   }
 
+  async markAllRead(user: AuthenticatedUser, throughId: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_notifications_through', { p_through_id: throughId });
+    if (error) throwDataApiError(error);
+  }
+
   async markRead(
     user: AuthenticatedUser,
     id: string,

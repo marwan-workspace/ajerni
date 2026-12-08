@@ -1221,6 +1221,32 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       select '${rateConversation.id}', '${rateTenant.id}', gen_random_uuid(), 'Synthetic rate fixture ' || n
       from generate_series(1,29) n;
     `);
+    const anchor = randomUUID();
+    const latest = randomUUID();
+    await localFixtureSql(`
+      insert into public.notifications (id, recipient_id, event_key, kind, resource_id)
+      values ('${anchor}', '${rateTenant.id}', 'smoke-inbox:${anchor}', 'message_received', '${rateConversation.id}');
+      insert into public.notifications (id, recipient_id, event_key, kind, resource_id)
+      values ('${latest}', '${rateTenant.id}', 'smoke-inbox:${latest}', 'message_received', '${rateConversation.id}');
+    `);
+    const outsideSnapshot = (await request('/notifications', 200, lessor.token))
+      .items;
+    const inboxReadAll = '/notifications/read-all';
+    await request(inboxReadAll, 404, rateTenant.token, {
+      throughId: outsideSnapshot[0].id,
+    });
+    await request(inboxReadAll, 204, rateTenant.token, { throughId: anchor });
+    await request(inboxReadAll, 204, rateTenant.token, { throughId: anchor });
+    const unreadAfterBulk = await request(
+      '/notifications?unread=true',
+      200,
+      rateTenant.token,
+    );
+    assert.deepEqual(
+      unreadAfterBulk.items.map((item) => item.id),
+      [latest],
+    );
+
     const rateRoute = '/conversations/' + rateConversation.id + '/messages';
     const rateBody = { body: 'Synthetic last allowed message' };
     const rateUrl = `${await app.getUrl()}/api/v1${rateRoute}`;

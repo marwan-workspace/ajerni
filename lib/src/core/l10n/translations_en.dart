@@ -166,6 +166,7 @@ const Map<String, String> enStrings = {
   'ownerCreateUncertain': 'The draft may have been saved. Return to My listings and check before creating another one.',
   'inboxUnreadOnly': 'Unread only',
   'inboxMarkRead': 'Mark as read',
+  'inboxReadAllFailed': 'Could not mark the inbox as read. Try again.',
   'inboxReadFailed': 'Could not mark the notification as read. Try again.',
   'inboxLoadFailed': 'Could not load this information. Try again.',
   'inboxSignInRequired': 'Sign in and complete your profile to see notifications.',

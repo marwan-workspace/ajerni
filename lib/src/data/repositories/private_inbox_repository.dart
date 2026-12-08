@@ -104,6 +104,17 @@ class PrivateInboxRepository {
     return InboxPreferences.fromJson(readApiObject(response));
   }
 
+  Future<void> markAllRead(String throughId) async {
+    final response = await _account.sendAuthenticated(
+      'POST',
+      ['notifications', 'read-all'],
+      body: {'throughId': throughId},
+    );
+    if (response.statusCode != 204) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
   Future<DateTime> markRead(String id) async {
     final data = readApiObject(
       await _account.sendAuthenticated('POST', ['notifications', id, 'read']),

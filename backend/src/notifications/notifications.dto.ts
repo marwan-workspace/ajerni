@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { PageLimitDto } from '../http/paging.dto';
 
 export class NotificationPreferencesDto {
@@ -65,6 +65,15 @@ export class NotificationPageDto {
   items!: NotificationDto[];
   @ApiProperty({ type: String, nullable: true })
   nextCursor!: string | null;
+}
+
+export class ReadNotificationsDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Latest notification in the client snapshot',
+  })
+  @IsUUID()
+  throughId!: string;
 }
 
 export class NotificationAcknowledgementDto {
