@@ -30,6 +30,58 @@ class _ComparisonAccount extends ConnectedAccountController {
 }
 
 void main() {
+  testWidgets(
+    'natural-language suggestions reach the typed listing API only after Search',
+    (tester) async {
+      tester.view.physicalSize = const Size(480, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+      final queries = <Map<String, String>>[];
+      final repository = PublicListingsRepository(
+        ConnectedApi(
+          _base,
+          MockClient((request) async {
+            queries.add(request.url.queryParameters);
+            return http.Response('{"items":[],"nextCursor":null}', 200);
+          }),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            connectedApiUrlProvider.overrideWithValue(_base),
+            publicListingsRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: const AjerniApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search in your own words'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).first,
+        'إيجار في عمّان أقل من ٣٥٠ دينار ومفروشة',
+      );
+      await tester.tap(find.text('Suggest filters'));
+      await tester.pumpAndSettle();
+      expect(queries, [
+        {'limit': '20'},
+      ]);
+      expect(find.text('Amman'), findsOneWidget);
+      expect(find.text('350'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Search'));
+      await tester.pumpAndSettle();
+      expect(queries.last, {
+        'limit': '20',
+        'city': 'Amman',
+        'purpose': 'rent',
+        'maxPriceJod': '350',
+        'amenities': 'furnished',
+      });
+    },
+  );
   test('comparison is bounded and clears when the account changes', () {
     final container = ProviderContainer(
       overrides: [

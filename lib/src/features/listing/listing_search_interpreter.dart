@@ -1,0 +1,235 @@
+import '../../data/repositories/public_listings_repository.dart';
+
+class ListingSearchSuggestion {
+  const ListingSearchSuggestion({
+    this.purpose,
+    this.city,
+    this.neighborhood,
+    this.min = '',
+    this.max = '',
+    this.amenities = const {},
+    this.uncertain = false,
+  });
+
+  final DiscoveryPurpose? purpose;
+  final String? city;
+  final String? neighborhood;
+  final String min;
+  final String max;
+  final Set<String> amenities;
+  final bool uncertain;
+
+  bool get hasBudget => min.isNotEmpty || max.isNotEmpty;
+  bool get hasFilters =>
+      purpose != null ||
+      city != null ||
+      neighborhood != null ||
+      amenities.isNotEmpty;
+
+  PublicListingQuery fillEmpty(PublicListingQuery manual) {
+    final effectivePurpose = manual.purpose == DiscoveryPurpose.all
+        ? purpose ?? DiscoveryPurpose.all
+        : manual.purpose;
+    final applyBudget =
+        effectivePurpose != DiscoveryPurpose.all &&
+        (purpose == null || purpose == effectivePurpose) &&
+        manual.min.isEmpty &&
+        manual.max.isEmpty;
+    return PublicListingQuery(
+      purpose: effectivePurpose,
+      city: manual.city.isEmpty ? city ?? '' : manual.city,
+      neighborhood: manual.neighborhood.isEmpty
+          ? neighborhood ?? ''
+          : manual.neighborhood,
+      min: applyBudget ? min : manual.min,
+      max: applyBudget ? max : manual.max,
+      amenities: manual.amenities.isEmpty ? amenities : manual.amenities,
+      radius: manual.radius,
+    );
+  }
+}
+
+const _cities = {
+  'Amman': r'amman|عمان',
+  'Irbid': r'irbid|اربد',
+  'Zarqa': r'zarqa|الزرقاء|زرقاء',
+  'Aqaba': r'aqaba|العقبه|العقبة',
+  'Madaba': r'madaba|مادبا',
+  'Salt': r'as salt|salt|السلط',
+  'Jerash': r'jerash|جرش',
+  'Mafraq': r'mafraq|المفرق',
+  'Karak': r'karak|الكرك',
+  'Ajloun': r'ajloun|عجلون',
+  'Tafilah': r'tafilah|الطفيله|الطفيلة',
+  'Ma’an': r'maan|ma.an|معان',
+};
+
+const _neighborhoods = {
+  'Jabal Amman': r'jabal amman|جبل عمان',
+  'Abdoun': r'abdoun|عبدون',
+  'Sweifieh': r'sweifieh|swefieh|الصويفيه|الصويفية',
+  'Khalda': r'khalda|خلدا',
+  'Dabouq': r'dabouq|دابوق',
+  'Shmeisani': r'shmeisani|الشميساني',
+  'Jubeiha': r'jubeiha|الجبيهه|الجبيهة',
+};
+
+const _amenities = {
+  'furnished': r'furnished|مفروش[هة]?|مؤثث[هة]?',
+  'parking': r'parking|موقف(?: سيارات)?|مواقف(?: سيارات)?|كراج|جراج',
+  'elevator': r'elevator|lift|مصعد|اصنصير',
+  'balcony': r'balcony|شرف[هة]|بلكون(?:[هة])?',
+  'air_conditioning':
+      r'air conditioning|air conditioned|a/c|ac|تكييف|مكيف[هة]?',
+};
+
+const _letters = r'a-z0-9\u0621-\u064a';
+RegExp _words(String alternatives) => RegExp(
+  '(?:^|[^' + _letters + '])(?:' + alternatives + r')(?=$|[^' + _letters + '])',
+);
+
+bool _isNegated(String text, int start) =>
+    _scope
+        .allMatches(text.substring(0, start + 1))
+        .lastOrNull
+        ?.namedGroup('negative') !=
+    null;
+
+bool _positiveMention(String text, String words) => _words(
+  words,
+).allMatches(text).any((match) => !_isNegated(text, match.start));
+
+final _scope = RegExp(
+  r'(?:^|[\s,،;.!?])(?:(?<negative>no|not|without|غير|بدون|بلا|مش|لا)|but|with|لكن|مع)(?=$|[\s,،;.!?])|[;.!?]',
+);
+
+const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
+const _unit = r'(?:jod|jd|دينار(?: اردني)?|د[.]ا)';
+final _range = RegExp(
+  r'(?:between|from|بين|من)\s+(' +
+      _amount +
+      r')\s*(?:' +
+      _unit +
+      r')?\s*(?:and|to|الى|الي|و)\s*(' +
+      _amount +
+      r')(?![0-9.,])',
+);
+final _upper = RegExp(
+  r'(?:under|below|up to|at most|maximum|max|budget|اقل من|تحت|لحد|حد اقصي|ميزانيتي)\s*[:=]?\s*(' +
+      _amount +
+      r')(?![0-9.,])',
+);
+final _lower = RegExp(
+  r'(?:over|above|at least|minimum|min|اكثر من|فوق|حد ادني|ابتداء من)\s*[:=]?\s*(' +
+      _amount +
+      r')(?![0-9.,])',
+);
+final _quoted = RegExp('(' + _amount + r')\s*' + _unit);
+final _foreign = RegExp(r'[$€£]').hasMatch;
+
+String _normalize(String source) {
+  const eastern = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  return source
+      .toLowerCase()
+      .replaceAllMapped(RegExp('[' + eastern + persian + ']'), (match) {
+        final digit = match[0]!;
+        final index = eastern.indexOf(digit);
+        return (index >= 0 ? index : persian.indexOf(digit)).toString();
+      })
+      .replaceAll(RegExp(r'[\u064b-\u065f\u0670\u0640]'), '')
+      .replaceAll(RegExp('[أإآٱ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('٫', '.')
+      .replaceAll('٬', ',')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+ListingSearchSuggestion interpretListingSearch(String source) {
+  final text = _normalize(source);
+  if (text.isEmpty) return const ListingSearchSuggestion();
+  final rent = _positiveMention(
+    text,
+    r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?',
+  );
+  final sale = _positiveMention(text, r'buy|sale|selling|للبيع|بيع|شراء');
+  final city = _cities.entries
+      .where((entry) => _positiveMention(text, entry.value))
+      .map((entry) => entry.key)
+      .toList();
+  final neighborhood = _neighborhoods.entries
+      .where((entry) => _positiveMention(text, entry.value))
+      .map((entry) => entry.key)
+      .toList();
+  final amenities = _amenities.entries
+      .where((entry) => _positiveMention(text, 'و?(?:' + entry.value + ')'))
+      .map((entry) => entry.key)
+      .toSet();
+  final budget = _budget(text);
+  return ListingSearchSuggestion(
+    purpose: rent == sale
+        ? null
+        : (rent ? DiscoveryPurpose.rent : DiscoveryPurpose.sale),
+    city: city.length == 1 ? city.single : null,
+    neighborhood: neighborhood.length == 1 ? neighborhood.single : null,
+    amenities: Set.unmodifiable(amenities),
+    min: budget.min,
+    max: budget.max,
+    uncertain:
+        budget.uncertain ||
+        (rent && sale) ||
+        city.length > 1 ||
+        neighborhood.length > 1,
+  );
+}
+
+({String min, String max, bool uncertain}) _budget(String text) {
+  const empty = (min: '', max: '', uncertain: false);
+  const unclear = (min: '', max: '', uncertain: true);
+  if (!RegExp(r'[0-9]').hasMatch(text)) return empty;
+  if (_foreign(text) ||
+      _words(
+        r'usd|eur|sar|aed|gbp|dollars?|euros?|riyals?|دولار|يورو|ريال|درهم',
+      ).hasMatch(text)) {
+    return unclear;
+  }
+  if (_words(r'thousand|million|الف|الاف|مليون').hasMatch(text) ||
+      RegExp(r'[0-9]\s*k\b').hasMatch(text)) {
+    return unclear;
+  }
+  if ([_range, _upper, _lower].any(
+    (pattern) =>
+        pattern.allMatches(text).any((match) => _isNegated(text, match.start)),
+  )) {
+    return unclear;
+  }
+  final ranges = _range.allMatches(text).toList();
+  final lows = _lower
+      .allMatches(text)
+      .map((match) => match[1]!.replaceAll(',', ''))
+      .toSet();
+  final highs = _upper
+      .allMatches(text)
+      .map((match) => match[1]!.replaceAll(',', ''))
+      .toSet();
+  if (ranges.length > 1 ||
+      lows.length > 1 ||
+      highs.length > 1 ||
+      (ranges.isNotEmpty && (lows.isNotEmpty || highs.isNotEmpty))) {
+    return unclear;
+  }
+  final range = ranges.singleOrNull;
+  final min = range?[1]?.replaceAll(',', '') ?? lows.singleOrNull ?? '';
+  final max = range?[2]?.replaceAll(',', '') ?? highs.singleOrNull ?? '';
+  if (min.isEmpty && max.isEmpty)
+    return _quoted.hasMatch(text) ? unclear : empty;
+  if (!PublicListingQuery(
+    purpose: DiscoveryPurpose.rent,
+    min: min,
+    max: max,
+  ).isValid) {
+    return unclear;
+  }
+  return (min: min, max: max, uncertain: false);
+}
