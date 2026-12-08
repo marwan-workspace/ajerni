@@ -16,29 +16,9 @@ import { listingPhotoBucket } from './dto/listing-photo-upload.dto';
 import { ListingPhotosService } from './listing-photos.service';
 import {
   listingPhotoOutputLimit,
-  listingPhotoSourceLimit,
+  readQuarantineBytes,
   processListingPhoto,
 } from './process-listing-photo';
-
-async function readQuarantineBytes(
-  source: ReadableStream<Uint8Array>,
-): Promise<Buffer> {
-  const reader = source.getReader();
-  const chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return Buffer.concat(chunks, size);
-      size += value.byteLength;
-      if (size > listingPhotoSourceLimit)
-        throw new BadRequestException('Unsupported listing image');
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-  }
-}
 
 @Injectable()
 export class ListingGalleryService {

@@ -8,6 +8,7 @@
   "scripts": {
     "build": "nest build",
     "photos:cleanup": "node --env-file-if-exists=.env scripts/cleanup-listing-photos.mjs",
+    "inspection-photos:cleanup": "node --env-file-if-exists=.env scripts/cleanup-listing-photos.mjs inspection",
     "openapi:export": "npm run build && node dist/http/export-openapi.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

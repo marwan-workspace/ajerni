@@ -1295,6 +1295,16 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       reserved,
     );
 
+    const inspectionImage = await sharp({
+      create: {
+        width: 48,
+        height: 36,
+        channels: 3,
+        background: '#b99977',
+      },
+    })
+      .png()
+      .toBuffer();
     const wrongAccount = await lessor.client.storage
       .from(reserved.bucket)
       .upload(reserved.objectPath, pixel, { contentType });
@@ -1306,13 +1316,59 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'Upload reserved bytes to local Storage',
       await tenant.client.storage
         .from(reserved.bucket)
-        .upload(reserved.objectPath, pixel, { contentType }),
+        .upload(reserved.objectPath, inspectionImage, { contentType }),
     );
     undo.unshift(() =>
       admin.storage.from(reserved.bucket).remove([reserved.objectPath]),
     );
     const receipt = await request(`${route}/${reserved.id}`, 200, tenant.token);
     assert.equal(receipt.status, 'quarantined');
+    const photos = '/inspections/' + inspection.id + '/photos';
+    const finishPhoto = photos + '/' + reserved.id + '/finalize';
+    const photoContent = photos + '/' + reserved.id + '/content';
+    await request(photos, 401);
+    await request(photos, 404, reviewer.token);
+    assert.deepEqual((await request(photos, 200, lessor.token)).pending, []);
+    assert.equal(
+      (await request(photos, 200, tenant.token)).pending[0].id,
+      reserved.id,
+    );
+    await request(finishPhoto, 404, lessor.token, undefined, undefined, 'PUT');
+    await request(photoContent, 404, tenant.token);
+    const finalized = await request(
+      finishPhoto,
+      200,
+      tenant.token,
+      undefined,
+      undefined,
+      'PUT',
+    );
+    assert.equal(finalized.status, 'processed');
+    const repeated = await request(
+      finishPhoto,
+      200,
+      tenant.token,
+      undefined,
+      undefined,
+      'PUT',
+    );
+    assert.equal(repeated.status, 'processed');
+    const viewed = await fetch(
+      (await app.getUrl()) + '/api/v1' + photoContent,
+      {
+        headers: { Authorization: 'Bearer ' + lessor.token },
+      },
+    );
+    assert.equal(viewed.status, 200);
+    assert.equal(viewed.headers.get('cache-control'), 'no-store');
+    const webp = await sharp(
+      Buffer.from(await viewed.arrayBuffer()),
+    ).metadata();
+    assert.equal(webp.format, 'webp');
+    assert.equal(webp.exif, undefined);
+    assert.deepEqual((await request(photos, 200, lessor.token)).items, [
+      { id: reserved.id, position: 1 },
+    ]);
     await request(`${route}/${reserved.id}`, 404, lessor.token);
     for (const account of [lessor, tenant]) {
       const download = await account.client.storage

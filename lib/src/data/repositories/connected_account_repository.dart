@@ -257,25 +257,45 @@ class ConnectedAccountRepository {
     String photoId,
     List<int> data,
     String contentType,
+  ) => _uploadQuarantinePhoto(
+    'listing-photo-quarantine',
+    propertyId,
+    photoId,
+    data,
+    contentType,
+  );
+
+  Future<void> uploadInspectionPhoto(
+    String inspectionId,
+    String photoId,
+    List<int> data,
+    String contentType,
+  ) => _uploadQuarantinePhoto(
+    'inspection-evidence-quarantine',
+    inspectionId,
+    photoId,
+    data,
+    contentType,
+  );
+
+  Future<void> _uploadQuarantinePhoto(
+    String bucket,
+    String subjectId,
+    String photoId,
+    List<int> data,
+    String contentType,
   ) async {
     final extension = switch (contentType) {
       'image/jpeg' => 'jpg',
       'image/png' => 'png',
-      _ => throw const FormatException('Unsupported listing image'),
+      _ => throw const FormatException('Unsupported image'),
     };
     final generation = _generation;
     final session = await _activeSession();
     if (_generation != generation) throw const ConnectedApiException(401);
     final response = await _auth.send(
       'POST',
-      [
-        'storage',
-        'v1',
-        'object',
-        'listing-photo-quarantine',
-        propertyId,
-        '$photoId.$extension',
-      ],
+      ['storage', 'v1', 'object', bucket, subjectId, '$photoId.$extension'],
       token: session.access,
       publicKey: _publicKey,
       upload: (data: data, contentType: contentType),
