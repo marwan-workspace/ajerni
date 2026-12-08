@@ -116,8 +116,9 @@ void main() {
             expect(request.headers['authorization'], 'Bearer access-first');
             return http.Response('', 204);
           }
-          if (request.url.queryParameters['grant_type'] == 'password')
+          if (request.url.queryParameters['grant_type'] == 'password') {
             return _session('first');
+          }
           refreshStarted.complete();
           return releaseRefresh.future;
         }),
@@ -156,6 +157,14 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    const listing = {
+      'id': _listingId,
+      'title': 'Synthetic saved listing',
+      'city': 'Amman',
+      'listingPurpose': 'rent',
+    };
+    Map<String, Object?>? collection;
+    var inCollection = false;
     final auth = ConnectedApi(
       _auth,
       MockClient((request) async {
@@ -178,8 +187,55 @@ void main() {
           expect(jsonDecode(request.body), {'fullName': 'Synthetic tenant'});
           return _verifiedProfile();
         }
-        expect(request.url.path, '/api/v1/favorites');
-        return http.Response('{"items":[],"nextCursor":null}', 200);
+        const root = '/api/v1/favorites/collections';
+        final path = request.url.path;
+        if (path == root) {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                if (collection case final current?)
+                  {
+                    ...current,
+                    'listingCount': inCollection ? 1 : 0,
+                    'containsListing': inCollection,
+                  },
+              ],
+            }),
+            200,
+          );
+        }
+        if (path.endsWith('/listings/$_listingId')) {
+          expect(path, '$root/${collection!['id']}/listings/$_listingId');
+          expect(request.method, anyOf('PUT', 'DELETE'));
+          inCollection = request.method == 'PUT';
+          return http.Response('', 204);
+        }
+        if (path.endsWith('/listings')) {
+          expect(path, '$root/${collection!['id']}/listings');
+          return http.Response(
+            jsonEncode({
+              'items': [if (inCollection) listing],
+              'nextCursor': null,
+            }),
+            200,
+          );
+        }
+        if (path.startsWith('$root/') && request.method == 'PUT') {
+          collection = {
+            'id': request.url.pathSegments.last,
+            'name': (jsonDecode(request.body) as Map)['name'],
+          };
+          return http.Response('', 204);
+        }
+        expect(path, '/api/v1/favorites');
+        expect(request.method, 'GET');
+        return http.Response(
+          jsonEncode({
+            'items': [listing],
+            'nextCursor': null,
+          }),
+          200,
+        );
       }),
     );
     await tester.pumpWidget(
@@ -214,7 +270,36 @@ void main() {
     expect(find.text('My listings'), findsNothing);
     await tester.tap(find.text('Saved listings'));
     await tester.pumpAndSettle();
+    expect(find.text('Synthetic saved listing'), findsOneWidget);
+    await tester.tap(find.byTooltip('Add to collections'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New collection'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField),
+      'Neighborhood shortlist',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Neighborhood shortlist'));
+    await tester.pumpAndSettle();
+    expect(inCollection, true);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Collections'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Neighborhood shortlist'));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic saved listing'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove from collection'));
+    await tester.pumpAndSettle();
+    expect(inCollection, false);
     expect(find.text('No saved listings yet'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic saved listing'), findsOneWidget);
   });
 
   testWidgets('saves and reopens the applied search through the account', (
