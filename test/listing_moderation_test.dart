@@ -1,0 +1,138 @@
+import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
+import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/listing_moderation_repository.dart';
+import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
+import 'package:ajerni_app/src/features/moderation/listing_moderation_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+
+class _StaffAccount extends ConnectedAccountController {
+  @override
+  ConnectedAccount build() => const ConnectedAccount(
+    ConnectedProfile('reviewer', 'Fixture reviewer', 'tenant', false),
+  );
+
+  @override
+  Future<void> signOut() async => state = null;
+}
+
+class _Cases extends ListingModerationRepository {
+  _Cases({required this.allowed})
+    : super(
+        ConnectedAccountRepository(
+          ConnectedApi(
+            'https://api.example.test',
+            MockClient(
+              (_) async => throw StateError('Unexpected network request'),
+            ),
+          ),
+          ConnectedApi(
+            'https://auth.example.test',
+            MockClient(
+              (_) async => throw StateError('Unexpected network request'),
+            ),
+          ),
+          'sb_publishable_fixture',
+        ),
+      );
+
+  final bool allowed;
+  final decisions = <(ModerationQueue, String, String, String)>[];
+
+  @override
+  Future<bool> hasAccess() async => allowed;
+
+  @override
+  Future<({List<ModerationItem> items, String? nextCursor})> list(
+    ModerationQueue queue,
+    String status, {
+    String? cursor,
+  }) async => (
+    items: [
+      if (decisions.length < 2 && queue == ModerationQueue.reports)
+        ModerationItem.fromJson({
+          'id': 'report',
+          'propertyId': 'listing',
+          'reason': 'other',
+          'details': 'Private fixture details',
+          'status': status,
+          'createdAt': '2026-12-08T08:00:00Z',
+        }, queue),
+    ],
+    nextCursor: null,
+  );
+
+  @override
+  Future<void> decide(
+    ModerationQueue queue,
+    String id,
+    String decision,
+    String rationale,
+  ) async {
+    decisions.add((queue, id, decision, rationale));
+    if (decisions.length == 1) throw const ConnectedApiException(503);
+  }
+}
+
+void main() {
+  Future<void> show(WidgetTester tester, _Cases repository) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedAccountProvider.overrideWith(_StaffAccount.new),
+          listingModerationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: [AppLocalizations.delegate],
+          home: Scaffold(body: ListingModerationTile()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the entry only for a server-assigned reviewer', (
+    tester,
+  ) async {
+    await show(tester, _Cases(allowed: false));
+    expect(find.text('Listing moderation'), findsNothing);
+  });
+
+  testWidgets('staff can retry an identical decision and refresh the queue', (
+    tester,
+  ) async {
+    final repository = _Cases(allowed: true);
+    await show(tester, repository);
+    await tester.tap(find.text('Listing moderation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    expect(find.text('Private fixture details'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Escalated').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField),
+      '  Requires a second look.  ',
+    );
+    await tester.tap(find.text('Record decision'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry decision'));
+    await tester.pumpAndSettle();
+    expect(
+      repository.decisions,
+      List.filled(2, (
+        ModerationQueue.reports,
+        'report',
+        'escalated',
+        'Requires a second look.',
+      )),
+    );
+    expect(find.text('Private fixture details'), findsNothing);
+    expect(find.text('There are no cases with this status.'), findsOneWidget);
+  });
+}

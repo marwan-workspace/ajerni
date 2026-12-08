@@ -45,6 +45,14 @@ function receipt(report: ReportRow) {
 export class ListingReportsService {
   constructor(private readonly supabase: SupabaseService) {}
 
+  async access(user: AuthenticatedUser): Promise<{ allowed: boolean }> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('has_listing_moderation_access');
+    if (error || typeof data !== 'boolean') throwDataApiError(error);
+    return { allowed: data };
+  }
+
   async listMine(
     user: AuthenticatedUser,
     input: UuidPageDto,

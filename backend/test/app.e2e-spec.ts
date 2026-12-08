@@ -84,6 +84,7 @@ describe('G1 routing and validation', () => {
     .fn()
     .mockResolvedValue({ items: [], nextCursor: null });
   const decideReport = jest.fn().mockResolvedValue(undefined);
+  const moderationAccess = jest.fn().mockResolvedValue({ allowed: false });
   const submitAppeal = jest
     .fn()
     .mockResolvedValue({ reportId: draftId, status: 'submitted' });
@@ -131,6 +132,7 @@ describe('G1 routing and validation', () => {
         submit: submitReport,
         queue: reviewQueue,
         decide: decideReport,
+        access: moderationAccess,
       })
       .overrideProvider(PropertiesService)
       .useValue({ list, find: jest.fn(), createDraft })
@@ -291,6 +293,20 @@ describe('G1 routing and validation', () => {
       .set('Authorization', 'Bearer ' + token)
       .send({ decision: 'escalated', rationale: 'Synthetic case' })
       .expect(204);
+  });
+
+  it('exposes only the signed-in account moderation capability', async () => {
+    const url = '/api/v1/moderation/listing-reports/access';
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', 'Bearer ' + token)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { allowed: false });
+    expect(moderationAccess).toHaveBeenCalledWith({
+      id: owner,
+      accessToken: token,
+    });
   });
 
   it('provisions a profile only from a valid session and a nonempty name', async () => {
