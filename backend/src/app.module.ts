@@ -1,3 +1,4 @@
+import { ConversationReportsModule } from './conversation-reports/conversation-reports.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -17,6 +18,7 @@ import { SavedSearchesModule } from './saved-searches/saved-searches.module';
 
 @Module({
   imports: [
+    ConversationReportsModule,
     ConfigModule.forRoot({ isGlobal: true }),
     SupabaseModule,
     HealthModule,

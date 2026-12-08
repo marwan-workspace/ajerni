@@ -968,6 +968,128 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     undo.unshift(() =>
       admin.from('listing_conversations').delete().eq('id', conversation.id),
     );
+
+    const evidenceMessage = await request(
+      '/conversations/' + conversation.id + '/messages',
+      201,
+      lessor.token,
+      { body: 'Synthetic message for staff review' },
+      randomUUID(),
+    );
+    undo.unshift(() =>
+      admin.from('listing_messages').delete().eq('id', evidenceMessage.id),
+    );
+
+    const conversationReports = '/conversation-reports';
+    const reportKey = randomUUID();
+    const reportInput = {
+      conversationId: conversation.id,
+      kind: 'message',
+      messageId: evidenceMessage.id,
+      reason: 'other',
+      details: 'Synthetic reporter context',
+    };
+    await request(conversationReports, 401);
+    await request(
+      conversationReports,
+      404,
+      lessor.token,
+      reportInput,
+      randomUUID(),
+    );
+    await request(
+      conversationReports,
+      404,
+      reviewer.token,
+      reportInput,
+      randomUUID(),
+    );
+    const reportedMessage = await request(
+      conversationReports,
+      201,
+      tenant.token,
+      reportInput,
+      reportKey,
+    );
+    assert.deepEqual(
+      await request(
+        conversationReports,
+        201,
+        tenant.token,
+        reportInput,
+        reportKey,
+      ),
+      reportedMessage,
+    );
+    await request(
+      conversationReports,
+      201,
+      tenant.token,
+      {
+        conversationId: conversation.id,
+        kind: 'account',
+        reason: 'suspected_fraud',
+      },
+      randomUUID(),
+    );
+    assert.equal(
+      (await request(conversationReports, 200, lessor.token)).items.length,
+      0,
+    );
+    await request(conversationReports + '/queue', 403, reviewer.token);
+    localFixtureSql(
+      "insert into ajerni_internal.conversation_report_reviewers(profile_id) values ('" +
+        reviewer.id +
+        "');",
+    );
+    undo.unshift(() =>
+      localFixtureSql(
+        "delete from ajerni_internal.conversation_reports where conversation_id='" +
+          conversation.id +
+          "';" +
+          "delete from ajerni_internal.conversation_report_reviewers where profile_id='" +
+          reviewer.id +
+          "';",
+      ),
+    );
+    const assignedQueue = await request(
+      conversationReports + '/queue',
+      200,
+      reviewer.token,
+    );
+    const queued = assignedQueue.items.find(
+      (item) => item.id === reportedMessage.id,
+    );
+    assert.equal(queued.evidence, 'Synthetic message for staff review');
+    assert.equal(queued.subjectId, lessor.id);
+    const decisionRoute = conversationReports + '/queue/' + reportedMessage.id;
+    const decisionBody = {
+      decision: 'escalated',
+      rationale: 'Synthetic review complete',
+    };
+    await request(
+      decisionRoute,
+      204,
+      reviewer.token,
+      decisionBody,
+      undefined,
+      'PUT',
+    );
+    await request(
+      decisionRoute,
+      204,
+      reviewer.token,
+      decisionBody,
+      undefined,
+      'PUT',
+    );
+    const privateReceipt = (
+      await request(conversationReports, 200, tenant.token)
+    ).items.find((item) => item.id === reportedMessage.id);
+    assert.equal(privateReceipt.status, 'escalated');
+    assert.equal('evidence' in privateReceipt, false);
+    assert.equal('rationale' in privateReceipt, false);
+    assert.equal('subjectId' in privateReceipt, false);
     const viewing = await request(
       '/viewings',
       201,
