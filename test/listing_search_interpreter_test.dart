@@ -134,6 +134,68 @@ void main() {
         amenities: {'balcony'},
       ),
     ),
+    (
+      'بدي استأجر بعمّان بسعر ما يزيد عن ٣٢٠ دينار مع كراج',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Amman',
+        max: '320',
+        amenities: {'parking'},
+      ),
+    ),
+    (
+      'شقة للايجار بإربد بين ٢٥٠ و٣٥٠ دينار مع مصعد',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Irbid',
+        min: '250',
+        max: '350',
+        amenities: {'elevator'},
+      ),
+    ),
+    (
+      'للبيع لا يزيد عن ٩٠٠٠٠ دينار بعبدون',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.sale,
+        neighborhood: 'Abdoun',
+        max: '90000',
+      ),
+    ),
+    ('ما بدي استأجر بعمان', const ListingSearchSuggestion()),
+    (
+      'ايجار بعمان بسعر ما يزيد عن ٣٢٠ دولار',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Amman',
+        uncertain: true,
+      ),
+    ),
+    (
+      'إيجار بعبدون بحد أقصى ٤٥٠ دينار',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        neighborhood: 'Abdoun',
+        max: '450',
+      ),
+    ),
+    (
+      'إيجار ما بين ٣٠٠ و٤٥٠ دينار بعمان',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Amman',
+        min: '300',
+        max: '450',
+      ),
+    ),
+    (
+      'بدي استأجر بالزرقاء بسعر ما يتجاوز ٢٥٠ دينار مع شرفة',
+      const ListingSearchSuggestion(
+        purpose: DiscoveryPurpose.rent,
+        city: 'Zarqa',
+        max: '250',
+        amenities: {'balcony'},
+      ),
+    ),
   ];
 
   for (final (phrase, expected) in cases) {
