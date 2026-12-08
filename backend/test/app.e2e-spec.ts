@@ -163,7 +163,19 @@ describe('G1 routing and validation', () => {
       .overrideProvider(ContractReviewsService)
       .useValue({ record: reviewContract })
       .overrideProvider(NotificationsService)
-      .useValue({ list: listNotifications, markRead: readNotification })
+      .useValue({
+        list: listNotifications,
+        markRead: readNotification,
+        preferences: jest
+          .fn()
+          .mockResolvedValue({
+            viewingReminders: true,
+            savedSearchAlerts: true,
+          }),
+        savePreferences: jest
+          .fn()
+          .mockImplementation(async (_user: unknown, input: unknown) => input),
+      })
       .overrideProvider(InspectionsService)
       .useValue({ submit: submitInspection })
       .overrideProvider(InspectionEvidenceService)
@@ -691,6 +703,36 @@ describe('G1 routing and validation', () => {
       { id: owner, accessToken: token },
       draftId,
     );
+  });
+
+  it('requires auth and a complete boolean pair for inbox preferences', async () => {
+    const path = '/api/v1/notifications/preferences';
+    const input = { viewingReminders: false, savedSearchAlerts: true };
+    await request(app.getHttpServer()).get(path).expect(401);
+    await request(app.getHttpServer()).put(path).send(input).expect(401);
+    await request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', 'Bearer ' + token)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { viewingReminders: true, savedSearchAlerts: true });
+    for (const body of [
+      { viewingReminders: true },
+      { ...input, savedSearchAlerts: 'false' },
+      { ...input, savedSearchAlerts: null },
+      { ...input, profileId: owner },
+    ]) {
+      await request(app.getHttpServer())
+        .put(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(body)
+        .expect(400);
+    }
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send(input)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, input);
   });
 
   it('requires a signed inspection request with a UUID key and bounded manual findings', async () => {

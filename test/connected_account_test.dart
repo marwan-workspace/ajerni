@@ -195,6 +195,22 @@ void main() {
           expect(jsonDecode(request.body), {'fullName': 'Synthetic tenant'});
           return _verifiedProfile();
         }
+        if (request.url.path.endsWith('/notifications/preferences')) {
+          if (request.method == 'PUT') {
+            expect(jsonDecode(request.body), {
+              'viewingReminders': false,
+              'savedSearchAlerts': true,
+            });
+            return http.Response(request.body, 200);
+          }
+          return http.Response(
+            '{"viewingReminders":true,"savedSearchAlerts":true}',
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/notifications')) {
+          return http.Response('{"items":[],"nextCursor":null}', 200);
+        }
         const root = '/api/v1/favorites/collections';
         final path = request.url.path;
         if (path == root) {
@@ -285,6 +301,24 @@ void main() {
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
     expect(find.text('Renamed tenant'), findsOneWidget);
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Inbox preferences'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Viewing reminders'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .onPressed,
+      isNull,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Saved listings'));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic saved listing'), findsOneWidget);

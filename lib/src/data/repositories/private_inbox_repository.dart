@@ -44,6 +44,27 @@ class InboxPage {
   final String? nextCursor;
 }
 
+class InboxPreferences {
+  const InboxPreferences({
+    required this.viewingReminders,
+    required this.savedSearchAlerts,
+  });
+
+  factory InboxPreferences.fromJson(Map<String, dynamic> json) =>
+      InboxPreferences(
+        viewingReminders: json['viewingReminders'] as bool,
+        savedSearchAlerts: json['savedSearchAlerts'] as bool,
+      );
+
+  final bool viewingReminders;
+  final bool savedSearchAlerts;
+
+  Map<String, bool> toJson() => {
+    'viewingReminders': viewingReminders,
+    'savedSearchAlerts': savedSearchAlerts,
+  };
+}
+
 class PrivateInboxRepository {
   const PrivateInboxRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -65,6 +86,22 @@ class PrivateInboxRepository {
           .toList(growable: false),
       data['nextCursor'] as String?,
     );
+  }
+
+  Future<InboxPreferences> getPreferences() => _preferences('GET');
+
+  Future<InboxPreferences> savePreferences(InboxPreferences input) =>
+      _preferences('PUT', input);
+
+  Future<InboxPreferences> _preferences(
+    String method, [
+    InboxPreferences? input,
+  ]) async {
+    final response = await _account.sendAuthenticated(method, [
+      'notifications',
+      'preferences',
+    ], body: input?.toJson());
+    return InboxPreferences.fromJson(readApiObject(response));
   }
 
   Future<DateTime> markRead(String id) async {
