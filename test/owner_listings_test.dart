@@ -103,7 +103,9 @@ void main() {
       await tester.enterText(find.byType(TextField).at(1), 'fixture-password');
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('My listings'));
+      final myListings = find.text('My listings');
+      await tester.scrollUntilVisible(myListings, 150);
+      await tester.tap(myListings);
       await tester.pumpAndSettle();
       expect(find.text(_address), findsNothing);
       await tester.tap(find.text('Synthetic owner listing'));
