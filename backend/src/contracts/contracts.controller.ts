@@ -13,6 +13,7 @@ import {
 import {
   ApiBearerAuth,
   ApiConflictResponse,
+  ApiHeader,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
@@ -22,12 +23,19 @@ import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
 import { UuidPageDto } from '../http/paging.dto';
+import {
+  IdempotencyKey,
+  idempotencyHeader,
+} from '../http/idempotency-key.decorator';
 import { ContractsService } from './contracts.service';
 import {
   ContractDetailDto,
   ContractPageDto,
+  ContractVersionDto,
   DraftFromOfferDto,
 } from './dto/contract-draft.dto';
+
+import { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
 
 @ApiTags('Contracts')
 @ApiBearerAuth()
@@ -52,6 +60,20 @@ export class ContractsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.contracts.find(req.user, id);
+  }
+
+  @Post(':id/versions')
+  @Header('Cache-Control', 'no-store')
+  @ApiHeader(idempotencyHeader)
+  @ApiCreatedResponse({ type: ContractVersionDto })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  proposeVersion(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdempotencyKey(ParseUUIDPipe) requestId: string,
+    @Body() input: ProposeContractVersionDto,
+  ) {
+    return this.contracts.proposeVersion(req.user, id, requestId, input);
   }
 
   @Post('from-offer')

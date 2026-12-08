@@ -7,8 +7,13 @@ import type {
   ContractDetailDto,
   ContractPageDto,
   ContractSummaryDto,
+  ContractVersionDto,
 } from './dto/contract-draft.dto';
 
+import type { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
+
+const versionColumns =
+  'id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at';
 const columns =
   'id,property_id,lessor_id,tenant_id,offer_id,agreement_type,monthly_rent,accepted_offer_revision,start_date,end_date,status,created_at';
 type ContractRow = {
@@ -55,6 +60,20 @@ function summary(row: ContractRow) {
   } satisfies ContractSummaryDto;
 }
 
+function toVersion(version: VersionRow): ContractVersionDto {
+  return {
+    id: version.id,
+    version: version.version_no,
+    sourceOfferId: version.source_offer_id,
+    sourceOfferRevision: version.source_offer_revision,
+    monthlyRentJod: version.monthly_rent.toFixed(2) + '0',
+    startsOn: version.start_date,
+    endsOn: version.end_date,
+    createdBy: version.created_by,
+    createdAt: version.created_at,
+  };
+}
+
 @Injectable()
 export class ContractsService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -83,10 +102,7 @@ export class ContractsService {
     const { data, error } = await this.supabase
       .getUserClient(user.accessToken)
       .from('contracts')
-      .select(
-        columns +
-          ',contract_versions(id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at)',
-      )
+      .select(columns + ',contract_versions(' + versionColumns + ')')
       .eq('id', id)
       .maybeSingle()
       .returns<(ContractRow & { contract_versions: VersionRow[] }) | null>();
@@ -97,18 +113,35 @@ export class ContractsService {
       ...summary(row),
       versions: versions
         .sort((a, b) => a.version_no - b.version_no)
-        .map((version) => ({
-          id: version.id,
-          version: version.version_no,
-          sourceOfferId: version.source_offer_id,
-          sourceOfferRevision: version.source_offer_revision,
-          monthlyRentJod: version.monthly_rent.toFixed(2) + '0',
-          startsOn: version.start_date,
-          endsOn: version.end_date,
-          createdBy: version.created_by,
-          createdAt: version.created_at,
-        })),
+        .map(toVersion),
     };
+  }
+
+  async proposeVersion(
+    user: AuthenticatedUser,
+    contractId: string,
+    requestId: string,
+    input: ProposeContractVersionDto,
+  ): Promise<ContractVersionDto> {
+    const client = this.supabase.getUserClient(user.accessToken);
+    const { data: id, error } = await client.rpc('propose_contract_version', {
+      p_contract_id: contractId,
+      p_expected_version: input.expectedVersionId,
+      p_request_id: requestId,
+      p_monthly_rent: input.monthlyRentJod,
+      p_starts_on: input.startsOn,
+      p_ends_on: input.endsOn ?? null,
+    });
+    if (error || typeof id !== 'string') throwDataApiError(error);
+    const { data, error: readError } = await client
+      .from('contract_versions')
+      .select(versionColumns)
+      .eq('contract_id', contractId)
+      .eq('id', id)
+      .single()
+      .returns<VersionRow>();
+    if (readError || !data) throwDataApiError(readError);
+    return toVersion(data);
   }
 
   async draft(

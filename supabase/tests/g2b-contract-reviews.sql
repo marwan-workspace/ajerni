@@ -77,18 +77,71 @@ begin
 end;
 $$;
 
-reset role;
--- Simulate a future writer issuing another version. The production API only records reviews.
-insert into public.contract_versions(id,contract_id,version_no,source_offer_id,source_offer_revision,
-  monthly_rent,start_date,end_date,created_by)
-select '84000000-0000-4000-8000-000000000002',contract_id,2,source_offer_id,source_offer_revision,
-  monthly_rent,start_date,end_date,created_by
-from public.contract_versions where id=current_setting('fixture.review_version')::uuid;
-
-set local role authenticated;
 do $$
 declare
-  second uuid := '84000000-0000-4000-8000-000000000002';
+  draft uuid := current_setting('fixture.review_contract')::uuid;
+  version uuid := current_setting('fixture.review_version')::uuid;
+  request_id uuid := '85000000-0000-4000-8000-000000000001';
+  proposed uuid;
+begin
+  begin
+    perform public.propose_contract_version(draft,version,gen_random_uuid(),'347.251','2027-04-01',null);
+    raise exception 'Unsupported JOD precision was accepted' using errcode = 'XX000';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.propose_contract_version(draft,version,gen_random_uuid(),'345.000','2027-04-01',null);
+    raise exception 'Unchanged terms created a new version' using errcode = 'XX000';
+  exception when check_violation then null;
+  end;
+  proposed := public.propose_contract_version(draft,version,request_id,'347.250','2027-04-02',null);
+  if proposed is null or proposed is distinct from public.propose_contract_version(
+    draft,version,request_id,'347.25','2027-04-02',null
+  ) then raise exception 'Identical revision was duplicated'; end if;
+  begin
+    perform public.propose_contract_version(draft,version,request_id,'348','2027-04-02',null);
+    raise exception 'Conflicting replay changed the proposed terms' using errcode = 'XX000';
+  exception when raise_exception then null;
+  end;
+  if not exists (select 1 from public.contract_versions newer join public.contract_versions older
+    on newer.previous_version_id = older.id
+    where newer.id = proposed and older.id = version and newer.monthly_rent = 347.25
+      and newer.source_offer_id = older.source_offer_id and newer.source_offer_revision = older.source_offer_revision
+      and older.monthly_rent = 345) then
+    raise exception 'Original terms or provenance changed';
+  end if;
+  perform set_config('fixture.second_version',proposed::text,true);
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
+do $$
+begin
+  begin
+    perform public.propose_contract_version(current_setting('fixture.review_contract')::uuid,
+      current_setting('fixture.second_version')::uuid,gen_random_uuid(),'348','2027-04-02',null);
+    raise exception 'Outsider proposed a version' using errcode = 'XX000';
+  exception when no_data_found then null;
+  end;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000001',true);
+do $$
+begin
+  begin
+    perform public.propose_contract_version(current_setting('fixture.review_contract')::uuid,
+      current_setting('fixture.review_version')::uuid,gen_random_uuid(),'348','2027-04-02',null);
+    raise exception 'Stale proposal overwrote the newer terms' using errcode = 'XX000';
+  exception when raise_exception then null;
+  end;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000002',true);
+do $$
+declare
+  second uuid := current_setting('fixture.second_version')::uuid;
 begin
   if exists (select 1 from public.contract_version_reviews where version_id=second) then
     raise exception 'Older approvals carried over to the new version';
