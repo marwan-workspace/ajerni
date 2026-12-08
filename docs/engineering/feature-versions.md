@@ -68,5 +68,6 @@ PRs [#44–#51](https://github.com/marwan-workspace/ajerni/pulls?q=is%3Apr+is%3A
 | [history/v0.56.0](https://github.com/marwan-workspace/ajerni/tree/history/v0.56.0) | Private message reporting | [#49](https://github.com/marwan-workspace/ajerni/pull/49) |
 | [history/v0.57.0](https://github.com/marwan-workspace/ajerni/tree/history/v0.57.0) | Private inspection findings review | [#50](https://github.com/marwan-workspace/ajerni/pull/50) |
 | [history/v0.58.0](https://github.com/marwan-workspace/ajerni/tree/history/v0.58.0) | Check-in and check-out findings comparison | [#51](https://github.com/marwan-workspace/ajerni/pull/51) |
+| [history/v0.59.0](https://github.com/marwan-workspace/ajerni/tree/history/v0.59.0) | Simulated deposit holds, disputes, returns, and deductions | [#52](https://github.com/marwan-workspace/ajerni/pull/52) |
 
 The independent repository audit has its own [baseline tag](https://github.com/marwan-workspace/ajerni/tree/audit/baseline-2026-12-07).
