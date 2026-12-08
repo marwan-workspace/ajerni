@@ -103,4 +103,27 @@ do $$ begin
   end;
 end; $$;
 
+select set_config('request.jwt.claim.sub','ed180000-0000-4000-8000-000000000001',true);
+select set_config('fixture.inactive_charge',public.create_rent_charge('ed182000-0000-4000-8000-000000000001',
+  'ed183000-0000-4000-8000-000000000012','2026-04-10')::text,true);
+reset role;
+update public.contracts set status='completed' where id='ed182000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','ed180000-0000-4000-8000-000000000002',true);
+do $$ begin
+  perform public.record_cliq_demo_payment(current_setting('fixture.cliq_charge')::uuid,
+    'ed183000-0000-4000-8000-000000000011');
+  begin
+    perform public.record_cliq_demo_payment(current_setting('fixture.inactive_charge')::uuid,gen_random_uuid());
+    raise exception 'An inactive rental accepted a new CliQ demo payment' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  begin
+    perform public.record_simulated_rent_event(current_setting('fixture.inactive_charge')::uuid,
+      gen_random_uuid(),'payment_simulated');
+    raise exception 'An inactive rental accepted a new manual payment' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+end; $$;
+
 rollback;

@@ -15,6 +15,7 @@ as $$
 declare
   actor uuid := auth.uid();
   prior public.rent_charge_events%rowtype;
+  agreement_status public.contract_status;
 begin
   if p_key is null or p_action is null or p_action not in ('payment_simulated','reconciled')
     or (p_action='payment_simulated' and (p_method is null or p_method not in ('manual_demo','cliq_demo')))
@@ -22,14 +23,21 @@ begin
     raise exception 'Invalid rent ledger action' using errcode='23514';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('rent-event:' || actor || ':' || p_key,0));
-  perform 1 from public.rent_charges r join public.contracts c on c.id=r.contract_id where r.id=p_id
-    and ((p_action='payment_simulated' and c.tenant_id=actor) or (p_action='reconciled' and c.lessor_id=actor)) for update of r;
+  select c.status into agreement_status from public.rent_charges r
+    join public.contracts c on c.id=r.contract_id where r.id=p_id
+    and ((p_action='payment_simulated' and c.tenant_id=actor) or (p_action='reconciled' and c.lessor_id=actor))
+    for share of c;
+  if not found then raise exception 'Rent charge not found' using errcode='P0002'; end if;
+  perform 1 from public.rent_charges r where r.id=p_id for update;
   if not found then raise exception 'Rent charge not found' using errcode='P0002'; end if;
 
   select * into prior from public.rent_charge_events where actor_id=actor and request_key=p_key;
   if found then
     if prior.charge_id <> p_id or prior.action <> p_action or prior.payment_method is distinct from p_method then raise exception 'Rent event key already used'; end if;
     return;
+  end if;
+  if p_action='payment_simulated' and agreement_status<>'active' then
+    raise exception 'Rental is not active';
   end if;
   if exists(select 1 from public.rent_charge_events where charge_id=p_id and action=p_action)
      or (p_action='reconciled' and not exists(select 1 from public.rent_charge_events where charge_id=p_id and action='payment_simulated')) then
