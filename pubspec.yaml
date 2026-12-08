@@ -46,6 +46,7 @@ dependencies:
   sign_in_button: ^5.0.0
   font_awesome_flutter: ^11.0.0
   flutter_svg: ^2.0.17
+  image_picker: 1.2.4
 
 dev_dependencies:
   flutter_test:

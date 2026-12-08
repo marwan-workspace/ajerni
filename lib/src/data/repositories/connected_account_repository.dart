@@ -252,6 +252,40 @@ class ConnectedAccountRepository {
     return response;
   }
 
+  Future<void> uploadListingPhoto(
+    String propertyId,
+    String photoId,
+    List<int> data,
+    String contentType,
+  ) async {
+    final extension = switch (contentType) {
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      _ => throw const FormatException('Unsupported listing image'),
+    };
+    final generation = _generation;
+    final session = await _activeSession();
+    if (_generation != generation) throw const ConnectedApiException(401);
+    final response = await _auth.send(
+      'POST',
+      [
+        'storage',
+        'v1',
+        'object',
+        'listing-photo-quarantine',
+        propertyId,
+        '$photoId.$extension',
+      ],
+      token: session.access,
+      publicKey: _publicKey,
+      upload: (data: data, contentType: contentType),
+    );
+    if (_generation != generation) throw const ConnectedApiException(401);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
   Future<_Session> _activeSession() async {
     final session = _session;
     if (session == null) throw const ConnectedApiException(401);
