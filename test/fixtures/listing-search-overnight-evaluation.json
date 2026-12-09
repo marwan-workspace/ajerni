@@ -1,0 +1,381 @@
+[
+  {
+    "id": "EN-01",
+    "query": "Rent in Jubeiha with a lift and without parking, under 430 JOD",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Jubeiha",
+      "min": "",
+      "max": "430",
+      "amenities": [
+        "elevator"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Jubeiha",
+      "min": "",
+      "max": "",
+      "amenities": [
+        "elevator"
+      ],
+      "issues": [
+        "budget"
+      ]
+    }
+  },
+  {
+    "id": "EN-02",
+    "query": "Buy in Karak below 92,500.75 JD with parking",
+    "expected": {
+      "purpose": "sale",
+      "city": "Karak",
+      "neighborhood": null,
+      "min": "",
+      "max": "92500.75",
+      "amenities": [
+        "parking"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "sale",
+      "city": "Karak",
+      "neighborhood": null,
+      "min": "",
+      "max": "92500.75",
+      "amenities": [
+        "parking"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "EN-03",
+    "query": "For rent in Swefieh with AC between 260 and 390",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Sweifieh",
+      "min": "260",
+      "max": "390",
+      "amenities": [
+        "air_conditioning"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Sweifieh",
+      "min": "260",
+      "max": "390",
+      "amenities": [
+        "air_conditioning"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "EN-04",
+    "query": "For rent in Jerash or Ajloun, at most 285 JOD, with a balcony",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "285",
+      "amenities": [
+        "balcony"
+      ],
+      "issues": [
+        "city"
+      ]
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "285",
+      "amenities": [
+        "balcony"
+      ],
+      "issues": [
+        "city"
+      ]
+    }
+  },
+  {
+    "id": "EN-05",
+    "query": "Apartment for rent in Salt around 425 JOD",
+    "expected": {
+      "purpose": "rent",
+      "city": "Salt",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [],
+      "issues": [
+        "budget"
+      ]
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": "Salt",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [],
+      "issues": [
+        "budget"
+      ]
+    }
+  },
+  {
+    "id": "EN-06",
+    "query": "For sale in Amman without a balcony but furnished",
+    "expected": {
+      "purpose": "sale",
+      "city": "Amman",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "furnished"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "sale",
+      "city": "Amman",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "furnished"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "EN-07",
+    "query": "Rent in Zarqa with parking for no more than 500 USD",
+    "expected": {
+      "purpose": "rent",
+      "city": "Zarqa",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "parking"
+      ],
+      "issues": [
+        "budget"
+      ]
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": "Zarqa",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "parking"
+      ],
+      "issues": [
+        "budget"
+      ]
+    }
+  },
+  {
+    "id": "AR-01",
+    "query": "بدي استأجر بالشميساني تحت ٤٢٠ دينار مع مصعد وبدون كراج",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Shmeisani",
+      "min": "",
+      "max": "420",
+      "amenities": [
+        "elevator"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Shmeisani",
+      "min": "",
+      "max": "420",
+      "amenities": [
+        "elevator",
+        "parking"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "AR-02",
+    "query": "للبيع بالكرك أقل من ٧٥٬٥٠٠٫٢٥ دينار مع موقف",
+    "expected": {
+      "purpose": "sale",
+      "city": "Karak",
+      "neighborhood": null,
+      "min": "",
+      "max": "75500.25",
+      "amenities": [
+        "parking"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "sale",
+      "city": "Karak",
+      "neighborhood": null,
+      "min": "",
+      "max": "75500.25",
+      "amenities": [
+        "parking"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "AR-03",
+    "query": "إيجار بالصويفية بين ٢٧٥ و٤٠٠ دينار بدون شرفة ومع تكييف",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Sweifieh",
+      "min": "275",
+      "max": "400",
+      "amenities": [
+        "air_conditioning"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Sweifieh",
+      "min": "275",
+      "max": "400",
+      "amenities": [],
+      "issues": []
+    }
+  },
+  {
+    "id": "AR-04",
+    "query": "إيجار بعجلون أو جرش بحد أقصى ٣٢٠ دينار مع شرفة",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "320",
+      "amenities": [
+        "balcony"
+      ],
+      "issues": [
+        "city"
+      ]
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "320",
+      "amenities": [
+        "balcony"
+      ],
+      "issues": [
+        "city"
+      ]
+    }
+  },
+  {
+    "id": "AR-05",
+    "query": "بدي غرفة رخيصة قريب الجامعة",
+    "expected": {
+      "purpose": null,
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": null,
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [],
+      "issues": []
+    }
+  },
+  {
+    "id": "AR-06",
+    "query": "سكن للإيجار في المفرق حتى ٢٩٩ دينار مع مصعد",
+    "expected": {
+      "purpose": "rent",
+      "city": "Mafraq",
+      "neighborhood": null,
+      "min": "",
+      "max": "299",
+      "amenities": [
+        "elevator"
+      ],
+      "issues": []
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": "Mafraq",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "elevator"
+      ],
+      "issues": [
+        "budget"
+      ]
+    }
+  },
+  {
+    "id": "AR-07",
+    "query": "إيجار في مادبا بميزانية ٣٠٠ دولار مع كراج",
+    "expected": {
+      "purpose": "rent",
+      "city": "Madaba",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "parking"
+      ],
+      "issues": [
+        "budget"
+      ]
+    },
+    "baseline": {
+      "purpose": "rent",
+      "city": "Madaba",
+      "neighborhood": null,
+      "min": "",
+      "max": "",
+      "amenities": [
+        "parking"
+      ],
+      "issues": [
+        "budget"
+      ]
+    }
+  }
+]

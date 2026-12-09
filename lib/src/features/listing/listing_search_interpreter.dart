@@ -97,16 +97,17 @@ RegExp _words(String alternatives) => RegExp(
   '(?:^|[^' + _letters + '])(?:' + alternatives + r')(?=$|[^' + _letters + '])',
 );
 
-final _arabicIntentBoundary = RegExp(
-  r'،\s*(?=(?:ايجار|للايجار|بيع|للبيع|شراء)(?:\s|$))',
+final _clauseBoundary = RegExp(
+  r'،\s*(?=(?:ايجار|للايجار|بيع|للبيع|شراء)(?:\s|$))'
+  r'|[,،]\s*(?=(?:under|below|up to|at most|over|above|between|حتي|اقل من|تحت)(?:\s|[:=]))',
 );
 
 bool _isNegated(String text, int start) {
-  final boundary = _arabicIntentBoundary
+  final boundary = _clauseBoundary
       .allMatches(text)
       .takeWhile((match) => match.start <= start)
       .lastOrNull;
-  final clause = text.substring(boundary?.start ?? 0, start + 1);
+  final clause = text.substring(boundary?.end ?? 0, start + 1);
   return _scope.allMatches(clause).lastOrNull?.namedGroup('negative') != null;
 }
 
@@ -120,7 +121,7 @@ const _arabicMaximum =
 final _scope = RegExp(
   r'(?:^|[\s,،;.!?])(?:' +
       _arabicMaximum +
-      r'|ما\s+بين|(?<negative>no|not|without|غير|بدون|بلا|مش|لا|ما)|but|with|لكن|مع)(?=$|[\s,،;.!?])|[;.!?]',
+      r'|ما\s+بين|(?<negative>no|not|without|و?(?:غير|بدون|بلا|مش|لا|ما))|but|with|و?(?:لكن|مع))(?=$|[\s,،;.!?])|[;.!?]',
 );
 
 const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
@@ -135,7 +136,7 @@ final _range = RegExp(
       r')(?![0-9.,])',
 );
 final _upper = RegExp(
-  r'(?:under|below|up to|at most|maximum|max|budget|اقل من|تحت|لحد|حد اقصي|ميزانيتي|(?:^|[^' +
+  r'(?:under|below|up to|at most|maximum|max|budget|اقل من|تحت|لحد|حتي|حد اقصي|ميزانيتي|(?:^|[^' +
       _letters +
       r'])' +
       _arabicMaximum +
