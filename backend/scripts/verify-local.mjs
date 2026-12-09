@@ -1475,21 +1475,22 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       originalLease,
     );
 
+    const rentedOwner = await createVerifiedLessor('rented listing owner');
     const rentedProperty = randomUUID();
     const acceptedOffer = randomUUID();
     const activeLease = randomUUID();
     await localFixtureSql(`
       begin;
       insert into public.properties(id,owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
-      values ('${rentedProperty}','${lessor.id}','Synthetic reserved rental','Amman','Synthetic address','rent',350,'reserved');
+      values ('${rentedProperty}','${rentedOwner.id}','Synthetic reserved rental','Amman','Synthetic address','rent',350,'reserved');
       insert into public.rental_offers(id,property_id,bidder_id,lessor_id,offered_price,proposed_start_date)
-      values ('${acceptedOffer}','${rentedProperty}','${tenant.id}','${lessor.id}',350,current_date-3);
+      values ('${acceptedOffer}','${rentedProperty}','${tenant.id}','${rentedOwner.id}',350,current_date-3);
       insert into public.offer_revisions(offer_id,revision,proposer_id,monthly_rent,starts_on)
       values ('${acceptedOffer}',1,'${tenant.id}',350,current_date-3);
       update public.rental_offers set status='accepted',accepted_revision=1 where id='${acceptedOffer}';
       insert into public.contracts(id,property_id,lessor_id,tenant_id,offer_id,accepted_offer_revision,
         agreement_type,total_agreed_price,start_date,status)
-      values ('${activeLease}','${rentedProperty}','${lessor.id}','${tenant.id}','${acceptedOffer}',
+      values ('${activeLease}','${rentedProperty}','${rentedOwner.id}','${tenant.id}','${acceptedOffer}',
         1,'rent',350,current_date-3,'active');
       insert into ajerni_internal.listing_discovery(property_id,neighborhood,latitude_e2,longitude_e2)
       values ('${rentedProperty}','Abdoun',3196,3592);
@@ -1510,11 +1511,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     const markRented = ownerDetail + '/mark-rented';
     await request(markRented, 404, tenant.token, undefined, undefined, 'POST');
     await Promise.all([
-      request(markRented, 204, lessor.token, undefined, undefined, 'POST'),
-      request(markRented, 204, lessor.token, undefined, undefined, 'POST'),
+      request(markRented, 204, rentedOwner.token, undefined, undefined, 'POST'),
+      request(markRented, 204, rentedOwner.token, undefined, undefined, 'POST'),
     ]);
     assert.equal(
-      (await request(ownerDetail, 200, lessor.token)).status,
+      (await request(ownerDetail, 200, rentedOwner.token)).status,
       'rented',
     );
     await request('/properties/' + rentedProperty, 404);
