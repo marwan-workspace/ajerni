@@ -159,6 +159,7 @@ async function smoke({ withMobile }) {
   process.chdir(backend);
   Object.assign(process.env, config, {
     AJERNI_LOCAL_DEMO_SIGNING: 'true',
+    AJERNI_LOCAL_DEMO_IDENTITY: 'true',
     OBSERVE_APP_KEY: '',
     OBSERVE_APP_SECRET: '',
   });
@@ -183,6 +184,9 @@ try {
         ...configuration(),
         AJERNI_LOCAL_DEMO_SIGNING: String(
           process.argv.includes('--with-demo-signing'),
+        ),
+        AJERNI_LOCAL_DEMO_IDENTITY: String(
+          process.argv.includes('--with-demo-identity'),
         ),
       };
       const [code] = await once(startApi(config, 3000), 'exit');
@@ -215,7 +219,7 @@ try {
       break;
     default:
       throw new Error(
-        'Usage: node backend/scripts/local.mjs <start|api [--with-demo-signing]|smoke [--with-mobile]|reminders|stop>',
+        'Usage: node backend/scripts/local.mjs <start|api [--with-demo-signing] [--with-demo-identity]|smoke [--with-mobile]|reminders|stop>',
       );
   }
 } catch (error) {

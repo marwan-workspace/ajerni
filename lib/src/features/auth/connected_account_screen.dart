@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,7 @@ import '../moderation/listing_moderation_screen.dart';
 import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
+import 'simulated_identity_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -284,6 +286,18 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),
               ),
+              if (kDebugMode &&
+                  const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(context.t('demoIdentityTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          SimulatedIdentityScreen(actor: profile.id),
+                    ),
+                  ),
+                ),
               const ConnectedListingReportsTile(),
               ListTile(
                 leading: const Icon(Icons.flag_outlined),

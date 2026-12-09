@@ -710,6 +710,20 @@ describe('G1 routing and validation', () => {
       .expect(404);
   });
 
+  it('keeps simulated identity unavailable on hosted APIs and rejects unexpected evidence fields', async () => {
+    const endpoint = '/api/v1/demo-identity/me';
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ scenario: 'sample_match', reference: 'synthetic-unused-field' })
+      .expect(400);
+  });
+
   it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
     const base = '/api/v1/notifications';
     await request(app.getHttpServer()).get(base).expect(401);
