@@ -3,9 +3,11 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -15,6 +17,7 @@ import {
   ApiConflictResponse,
   ApiHeader,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -36,6 +39,12 @@ import {
 } from './dto/contract-draft.dto';
 
 import { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
+import {
+  LeaseRenewalReceiptDto,
+  LeaseRenewalStateDto,
+  ProposeLeaseRenewalDto,
+  RespondToLeaseRenewalDto,
+} from './dto/lease-renewal.dto';
 
 @ApiTags('Contracts')
 @ApiBearerAuth()
@@ -74,6 +83,49 @@ export class ContractsController {
     @Body() input: ProposeContractVersionDto,
   ) {
     return this.contracts.proposeVersion(req.user, id, requestId, input);
+  }
+
+  @Get(':id/renewal')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: LeaseRenewalStateDto })
+  renewal(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.contracts.renewal(req.user, id);
+  }
+
+  @Post(':id/renewal')
+  @Header('Cache-Control', 'no-store')
+  @ApiHeader(idempotencyHeader)
+  @ApiCreatedResponse({ type: LeaseRenewalReceiptDto })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  proposeRenewal(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @IdempotencyKey(ParseUUIDPipe) requestId: string,
+    @Body() input: ProposeLeaseRenewalDto,
+  ) {
+    return this.contracts.proposeRenewal(req.user, id, requestId, input);
+  }
+
+  @Put(':id/renewal/:proposal')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiNoContentResponse()
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  respondToRenewal(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('proposal', ParseUUIDPipe) proposal: string,
+    @Body() input: RespondToLeaseRenewalDto,
+  ) {
+    return this.contracts.respondToRenewal(
+      req.user,
+      id,
+      proposal,
+      input.decision,
+    );
   }
 
   @Post('from-offer')

@@ -12,6 +12,7 @@ import '../rentals/connected_tenancy_screen.dart';
 import 'agreement_preview_panel.dart';
 import 'contract_revision_editor.dart';
 import 'demo_signing_panel.dart';
+import 'lease_renewal_panel.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -340,6 +341,15 @@ class _ContractState extends ConsumerState<_Contract> {
                   contract.status == ContractStatus.draft &&
                   chosen == latest,
               refreshContract: _refresh,
+            ),
+          if (contract.status == ContractStatus.active &&
+              contract.agreementType == 'rent' &&
+              contract.endsOn != null &&
+              contract.includes(widget.actor))
+            LeaseRenewalPanel(
+              key: ValueKey((contract.id, contract.endsOn, widget.actor)),
+              contract: contract,
+              actor: widget.actor,
             ),
           if (contract.status != ContractStatus.draft &&
               contract.status != ContractStatus.pending_signatures)
