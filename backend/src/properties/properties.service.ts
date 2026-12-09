@@ -259,6 +259,13 @@ export class PropertiesService {
     if (error) throwDataApiError(error);
   }
 
+  async markRented(user: AuthenticatedUser, id: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('mark_owned_property_rented', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
+
   async list(query: ListPropertiesQuery): Promise<PropertyPage> {
     validatePropertySearchBounds(query);
     const limit = query.limit ?? 20;
