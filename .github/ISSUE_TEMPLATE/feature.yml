@@ -1,0 +1,29 @@
+name: Feature or increment
+description: Define a deliverable with acceptance evidence
+title: "[Feature] "
+body:
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement IDs
+      description: Link the relevant FR, AI or REL rows. Propose an ID for a new requirement.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome and affected actors
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria and test evidence
+      description: Include failure cases and permissions where applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies, owner and milestone
+      description: Include migrations, approvals and any staged rollout.

@@ -1,0 +1,27 @@
+name: Bug, regression or technical debt
+description: Report a defect or propose an engineering improvement
+title: "[Engineering] "
+body:
+  - type: input
+    id: area
+    attributes:
+      label: Affected module, version and requirement IDs
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Observed behavior, expected behavior and impact
+      description: Use synthetic examples. Report sensitive security details through the Security policy.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Reproduction or evidence and proposed verification
+    validations:
+      required: true
+  - type: textarea
+    id: prerequisites
+    attributes:
+      label: Dependencies, owner and milestone

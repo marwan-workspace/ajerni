@@ -1,0 +1,8 @@
+# Ajerni engineering rules
+
+1. Read [project status](PROJECT_STATUS.md), the [requirements matrix](docs/requirements/traceability.md), [CONTRIBUTING.md](CONTRIBUTING.md), and any narrower AGENTS.md before changing the application.
+2. Use an existing tracking issue or create one when authorized. Record requirement IDs, acceptance criteria, and dependencies. Start an issue-linked short-lived branch from current `dev`. Use a draft PR when hosted checks or external acceptance remain pending.
+3. Preserve Arabic and English flows, RTL, participant authorization, private data boundaries, and existing app entry points. Use synthetic fixtures. Verify and preserve the configured contributor identity. Ask the maintainer to approve history rewrites, deletions, merges, deployment and changes to published tags when required by the active brief.
+4. Run the test suite that covers the changed behavior. For API or SQL, cover permissions, retries and migrations where applicable and regenerate OpenAPI when the contract changes. For Flutter, run the relevant widget and integration tests. Record each necessary hosted, device or staging gate and its actual result.
+5. Follow the [definition of done](CONTRIBUTING.md#definition-of-done). Update the requirements matrix or linked issue when scope, status, dependencies, or release milestones change. Use [release guidance](docs/releases/README.md) for tags and notes.
+6. Report the branch, issue, PR, commits, checks, and next blocker. Keep local passes, hosted passes, and planned acceptance identifiable in the evidence. Record workstream ownership without changing Git authorship.

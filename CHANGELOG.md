@@ -1,0 +1,15 @@
+# Changelog
+
+## Unreleased
+
+The integrated development baseline includes connected accounts, listing discovery and owner lifecycle, offers, messaging and viewings, private agreements and inspections, and simulated tenancy operations. Selected recent changes include:
+
+- Participant-only lease expiry notices and Arabic/English entry points. [PR #69](https://github.com/marwan-workspace/ajerni/pull/69)
+- Participant renewal proposals and responses that preserve current tenancy terms pending further review. [PR #70](https://github.com/marwan-workspace/ajerni/pull/70)
+- Owner transition from reserved to rented with public listing and map visibility coverage. [PR #71](https://github.com/marwan-workspace/ajerni/pull/71)
+- Separate extraction and relevance checks for Arabic and English listing search. [PR #72](https://github.com/marwan-workspace/ajerni/pull/72)
+- Proposed repository conventions, traceability and reviewable release drafts. [Issue #74](https://github.com/marwan-workspace/ajerni/issues/74)
+
+## Development history
+
+The [historical tag inventory](docs/releases/history.md) records earlier feature checkpoints, audit evidence and exact immutable targets. Published releases will have individual sections here and matching GitHub release notes. [Release policy](docs/releases/README.md)

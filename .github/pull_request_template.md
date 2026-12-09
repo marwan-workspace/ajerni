@@ -1,16 +1,20 @@
-## Change
+<!-- Replace the placeholder with one issue number. -->
+Tracking issue #NNN
 
-- Gate and requirement IDs
-- User-visible or operational result
-- Dependencies on active teammate branches or mobile contracts
+## Scope
 
-## Verification evidence
+<!-- List FR, AI or REL IDs, affected modules, and dependency PRs. -->
 
-- Commands and results
-- Negative permission or validation cases, where applicable
-- OpenAPI and fixture changes, where applicable
+## Acceptance and evidence
 
-## Rollout
+<!-- Record exact commands or CI links, passing and failing checks, actor boundaries, and skipped evidence. -->
 
-- Migration order, environment, and rollback or containment
-- Reviewer and any remaining acceptance gate
+## Migration and rollout
+
+<!-- Document compatibility, sequencing and recovery when needed. Describe any deployment or device gate. -->
+
+## Review
+
+- [ ] Linked acceptance criteria and evidence cover the scope.
+- [ ] API, data permissions and documentation reflect the change where applicable.
+- [ ] Independent review and required checks are ready for verification.
