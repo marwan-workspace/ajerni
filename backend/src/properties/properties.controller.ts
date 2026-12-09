@@ -109,6 +109,23 @@ export class PropertiesController {
     return this.properties.saveOwnedDiscovery(req.user, id, input);
   }
 
+  @Post('mine/:id/mark-rented')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({
+    description: 'Marked as rented by the verified owner',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiForbiddenResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  markRented(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.markRented(req.user, id);
+  }
+
   @Post('mine/:id/archive')
   @HttpCode(204)
   @UseGuards(SupabaseAuthGuard)

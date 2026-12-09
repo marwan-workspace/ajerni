@@ -183,6 +183,8 @@ const Map<String, String> enStrings = {
   'inbox_viewing_cancelled': 'Viewing cancelled',
   'inbox_viewing_reminder': 'Upcoming viewing',
   'inbox_lease_expiry_reminder': 'Lease ends soon',
+  'ownerMarkRented': 'Mark as rented',
+  'ownerConfirmMarkRented': 'An active rental agreement for the accepted offer is required to mark this listing as rented.',
   'leaseRenewalTitle': 'Lease renewal',
   'leaseRenewalNotice': 'Agreeing records the proposed terms for a future agreement review. Your current lease stays in effect.',
   'leaseRenewalPropose': 'Propose renewal',

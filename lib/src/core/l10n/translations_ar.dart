@@ -182,6 +182,8 @@ const Map<String, String> arStrings = {
   'inbox_viewing_cancelled': 'تم إلغاء المعاينة',
   'inbox_viewing_reminder': 'موعد معاينة قريب',
   'inbox_lease_expiry_reminder': 'ينتهي عقد الإيجار قريبًا',
+  'ownerMarkRented': 'تحديد العقار كمؤجّر',
+  'ownerConfirmMarkRented': 'يتطلب تحديد العقار كمؤجّر عقد إيجار ساريًا للعرض المقبول.',
   'leaseRenewalTitle': 'تجديد عقد الإيجار',
   'leaseRenewalNotice': 'تُسجَّل الشروط المقترحة بعد الموافقة لمراجعة عقد لاحق. يبقى عقد الإيجار الحالي ساريًا.',
   'leaseRenewalPropose': 'اقتراح التجديد',

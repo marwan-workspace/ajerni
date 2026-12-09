@@ -202,6 +202,8 @@ Widget _detail(String id) => _LessorPage(
   ),
 );
 
+enum _ListingAction { publish, archive, markRented }
+
 class _OwnerDetail extends ConsumerStatefulWidget {
   const _OwnerDetail({super.key, required this.id, required this.verified});
   final String id;
@@ -233,15 +235,21 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
     if (mounted && saved == true) _refresh();
   }
 
-  Future<void> _transition({required bool publish}) async {
+  Future<void> _transition(_ListingAction action) async {
     if (_busy) return;
+    final (title, explanation) = switch (action) {
+      _ListingAction.publish => ('publishListing', 'ownerConfirmPublish'),
+      _ListingAction.archive => ('ownerArchive', 'ownerConfirmArchive'),
+      _ListingAction.markRented => (
+        'ownerMarkRented',
+        'ownerConfirmMarkRented',
+      ),
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(context.t(publish ? 'publishListing' : 'ownerArchive')),
-        content: Text(
-          context.t(publish ? 'ownerConfirmPublish' : 'ownerConfirmArchive'),
-        ),
+        title: Text(context.t(title)),
+        content: Text(context.t(explanation)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -249,7 +257,7 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(context.t(publish ? 'publishListing' : 'ownerArchive')),
+            child: Text(context.t(title)),
           ),
         ],
       ),
@@ -261,9 +269,11 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
     });
     try {
       await ref._ownerRequest(
-        (repository) => publish
-            ? repository.publish(widget.id)
-            : repository.archive(widget.id),
+        (repository) => switch (action) {
+          _ListingAction.publish => repository.publish(widget.id),
+          _ListingAction.archive => repository.archive(widget.id),
+          _ListingAction.markRented => repository.markRented(widget.id),
+        },
       );
       if (mounted) _refresh();
     } catch (error) {
@@ -355,15 +365,26 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
               ),
               if (widget.verified)
                 FilledButton(
-                  onPressed: _busy ? null : () => _transition(publish: true),
+                  onPressed: _busy
+                      ? null
+                      : () => _transition(_ListingAction.publish),
                   child: Text(context.t('publishListing')),
                 )
               else
                 Text(context.t('ownerVerificationRequired')),
             ],
+            if (item.status == OwnerListingStatus.reserved && widget.verified)
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _transition(_ListingAction.markRented),
+                child: Text(context.t('ownerMarkRented')),
+              ),
             if (item.canArchive)
               OutlinedButton(
-                onPressed: _busy ? null : () => _transition(publish: false),
+                onPressed: _busy
+                    ? null
+                    : () => _transition(_ListingAction.archive),
                 child: Text(context.t('ownerArchive')),
               ),
             if (_busy) const Center(child: CircularProgressIndicator()),
