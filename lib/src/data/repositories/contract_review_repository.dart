@@ -107,6 +107,39 @@ class ContractVersion {
   final AgreementPreview? agreementPreview;
 }
 
+class LeaseRenewalProposal {
+  LeaseRenewalProposal.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as String,
+      proposedBy = json['proposedBy'] as String,
+      status = json['status'] as String,
+      startsOn = DateTime.parse(json['startsOn'] as String),
+      endsOn = DateTime.parse(json['endsOn'] as String),
+      monthlyRent = json['monthlyRentJod'] as String;
+
+  final String id;
+  final String proposedBy;
+  final String status;
+  final DateTime startsOn;
+  final DateTime endsOn;
+  final String monthlyRent;
+}
+
+class LeaseRenewalState {
+  LeaseRenewalState.fromJson(Map<String, dynamic> json)
+    : canPropose = json['canPropose'] as bool,
+      canRespond = json['canRespond'] as bool,
+      proposal = switch (json['proposal']) {
+        final Map<String, dynamic> value => LeaseRenewalProposal.fromJson(
+          value,
+        ),
+        _ => null,
+      };
+
+  final bool canPropose;
+  final bool canRespond;
+  final LeaseRenewalProposal? proposal;
+}
+
 class RecordedContractReview {
   RecordedContractReview.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
@@ -193,6 +226,46 @@ class ContractReviewRepository {
       body: {...input, 'expectedVersionId': expectedVersionId},
     );
     return ContractVersion.fromJson(readApiObject(result));
+  }
+
+  Future<LeaseRenewalState> renewal(String id) async =>
+      LeaseRenewalState.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated('GET', ['contracts', id, 'renewal']),
+        ),
+      );
+
+  Future<void> proposeRenewal(
+    String id,
+    DateTime expectedEnd,
+    RentalOfferTerms terms,
+    String requestId,
+  ) async {
+    if (terms.endsOn == null || !terms.startsOn.isAfter(expectedEnd)) {
+      throw const FormatException('Invalid renewal dates');
+    }
+    final input = terms.toJson()..remove('notes');
+    readApiObject(
+      await _account.sendAuthenticated(
+        'POST',
+        ['contracts', id, 'renewal'],
+        commandKey: requestId,
+        body: {
+          ...input,
+          'expectedEnd': RentalOfferTerms.calendarDate(expectedEnd),
+        },
+      ),
+    );
+  }
+
+  Future<void> respondToRenewal(String id, String proposal, bool agree) async {
+    final response = await _account.sendAuthenticated(
+      'PUT',
+      ['contracts', id, 'renewal', proposal],
+      body: {'decision': agree ? 'agreed' : 'declined'},
+    );
+    if (response.statusCode != 204)
+      throw ConnectedApiException(response.statusCode);
   }
 
   Future<ContractReviews> reviews(String id, String version) async =>

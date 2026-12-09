@@ -1383,7 +1383,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         total_agreed_price: 350,
         monthly_rent: 350.25,
         start_date: '2025-01-01',
-        end_date: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
+        end_date: new Date(Date.now() + 3 * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
         status: 'active',
       }),
     );
@@ -1398,17 +1400,80 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         admin.rpc('dispatch_lease_expiry_reminders'),
         admin.rpc('dispatch_lease_expiry_reminders'),
       ])
-    ).map((result) => checked('Dispatch lease expiry reminders', result)).sort();
+    )
+      .map((result) => checked('Dispatch lease expiry reminders', result))
+      .sort();
     assert.deepEqual(expiryCounts, [0, 2]);
     for (const account of [tenant, lessor, rateTenant]) {
       const inbox = await request('/notifications', 200, account.token);
       assert.equal(
-        inbox.items.filter((item) =>
-          item.kind === 'lease_expiry_reminder' && item.resourceId === contractId,
+        inbox.items.filter(
+          (item) =>
+            item.kind === 'lease_expiry_reminder' &&
+            item.resourceId === contractId,
         ).length,
         account === rateTenant ? 0 : 1,
       );
     }
+
+    const leasePath = '/contracts/' + contractId;
+    const originalLease = await request(leasePath, 200, tenant.token);
+    const renewalPath = leasePath + '/renewal';
+    const futureDay = (days) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const terms = {
+      expectedEnd: originalLease.endsOn,
+      startsOn: futureDay(4),
+      endsOn: futureDay(32),
+      monthlyRentJod: '355.120',
+    };
+    const renewalKey = randomUUID();
+    const proposal = await request(
+      renewalPath,
+      201,
+      tenant.token,
+      terms,
+      renewalKey,
+    );
+    assert.deepEqual(
+      await request(renewalPath, 201, tenant.token, terms, renewalKey),
+      proposal,
+    );
+    await request(renewalPath, 404, rateTenant.token);
+    const counterpart = await request(renewalPath, 200, lessor.token);
+    assert.equal(counterpart.canRespond, true);
+    assert.deepEqual(
+      [
+        counterpart.proposal.id,
+        counterpart.proposal.startsOn,
+        counterpart.proposal.endsOn,
+        counterpart.proposal.monthlyRentJod,
+      ],
+      [proposal.id, terms.startsOn, terms.endsOn, '355.12'],
+    );
+    const responsePath = renewalPath + '/' + proposal.id;
+    const agree = { decision: 'agreed' };
+    await request(responsePath, 403, tenant.token, agree, undefined, 'PUT');
+    await Promise.all([
+      request(responsePath, 204, lessor.token, agree, undefined, 'PUT'),
+      request(responsePath, 204, lessor.token, agree, undefined, 'PUT'),
+    ]);
+    await request(
+      responsePath,
+      409,
+      lessor.token,
+      { decision: 'declined' },
+      undefined,
+      'PUT',
+    );
+    assert.equal(
+      (await request(renewalPath, 200, tenant.token)).proposal.status,
+      'agreed',
+    );
+    assert.deepEqual(
+      await request(leasePath, 200, tenant.token),
+      originalLease,
+    );
 
     const charge = await request(
       '/rent-ledger',

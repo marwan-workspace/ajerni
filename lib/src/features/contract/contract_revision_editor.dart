@@ -11,11 +11,21 @@ class ContractRevisionEditor extends ConsumerStatefulWidget {
   const ContractRevisionEditor({
     super.key,
     required this.id,
-    required this.version,
+    required ContractVersion this.version,
     required this.actor,
-  });
+  }) : renewal = null;
+
+  ContractRevisionEditor.renewal({
+    super.key,
+    required RentalContract contract,
+    required this.actor,
+  }) : id = contract.id,
+       version = null,
+       renewal = contract;
+
   final String id;
-  final ContractVersion version;
+  final ContractVersion? version;
+  final RentalContract? renewal;
   final String actor;
 
   @override
@@ -26,10 +36,15 @@ class ContractRevisionEditor extends ConsumerStatefulWidget {
 class _ContractRevisionEditorState
     extends ConsumerState<ContractRevisionEditor> {
   late final TextEditingController _rent = TextEditingController(
-    text: widget.version.monthlyRent,
+    text: widget.version?.monthlyRent ?? widget.renewal?.monthlyRent,
   );
-  late DateTime _start = widget.version.startsOn;
-  late DateTime? _end = widget.version.endsOn;
+  DateTime get _renewalMin {
+    final end = widget.renewal!.endsOn!;
+    return DateTime(end.year, end.month, end.day + 1);
+  }
+
+  late DateTime _start = widget.version?.startsOn ?? _renewalMin;
+  late DateTime? _end = widget.version?.endsOn;
   String? _commandKey;
   String? _error;
   bool _busy = false;
@@ -45,7 +60,7 @@ class _ContractRevisionEditorState
     final date = await showDatePicker(
       context: context,
       initialDate: startsOn ? _start : _end ?? _start,
-      firstDate: DateTime(1),
+      firstDate: widget.renewal == null ? DateTime(1) : _renewalMin,
       lastDate: DateTime(9999, 12, 31),
     );
     if (mounted && date != null) {
@@ -76,13 +91,21 @@ class _ContractRevisionEditorState
     });
     try {
       final key = _commandKey ??= newConnectedCommandKey();
-      await ref
-          .read(connectedAccountProvider.notifier)
-          .runAuthenticated(
-            () => ref
-                .read(contractReviewRepositoryProvider)
-                .propose(widget.id, widget.version.id, terms, key),
-          );
+      await ref.read(connectedAccountProvider.notifier).runAuthenticated(
+        () async {
+          final repository = ref.read(contractReviewRepositoryProvider);
+          if (widget.renewal case final RentalContract contract) {
+            await repository.proposeRenewal(
+              widget.id,
+              contract.endsOn!,
+              terms,
+              key,
+            );
+          } else {
+            await repository.propose(widget.id, widget.version!.id, terms, key);
+          }
+        },
+      );
       if (mounted) Navigator.pop(context, true);
     } on Exception catch (error) {
       if (!mounted) return;
@@ -111,18 +134,24 @@ class _ContractRevisionEditorState
         ref.watch(connectedAccountProvider)?.profile?.id == widget.actor;
     final editable = !_busy && !_stale && _commandKey == null;
     final dates = MaterialLocalizations.of(context);
+    final submit = widget.renewal == null
+        ? 'contractProposeRevision'
+        : 'leaseRenewalPropose';
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('contractProposeRevision'))),
+      appBar: AppBar(title: Text(context.t(submit))),
       body: !sameActor
           ? Center(child: Text(context.t('contractSignIn')))
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text(
-                  context.t('contractRevisionFrom', {
-                    'version': widget.version.number,
-                  }),
-                ),
+                if (widget.version case final ContractVersion version)
+                  Text(
+                    context.t('contractRevisionFrom', {
+                      'version': version.number,
+                    }),
+                  )
+                else
+                  Text(context.t('leaseRenewalNotice')),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _rent,
@@ -141,12 +170,18 @@ class _ContractRevisionEditorState
                   onTap: editable ? () => _pick(true) : null,
                 ),
                 ListTile(
-                  title: Text(context.t('offerEndOptional')),
+                  title: Text(
+                    context.t(
+                      widget.renewal == null
+                          ? 'offerEndOptional'
+                          : 'leaseRenewalEnd',
+                    ),
+                  ),
                   subtitle: _end == null
                       ? null
                       : Text(dates.formatShortDate(_end!)),
                   onTap: editable ? () => _pick(false) : null,
-                  trailing: _end == null
+                  trailing: _end == null || widget.renewal != null
                       ? null
                       : IconButton(
                           tooltip: context.t('contractClearEnd'),
@@ -169,11 +204,7 @@ class _ContractRevisionEditorState
                   FilledButton(
                     onPressed: _busy ? null : _propose,
                     child: Text(
-                      context.t(
-                        _commandKey == null
-                            ? 'contractProposeRevision'
-                            : 'retry',
-                      ),
+                      context.t(_commandKey == null ? submit : 'retry'),
                     ),
                   ),
               ],

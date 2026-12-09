@@ -1,3 +1,7 @@
+import type {
+  LeaseRenewalStateDto,
+  ProposeLeaseRenewalDto,
+} from './dto/lease-renewal.dto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import type { UuidPageDto } from '../http/paging.dto';
@@ -145,6 +149,54 @@ export class ContractsService {
       .returns<VersionRow>();
     if (readError || !data) throwDataApiError(readError);
     return toVersion(data);
+  }
+
+  async renewal(
+    user: AuthenticatedUser,
+    contract: string,
+  ): Promise<LeaseRenewalStateDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_lease_renewal', { p_contract: contract })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as LeaseRenewalStateDto;
+  }
+
+  async proposeRenewal(
+    user: AuthenticatedUser,
+    contract: string,
+    request: string,
+    input: ProposeLeaseRenewalDto,
+  ) {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('propose_lease_renewal', {
+        p_contract: contract,
+        p_request: request,
+        p_expected_end: input.expectedEnd,
+        p_starts_on: input.startsOn,
+        p_ends_on: input.endsOn,
+        p_rent: input.monthlyRentJod,
+      });
+    if (error || typeof data !== 'string') throwDataApiError(error);
+    return { id: data };
+  }
+
+  async respondToRenewal(
+    user: AuthenticatedUser,
+    contract: string,
+    proposal: string,
+    decision: 'agreed' | 'declined',
+  ) {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('respond_to_lease_renewal', {
+        p_contract: contract,
+        p_proposal: proposal,
+        p_decision: decision,
+      });
+    if (error) throwDataApiError(error);
   }
 
   async draft(
