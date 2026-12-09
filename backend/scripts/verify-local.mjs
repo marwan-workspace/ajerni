@@ -1476,6 +1476,78 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
 
     const rentedOwner = await createVerifiedLessor('rented listing owner');
+    {
+      const demoIdentityReviewer = await createAccount(
+        'demo identity reviewer',
+      );
+      await localFixtureSql(`
+      begin;
+      update public.profiles set role = 'admin' where id = '${demoIdentityReviewer.id}';
+      insert into ajerni_internal.demo_identity_reviewers(profile_id) values ('${demoIdentityReviewer.id}');
+      commit;
+    `);
+      undo.unshift(() =>
+        localFixtureSql(
+          `delete from ajerni_internal.demo_identity_cases where actor_id = '${tenant.id}'`,
+        ),
+      );
+      const identity = '/demo-identity';
+      await request(identity + '/me', 401);
+      assert.deepEqual(await request(identity + '/me', 200, tenant.token), {
+        canReview: false,
+        request: null,
+      });
+      const scenario = { scenario: 'sample_match' };
+      const evidence = await request(
+        identity + '/me',
+        201,
+        tenant.token,
+        scenario,
+      );
+      assert.deepEqual(
+        await request(identity + '/me', 201, tenant.token, scenario),
+        evidence,
+      );
+      assert.equal(
+        (await request(identity + '/me', 200, rateTenant.token)).request,
+        null,
+      );
+      await request(identity + '/reviews', 403, rateTenant.token);
+      const identityQueue = await request(
+        identity + '/reviews',
+        200,
+        demoIdentityReviewer.token,
+      );
+      assert.deepEqual(identityQueue.items, [evidence]);
+      const reviewPath = identity + '/reviews/' + evidence.id;
+      const decision = { decision: 'demo_approved' };
+      await request(
+        reviewPath,
+        403,
+        rateTenant.token,
+        decision,
+        undefined,
+        'PUT',
+      );
+      const reviewed = await request(
+        reviewPath,
+        200,
+        demoIdentityReviewer.token,
+        decision,
+        undefined,
+        'PUT',
+      );
+      assert.equal(reviewed.status, 'demo_approved');
+      assert.deepEqual(
+        (await request(identity + '/me', 200, tenant.token)).request,
+        reviewed,
+      );
+      assert.equal(
+        (await request('/profiles/me', 200, tenant.token)).is_verified,
+        false,
+      );
+    }
+
     const rentedProperty = randomUUID();
     const acceptedOffer = randomUUID();
     const activeLease = randomUUID();
