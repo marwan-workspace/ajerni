@@ -20,7 +20,7 @@ const localConfig = join(project, 'supabase');
 const jwtSecretFile = join(localConfig, 'jwt-secret');
 const cliVersion = '3.5.0';
 
-function supabase(args, { quiet = false } = {}) {
+function supabase(args, { quiet = false, cwd = project } = {}) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !/^supabase_/i.test(name)),
   );
@@ -28,7 +28,7 @@ function supabase(args, { quiet = false } = {}) {
     env.AJERNI_LOCAL_JWT_SECRET = readFileSync(jwtSecretFile, 'utf8');
   }
   const result = spawnSync('supabase', args, {
-    cwd: project,
+    cwd,
     env,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
@@ -110,6 +110,11 @@ function prepareProject() {
 }
 
 function configuration() {
+  if (!existsSync(join(localConfig, 'config.toml'))) {
+    throw new Error(
+      'Prepare the disposable stack with node backend/scripts/local.mjs start first.',
+    );
+  }
   const status = Object.fromEntries(
     supabase(['status', '-o', 'env'], { quiet: true })
       .split(/\r?\n/)
@@ -169,9 +174,9 @@ async function smoke({ withMobile }) {
 try {
   switch (process.argv[2]) {
     case 'start': {
-      prepareProject();
-      if (supabase(['--version']).trim() !== cliVersion)
+      if (supabase(['--version'], { cwd: repository }).trim() !== cliVersion)
         throw new Error(`Use Supabase CLI ${cliVersion}.`);
+      prepareProject();
       supabase(['start']);
       supabase(['migration', 'up']);
       configuration();

@@ -4,6 +4,6 @@ Start the local Supabase stack and run `node backend/scripts/local.mjs api --wit
 
 The challenge is bound to the signed-in participant, contract, current version and digest. The API keeps its HMAC key in process memory. Codes expire after five minutes, allow five attempts, and have a 60-second resend interval per participant. Restarting the API invalidates unconfirmed codes. Use a new code after the resend interval. Signature records retain the exact digest, timestamp and consent version. The participant can retry their successful command without recording a duplicate signature.
 
-The demo sends to the fixed loopback inbox and is available only with explicit local settings. The signatures use dedicated demo records. The contract stays in draft so participants can revise it and start over. Pending work includes a private issued PDF, verification, and review before any production signing flow.
+The demo sends to the fixed loopback inbox and is available only with explicit local settings. The signatures use dedicated demo records. The contract stays in draft so participants can revise it and start over. After both participants sign the same version, they can download the [private demo PDF and use its QR verifier](g2b-private-demo-agreement-pdf.md). Production signing still requires its own review.
 
 [Supabase local email testing](https://supabase.com/docs/guides/local-development/cli/testing-and-linting) · [Mailpit API](https://mailpit.axllent.org/docs/api-v1/)
