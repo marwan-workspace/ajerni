@@ -1,6 +1,6 @@
 # Release management
 
-The 9 December 2026 baseline includes 79 feature history tags and one audit tag. The latest historical feature is `history/v0.79.0`. No official bare SemVer tag or GitHub Release was found. The [historical inventory](history.md) records feature titles, commit targets and PR evidence. It is generated from the existing refs and does not assign versions to earlier work.
+The 9 December 2026 baseline includes 79 feature history tags and one audit tag. The latest historical feature is `history/v0.79.0`. No official bare SemVer tag or GitHub Release was found. The [version catalog](history.md) records feature titles, linked requirements and issues, commit targets and PR evidence. It is generated from the existing refs and does not assign versions to earlier work.
 
 | Version | When to use it |
 | --- | --- |
@@ -15,6 +15,6 @@ The 9 December 2026 baseline includes 79 feature history tags and one audit tag.
 2. Open a promotion PR from `dev` to `main`. Obtain independent review and passed required checks.
 3. Verify the exact accepted `main` SHA. Publish its annotated bare version tag only with the release approval. Confirm the remote target.
 4. Launch **Draft Ajerni release** from `main` with the pre-existing tag. The workflow verifies the annotated Git ref, main ancestry and successful `main` push CI on that tagged commit. GitHub generates a draft changelog from PR labels and the release configuration. An authorized maintainer reviews the draft title, generated comparison range and notes before publishing. Include test evidence, migration scope, compatibility and rollout limits.
-5. Run `node tool/release-history.mjs` when refs change and review the inventory in a subsequent docs PR. Use `node tool/release-history.mjs --check` with the corresponding tags fetched to verify the snapshot.
+5. After checking GitHub tags and releases, update the [catalog evidence](catalog-evidence.json) and run `node tool/release-history.mjs`. Review the catalog and any requirement cross-links in the docs PR. Use `node tool/release-history.mjs --check` with the corresponding tags fetched to verify the snapshot.
 
 [Roadmap](../../ROADMAP.md) · [Changelog](../../CHANGELOG.md) · [Generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes)

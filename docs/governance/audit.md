@@ -33,3 +33,9 @@ Audited on 9 December 2026 against [dev `326ddfb`](https://github.com/marwan-wor
 | P2 | Automated dependency alerts, secret alerts, release tooling and issue synchronization need ownership and platform availability. | Marwan and Bushra review the proposed [automation rollout](automation.md) before enabling organization-level changes. |
 
 The [roadmap](../../ROADMAP.md) tracks dependencies and pilot evidence. The [project design](project.md) records the five views, fields and issue-level tracking.
+
+## GitHub availability on 10 December 2026
+
+Both draft PRs have hosted jobs that GitHub prevented from starting because of the account billing or spending restriction. Project listing failed because the active CLI credential lacks `read:project`. The private repository rulesets endpoint returned HTTP 403 for plan eligibility. The team can use the issue backlog, draft links and local validation while those controls are pending.
+
+[Identity checks](https://github.com/marwan-workspace/ajerni/actions/runs/48195615821) · [Governance checks](https://github.com/marwan-workspace/ajerni/actions/runs/48298284258) · [PR metadata check](https://github.com/marwan-workspace/ajerni/actions/runs/48298284524) · [Project setup](project.md)

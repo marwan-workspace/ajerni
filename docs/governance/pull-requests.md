@@ -1,9 +1,10 @@
 # Pull request inventory
 
-The audit baseline contains **73 PRs**. GitHub reports **50 merged, 22 closed, and 1 open draft**. Each row retains the original head, target, and GitHub author. A merge commit is shown when GitHub reported one. [Branch inventory](branches.md) · [Consolidation plan](consolidation.md)
+The 10 December 2026 audit snapshot contains **74 PRs**. GitHub reports **50 merged, 22 closed without merge, and two open drafts**. Each row retains the original head, target, and GitHub author. A merge commit is shown when GitHub reported one. [Branch inventory](branches.md) · [Consolidation plan](consolidation.md)
 
 | PR | Title | GitHub state | Head and target | Head | Merge | GitHub author | Disposition |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| [#83](https://github.com/marwan-workspace/ajerni/pull/83) | chore(governance): establish repository traceability and release workflow | draft | `chore/74-repository-governance` → `dev` | [`0e10a7c9e6`](https://github.com/marwan-workspace/ajerni/commit/0e10a7c9e6a8fa93368a536659bbf23360a657d1) | — | @marwanshashtari | Active governance and traceability draft. Tip shown at 10 December audit start. |
 | [#1](https://github.com/marwan-workspace/ajerni/pull/1) | Add secure G1 property listings and owner drafts | closed | `feat/g1-secure-listings` → `main` | `2273f29831` | — | @marwanshashtari | Archive record. G1 CI delta superseded |
 | [#2](https://github.com/marwan-workspace/ajerni/pull/2) | Add private rental offer negotiation and atomic acceptance | closed | `feat/g2a-offer-negotiation` → `feat/g1-secure-listings` | `3edcbbdd5d` | — | @marwanshashtari | Archive record. Head already reachable from dev |
 | [#3](https://github.com/marwan-workspace/ajerni/pull/3) | Add private listing conversations and viewing appointments | closed | `feat/g2a-messaging-viewings` → `feat/g2a-offer-negotiation` | `095e08cf7a` | — | @marwanshashtari | Archive record. Head already reachable from dev |

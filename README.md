@@ -4,6 +4,8 @@ Ajerni is a Jordan-focused Android and iOS marketplace for property listings, re
 
 ## Start here
 
+- [Version catalog](docs/releases/history.md) shows which tag, PR, and commit delivered each feature.
+- [Branch guide](docs/governance/branches.md) shows where to start, which drafts are active, and which branches are historical.
 - [Project status](PROJECT_STATUS.md) records the integration baseline and release blockers.
 - [Requirements matrix](docs/requirements/traceability.md) maps functional and AI requirements to code, issues, evidence, and acceptance criteria.
 - [Architecture](docs/architecture/README.md) and [OpenAPI](docs/api/openapi.json) describe how the mobile app and backend fit together.
