@@ -45,6 +45,7 @@ const kinds = [
   'maintenance_scheduled',
   'maintenance_completed',
   'saved_search_match',
+  'lease_expiry_reminder',
 ] as const;
 
 export class NotificationDto {
