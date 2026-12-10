@@ -1,10 +1,10 @@
-# How to start
+# Start here
 
-1. Create the Flutter project: Android Studio → File → New → New Flutter Project (SDK `C:\flutter`, name `ajerni_app`, org `com.ajerni`), or in Command Prompt: `flutter create --org com.ajerni ajerni_app`. Run it once on the emulator to check the setup.
-2. Unzip this folder's contents into the project root (next to `pubspec.yaml`): `CLAUDE.md`, `Ajerni_Handoff.md`, `design/`.
-3. Open the project in Android Studio. In the Terminal tab run `claude`.
-4. First message to Claude Code:
+Open the Ajerni repository root in VS Code. It already contains the Flutter app, NestJS backend, SQL migrations, and design references.
 
-   Read CLAUDE.md and Ajerni_Handoff.md. Phase A: frontend only, mock data, no backend. Start with the theme from design/DESIGN_TOKENS.md, the Arabic/English setup with real RTL, then the login screen with Skip and the separate admin sign-in. Build each screen to match its PNG in design/screens. Ask me before adding packages.
+1. Read the [project README](README.md) for the current system and setup.
+2. Use the [repository layout](docs/engineering/repository-layout.md) to find the code, tests and documentation.
+3. Use the [local CI runbook](docs/engineering/local-ci.md) to verify changes, or the [local backend runbook](docs/engineering/local-backend.md) to run the connected app.
+4. Use the [feature version catalog](docs/engineering/feature-versions.md) to trace a feature to its delivery work.
 
-5. Build order after that: Home → Details → MakeOffer → Owner → Counter → Verify → Review → Sign → Signed → Rentals, then the screens that have no design yet (see handoff section 4).
+The [Phase A handoff](Ajerni_Handoff.md) preserves the initial mock-app design. The current mobile implementation connects to the backend.

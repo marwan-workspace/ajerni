@@ -1,5 +1,5 @@
 name: ajerni_app
-description: "A new Flutter project."
+description: "Ajerni's bilingual mobile rental marketplace and agreement app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -74,7 +74,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/
+    - assets/images/Sunlit limestone townhouse with balconies.png
+    - assets/images/ajerni_logo_new.svg
 
   fonts:
     - family: DM Sans
