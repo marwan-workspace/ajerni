@@ -23,7 +23,9 @@ node tool/verify.mjs
 
 The database checks create a temporary loopback-only cluster on port 55494 and remove it after shutdown. For a conflict on that port, run `supabase/tests/Test-LocalMigrations.ps1 -PostgresBin $env:AJERNI_POSTGRES_BIN -Port 55495` directly. On Linux, install PowerShell (`pwsh`) and point the variable at the folder containing `initdb`, `pg_ctl`, and `psql`. The GitHub workflow uses its own disposable PostgreSQL service container and the same fixture runner.
 
-If Windows cannot refresh Flutter packages because desktop plugin symlinks are disabled, refresh the existing package cache with the pinned SDK's Dart executable and `pub get --offline --enforce-lockfile`. Then run the mobile group without `--install`. Add the same Flutter SDK's `bin` to PATH before calling the group.
+The mobile verification command disables desktop plugin generation for its Flutter subprocesses. This avoids rewriting desktop registrants and skips Windows desktop plugin symlinks while still generating Android and iOS plugin registrations. The Android group runs `flutter pub get --offline --enforce-lockfile` against the existing cache before compiling, or uses the refresh performed by `--install`. Dart's standalone package refresh cannot generate the native Android registrant.
+
+For a manual Android build or run on Windows, put the pinned Flutter SDK's `bin` on PATH and set `$env:FLUTTER_WINDOWS = 'false'` in that PowerShell session. Then run `flutter pub get --offline --enforce-lockfile` to generate the Android plugin registry before using `--no-pub`.
 
 ## Connected smoke test
 

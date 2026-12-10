@@ -276,7 +276,7 @@ const Map<String, String> enStrings = {
   'contractRevisionFrom': 'Previous terms in version {version}',
   'contractClearEnd': 'Remove end date',
   'contractRevisionInvalid': 'Change the rent or dates and enter valid terms.',
-  'contractDraftNotice': 'Draft terms for review. Signing is unavailable here.',
+  'contractDraftNotice': 'Review the rental terms for this draft version.',
   'contractStatus_draft': 'Draft',
   'contractStatus_pending_signatures': 'Awaiting signatures',
   'contractStatus_active': 'Active',

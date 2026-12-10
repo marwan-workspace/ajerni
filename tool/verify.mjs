@@ -9,7 +9,7 @@ const args = process.argv.slice(2);
 const install = args.includes('--install');
 const groups = args.filter((arg) => arg !== '--install');
 
-function run(command, args, { cwd = root, useShell = false } = {}) {
+function run(command, args, { cwd = root, useShell = false, env = {} } = {}) {
   // Only npm and Flutter's fixed commands use the shell for Windows batch shims.
   const throughShell = isWindows && useShell;
   const result = spawnSync(
@@ -20,7 +20,7 @@ function run(command, args, { cwd = root, useShell = false } = {}) {
       shell: throughShell,
       stdio: 'inherit',
       windowsHide: true,
-      env: { ...process.env, CI: 'true' },
+      env: { ...process.env, ...env, CI: 'true' },
     },
   );
   if (result.error || result.status !== 0) {
@@ -35,7 +35,11 @@ function npm(...args) {
 }
 
 function flutter(...args) {
-  run('flutter', args, { useShell: true });
+  // These checks target mobile. Avoid desktop plugin regeneration and symlinks.
+  run('flutter', args, {
+    useShell: true,
+    env: { FLUTTER_LINUX: 'false', FLUTTER_MACOS: 'false', FLUTTER_WINDOWS: 'false' },
+  });
 }
 
 function verifyBackend() {
@@ -49,6 +53,12 @@ function verifyBackend() {
 function verifyMobile() {
   flutter('analyze', '--no-pub', '--no-fatal-infos');
   flutter('test', '--no-pub');
+}
+
+function verifyAndroid() {
+  // Dart pub get alone does not generate the native plugin registrant.
+  if (!install) flutter('pub', 'get', '--offline', '--enforce-lockfile');
+  flutter('build', 'apk', '--debug', '--no-pub');
 }
 
 function verifyDatabase() {
@@ -81,7 +91,7 @@ const checks = new Map([
   ['backend', verifyBackend],
   ['mobile', verifyMobile],
   ['database', verifyDatabase],
-  ['android', () => flutter('build', 'apk', '--debug', '--no-pub')],
+  ['android', verifyAndroid],
   [
     'integration',
     () =>

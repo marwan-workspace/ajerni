@@ -275,7 +275,7 @@ const Map<String, String> arStrings = {
   'contractRevisionFrom': 'الشروط السابقة في الإصدار {version}',
   'contractClearEnd': 'إزالة تاريخ الانتهاء',
   'contractRevisionInvalid': 'غيّر مبلغ الإيجار أو التواريخ وأدخل شروطاً صالحة.',
-  'contractDraftNotice': 'شروط مسودة للمراجعة. التوقيع غير متاح هنا.',
+  'contractDraftNotice': 'راجع شروط الإيجار في هذه النسخة من المسودة.',
   'contractStatus_draft': 'مسودة',
   'contractStatus_pending_signatures': 'بانتظار التوقيع',
   'contractStatus_active': 'نشط',
