@@ -58,3 +58,4 @@ backend/.env
 *.tsbuildinfo
 .ajerni-local-postgres-*/
 /.ajerni-local-supabase/
+/supabase/.temp/

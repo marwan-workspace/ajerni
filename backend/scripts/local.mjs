@@ -20,6 +20,28 @@ const localConfig = join(project, 'supabase');
 const jwtSecretFile = join(localConfig, 'jwt-secret');
 const cliVersion = '3.5.0';
 
+function requireDocker() {
+  const result = spawnSync(
+    'docker',
+    ['info', '--format', '{{.ServerVersion}}'],
+    {
+      stdio: 'ignore',
+      timeout: 10_000,
+      windowsHide: true,
+    },
+  );
+  if (result.error?.code === 'ENOENT') {
+    throw new Error(
+      'Install Docker and add its executable to PATH before starting local Supabase.',
+    );
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      'Docker is not ready. Start the local Docker engine and verify docker info succeeds.',
+    );
+  }
+}
+
 function supabase(args, { quiet = false, cwd = project } = {}) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !/^supabase_/i.test(name)),
@@ -115,6 +137,7 @@ function configuration() {
       'Prepare the disposable stack with node backend/scripts/local.mjs start first.',
     );
   }
+  requireDocker();
   const status = Object.fromEntries(
     supabase(['status', '-o', 'env'], { quiet: true })
       .split(/\r?\n/)
@@ -176,6 +199,7 @@ try {
     case 'start': {
       if (supabase(['--version'], { cwd: repository }).trim() !== cliVersion)
         throw new Error(`Use Supabase CLI ${cliVersion}.`);
+      requireDocker();
       prepareProject();
       supabase(['start']);
       supabase(['migration', 'up']);

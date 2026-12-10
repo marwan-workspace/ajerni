@@ -4,7 +4,7 @@ The development stack runs NestJS, PostgreSQL, Supabase Auth, PostgREST and priv
 
 ## Start the stack
 
-Install Node.js 24, a running Docker engine, and the [Supabase CLI 3.5.0 binary](https://github.com/supabase/cli/releases/tag/v3.5.0) on `PATH`. On Windows, Docker Desktop uses the WSL 2 backend. The commands run from the repository root in PowerShell or Bash.
+Install Node.js 24, a running Docker engine, and the [Supabase CLI 3.5.0 binary](https://github.com/supabase/cli/releases/tag/v3.5.0) on `PATH`. The Supabase CLI can be kept in an ignored project tools directory and added to the current shell's `PATH`. Check that `docker info` succeeds and `supabase --version` returns `3.5.0`. The commands run from the repository root in PowerShell or Bash.
 
 ```shell
 npm ci --prefix backend
@@ -16,7 +16,7 @@ node backend/scripts/local.mjs api
 
 The final command runs the API in the foreground on `127.0.0.1:3000`. Use [health](http://127.0.0.1:3000/api/v1/health) and [Swagger](http://127.0.0.1:3000/api/docs) from that machine. After stopping the API with Ctrl+C, run `node backend/scripts/local.mjs stop` to stop the containers and keep local data. The Supabase gateway uses port 54321 and PostgreSQL uses 54322. Keep this development stack on a trusted machine with inbound access to its Docker-published ports blocked.
 
-The runner creates `.ajerni-local-supabase/` with an initial migration from `supabase/schema.sql`, followed by copies of the repository migrations. It generates a private ES256 signing key and a JWT secret in that ignored directory, reads the local project credentials at runtime, and passes them to NestJS in memory. The regular `backend/.env` can stay in place. If you change branches and the migration snapshot differs, stop the stack and preserve the old workspace and Docker volumes before starting another history.
+After checking the CLI and Docker, the runner creates `.ajerni-local-supabase/` with an initial migration from `supabase/schema.sql`, followed by copies of the repository migrations. It generates a private ES256 signing key and a JWT secret in that ignored directory, reads the local project credentials at runtime, and passes them to NestJS in memory. The regular `backend/.env` can stay in place. If you change branches and the migration snapshot differs, stop the stack and preserve the old workspace and Docker volumes before starting another history.
 
 ## Verify the full path
 
@@ -40,12 +40,19 @@ node backend/scripts/local.mjs smoke --with-mobile
 
 The runner creates and cleans up synthetic accounts and listings. It starts a temporary API, enables local demo signing, and uses Mailpit for the codes. The connected suite checks listing publication, offers and counteroffers, stale revisions, exact-version review, signing, repeat-safe issuance, PDF downloads, and unauthorized account boundaries. It uses the Flutter repository layer. Record the interactive mobile rehearsal separately.
 
-For the interactive rehearsal, run `node backend/scripts/local.mjs api --with-demo-signing` in a separate terminal. Start the debug Flutter app with the [connected API and Auth settings](g1-flutter-connected-discovery.md#connect-an-account) and add `--dart-define=AJERNI_DEMO_SIGNING=true`. In the disposable Auth dashboard, create three confirmed `@example.test` accounts and sign in once to provision each profile. For the owner only, use the same synthetic profile setup as the runner in the **disposable** database. Replace the placeholder with that synthetic user's ID.
+For the interactive rehearsal, run `node backend/scripts/local.mjs api --with-demo-signing` in a separate terminal. Start the debug Flutter app with the [connected API and Auth settings](g1-flutter-connected-discovery.md#connect-an-account) and add `--dart-define=AJERNI_DEMO_SIGNING=true` and `--dart-define=AJERNI_EMAIL_CODES_ENABLED=true`. From **Account** in the app, create a synthetic owner at `owner@example.test`, a renter, and an unrelated account. Use Mailpit at `http://127.0.0.1:54324` to confirm each address, then sign in and create a profile for each account. The disposable config disables Studio, so this route uses the mobile account screens directly.
+
+Open PostgreSQL for the disposable project and mark only the synthetic owner as a verified lessor. The update should affect one row.
+
+```shell
+docker exec -it supabase_db_ajerni-local psql -X -U postgres
+```
 
 ```sql
-update public.profiles
+update public.profiles as profile
 set role = 'lessor', is_verified = true
-where id = '<synthetic owner UUID>';
+from auth.users as account
+where profile.id = account.id and account.email = 'owner@example.test';
 ```
 
 Sign the owner in again to reload the profile. Give the renter and unrelated account ordinary tenant profiles.
@@ -57,6 +64,7 @@ Sign the owner in again to reload the profile. Give the renter and unrelated acc
 | Sign the demo | Both participants give explicit demo consent, obtain their own code from the local Mailpit inbox on port 54324, and confirm the current version. The agreement remains a demo draft. |
 | Check the issued PDF and QR | Both participants can save the bilingual PDF and obtain the same bytes on repeat. Open the QR link on the computer hosting the demo API on port 3000. Verify the issued file and then a modified local copy. |
 | Check an unrelated account | The third account cannot read the private agreement, issued PDF, conversation, or private inspection photos. Check inspection photos on an active synthetic tenancy fixture. Demo signing leaves the agreement in draft. |
+| Check an existing active tenancy | Use the separate active fixture from the connected smoke suite to exercise maintenance, participant-only photos, and the simulated rent ledger. Keep this evidence separate from the demo-signed draft. |
 
 If the container stack is unavailable, the [local verification groups](local-ci.md) can still check migrations, database permissions, retries, and Flutter and NestJS behavior at their own layers. Record the connected rehearsal as pending in that situation.
 
