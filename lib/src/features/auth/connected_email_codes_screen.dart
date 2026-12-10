@@ -8,20 +8,31 @@ import '../../data/repositories/email_codes_repository.dart';
 import '../../data/repositories/owner_listings_repository.dart' show OwnerDraft;
 
 class ConnectedEmailCodesScreen extends ConsumerStatefulWidget {
-  const ConnectedEmailCodesScreen({super.key, required this.recovery});
+  const ConnectedEmailCodesScreen({
+    super.key,
+    required this.recovery,
+    this.initialEmail = '',
+  });
   final bool recovery;
+  final String initialEmail;
 
   @override
   ConsumerState<ConnectedEmailCodesScreen> createState() => _EmailCodesState();
 }
 
 class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
-  final _email = TextEditingController();
+  late final TextEditingController _email;
   final _password = TextEditingController();
   final _otp = TextEditingController();
   bool _verification = false;
   bool _busy = false;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _email = TextEditingController(text: widget.initialEmail);
+  }
 
   @override
   void dispose() {
@@ -72,7 +83,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         } else {
           await repo.confirmRegistration(email, code);
         }
-        if (mounted) Navigator.of(context).pop(true);
+        if (mounted) Navigator.of(context).pop(email);
       }
     } on ConnectedApiException catch (error) {
       if (mounted)
@@ -84,6 +95,15 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _changeEmail() {
+    _otp.clear();
+    _password.clear();
+    setState(() {
+      _verification = false;
+      _message = null;
+    });
   }
 
   @override
@@ -139,12 +159,16 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
               ),
             ),
           ),
-          if (_verification)
+          if (_verification) ...[
             TextButton(
               onPressed: _busy ? null : () => _submit(resend: true),
               child: Text(context.t('emailCodesResend')),
-            )
-          else
+            ),
+            TextButton(
+              onPressed: _busy ? null : _changeEmail,
+              child: Text(context.t('emailCodesChangeEmail')),
+            ),
+          ] else
             TextButton(
               onPressed: _busy
                   ? null

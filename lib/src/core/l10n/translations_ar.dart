@@ -139,6 +139,7 @@ const Map<String, String> arStrings = {
   'emailCodesConfirm': 'تأكيد البريد الإلكتروني',
   'emailCodesSend': 'إرسال رمز استعادة الحساب',
   'emailCodesResend': 'إرسال رمز جديد',
+  'emailCodesChangeEmail': 'تغيير البريد الإلكتروني',
   'emailCodesSignInReady': 'يمكنك الآن تسجيل الدخول بكلمة المرور.',
   'emailCodesAlready': 'لدي رمز بالفعل',
   'ownerNewDraft': 'مسودة إعلان جديدة',

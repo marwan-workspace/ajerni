@@ -140,6 +140,7 @@ const Map<String, String> enStrings = {
   'emailCodesConfirm': 'Confirm email',
   'emailCodesSend': 'Send recovery code',
   'emailCodesResend': 'Send a new code',
+  'emailCodesChangeEmail': 'Change email',
   'emailCodesSignInReady': 'You can now sign in with your password.',
   'emailCodesAlready': 'I already have a code',
   'ownerNewDraft': 'New listing draft',

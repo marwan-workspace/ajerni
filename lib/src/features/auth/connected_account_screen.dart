@@ -215,15 +215,19 @@ class _ConnectedAccountScreenState
                   onPressed: _busy
                       ? null
                       : () async {
-                          final completed = await Navigator.of(context)
-                              .push<bool>(
+                          final email = await Navigator.of(context)
+                              .push<String>(
                                 MaterialPageRoute(
                                   builder: (_) => ConnectedEmailCodesScreen(
                                     recovery: recovery,
+                                    initialEmail: _email.text.trim(),
                                   ),
                                 ),
                               );
-                          if (context.mounted && completed == true) {
+                          if (context.mounted && email != null) {
+                            _email.text = email;
+                            _password.clear();
+                            setState(() => _errorKey = null);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
