@@ -1,0 +1,43 @@
+# Run Ajerni checks locally
+
+From the repository root, run `node tool/verify.mjs`. It runs the backend, Flutter, and isolated PostgreSQL groups, prints a result for each, and exits with an error if any selected group fails. The output includes the starting Git revision and working tree status. Select one or more groups to run a smaller set.
+
+| Command | Checks | Prerequisites |
+| --- | --- | --- |
+| `node tool/verify.mjs backend` | Lint, Jest unit tests, HTTP tests, Nest build, and read-only OpenAPI comparison | Node.js 24 and backend dependencies |
+| `node tool/verify.mjs mobile` | Dart analysis with informational diagnostics allowed, Flutter tests | Flutter 3.41.9 and resolved packages |
+| `node tool/verify.mjs database` | Fresh schema and migrations, permission assertions, and overlapping transactions | PostgreSQL 18 executables and PowerShell |
+| `node tool/verify.mjs android` | Debug APK compilation with native plugins | Flutter 3.41.9, Android SDK, and Java 17 |
+| `node tool/verify.mjs integration` | Connected NestJS, Auth, Storage, and Flutter smoke tests | Built backend, resolved Flutter packages, Docker and the running disposable stack |
+
+## Prepare and run locally
+
+Before the first run, put the pinned Flutter SDK and Node.js on your PATH. Install the lockfile dependencies with `npm ci --prefix backend` and `flutter pub get --enforce-lockfile`, or add `--install` to the verification command. Existing installs can run without refreshing dependencies. Android tools and the first dependency or container download may require internet access.
+
+On Windows, supply the installed PostgreSQL tools directory and run from a regular PowerShell session:
+
+```powershell
+$env:AJERNI_POSTGRES_BIN = 'C:/Program Files/PostgreSQL/18/bin'
+node tool/verify.mjs
+```
+
+The database checks create a temporary loopback-only cluster on port 55494 and remove it after shutdown. For a conflict on that port, run `supabase/tests/Test-LocalMigrations.ps1 -PostgresBin $env:AJERNI_POSTGRES_BIN -Port 55495` directly. On Linux, install PowerShell (`pwsh`) and point the variable at the folder containing `initdb`, `pg_ctl`, and `psql`. The GitHub workflow uses its own disposable PostgreSQL service container and the same fixture runner.
+
+If Windows cannot refresh Flutter packages because desktop plugin symlinks are disabled, refresh the existing package cache with the pinned SDK's Dart executable and `pub get --offline --enforce-lockfile`. Then run the mobile group without `--install`. Add the same Flutter SDK's `bin` to PATH before calling the group.
+
+## Connected smoke test
+
+Start the disposable stack using the [local backend runbook](local-backend.md). Run the integration group, then stop the stack when you finish. The integration group uses the current disposable stack so it can also support a manual rehearsal. The mobile group by itself skips tests gated on the connected services. Report this separately from a connected pass.
+
+```powershell
+npm run build --prefix backend
+node backend/scripts/local.mjs start
+node tool/verify.mjs integration
+node backend/scripts/local.mjs stop
+```
+
+## GitHub evidence
+
+The [GitHub workflow](../../.github/workflows/checks.yml) calls the same group commands. Running them on your machine consumes zero GitHub-hosted minutes. Record the tested SHA, command results, and any skipped checks in the PR. GitHub receives a required check result only when an authorized integration reports it. Keep the existing branch checks for merges.
+
+GitHub's [billing documentation](https://docs.github.com/en/actions/concepts/billing-and-usage) lists self-hosted runner usage as free. If the team later wants automated GitHub check results without hosted compute, provision an isolated runner for trusted code and review its [security requirements](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before registering it. A normal development checkout with saved credentials is unsuitable as a shared CI runner. Deployment and release promotion remain separate steps.

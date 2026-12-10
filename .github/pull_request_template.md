@@ -6,7 +6,7 @@
 
 ## Verification evidence
 
-- Commands and results
+- Tested commit SHA, commands and results. For local evidence, record the groups run with `node tool/verify.mjs` and any skipped checks.
 - Negative permission or validation cases, where applicable
 - OpenAPI and fixture changes, where applicable
 

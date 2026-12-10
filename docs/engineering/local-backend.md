@@ -58,7 +58,7 @@ Sign the owner in again to reload the profile. Give the renter and unrelated acc
 | Check the issued PDF and QR | Both participants can save the bilingual PDF and obtain the same bytes on repeat. Open the QR link on the computer hosting the demo API on port 3000. Verify the issued file and then a modified local copy. |
 | Check an unrelated account | The third account cannot read the private agreement, issued PDF, conversation, or private inspection photos. Check inspection photos on an active synthetic tenancy fixture. Demo signing leaves the agreement in draft. |
 
-If the container stack is unavailable, the [isolated PostgreSQL checks](../testing/README.md) can still verify database permissions and retries, and the Flutter and NestJS tests cover supported behaviour at their own layers. Record the connected rehearsal as pending in that situation.
+If the container stack is unavailable, the [local verification groups](local-ci.md) can still check migrations, database permissions, retries, and Flutter and NestJS behavior at their own layers. Record the connected rehearsal as pending in that situation.
 
 ## Team handoff
 

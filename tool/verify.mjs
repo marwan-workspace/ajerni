@@ -1,0 +1,163 @@
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const backend = join(root, 'backend');
+const isWindows = process.platform === 'win32';
+const args = process.argv.slice(2);
+const install = args.includes('--install');
+const groups = args.filter((arg) => arg !== '--install');
+
+function run(command, args, { cwd = root, useShell = false } = {}) {
+  // Only npm and Flutter's fixed commands use the shell for Windows batch shims.
+  const throughShell = isWindows && useShell;
+  const result = spawnSync(
+    throughShell ? [command, ...args].join(' ') : command,
+    throughShell ? [] : args,
+    {
+      cwd,
+      shell: throughShell,
+      stdio: 'inherit',
+      windowsHide: true,
+      env: { ...process.env, CI: 'true' },
+    },
+  );
+  if (result.error || result.status !== 0) {
+    throw new Error(
+      `${command} ${args.join(' ')}: ${result.error?.message ?? result.signal ?? `exit ${result.status}`}`,
+    );
+  }
+}
+
+function npm(...args) {
+  run('npm', args, { cwd: backend, useShell: true });
+}
+
+function flutter(...args) {
+  run('flutter', args, { useShell: true });
+}
+
+function verifyBackend() {
+  npm('run', 'lint');
+  npm('test', '--', '--runInBand');
+  npm('run', 'test:e2e', '--', '--runInBand');
+  run('git', ['ls-files', '--error-unmatch', 'docs/api/openapi.json']);
+  npm('run', 'openapi:check');
+}
+
+function verifyMobile() {
+  flutter('analyze', '--no-pub', '--no-fatal-infos');
+  flutter('test', '--no-pub');
+}
+
+function verifyDatabase() {
+  const container = process.env.AJERNI_POSTGRES_CONTAINER;
+  if (container) {
+    run(process.execPath, [
+      'supabase/tests/verify-fixtures.mjs',
+      '--docker',
+      container,
+    ]);
+    return;
+  }
+
+  const bin = process.env.AJERNI_POSTGRES_BIN;
+  if (!bin) {
+    throw new Error(
+      'Set AJERNI_POSTGRES_BIN to the local PostgreSQL bin directory, or use the disposable CI PostgreSQL service.',
+    );
+  }
+  run(isWindows ? 'powershell.exe' : 'pwsh', [
+    '-NoProfile',
+    '-File',
+    'supabase/tests/Test-LocalMigrations.ps1',
+    '-PostgresBin',
+    bin,
+  ]);
+}
+
+const checks = new Map([
+  ['backend', verifyBackend],
+  ['mobile', verifyMobile],
+  ['database', verifyDatabase],
+  ['android', () => flutter('build', 'apk', '--debug', '--no-pub')],
+  [
+    'integration',
+    () =>
+      run(process.execPath, [
+        'backend/scripts/local.mjs',
+        'smoke',
+        '--with-mobile',
+      ]),
+  ],
+]);
+
+if (args.length === 1 && args[0] === '--help') {
+  console.log(
+    'Usage: node tool/verify.mjs [backend] [mobile] [database] [android] [integration] [--install]',
+  );
+  console.log(
+    'Default: backend, mobile, database. Integration uses an already running disposable stack.',
+  );
+  process.exit(0);
+}
+if (groups.some((group) => !checks.has(group))) {
+  console.error('Unknown check. Use node tool/verify.mjs --help.');
+  process.exit(2);
+}
+
+const selected = groups.length
+  ? [...new Set(groups)]
+  : ['backend', 'mobile', 'database'];
+const git = (args) =>
+  spawnSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+const commit = git(['rev-parse', 'HEAD']);
+const status = git(['status', '--porcelain']);
+if (commit.status === 0 && status.status === 0) {
+  console.log(
+    `Ajerni revision: ${commit.stdout.trim()} (${status.stdout.trim() ? 'working tree has changes' : 'clean working tree'})`,
+  );
+}
+const results = new Map();
+const failedSetup = new Set();
+for (const [neededBy, setup] of [
+  [['backend', 'integration'], () => npm('ci')],
+  [
+    ['mobile', 'android', 'integration'],
+    () => flutter('pub', 'get', '--enforce-lockfile'),
+  ],
+]) {
+  if (install && neededBy.some((group) => selected.includes(group))) {
+    try {
+      setup();
+    } catch (error) {
+      console.error(error.message);
+      for (const group of neededBy) failedSetup.add(group);
+    }
+  }
+}
+for (const name of selected) {
+  const started = performance.now();
+  console.log(`\n=== ${name} ===`);
+  try {
+    if (failedSetup.has(name)) throw new Error('Dependency setup failed');
+    checks.get(name)();
+    results.set(name, 'PASS');
+  } catch (error) {
+    console.error(error.message);
+    results.set(name, 'FAIL');
+  }
+  console.log(
+    `${name}: ${results.get(name)} (${((performance.now() - started) / 1000).toFixed(1)}s)`,
+  );
+}
+console.log(
+  '\nAjerni checks: ' +
+    [...results].map(([name, result]) => `${name} ${result}`).join(', '),
+);
+process.exitCode = [...results.values()].includes('FAIL') ? 1 : 0;
