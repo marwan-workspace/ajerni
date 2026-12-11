@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
+import { resolveDemoVerificationRuntime } from './demo-verification-origin';
 import { requireLocalAgreementDemo } from './local-agreement-demo';
 import {
   demoAgreementPdfLimit,
@@ -56,7 +57,7 @@ export class DemoDocumentService {
     try {
       bytes = await renderDemoAgreementPdf(
         reserved,
-        this.config.get<string>('AJERNI_DEMO_VERIFICATION_BASE_URL'),
+        resolveDemoVerificationRuntime(process.env).baseUrl,
       );
     } catch {
       throw new ServiceUnavailableException('Unable to render the demo PDF');

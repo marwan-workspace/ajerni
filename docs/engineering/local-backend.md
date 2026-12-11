@@ -28,15 +28,17 @@ The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERN
 
 ### Optional phone QR rehearsal on a private LAN
 
-The default demo server binds only to `127.0.0.1`, and issued PDFs encode that loopback URL. A phone cannot use the laptop's loopback address. To run a temporary phone rehearsal, connect both devices to a trusted private Wi-Fi network, set the laptop's private IPv4 address and explicitly enable LAN access in the same shell, then start only the local demo API:
+The API and Supabase stay on laptop loopback. For a USB-connected test Android with debugging already enabled, use `adb -s <serial> reverse tcp:3000 tcp:3000` on a trusted test device. The existing loopback QR will then resolve to the laptop. Remove the mapping after use with `adb -s <serial> reverse --remove tcp:3000` if you created it. This route works for an already issued PDF.
+
+For an untethered phone use a trusted HTTPS endpoint restricted to the verifier. Use a hostname with a certificate trusted on the device. Configure an existing HTTPS proxy to forward only GET requests matching `^/api/v1/demo-agreement-verification/[a-fA-F0-9-]{36}$` to `http://127.0.0.1:3000` without cookies, authorization, caching or path logging. Deny all other paths. Never forward the private PDF, Swagger, Auth or database routes. Do not ignore certificate errors.
 
 ```powershell
 $env:AJERNI_LOCAL_DEMO_NETWORK = 'true'
-$env:AJERNI_DEMO_VERIFICATION_BASE_URL = 'http://192.168.1.42:3000'
+$env:AJERNI_DEMO_VERIFICATION_BASE_URL = 'https://verify.example.test'
 node backend/scripts/local.mjs api --with-demo-signing
 ```
 
-Replace `192.168.1.42` with the laptop's actual private LAN IPv4 address. The server binds only to that address, not all network interfaces. The API rejects LAN mode unless the disposable Supabase project and local demo signing are enabled, and it requires a private `10/8`, `172.16/12`, or `192.168/16` address. Keep this on a trusted private network with synthetic data and allow the port through the local firewall only for the rehearsal. Do not use this mode with real user data or a hosted environment. Stop the API after the scan; unset both variables to return to the loopback-only default. Already-issued PDFs keep their original QR URL; issue a new synthetic demo PDF after configuring the LAN origin.
+Replace the example with the approved origin. These settings only select the URL printed on new PDFs. They do not set up DNS, certificates or a proxy. Plain LAN HTTP lacks the secure context needed by Web Crypto. Remove both environment variables for laptop use. Existing PDFs keep their original QR and digest. Check the original and a modified copy separately.
 
 ## GP1 rental rehearsal
 

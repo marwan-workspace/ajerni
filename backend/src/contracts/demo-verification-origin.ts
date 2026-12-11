@@ -11,7 +11,8 @@ function parseBaseUrl(value: string): URL {
     throw new Error('Demo verification base URL must be an absolute URL');
   }
   if (
-    url.protocol !== 'http:' ||
+    !['http:', 'https:'].includes(url.protocol) ||
+    !/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(value) ||
     url.username ||
     url.password ||
     url.pathname !== '/' ||
@@ -19,35 +20,10 @@ function parseBaseUrl(value: string): URL {
     url.hash
   ) {
     throw new Error(
-      'Demo verification base URL must be an HTTP origin without credentials, path, query, or fragment',
+      'Demo verification base URL must be an HTTP or HTTPS origin without credentials, path, query, or fragment',
     );
   }
   return url;
-}
-
-function isPrivateLanIpv4(hostname: string): boolean {
-  const parts = hostname.split('.').map(Number);
-  if (
-    parts.length !== 4 ||
-    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
-  ) {
-    return false;
-  }
-  return (
-    parts[0] === 10 ||
-    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
-    (parts[0] === 192 && parts[1] === 168)
-  );
-}
-
-function isLoopbackHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  return (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host === '::1' ||
-    host.startsWith('127.')
-  );
 }
 
 export function demoVerificationUrl(
@@ -58,6 +34,9 @@ export function demoVerificationUrl(
     throw new Error('Demo document reference must be a UUID');
   }
   const base = parseBaseUrl(baseUrl);
+  if (base.protocol === 'http:' && base.hostname !== '127.0.0.1') {
+    throw new Error('Remote verification requires HTTPS');
+  }
   return new URL(
     `/api/v1/demo-agreement-verification/${documentId}`,
     base,
@@ -86,32 +65,24 @@ export function resolveDemoVerificationRuntime(env: NodeJS.ProcessEnv): {
     return { host: '127.0.0.1', baseUrl: defaultDemoVerificationBaseUrl };
   }
 
-  const configuredBase = env.AJERNI_DEMO_VERIFICATION_BASE_URL;
-  const parsedBase = configuredBase ? parseBaseUrl(configuredBase) : undefined;
-  const baseUrl = parsedBase?.origin ?? defaultDemoVerificationBaseUrl;
-  const baseHost = new URL(baseUrl).hostname;
-
-  if (networkAccess && (!configuredBase || !isPrivateLanIpv4(baseHost))) {
+  const local = 'http://127.0.0.1:' + (env.PORT ?? '3000');
+  const base = parseBaseUrl(env.AJERNI_DEMO_VERIFICATION_BASE_URL ?? local);
+  if (networkAccess) {
+    if (
+      base.protocol !== 'https:' ||
+      base.port === '0' ||
+      /^(?:127\.|0\.|localhost$|.*\.localhost$|\[::(?:1)?\]$)/i.test(
+        base.hostname,
+      )
+    ) {
+      throw new Error(
+        'AJERNI_DEMO_VERIFICATION_BASE_URL requires a trusted HTTPS verifier',
+      );
+    }
+  } else if (base.origin !== new URL(local).origin) {
     throw new Error(
-      'Set AJERNI_DEMO_VERIFICATION_BASE_URL to this computer’s private LAN IPv4 origin before enabling AJERNI_LOCAL_DEMO_NETWORK',
+      'Use the local API origin or enable AJERNI_LOCAL_DEMO_NETWORK with HTTPS',
     );
   }
-  if (!networkAccess && configuredBase && !isLoopbackHost(baseHost)) {
-    throw new Error(
-      'A non-loopback demo verification origin requires AJERNI_LOCAL_DEMO_NETWORK=true and a private LAN IPv4 address',
-    );
-  }
-  if (
-    networkAccess &&
-    (!parsedBase?.port || Number(parsedBase.port) !== Number(env.PORT ?? 3000))
-  ) {
-    throw new Error(
-      'AJERNI_DEMO_VERIFICATION_BASE_URL must use the same explicit port as the local API',
-    );
-  }
-
-  return {
-    host: networkAccess ? baseHost : '127.0.0.1',
-    baseUrl,
-  };
+  return { host: '127.0.0.1', baseUrl: base.origin };
 }
