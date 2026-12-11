@@ -92,6 +92,17 @@ begin
      or not exists(select 1 from public.contracts where id = lease and status = 'active' and end_date = first_end)
   then raise exception 'Renewal retry changed original or duplicated draft'; end if;
   select id into strict v from public.contract_versions where contract_id = child;
+  begin
+    perform public.propose_contract_version(child,v,gen_random_uuid(),'362',first_end,first_end+50);
+    raise exception 'Overlapping renewal terms entered review';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.contracts set end_date = first_end + 1 where id = lease;
+    perform public.propose_contract_version(child,v,gen_random_uuid(),'362',first_end+2,first_end+50);
+    raise exception 'Stale parent terms accepted' using errcode = 'XX000';
+  exception when raise_exception then null;
+  end;
   foreach actor in array array[owner_id_demo, renter] loop
     perform set_config('request.jwt.claim.sub',actor::text,true);
     perform public.record_contract_version_review(child,v,'approved');
