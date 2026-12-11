@@ -4,7 +4,7 @@ The development stack runs NestJS, PostgreSQL, Supabase Auth, PostgREST and priv
 
 ## Start the stack
 
-Install Node.js 24, a running Docker engine, and the [Supabase CLI 3.5.0 binary](https://github.com/supabase/cli/releases/tag/v3.5.0) on `PATH`. The Supabase CLI can be kept in an ignored project tools directory and added to the current shell's `PATH`. Check that `docker info` succeeds and `supabase --version` returns `3.5.0`. The commands run from the repository root in PowerShell or Bash.
+Install Node.js 24, a running Docker engine, and the [Supabase CLI 3.5.0 binary](https://github.com/supabase/cli/releases/tag/v3.5.0) on `PATH`. The Supabase CLI can be kept in an ignored project tools directory and added to the current shell's `PATH`. Check that `docker version` prints a Server section and `supabase --version` returns `3.5.0`. The commands run from the repository root in PowerShell or Bash.
 
 ```shell
 npm ci --prefix backend
@@ -28,7 +28,7 @@ The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERN
 
 ## GP1 rental rehearsal
 
-From the project root, make the project Flutter SDK available as `flutter` and use the package cache for this checkout. Check `docker info` and `supabase --version` before starting. If `smoke` reports that the disposable stack needs preparation, run `start` first. A running Supabase container stack and a built backend are required for connected checks. The Flutter suite can run without them, with the connected tests skipped.
+From the project root, make the project Flutter SDK available as `flutter` and use the package cache for this checkout. Check `docker version` and `supabase --version` before starting. If `smoke` reports that the disposable stack needs preparation, run `start` first. A running Supabase container stack and a built backend are required for connected checks. The Flutter suite can run without them, with the connected tests skipped.
 
 Run the automated rehearsal:
 

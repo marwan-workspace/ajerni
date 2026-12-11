@@ -23,7 +23,7 @@ const cliVersion = '3.5.0';
 function requireDocker() {
   const result = spawnSync(
     'docker',
-    ['info', '--format', '{{.ServerVersion}}'],
+    ['version', '--format', '{{.Server.Version}}'],
     {
       stdio: 'ignore',
       timeout: 10_000,
@@ -37,7 +37,7 @@ function requireDocker() {
   }
   if (result.status !== 0) {
     throw new Error(
-      'Docker is not ready. Start the local Docker engine and verify docker info succeeds.',
+      'Docker is not ready. Start the local Docker engine and verify docker version reports a Server section.',
     );
   }
 }
