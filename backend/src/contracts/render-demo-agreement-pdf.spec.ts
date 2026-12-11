@@ -4,6 +4,9 @@ import { PDFDocument } from 'pdf-lib';
 import { renderDemoDocumentVerifier } from './demo-document-verifier';
 import {
   demoVerificationUrl,
+  resolveDemoVerificationRuntime,
+} from './demo-verification-origin';
+import {
   renderDemoAgreementPdf,
   type ReservedDemoDocument,
 } from './render-demo-agreement-pdf';
@@ -41,6 +44,82 @@ describe('issued demo agreement', () => {
       'http://127.0.0.1:3000/api/v1/demo-agreement-verification/' +
         synthetic.id,
     );
+  });
+
+  it('uses an explicitly configured reachable origin for a phone scan', () => {
+    expect(demoVerificationUrl(synthetic.id, 'http://192.168.1.42:3000')).toBe(
+      'http://192.168.1.42:3000/api/v1/demo-agreement-verification/' +
+        synthetic.id,
+    );
+  });
+
+  it('keeps the local demo API loopback-only unless LAN access is explicit', () => {
+    expect(
+      resolveDemoVerificationRuntime({
+        NODE_ENV: 'development',
+        AJERNI_LOCAL_SUPABASE: 'true',
+      }).host,
+    ).toBe('127.0.0.1');
+    expect(
+      resolveDemoVerificationRuntime({
+        NODE_ENV: 'development',
+        AJERNI_LOCAL_SUPABASE: 'true',
+        AJERNI_LOCAL_DEMO_SIGNING: 'true',
+      }),
+    ).toEqual({
+      host: '127.0.0.1',
+      baseUrl: 'http://127.0.0.1:3000',
+    });
+    expect(
+      resolveDemoVerificationRuntime({
+        NODE_ENV: 'development',
+        AJERNI_LOCAL_SUPABASE: 'true',
+        AJERNI_LOCAL_DEMO_SIGNING: 'true',
+        AJERNI_LOCAL_DEMO_NETWORK: 'true',
+        AJERNI_DEMO_VERIFICATION_BASE_URL: 'http://192.168.1.42:3000',
+      }).host,
+    ).toBe('192.168.1.42');
+  });
+
+  it('rejects unsafe or unreachable LAN-demo configuration', () => {
+    expect(() =>
+      demoVerificationUrl(synthetic.id, 'javascript:alert(1)'),
+    ).toThrow();
+    expect(() =>
+      demoVerificationUrl(synthetic.id, 'http://user:pass@host:3000'),
+    ).toThrow();
+    expect(() =>
+      demoVerificationUrl(synthetic.id, 'http://192.168.1.42:3000/path'),
+    ).toThrow();
+    expect(() =>
+      demoVerificationUrl(synthetic.id, 'https://192.168.1.42:3000'),
+    ).toThrow();
+    expect(() =>
+      resolveDemoVerificationRuntime({
+        NODE_ENV: 'development',
+        AJERNI_LOCAL_SUPABASE: 'true',
+        AJERNI_LOCAL_DEMO_SIGNING: 'true',
+        AJERNI_LOCAL_DEMO_NETWORK: 'true',
+      }),
+    ).toThrow('AJERNI_DEMO_VERIFICATION_BASE_URL');
+    expect(() =>
+      resolveDemoVerificationRuntime({
+        NODE_ENV: 'development',
+        AJERNI_LOCAL_SUPABASE: 'true',
+        AJERNI_LOCAL_DEMO_SIGNING: 'true',
+        AJERNI_LOCAL_DEMO_NETWORK: 'true',
+        AJERNI_DEMO_VERIFICATION_BASE_URL: 'http://127.0.0.1:3000',
+      }),
+    ).toThrow('private LAN IPv4 origin');
+    expect(() =>
+      resolveDemoVerificationRuntime({
+        NODE_ENV: 'development',
+        AJERNI_LOCAL_SUPABASE: 'true',
+        AJERNI_LOCAL_DEMO_SIGNING: 'true',
+        AJERNI_LOCAL_DEMO_NETWORK: 'true',
+        AJERNI_DEMO_VERIFICATION_BASE_URL: 'http://192.168.1.42:3001',
+      }),
+    ).toThrow('same explicit port');
   });
 
   it('compares selected bytes locally without exposing contract data', async () => {

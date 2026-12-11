@@ -54,7 +54,10 @@ export class DemoDocumentService {
     this.rendering++;
     let bytes: Buffer;
     try {
-      bytes = await renderDemoAgreementPdf(reserved);
+      bytes = await renderDemoAgreementPdf(
+        reserved,
+        this.config.get<string>('AJERNI_DEMO_VERIFICATION_BASE_URL'),
+      );
     } catch {
       throw new ServiceUnavailableException('Unable to render the demo PDF');
     } finally {

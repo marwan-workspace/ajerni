@@ -3,6 +3,7 @@ import { PDFDocument, PageSizes, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import sharp from 'sharp';
 import type { AgreementPreviewDto } from './dto/contract-draft.dto';
+import { demoVerificationUrl } from './demo-verification-origin';
 
 export const demoAgreementPdfLimit = 1024 * 1024;
 const fontFile = resolve(
@@ -25,10 +26,6 @@ export type ReservedDemoDocument = {
   lessorSignedAt: string;
   tenantSignedAt: string;
 };
-
-export function demoVerificationUrl(document: string) {
-  return 'http://127.0.0.1:3000/api/v1/demo-agreement-verification/' + document;
-}
 
 function escapeText(text: string) {
   return text
@@ -118,16 +115,22 @@ function pageMarkup(document: ReservedDemoDocument, locale: 'en' | 'ar') {
   ].join('\n');
 }
 
-export async function renderDemoAgreementPdf(reserved: ReservedDemoDocument) {
+export async function renderDemoAgreementPdf(
+  reserved: ReservedDemoDocument,
+  verificationBaseUrl?: string,
+) {
   const pdf = await PDFDocument.create();
   pdf.setTitle('Ajerni signed demo rental agreement');
   pdf.setCreator('Ajerni');
   const qr = await pdf.embedPng(
-    await QRCode.toBuffer(demoVerificationUrl(reserved.id), {
-      errorCorrectionLevel: 'M',
-      width: 360,
-      margin: 4,
-    }),
+    await QRCode.toBuffer(
+      demoVerificationUrl(reserved.id, verificationBaseUrl),
+      {
+        errorCorrectionLevel: 'M',
+        width: 360,
+        margin: 4,
+      },
+    ),
   );
   const footerFont = await pdf.embedFont(StandardFonts.Helvetica);
   for (const language of ['en', 'ar'] as const) {

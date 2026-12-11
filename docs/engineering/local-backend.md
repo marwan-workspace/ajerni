@@ -26,6 +26,18 @@ Run `node backend/scripts/local.mjs smoke --with-mobile` after `flutter pub get`
 
 The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERNI_LOCAL_SUPABASE=true`. The runner sets both. The guard continues to require a valid asymmetric JWT with the configured issuer, authenticated audience and role, UUID subject, and expiry. Production deployments still require an HTTPS project URL.
 
+### Optional phone QR rehearsal on a private LAN
+
+The default demo server binds only to `127.0.0.1`, and issued PDFs encode that loopback URL. A phone cannot use the laptop's loopback address. To run a temporary phone rehearsal, connect both devices to a trusted private Wi-Fi network, set the laptop's private IPv4 address and explicitly enable LAN access in the same shell, then start only the local demo API:
+
+```powershell
+$env:AJERNI_LOCAL_DEMO_NETWORK = 'true'
+$env:AJERNI_DEMO_VERIFICATION_BASE_URL = 'http://192.168.1.42:3000'
+node backend/scripts/local.mjs api --with-demo-signing
+```
+
+Replace `192.168.1.42` with the laptop's actual private LAN IPv4 address. The server binds only to that address, not all network interfaces. The API rejects LAN mode unless the disposable Supabase project and local demo signing are enabled, and it requires a private `10/8`, `172.16/12`, or `192.168/16` address. Keep this on a trusted private network with synthetic data and allow the port through the local firewall only for the rehearsal. Do not use this mode with real user data or a hosted environment. Stop the API after the scan; unset both variables to return to the loopback-only default. Already-issued PDFs keep their original QR URL; issue a new synthetic demo PDF after configuring the LAN origin.
+
 ## GP1 rental rehearsal
 
 From the project root, make the project Flutter SDK available as `flutter` and use the package cache for this checkout. Check `docker version` and `supabase --version` before starting. If `smoke` reports that the disposable stack needs preparation, run `start` first. A running Supabase container stack and a built backend are required for connected checks. The Flutter suite can run without them, with the connected tests skipped.

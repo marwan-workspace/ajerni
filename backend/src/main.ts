@@ -6,6 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { resolveDemoVerificationRuntime } from './contracts/demo-verification-origin';
 import { configureApp, createOpenApi } from './http/configure-app';
 
 async function bootstrap() {
@@ -25,11 +26,7 @@ async function bootstrap() {
     if (process.env.NODE_ENV !== 'production') {
       SwaggerModule.setup('api/docs', app, createOpenApi(app));
     }
-    const host =
-      process.env.NODE_ENV === 'development' &&
-      process.env.AJERNI_LOCAL_SUPABASE === 'true'
-        ? '127.0.0.1'
-        : '0.0.0.0';
+    const { host } = resolveDemoVerificationRuntime(process.env);
     await app.listen(port, host);
   } catch (error) {
     await app.close();
