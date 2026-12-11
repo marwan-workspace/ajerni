@@ -341,6 +341,7 @@ class _ContractState extends ConsumerState<_Contract> {
                   contract.includes(widget.actor) &&
                   contract.status == ContractStatus.draft &&
                   chosen == latest,
+              isOwner: contract.lessorId == widget.actor,
               refreshContract: _refresh,
             ),
           if (contract.status == ContractStatus.active &&
@@ -391,12 +392,14 @@ class _ReviewPanel extends ConsumerStatefulWidget {
     required this.version,
     required this.actor,
     required this.canReview,
+    required this.isOwner,
     required this.refreshContract,
   });
   final String id;
   final ContractVersion version;
   final String actor;
   final bool canReview;
+  final bool isOwner;
   final VoidCallback refreshContract;
 
   @override
@@ -508,6 +511,9 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               digest: digest,
               actor: widget.actor,
               canSign: widget.canReview,
+              onActivated: widget.canReview && widget.isOwner
+                  ? widget.refreshContract
+                  : null,
             ),
           for (final review in reviews.items)
             ListTile(

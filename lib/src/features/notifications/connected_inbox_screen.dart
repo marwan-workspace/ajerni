@@ -28,6 +28,10 @@ String _kindLabel(String kind) => switch (kind) {
   'maintenance_scheduled' ||
   'maintenance_completed' ||
   'saved_search_match' ||
+  'demo_tenancy_active' ||
+  'demo_renewal_draft' ||
+  'renewal_proposed' ||
+  'renewal_responded' ||
   'lease_expiry_reminder' => 'inbox_$kind',
   _ => 'inboxUnknown',
 };
@@ -370,6 +374,10 @@ class _InboxState extends ConsumerState<_Inbox> {
       return () => context.push('/browse/account/messages/$id');
     }
     if (item.kind == 'contract_version_reviewed' ||
+        item.kind == 'demo_tenancy_active' ||
+        item.kind == 'demo_renewal_draft' ||
+        item.kind == 'renewal_proposed' ||
+        item.kind == 'renewal_responded' ||
         item.kind == 'lease_expiry_reminder') {
       return () => context.push('/browse/account/contracts/$id');
     }

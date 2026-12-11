@@ -1,6 +1,14 @@
 /// English copy. Every user-facing string in the app lives here or in
 /// translations_ar.dart — never hard-coded in a screen.
 const Map<String, String> enStrings = {
+  'demoSourceTitle': 'Legal Copilot · Fictional demo',
+  'demoSourceDisclosure': 'Search a fictional rental handbook. These examples do not describe Jordanian law. Use sample questions only and keep personal details out.',
+  'demoSourceQuestion': 'Ask about the sample handbook',
+  'demoSourceSample': 'Where can I see my rent receipt?',
+  'demoSourceSearch': 'Find a passage',
+  'demoSourceMissing': 'No clear match in the handbook. Try another question.',
+  'demoSourceError': 'Could not search the handbook. Please try again.',
+  'demoSourceRef': 'Fictional rental handbook · Section',
   // Common
   'appName': 'Ajerni',
   'continueLabel': 'Continue',
@@ -184,6 +192,15 @@ const Map<String, String> enStrings = {
   'inbox_viewing_cancelled': 'Viewing cancelled',
   'inbox_viewing_reminder': 'Upcoming viewing',
   'inbox_lease_expiry_reminder': 'Lease ends soon',
+  'inbox_demo_tenancy_active': 'Your simulated tenancy is active',
+  'inbox_demo_renewal_draft': 'Review your renewal agreement',
+  'inbox_renewal_proposed': 'New lease renewal proposal',
+  'inbox_renewal_responded': 'Your renewal proposal received a response',
+  'demoActivate': 'Activate simulated tenancy',
+  'demoActivateNotice': 'Save the signed PDF first. During the rental period, the owner can mark this listing as rented and open the simulated tenancy.',
+  'demoActivateConflict': 'Refresh this agreement. Check the rental dates and save the latest signed PDF before activating.',
+  'demoPrepareRenewal': 'Open renewal draft for review',
+  'demoRenewalUnavailable': 'Cannot open the renewal. Refresh the lease and check the agreed proposal.',
   'demoOwnershipTitle': 'Simulated ownership review',
   'demoOwnershipQueue': 'Ownership review queue',
   'demoOwnershipListing': 'Listing reference {reference}',

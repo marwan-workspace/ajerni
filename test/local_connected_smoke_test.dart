@@ -654,10 +654,11 @@ void main() {
       );
       expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
 
+      final amman = DateTime.now().toUtc().add(const Duration(hours: 3));
       final revisedTerms = RentalOfferTerms(
         monthlyRent: '359.750',
-        startsOn: DateTime(2027, 1, 5),
-        endsOn: DateTime(2027, 7, 5),
+        startsOn: DateTime(amman.year, amman.month, amman.day),
+        endsOn: DateTime(amman.year, amman.month + 6, amman.day),
       );
       await expectLater(
         outsiderContracts.propose(
@@ -896,6 +897,20 @@ void main() {
       expect(proof.body, isNot(contains(draft.tenantId)));
       expect(proof.body, isNot(contains(draft.lessorId)));
       expect(proof.body, isNot(contains('359.750')));
+      await expectLater(
+        outsiderContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+        missing,
+      );
+      await Future.wait([
+        ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+        ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+      ]);
+      expect((await ownerContracts.get(draft.id)).status, ContractStatus.active);
+      expect((await bidderContracts.get(draft.id)).status, ContractStatus.active);
+      expect(
+        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        bytes,
+      );
     },
     skip: _skip,
   );

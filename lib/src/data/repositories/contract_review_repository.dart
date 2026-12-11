@@ -292,6 +292,32 @@ class ContractReviewRepository {
       throw ConnectedApiException(response.statusCode);
   }
 
+  Future<String> prepareDemoRenewal(String id, String proposal) async {
+    final reply = readApiObject(
+      await _account.sendAuthenticated('POST', [
+        'contracts',
+        id,
+        'renewal',
+        proposal,
+        'demo-draft',
+      ]),
+    );
+    return reply['id'] as String;
+  }
+
+  Future<void> activateDemoTenancy(
+    String id,
+    String version,
+    String digest,
+  ) async {
+    final reply = await _account.sendAuthenticated(
+      'POST',
+      [..._signingPath(id, version), 'activate'],
+      body: {'expectedSha256': digest},
+    );
+    if (reply.statusCode != 204) throw ConnectedApiException(reply.statusCode);
+  }
+
   Future<ContractReviews> reviews(String id, String version) async =>
       ContractReviews.fromJson(
         readApiObject(

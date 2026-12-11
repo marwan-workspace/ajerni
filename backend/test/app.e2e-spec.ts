@@ -669,6 +669,25 @@ describe('G1 routing and validation', () => {
     );
   });
 
+  it('guards demo-only activation and renewal preparation on hosted APIs', async () => {
+    const base = '/api/v1/contracts/' + draftId;
+    const activate = base + '/versions/' + owner + '/demo-signing/activate';
+    const renewal = base + '/renewal/' + owner + '/demo-draft';
+    for (const path of [activate, renewal]) {
+      await request(app.getHttpServer()).post(path).expect(401);
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(path === activate ? { expectedSha256: 'a'.repeat(64) } : {})
+        .expect(404);
+    }
+    await request(app.getHttpServer())
+      .post(activate)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ expectedSha256: 'a'.repeat(64), actorId: owner })
+      .expect(400);
+  });
+
   it('guards demo signing, requires explicit consent, and disables it for the hosted API', async () => {
     const base =
       '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-signing';

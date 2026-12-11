@@ -1357,6 +1357,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undo.unshift(() =>
         localFixtureSql(`
           begin;
+          delete from ajerni_internal.demo_tenancy_activations where contract_id in (
+            select id from public.contracts where property_id = '${negotiationListing}'
+          );
           delete from public.contract_version_reviews where version_id in (
             select v.id from public.contract_versions v
             join public.contracts c on c.id = v.contract_id

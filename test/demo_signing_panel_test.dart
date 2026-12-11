@@ -17,12 +17,24 @@ class _Account extends ConnectedAccountController {
 
 class _Signing extends Fake implements ContractReviewRepository {
   int requests = 0;
+  bool signed = false;
+  int activations = 0;
+
+  @override
+  Future<void> activateDemoTenancy(
+    String contract,
+    String version,
+    String digest,
+  ) async {
+    expect((contract, version, digest), ('contract', 'version', 'digest'));
+    activations++;
+  }
 
   @override
   Future<DemoSigningStatus> demoSigningStatus(
     String contract,
     String version,
-  ) async => (yours: false, other: false);
+  ) async => (yours: signed, other: signed);
 
   @override
   Future<String> requestDemoCode(
@@ -52,6 +64,44 @@ class _Signing extends Fake implements ContractReviewRepository {
 }
 
 void main() {
+  testWidgets('activation posts the displayed signed version then refreshes', (
+    tester,
+  ) async {
+    final signing = _Signing()..signed = true;
+    var refreshes = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedAccountProvider.overrideWith(_Account.new),
+          contractReviewRepositoryProvider.overrideWithValue(signing),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: DemoSigningPanel(
+              contract: 'contract',
+              version: 'version',
+              digest: 'digest',
+              actor: 'actor',
+              onActivated: () => refreshes++,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activate simulated tenancy'));
+    await tester.pumpAndSettle();
+    expect(signing.activations, 1);
+    expect(refreshes, 1);
+  });
+
   testWidgets(
     'requires consent before both requesting and confirming a demo code',
     (tester) async {
@@ -111,6 +161,7 @@ void main() {
         find.text('Both parties signed this demo version.'),
         findsOneWidget,
       );
+      expect(find.text('Activate simulated tenancy'), findsNothing);
     },
   );
 }
