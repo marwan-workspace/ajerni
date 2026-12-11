@@ -22,7 +22,7 @@
 | FR-16 | AI Contract Studio | Removed. | Use structured rental template. |
 | FR-17 | My Contracts | Connected; both resumed participant sessions opened the same contract. | Physical-device flow and lifecycle links. |
 | FR-18 | Consent/demo signing | Both current approvals/signatures displayed in both sessions. | Physical consent flow; production/legal status not established. |
-| FR-19 | PDF and QR | Native Android save passed; digest matched. | Host browser match/mismatch and physical QR scan. |
+| FR-19 | PDF and QR | Native Android save/digest matched. Existing verifier tests cover exact and changed bytes. New issuance supports an explicit private-LAN QR origin with matching-port validation and a bind restricted to that private IPv4 address. | Run host match/mismatch; issue a new synthetic document for LAN QR; verify on a physical phone. |
 | FR-20 | Rental lifecycle | Reminders/renewal code in prior history. | Formal renewal review/sign/activation and staging schedule. |
 | FR-21 | Manual inspections | Findings, photos/review/comparison in prior history. | Physical picker and retention acceptance. |
 | FR-22 | YOLO damage detection | Removed. | None. |
@@ -33,7 +33,7 @@
 | FR-27 | Staff moderation/audit | Guarded reporting/review in prior history; new rule is local. | Device staff queue and escalation acceptance. |
 | FR-28 | Arabic/English/JOD/accessibility | Bilingual UI and precision exist. | Physical RTL/LTR, screen reader, scaling, keyboard/media checks. |
 | FR-29 | Security/privacy | RLS/JWT/negative tests exist in prior evidence. | Release threat review, staging controls, retention/incident operation. |
-| AI-01 | False Listings Detection (formerly FraudShield) | Local branch `343d2f6`; exact processed-photo rule, migration 050. Previously tested; rule-based, not an AI model. | Reviewer UI and false-positive evaluation. |
+| AI-01 | False Listings Detection (formerly FraudShield) | Local branch `343d2f6`; exact processed-photo rule, migration 050, Flutter staff queue entry and signal review screen exist. Previously tested; rule-based, not an AI model. | Integrate to dev; verify staff roles on target device and evaluate false positives. |
 | AI-02 | Jordanian Legal Copilot | Local branch `991effe`; four offline fictional-fixture tests. Not a legal corpus or app integration. | Approved Jordanian source corpus, expert review, bilingual evaluation and safe provider design. |
 | AI-03 | AI Contract Studio | Removed. | None. |
 | AI-04 | AI Property Valuation | Local branch `93a2e7c`; four synthetic fixture tests only, not selected product scope. | Separate scope approval and authorized dated comparables/holdout. |

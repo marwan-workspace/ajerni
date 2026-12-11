@@ -23,8 +23,8 @@ Earlier results on this feature code: backend lint/build/OpenAPI, 22 unit and 39
 
 ## Preservation and next checks
 
-- Local branch stack and its commits remain. No remote branch, tag, PR or author history changed; #73 and #83 untouched.
-- Finish host browser PDF match and changed-byte mismatch; then perform real-phone QR scan and record device/OS.
+- Local branch stack and its commits remain. `fix/gp1-qr-lan-verification` adds configurable QR origin, opt-in binding to one private IPv4 interface, and URL/port validation. Focused test (5 tests), backend build and lint passed after the change. No remote branch, tag, PR or author history changed; #73 and #83 untouched.
+- The old resumed PDF still embeds loopback. Finish host browser match/changed-byte mismatch, then issue a new synthetic agreement version/document under the LAN configuration and perform a real-phone QR scan; record device/OS.
 - Awni/Bushra: Android/iOS recovery, RTL/LTR, photo picker, PDF save, camera scan and accessibility acceptance.
 - Marwan: reauthenticate GitHub, verify live refs/destination, review/split local branch stack before PRs; no retagging before integration.
 - Bushra/Marwan: decide Property History cross-tenancy consent/audience; verify assigned staff screens.
