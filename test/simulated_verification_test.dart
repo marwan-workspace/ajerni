@@ -5,6 +5,7 @@ import 'package:ajerni_app/src/data/repositories/connected_account_repository.da
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
 import 'package:ajerni_app/src/features/auth/simulated_verification_screen.dart';
+import 'package:ajerni_app/src/features/auth/demo_source_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +31,7 @@ http.Response _json(Map<String, Object?> data) => http.Response(
 
 Future<void> _mount(
   WidgetTester tester,
-  SimulatedVerificationScreen screen,
+  Widget screen,
   http.Response Function(http.Request) respond,
 ) async {
   final api = MockClient((request) async {
@@ -77,6 +78,48 @@ Future<void> _mount(
 }
 
 void main() {
+  testWidgets(
+    'fictional lookup cites a passage then clears it for an unsupported question',
+    (tester) async {
+      await _mount(tester, const DemoSourceScreen(actorId: _actor), (request) {
+        expect(request.url.path, '/api/v1/demo-copilot/lookup');
+        expect(request.method, 'POST');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (body['language'] == 'ar') {
+          return _json({'synthetic': true, 'status': 'insufficient_evidence'});
+        }
+        expect(body['question'], 'Where can I see my rent receipt?');
+        return _json({
+          'synthetic': true,
+          'status': 'matched',
+          'source': {
+            'sourceId': 'fictional-demo-handbook',
+            'section': 'A',
+            'version': 'fixture-1',
+            'excerpt': 'A sample rent receipt.',
+          },
+        });
+      });
+      await tester.tap(find.text('Where can I see my rent receipt?'));
+      await tester.pump();
+      await tester.tap(find.text('Find a passage'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Section A · fixture-1'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'سؤال');
+      await tester.pump();
+      expect(find.text('A sample rent receipt.'), findsNothing);
+      await tester.tap(find.text('Find a passage'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No clear match'), findsOneWidget);
+    },
+  );
+
+  test('fixture entry only permits a local HTTP debug API', () {
+    expect(isLocalSourceDemo('http://10.0.2.2:3000/api/v1'), isTrue);
+    expect(isLocalSourceDemo('https://api.example.com'), isFalse);
+    expect(isLocalSourceDemo('http://localhost.example.com'), isFalse);
+  });
+
   testWidgets('owner submits a synthetic case for the selected listing', (
     tester,
   ) async {

@@ -1,6 +1,82 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/demo-copilot/lookup": {
+      "post": {
+        "operationId": "DemoCopilotController_lookup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Fictional source lookup"
+        ]
+      }
+    },
     "/api/v1/conversation-reports": {
       "post": {
         "operationId": "ConversationReportsController_submit",
@@ -5672,6 +5748,109 @@
         ]
       }
     },
+    "/api/v1/contracts/{id}/renewal/{proposal}/demo-draft": {
+      "post": {
+        "operationId": "ContractsController_prepareRenewal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposal",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseRenewalReceiptDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Contracts"
+        ]
+      }
+    },
     "/api/v1/contracts": {
       "get": {
         "operationId": "ContractsController_list",
@@ -6653,6 +6832,122 @@
         ],
         "tags": [
           "Contracts"
+        ]
+      }
+    },
+    "/api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate": {
+      "post": {
+        "operationId": "DemoSigningController_activate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrozenVersionDigestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Local Demo Signing"
         ]
       }
     },
@@ -11777,6 +12072,73 @@
           "error"
         ]
       },
+      "QuestionDto": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ar"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "language",
+          "question"
+        ]
+      },
+      "CitationDto": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId",
+          "version",
+          "section",
+          "excerpt"
+        ]
+      },
+      "LookupDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "insufficient_evidence",
+              "matched"
+            ]
+          },
+          "synthetic": {
+            "type": "boolean",
+            "example": true
+          },
+          "source": {
+            "$ref": "#/components/schemas/CitationDto"
+          }
+        },
+        "required": [
+          "status",
+          "synthetic"
+        ]
+      },
       "SubmitConversationReportDto": {
         "type": "object",
         "properties": {
@@ -13284,6 +13646,18 @@
           "durationMinutes"
         ]
       },
+      "LeaseRenewalReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "ContractSummaryDto": {
         "type": "object",
         "properties": {
@@ -13742,18 +14116,6 @@
           "endsOn"
         ]
       },
-      "LeaseRenewalReceiptDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "id"
-        ]
-      },
       "RespondToLeaseRenewalDto": {
         "type": "object",
         "properties": {
@@ -13892,6 +14254,18 @@
           "decision"
         ]
       },
+      "FrozenVersionDigestDto": {
+        "type": "object",
+        "properties": {
+          "expectedSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "expectedSha256"
+        ]
+      },
       "DemoSigningStatusDto": {
         "type": "object",
         "properties": {
@@ -13909,18 +14283,6 @@
         "required": [
           "yourSignedAt",
           "otherSignedAt"
-        ]
-      },
-      "FrozenVersionDigestDto": {
-        "type": "object",
-        "properties": {
-          "expectedSha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          }
-        },
-        "required": [
-          "expectedSha256"
         ]
       },
       "DemoSigningChallengeDto": {
@@ -14008,7 +14370,11 @@
               "maintenance_scheduled",
               "maintenance_completed",
               "saved_search_match",
-              "lease_expiry_reminder"
+              "lease_expiry_reminder",
+              "demo_tenancy_active",
+              "demo_renewal_draft",
+              "renewal_proposed",
+              "renewal_responded"
             ]
           },
           "resourceId": {

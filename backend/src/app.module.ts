@@ -15,8 +15,10 @@ import { ListingReportsModule } from './listing-reports/listing-reports.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { RentLedgerModule } from './rent-ledger/rent-ledger.module';
 import { SavedSearchesModule } from './saved-searches/saved-searches.module';
+import { DemoCopilotController } from './legal-copilot/demo-copilot.controller';
 
 @Module({
+  controllers: [DemoCopilotController],
   imports: [
     ConversationReportsModule,
     ConfigModule.forRoot({ isGlobal: true }),

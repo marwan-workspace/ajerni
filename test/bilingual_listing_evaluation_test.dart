@@ -16,13 +16,13 @@ Map<String, Object?> _filters(ListingSearchSuggestion value) => {
 };
 
 void main() {
-  final samples =
-      jsonDecode(
-            File(
-              'test/fixtures/listing-search-overnight-evaluation.json',
-            ).readAsStringSync(),
+  final samples = [
+    for (final file in ['overnight-evaluation', 'next-holdout'])
+      ...jsonDecode(
+            File('test/fixtures/listing-search-$file.json').readAsStringSync(),
           )
-          as List<dynamic>;
+          as List<dynamic>,
+  ];
 
   for (final sample in samples.cast<Map<String, dynamic>>()) {
     test(

@@ -17,6 +17,7 @@ import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
 import 'simulated_verification_screen.dart';
+import 'demo_source_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -328,6 +329,17 @@ class _ConnectedAccountScreenState
                 ),
               ),
               const ListingModerationTile(),
+              if (kDebugMode &&
+                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text(context.t('demoSourceTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DemoSourceScreen(actorId: profile.id),
+                    ),
+                  ),
+                ),
               ListTile(
                 leading: const Icon(Icons.handshake_outlined),
                 title: Text(context.t('offersTab')),
