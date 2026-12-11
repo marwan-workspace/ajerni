@@ -1,0 +1,10 @@
+changelog:
+  exclude:
+    labels: [skip-changelog]
+  categories:
+    - title: Features
+      labels: [enhancement, feature]
+    - title: Fixes and security
+      labels: [bug, security]
+    - title: Other changes
+      labels: ["*"]
