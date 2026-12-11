@@ -1,0 +1,9 @@
+flowchart TB
+    Browse[Public browse] --> Filters[City, neighborhood, amenities and JOD]
+    Filters --> Request[List API request]
+    Filters --> Map[Map or radius request]
+    Map --> Coarse[Require owner-provided coarse coordinates]
+    Coarse & Request --> Query{Available listing matches?}
+    Query -->|Yes| Results[Safe listing details]
+    Query -->|No| Omit[Exclude from results]
+    Results --> Save[Optional private favorite after login]

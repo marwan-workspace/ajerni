@@ -1,0 +1,77 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    listing_conversations["public.listing_conversations"] {
+        uuid id PK
+        uuid property_id FK
+        uuid inquirer_id FK
+        uuid owner_id FK
+        timestamptz created_at
+    }
+    listing_messages["public.listing_messages"] {
+        uuid id PK
+        uuid conversation_id FK
+        uuid sender_id FK
+        uuid request_id
+        bigint message_no
+        text message_cursor
+        text body
+        timestamptz created_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties["public.properties"] {
+        uuid id PK
+        uuid owner_id FK
+        varchar_200 title
+        text description
+        public_listing_type listing_purpose
+        public_property_status status
+        numeric_12_2 rental_price_monthly
+        numeric_14_2 sale_price
+        numeric_12_2 security_deposit
+        varchar_100 city
+        text address_line
+        double_precision latitude
+        double_precision longitude
+        jsonb amenities
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    viewing_appointments["public.viewing_appointments"] {
+        uuid id PK
+        uuid conversation_id FK
+        uuid request_id
+        uuid inquirer_id FK
+        uuid owner_id FK
+        timestamptz starts_at
+        timestamptz ends_at
+        smallint duration_minutes
+        text status
+        uuid changed_by FK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz reminder_sent_at
+    }
+    profiles ||..o{ listing_conversations : "inquirer_id"
+    profiles ||..o{ listing_conversations : "owner_id"
+    properties ||..o{ listing_conversations : "property_id"
+    listing_conversations ||..o{ listing_messages : "conversation_id"
+    profiles ||..o{ listing_messages : "sender_id"
+    users ||--o| profiles : "id"
+    profiles ||..o{ properties : "owner_id"
+    profiles ||..o{ viewing_appointments : "changed_by"
+    listing_conversations ||..o{ viewing_appointments : "conversation_id"
+    profiles ||..o{ viewing_appointments : "inquirer_id"
+    profiles ||..o{ viewing_appointments : "owner_id"

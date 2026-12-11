@@ -1,0 +1,10 @@
+flowchart TB
+    Start[Select verification groups] --> Tool[node tool/verify.mjs]
+    Tool --> API[Backend lint, tests, build and OpenAPI]
+    Tool --> Client[Flutter analysis and widget tests]
+    Tool --> Database[Isolated PostgreSQL replay and races]
+    Tool --> Mobile[Optional Android debug build]
+    Tool --> Connected[Optional connected smoke]
+    Stack[Disposable Supabase and built API] --> Connected
+    API & Client & Database & Mobile & Connected --> Summary[Report selected group outcomes]
+    Summary --> Result[Nonzero exit on failures]

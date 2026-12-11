@@ -1,0 +1,10 @@
+flowchart TB
+    Entry[Open accepted offer] --> Actor{Offer participant?}
+    Actor -->|No| Missing[Unavailable]
+    Actor -->|Yes| Terms[Lock and verify accepted revision]
+    Terms --> Existing{Initial contract exists?}
+    Existing -->|Yes| Same[Return existing reference]
+    Existing -->|No| Reserve[Check reserved listing and ownership]
+    Reserve --> Create[Insert draft and version one]
+    Create --> Preview[Structured bilingual preview]
+    Same & Preview --> Contracts[My Contracts]

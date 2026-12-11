@@ -1,0 +1,11 @@
+flowchart TB
+    Main[Fastify bootstrap] --> Root[AppModule]
+    Root --> Config[Configuration and Supabase]
+    Root --> Access[Auth / Profiles / Health]
+    Root --> Listings[Properties / Saved searches]
+    Root --> Rental[Offers / Contracts / Rent ledger]
+    Root --> Talk[Messaging / Viewings / Notifications]
+    Root --> Ops[Inspections / Maintenance]
+    Root --> Safety[Listing and conversation reports]
+    Listings & Rental & Talk & Ops & Safety --> Services[Domain services]
+    Services --> Clients[Isolated Supabase clients]

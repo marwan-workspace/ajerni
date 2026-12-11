@@ -1,0 +1,10 @@
+flowchart TB
+    Tenant[Renter] --> App[Ajerni mobile]
+    Owner[Property owner] --> App
+    Reviewer[Assigned staff] --> App
+    App -->|Sign in| Auth[Supabase Auth]
+    App -->|Public or bearer session| API[Ajerni API]
+    API -->|Business operations| Data[(PostgreSQL)]
+    API -->|Private media| Storage[Supabase Storage]
+    API -->|Synthetic codes| Local[Mailpit]
+    Reader[QR reader] -->|Document reference| API

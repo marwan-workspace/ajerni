@@ -1,0 +1,9 @@
+flowchart TB
+    Reviewer[Assigned listing reviewer] --> Exclude[Omit reviewer listings and blank cities]
+    Exclude --> Eligible[Newest 60 available rental candidates with photos]
+    Eligible --> Hash[SHA-256 of processed image bytes]
+    Hash --> Pair{Identical photo and different normalized cities?}
+    Pair -->|Yes| Results[Up to 20 unique listing pairs]
+    Pair -->|No| None[No signal]
+    Results --> Inspect[Reviewer opens public details]
+    Inspect --> Decide[Human assessment without automatic enforcement]

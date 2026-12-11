@@ -1,0 +1,14 @@
+flowchart TB
+    Phone[Android emulator] -->|10.0.2.2 port 3000| Host[NestJS host process]
+    Phone -->|10.0.2.2 port 54321| Gateway
+    Host -->|Loopback port 54321| Gateway
+    subgraph Local[Disposable Supabase project in Docker]
+    Gateway[Kong] --> Auth[Auth]
+    Gateway --> Rest[PostgREST]
+    Gateway --> Files[Storage]
+    Auth & Rest & Files --> Database[(PostgreSQL)]
+    Auth --> Inbox[Mailpit]
+    end
+    Host -->|Demo signing| Inbox
+    Laptop[Developer] -->|54324| Inbox
+    Laptop -->|54322| Database

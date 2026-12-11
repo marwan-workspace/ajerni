@@ -1,0 +1,17 @@
+sequenceDiagram
+    actor Renter
+    participant API as Offers API
+    participant DB as PostgreSQL
+    actor Owner
+    Renter->>API: Submit JOD terms and request key
+    API->>DB: Record offer and first revision
+    Owner->>API: Counter current revision
+    API->>DB: Serialize and append proposal
+    DB-->>Renter: Counteroffer in inbox
+    Renter->>API: Accept current revision
+    API->>DB: Lock listing and negotiation
+    alt Available and current
+      DB-->>API: Accepted revision and reserved listing
+    else Stale or already reserved
+      DB-->>API: Reject competing action
+    end

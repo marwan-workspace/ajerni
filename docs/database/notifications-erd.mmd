@@ -1,0 +1,63 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    contracts["public.contracts"] {
+        uuid id PK
+        uuid property_id FK
+        uuid lessor_id FK
+        uuid tenant_id FK
+        uuid offer_id FK
+        public_listing_type agreement_type
+        numeric_14_2 total_agreed_price
+        date start_date
+        date end_date
+        public_contract_status status
+        text contract_pdf_url
+        character_64 document_hash_sha256
+        timestamptz lessor_signed_at
+        timestamptz tenant_signed_at
+        timestamptz created_at
+        timestamptz updated_at
+        numeric_12_2 monthly_rent
+        integer accepted_offer_revision FK
+        uuid renewal_request_id FK, UK
+    }
+    lease_expiry_deliveries["ajerni_internal.lease_expiry_deliveries"] {
+        uuid contract_id PK, FK
+        date end_date PK
+    }
+    notification_preferences["ajerni_internal.notification_preferences"] {
+        uuid profile_id PK, FK
+        boolean viewing_reminders
+        boolean saved_search_alerts
+    }
+    notifications["public.notifications"] {
+        uuid id PK
+        bigint notification_no
+        text notification_cursor
+        uuid recipient_id FK
+        text event_key UK
+        text kind
+        uuid resource_id
+        timestamptz created_at
+        timestamptz read_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles ||..o{ contracts : "lessor_id"
+    profiles ||..o{ contracts : "tenant_id"
+    contracts ||--o{ lease_expiry_deliveries : "contract_id"
+    profiles ||--o| notification_preferences : "profile_id"
+    profiles ||..o{ notifications : "recipient_id"
+    users ||--o| profiles : "id"
