@@ -8828,6 +8828,92 @@
         ]
       }
     },
+    "/api/v1/moderation/listing-reports/false-listing-signals": {
+      "get": {
+        "operationId": "ListingReportModerationController_falseListingSignals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FalseListingSignalsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Listing report moderation"
+        ]
+      }
+    },
     "/api/v1/moderation/listing-reports/access": {
       "get": {
         "operationId": "ListingReportModerationController_access",
@@ -14488,6 +14574,63 @@
         "required": [
           "propertyId",
           "reason"
+        ]
+      },
+      "ListingReferenceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city"
+        ]
+      },
+      "FalseListingSignalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "same_photo_different_city"
+            ]
+          },
+          "first": {
+            "$ref": "#/components/schemas/ListingReferenceDto"
+          },
+          "second": {
+            "$ref": "#/components/schemas/ListingReferenceDto"
+          }
+        },
+        "required": [
+          "reason",
+          "first",
+          "second"
+        ]
+      },
+      "FalseListingSignalsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FalseListingSignalDto"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "ListingModerationAccessDto": {

@@ -49,6 +49,30 @@ class ModerationItem {
   final DateTime createdAt;
 }
 
+class ModeratedListingReference {
+  ModeratedListingReference.fromJson(Map<String, dynamic> data)
+    : id = data['id'] as String,
+      title = data['title'] as String,
+      city = data['city'] as String;
+
+  final String id;
+  final String title;
+  final String city;
+}
+
+class FalseListingSignal {
+  FalseListingSignal.fromJson(Map<String, dynamic> data)
+    : first = ModeratedListingReference.fromJson(
+        data['first'] as Map<String, dynamic>,
+      ),
+      second = ModeratedListingReference.fromJson(
+        data['second'] as Map<String, dynamic>,
+      );
+
+  final ModeratedListingReference first;
+  final ModeratedListingReference second;
+}
+
 class ListingModerationRepository {
   const ListingModerationRepository(this._account);
 
@@ -61,6 +85,21 @@ class ListingModerationRepository {
       'access',
     ]);
     return readApiObject(response)['allowed'] == true;
+  }
+
+  Future<List<FalseListingSignal>> falseListingSignals() async {
+    final data = readApiObject(
+      await _account.sendAuthenticated('GET', [
+        'moderation',
+        'listing-reports',
+        'false-listing-signals',
+      ]),
+    );
+    return (data['items'] as List<dynamic>)
+        .map(
+          (item) => FalseListingSignal.fromJson(item as Map<String, dynamic>),
+        )
+        .toList(growable: false);
   }
 
   Future<({List<ModerationItem> items, String? nextCursor})> list(

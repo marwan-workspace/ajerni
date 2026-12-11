@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
+import type { FalseListingSignalsDto } from './false-listing-signals.dto';
 import type {
   ListingReportDto,
   ListingReportPageDto,
@@ -95,6 +96,17 @@ export class ListingReportsService {
     if (readError) throwDataApiError(readError);
     if (!data) throw new NotFoundException();
     return receipt(data);
+  }
+
+  async falseListingSignals(
+    user: AuthenticatedUser,
+  ): Promise<FalseListingSignalsDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('list_false_listing_signals')
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as FalseListingSignalsDto;
   }
 
   async queue(

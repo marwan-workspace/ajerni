@@ -7,6 +7,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_moderation_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../listing/public_discovery_screen.dart';
+import 'false_listing_signals_screen.dart';
 
 final _moderationAccess = FutureProvider.autoDispose<bool>((ref) async {
   final account = ref.watch(connectedAccountProvider);
@@ -74,6 +75,17 @@ class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
                             _status = 'submitted';
                           }),
                         ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FalseListingSignalsScreen(
+                              actorId: widget.actorId,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.flag_outlined),
+                        label: Text(context.t('falseListingsTitle')),
+                      ),
                       DropdownButton<String>(
                         value: _status,
                         items: [

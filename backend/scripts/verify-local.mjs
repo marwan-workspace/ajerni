@@ -839,6 +839,45 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
 
     const reviewer = await createReviewer('reviewer');
     const appealReviewer = await createReviewer('appeal reviewer');
+    {
+      const duplicateListing = randomUUID();
+      const duplicatePhoto = randomUUID();
+      await localFixtureSql(`
+        begin;
+        insert into public.properties(id,owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
+        values ('${duplicateListing}','${publisher.id}','Duplicate photo fixture','Irbid','Synthetic private address','rent',350,'available');
+        insert into public.listing_photo_uploads(id,property_id,owner_id,request_id,slot,content_type,expires_at,closed_at)
+        values ('${duplicatePhoto}','${duplicateListing}','${publisher.id}',gen_random_uuid(),1,'image/png',now(),now());
+        insert into ajerni_internal.listing_photos(id,property_id,position,image_bytes)
+        select '${duplicatePhoto}','${duplicateListing}',1,image_bytes from ajerni_internal.listing_photos where id='${galleryPhoto}';
+        commit;
+      `);
+      undo.unshift(() =>
+        localFixtureSql(`
+        begin;
+        delete from ajerni_internal.listing_photos where id='${duplicatePhoto}';
+        delete from public.listing_photo_uploads where id='${duplicatePhoto}';
+        delete from public.properties where id='${duplicateListing}';
+        commit;
+      `),
+      );
+      const signalsPath = '/moderation/listing-reports/false-listing-signals';
+      await request(signalsPath, 401);
+      await request(signalsPath, 403, tenant.token);
+      const result = await request(signalsPath, 200, reviewer.token);
+      const fixture = result.items.find(
+        ({ first, second }) =>
+          [first.id, second.id].includes(alertListing) &&
+          [first.id, second.id].includes(duplicateListing),
+      );
+      assert.equal(fixture?.reason, 'same_photo_different_city');
+      assert.ok(
+        [fixture.first, fixture.second].every(
+          (listing) =>
+            Object.keys(listing).sort().join(',') === 'city,id,title',
+        ),
+      );
+    }
     const reportKey = randomUUID();
     const reportInput = {
       propertyId,
