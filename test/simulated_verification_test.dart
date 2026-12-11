@@ -1,0 +1,157 @@
+import 'dart:convert';
+
+import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
+import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
+import 'package:ajerni_app/src/features/auth/simulated_verification_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _actor = 'fixture-actor';
+const _listing = '7c0d04d5-586a-46e6-b3ba-4d76af662010';
+const _caseId = '9a7e4cb4-f9b6-4b07-90a8-fab12ddec755';
+
+class _FixtureAccount extends ConnectedAccountController {
+  @override
+  ConnectedAccount build() => const ConnectedAccount(
+    ConnectedProfile(_actor, 'Synthetic staff', 'admin', false),
+  );
+}
+
+http.Response _json(Map<String, Object?> data) => http.Response(
+  jsonEncode(data),
+  200,
+  headers: {'content-type': 'application/json'},
+);
+
+Future<void> _mount(
+  WidgetTester tester,
+  SimulatedVerificationScreen screen,
+  http.Response Function(http.Request) respond,
+) async {
+  final api = MockClient((request) async {
+    expect(request.headers['authorization'], 'Bearer fixture-access');
+    if (request.url.path.endsWith('/profiles/me')) {
+      return _json({
+        'id': _actor,
+        'full_name': 'Synthetic actor',
+        'role': 'admin',
+        'is_verified': false,
+      });
+    }
+    return respond(request);
+  });
+  final auth = MockClient(
+    (_) async => _json({
+      'access_token': 'fixture-access',
+      'refresh_token': 'fixture-refresh',
+      'expires_in': 3600,
+    }),
+  );
+  addTearDown(api.close);
+  addTearDown(auth.close);
+
+  final account = ConnectedAccountRepository(
+    ConnectedApi('https://api.ajerni.test/api/v1', api),
+    ConnectedApi('https://auth.ajerni.test', auth),
+    'sb_publishable_fixture',
+  );
+  await account.signIn('fixture@example.test', 'fixture-password');
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        connectedAccountProvider.overrideWith(_FixtureAccount.new),
+        connectedAccountRepositoryProvider.overrideWithValue(account),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        home: screen,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('owner submits a synthetic case for the selected listing', (
+    tester,
+  ) async {
+    var submitted = false;
+    await _mount(
+      tester,
+      const SimulatedVerificationScreen.ownership(
+        actor: _actor,
+        listingId: _listing,
+      ),
+      (request) {
+        expect(request.url.path, '/api/v1/demo-ownership/listings/$_listing');
+        if (request.method == 'GET') {
+          return _json({
+            'request': submitted
+                ? {
+                    'id': _caseId,
+                    'scenario': 'sample_match',
+                    'status': 'pending',
+                  }
+                : null,
+          });
+        }
+        expect(request.method, 'POST');
+        expect(jsonDecode(request.body), {'scenario': 'sample_match'});
+        expect(submitted, false);
+        submitted = true;
+        return _json({'id': _caseId});
+      },
+    );
+
+    expect(find.text('Simulated ownership review'), findsOneWidget);
+    await tester.tap(find.text('Submit demo evidence'));
+    await tester.pumpAndSettle();
+    expect(find.text('Awaiting demo review'), findsOneWidget);
+    expect(find.text('Approve demo case'), findsNothing);
+  });
+
+  testWidgets(
+    'ownership reviewer sees the assigned queue and records a decision',
+    (tester) async {
+      var approved = false;
+      await _mount(
+        tester,
+        const SimulatedVerificationScreen.ownershipQueue(actor: _actor),
+        (request) {
+          const queue = '/api/v1/demo-ownership/reviews';
+          if (request.method == 'GET') {
+            expect(request.url.path, queue);
+            return _json({
+              'items': [
+                if (!approved)
+                  {
+                    'id': _caseId,
+                    'listingId': _listing,
+                    'scenario': 'sample_match',
+                  },
+              ],
+            });
+          }
+          expect(request.method, 'PUT');
+          expect(request.url.path, '$queue/$_caseId');
+          expect(jsonDecode(request.body), {'decision': 'demo_approved'});
+          expect(approved, false);
+          approved = true;
+          return _json({'status': 'demo_approved'});
+        },
+      );
+
+      expect(find.text('Ownership review queue'), findsOneWidget);
+      expect(find.text('Submit demo evidence'), findsNothing);
+      expect(find.text('Listing reference 7c0d04d5'), findsOneWidget);
+      await tester.tap(find.text('Approve demo case'));
+      await tester.pumpAndSettle();
+      expect(find.text('No demo cases to review.'), findsOneWidget);
+    },
+  );
+}

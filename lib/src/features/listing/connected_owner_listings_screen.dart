@@ -9,6 +9,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/owner_listings_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../auth/simulated_verification_screen.dart';
 import 'connected_listing_gallery.dart';
 import 'owner_listing_discovery_screen.dart';
 import 'listing_prices.dart';
@@ -357,6 +358,23 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
                 icon: const Icon(Icons.photo_library_outlined),
                 label: Text(context.t('listingPhotosTitle')),
               ),
+              if (demoOwnershipEnabled &&
+                  item.status != OwnerListingStatus.archived)
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                SimulatedVerificationScreen.ownership(
+                                  actor: actorId,
+                                  listingId: widget.id,
+                                ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: Text(context.t('demoOwnershipTitle')),
+                ),
             ],
             if (item.status == OwnerListingStatus.draft) ...[
               OutlinedButton(

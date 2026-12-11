@@ -724,6 +724,20 @@ describe('G1 routing and validation', () => {
       .expect(400);
   });
 
+  it('requires authentication and keeps ownership simulation unavailable on hosted APIs', async () => {
+    const endpoint = '/api/v1/demo-ownership/listings/' + draftId;
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ scenario: 'sample_match', document: 'unexpected' })
+      .expect(400);
+  });
+
   it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
     const base = '/api/v1/notifications';
     await request(app.getHttpServer()).get(base).expect(401);

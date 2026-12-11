@@ -9,6 +9,8 @@ import {
   PublicListingGalleryController,
 } from './listing-gallery.controller';
 import { ListingGalleryService } from './listing-gallery.service';
+import { DemoOwnershipController } from './demo-ownership.controller';
+import { DemoOwnershipService } from './demo-ownership.service';
 
 @Module({
   controllers: [
@@ -17,7 +19,13 @@ import { ListingGalleryService } from './listing-gallery.service';
     ListingPhotosController,
     OwnerListingGalleryController,
     PublicListingGalleryController,
+    DemoOwnershipController,
   ],
-  providers: [PropertiesService, ListingPhotosService, ListingGalleryService],
+  providers: [
+    PropertiesService,
+    ListingPhotosService,
+    ListingGalleryService,
+    DemoOwnershipService,
+  ],
 })
 export class PropertiesModule {}

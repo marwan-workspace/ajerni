@@ -16,7 +16,7 @@ import '../moderation/listing_moderation_screen.dart';
 import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
-import 'simulated_identity_screen.dart';
+import 'simulated_verification_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -297,8 +297,22 @@ class _ConnectedAccountScreenState
                   title: Text(context.t('demoIdentityTitle')),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
+                      builder: (_) => SimulatedVerificationScreen.identity(
+                        actor: profile.id,
+                      ),
+                    ),
+                  ),
+                ),
+              if (demoOwnershipEnabled && profile.role == 'admin')
+                ListTile(
+                  leading: const Icon(Icons.rule_folder_outlined),
+                  title: Text(context.t('demoOwnershipQueue')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
                       builder: (_) =>
-                          SimulatedIdentityScreen(actor: profile.id),
+                          SimulatedVerificationScreen.ownershipQueue(
+                            actor: profile.id,
+                          ),
                     ),
                   ),
                 ),

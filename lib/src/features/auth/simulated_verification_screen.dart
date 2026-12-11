@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,24 +7,54 @@ import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import 'connected_account_screen.dart';
 
-class SimulatedIdentityScreen extends ConsumerStatefulWidget {
-  const SimulatedIdentityScreen({super.key, required this.actor});
+const demoOwnershipEnabled =
+    kDebugMode && bool.fromEnvironment('AJERNI_DEMO_OWNERSHIP');
+
+enum _VerificationMode { identity, ownership, ownershipQueue }
+
+class SimulatedVerificationScreen extends ConsumerStatefulWidget {
+  const SimulatedVerificationScreen.identity({super.key, required this.actor})
+    : _mode = _VerificationMode.identity,
+      listingId = null;
+
+  const SimulatedVerificationScreen.ownership({
+    super.key,
+    required this.actor,
+    required String this.listingId,
+  }) : _mode = _VerificationMode.ownership;
+
+  const SimulatedVerificationScreen.ownershipQueue({
+    super.key,
+    required this.actor,
+  }) : _mode = _VerificationMode.ownershipQueue,
+       listingId = null;
 
   final String actor;
+  final _VerificationMode _mode;
+  final String? listingId;
 
   @override
-  ConsumerState<SimulatedIdentityScreen> createState() =>
-      _SimulatedIdentityScreenState();
+  ConsumerState<SimulatedVerificationScreen> createState() =>
+      _SimulatedVerificationScreenState();
 }
 
-class _SimulatedIdentityScreenState
-    extends ConsumerState<SimulatedIdentityScreen> {
+class _SimulatedVerificationScreenState
+    extends ConsumerState<SimulatedVerificationScreen> {
   Map<String, dynamic>? _request;
   List<Map<String, dynamic>> _queue = [];
   bool _canReview = false;
   bool _busy = false;
   bool _failed = false;
   String _scenario = 'sample_match';
+
+  bool get _reviewOnly => widget._mode == _VerificationMode.ownershipQueue;
+  String get _resource => widget._mode == _VerificationMode.identity
+      ? 'demo-identity'
+      : 'demo-ownership';
+  List<String> get _applicationPath => switch (widget.listingId) {
+    final String id => ['listings', id],
+    null => ['me'],
+  };
 
   bool get _sameActor =>
       ref.read(connectedAccountProvider)?.profile?.id == widget.actor;
@@ -55,27 +86,29 @@ class _SimulatedIdentityScreenState
       ]) => account.runAuthenticated(
         () async => readApiObject(
           await repository.sendAuthenticated(method, [
-            'demo-identity',
+            _resource,
             ...parts,
           ], body: body),
         ),
       );
 
       if (scenario != null) {
-        await request('POST', ['me'], {'scenario': scenario});
+        await request('POST', _applicationPath, {'scenario': scenario});
       }
       if (reviewId != null && decision != null) {
         await request('PUT', ['reviews', reviewId], {'decision': decision});
       }
       if (!mounted || !_sameActor) return;
-      final status = await request('GET', ['me']);
+      final status = _reviewOnly
+          ? null
+          : await request('GET', _applicationPath);
       if (!mounted || !_sameActor) return;
-      final reviewer = status['canReview'] == true;
+      final reviewer = _reviewOnly || status?['canReview'] == true;
       final queue = reviewer ? await request('GET', ['reviews']) : null;
       if (!mounted || !_sameActor) return;
       setState(() {
         _canReview = reviewer;
-        _request = status['request'] as Map<String, dynamic>?;
+        _request = status?['request'] as Map<String, dynamic>?;
         _queue = (queue?['items'] as List<dynamic>? ?? const [])
             .cast<Map<String, dynamic>>();
       });
@@ -91,13 +124,27 @@ class _SimulatedIdentityScreenState
     final sameActor =
         ref.watch(connectedAccountProvider)?.profile?.id == widget.actor;
     final own = _request;
+    final (title, details) = switch (widget._mode) {
+      _VerificationMode.identity => (
+        'demoIdentityTitle',
+        'demoIdentityDetails',
+      ),
+      _VerificationMode.ownership => (
+        'demoOwnershipTitle',
+        'demoOwnershipDetails',
+      ),
+      _VerificationMode.ownershipQueue => (
+        'demoOwnershipQueue',
+        'demoOwnershipQueueDetails',
+      ),
+    };
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('demoIdentityTitle'))),
+      appBar: AppBar(title: Text(context.t(title))),
       body: sameActor
           ? ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text(context.t('demoIdentityDetails')),
+                Text(context.t(details)),
                 if (_busy) const LinearProgressIndicator(),
                 if (_failed) Text(context.t('demoIdentityLoadFailed')),
                 if (own != null) ...[
@@ -107,7 +154,7 @@ class _SimulatedIdentityScreenState
                       context.t('demoIdentity_${own['scenario']}'),
                     ),
                   ),
-                ] else if (!_busy && !_failed) ...[
+                ] else if (!_reviewOnly && !_busy && !_failed) ...[
                   DropdownButton<String>(
                     value: _scenario,
                     isExpanded: true,
@@ -131,11 +178,13 @@ class _SimulatedIdentityScreenState
                   ),
                 ],
                 if (_canReview && !_failed) ...[
-                  const Divider(),
-                  Text(
-                    context.t('demoIdentityQueue'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  if (!_reviewOnly) ...[
+                    const Divider(),
+                    Text(
+                      context.t('demoIdentityQueue'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ],
                   if (_queue.isEmpty && !_busy)
                     Text(context.t('demoIdentityEmpty')),
                   for (final item in _queue)
@@ -148,6 +197,12 @@ class _SimulatedIdentityScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text((item['id'] as String).substring(0, 8)),
+                            if (item['listingId'] case final String listing)
+                              Text(
+                                context.t('demoOwnershipListing', {
+                                  'reference': listing.split('-').first,
+                                }),
+                              ),
                             Wrap(
                               spacing: 8,
                               children: [

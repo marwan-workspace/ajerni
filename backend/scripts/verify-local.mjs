@@ -1548,6 +1548,64 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       );
     }
 
+    {
+      const reviewer = await createAccount('demo ownership reviewer');
+      const listing = randomUUID();
+      await localFixtureSql(`
+        begin;
+        update public.profiles set role = 'admin' where id = '${reviewer.id}';
+        insert into ajerni_internal.demo_ownership_reviewers(profile_id) values ('${reviewer.id}');
+        insert into public.properties(id, owner_id, title, city, address_line, listing_purpose, rental_price_monthly, status)
+        values ('${listing}', '${rentedOwner.id}', 'Synthetic ownership request', 'Amman', 'Synthetic private address', 'rent', 350, 'draft');
+        commit;
+      `);
+      undo.unshift(() =>
+        localFixtureSql(
+          `delete from public.properties where id = '${listing}'`,
+        ),
+      );
+      const endpoint = '/demo-ownership/listings/' + listing;
+      const queue = '/demo-ownership/reviews';
+      const scenario = { scenario: 'sample_match' };
+      await request(endpoint, 401);
+      await request(endpoint, 404, tenant.token);
+      await request(queue, 403, tenant.token);
+      await request(endpoint, 400, rentedOwner.token, { scenario: 'invalid' });
+      assert.deepEqual(await request(endpoint, 200, rentedOwner.token), {
+        request: null,
+      });
+      const pending = await request(endpoint, 201, rentedOwner.token, scenario);
+      assert.equal(pending.status, 'pending');
+      assert.equal(pending.listingId, listing);
+      assert.deepEqual(
+        await request(endpoint, 201, rentedOwner.token, scenario),
+        pending,
+      );
+      assert.ok(
+        (await request(queue, 200, reviewer.token)).items.some(
+          ({ id }) => id === pending.id,
+        ),
+      );
+      const review = queue + '/' + pending.id;
+      const approval = { decision: 'demo_approved' };
+      const approved = await request(
+        review,
+        200,
+        reviewer.token,
+        approval,
+        undefined,
+        'PUT',
+      );
+      assert.deepEqual(
+        await request(review, 200, reviewer.token, approval, undefined, 'PUT'),
+        approved,
+      );
+      assert.deepEqual(await request(endpoint, 200, rentedOwner.token), {
+        request: approved,
+      });
+      assert.equal(approved.status, 'demo_approved');
+    }
+
     const rentedProperty = randomUUID();
     const acceptedOffer = randomUUID();
     const activeLease = randomUUID();

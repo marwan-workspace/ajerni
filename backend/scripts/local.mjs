@@ -188,6 +188,7 @@ async function smoke({ withMobile }) {
   Object.assign(process.env, config, {
     AJERNI_LOCAL_DEMO_SIGNING: 'true',
     AJERNI_LOCAL_DEMO_IDENTITY: 'true',
+    AJERNI_LOCAL_DEMO_OWNERSHIP: 'true',
     OBSERVE_APP_KEY: '',
     OBSERVE_APP_SECRET: '',
   });
@@ -216,6 +217,9 @@ try {
         ),
         AJERNI_LOCAL_DEMO_IDENTITY: String(
           process.argv.includes('--with-demo-identity'),
+        ),
+        AJERNI_LOCAL_DEMO_OWNERSHIP: String(
+          process.argv.includes('--with-demo-ownership'),
         ),
       };
       const [code] = await once(startApi(config, 3000), 'exit');
