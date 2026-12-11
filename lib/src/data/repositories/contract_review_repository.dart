@@ -175,6 +175,15 @@ class ContractReviews {
 
 typedef DemoSigningStatus = ({bool yours, bool other});
 
+class PropertyHistoryEvent {
+  PropertyHistoryEvent.fromJson(Map<String, dynamic> json)
+    : kind = json['kind'] as String,
+      recordedAt = DateTime.parse(json['recordedAt'] as String);
+
+  final String kind;
+  final DateTime recordedAt;
+}
+
 class ContractReviewRepository {
   const ContractReviewRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -226,6 +235,21 @@ class ContractReviewRepository {
       body: {...input, 'expectedVersionId': expectedVersionId},
     );
     return ContractVersion.fromJson(readApiObject(result));
+  }
+
+  Future<List<PropertyHistoryEvent>> propertyHistory(String id) async {
+    final data = readApiObject(
+      await _account.sendAuthenticated('GET', [
+        'contracts',
+        id,
+        'property-history',
+      ]),
+    );
+    return (data['items'] as List<dynamic>)
+        .map(
+          (item) => PropertyHistoryEvent.fromJson(item as Map<String, dynamic>),
+        )
+        .toList(growable: false);
   }
 
   Future<LeaseRenewalState> renewal(String id) async =>

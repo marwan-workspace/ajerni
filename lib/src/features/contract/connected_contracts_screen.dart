@@ -13,6 +13,7 @@ import 'agreement_preview_panel.dart';
 import 'contract_revision_editor.dart';
 import 'demo_signing_panel.dart';
 import 'lease_renewal_panel.dart';
+import 'property_history_screen.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -350,6 +351,20 @@ class _ContractState extends ConsumerState<_Contract> {
               key: ValueKey((contract.id, contract.endsOn, widget.actor)),
               contract: contract,
               actor: widget.actor,
+            ),
+          if (contract.agreementType == 'rent' &&
+              contract.status != ContractStatus.draft &&
+              contract.status != ContractStatus.pending_signatures)
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PropertyHistoryScreen(
+                    contractId: contract.id,
+                    actor: widget.actor,
+                  ),
+                ),
+              ),
+              child: Text(context.t('propertyHistoryTitle')),
             ),
           if (contract.status != ContractStatus.draft &&
               contract.status != ContractStatus.pending_signatures)

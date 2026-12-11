@@ -2139,6 +2139,65 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         'PUT',
       );
     }
+    {
+      const history = '/contracts/' + contractId + '/property-history';
+      await request(history, 401);
+      await request(history, 404, reviewer.token);
+      const beforeReview = await request(history, 200, tenant.token);
+      assert.deepEqual(
+        beforeReview.items.map(({ kind }) => kind),
+        ['repair_completed'],
+      );
+
+      const checkout = await request(
+        '/inspections',
+        201,
+        tenant.token,
+        {
+          contractId,
+          type: 'check_out',
+          findings: [{ room: 'Hall', item: 'Door', condition: 'good' }],
+        },
+        randomUUID(),
+      );
+      undo.unshift(() =>
+        admin.from('inspections').delete().eq('id', checkout.id),
+      );
+      undo.unshift(() =>
+        admin
+          .from('inspection_findings')
+          .delete()
+          .eq('inspection_id', checkout.id),
+      );
+      undo.unshift(() =>
+        localFixtureSql(
+          "delete from ajerni_internal.inspection_reviews where inspection_id='" +
+            checkout.id +
+            "';",
+        ),
+      );
+      await request(
+        '/inspections/' + checkout.id + '/review',
+        200,
+        lessor.token,
+        { decision: 'acknowledged' },
+        undefined,
+        'PUT',
+      );
+      const afterReview = await request(history, 200, tenant.token);
+      assert.deepEqual(
+        afterReview.items.map(({ kind }) => kind),
+        ['check_out', 'repair_completed'],
+      );
+      assert.ok(
+        afterReview.items.every(
+          (event) =>
+            Object.keys(event).length === 2 &&
+            Number.isFinite(Date.parse(event.recordedAt)),
+        ),
+      );
+      assert.deepEqual(await request(history, 200, lessor.token), afterReview);
+    }
     const route = `/inspections/${inspection.id}/evidence-uploads`;
     const key = randomUUID();
     const contentType = 'image/png';
@@ -2269,6 +2328,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
             select id from public.rent_charges where contract_id='${contractId}' and id<>'${charge.id}'
           );
           delete from public.rent_charges where contract_id='${contractId}' and id<>'${charge.id}';
+          delete from ajerni_internal.inspection_reviews where inspection_id in (
+            select id from public.inspections where contract_id='${contractId}' and id<>'${inspection.id}'
+          );
           delete from public.inspection_findings where inspection_id in (
             select id from public.inspections where contract_id='${contractId}' and id<>'${inspection.id}'
           );

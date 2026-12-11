@@ -31,6 +31,7 @@ import {
   idempotencyHeader,
 } from '../http/idempotency-key.decorator';
 import { ContractsService } from './contracts.service';
+import { PropertyHistoryDto } from './dto/property-history.dto';
 import {
   ContractDetailDto,
   ContractPageDto,
@@ -83,6 +84,16 @@ export class ContractsController {
     @Body() input: ProposeContractVersionDto,
   ) {
     return this.contracts.proposeVersion(req.user, id, requestId, input);
+  }
+
+  @Get(':id/property-history')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: PropertyHistoryDto })
+  propertyHistory(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.contracts.propertyHistory(req.user, id);
   }
 
   @Get(':id/renewal')

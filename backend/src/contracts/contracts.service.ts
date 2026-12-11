@@ -16,6 +16,7 @@ import type {
 } from './dto/contract-draft.dto';
 
 import type { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
+import type { PropertyHistoryDto } from './dto/property-history.dto';
 
 const versionColumns =
   'id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at,agreement_preview';
@@ -149,6 +150,18 @@ export class ContractsService {
       .returns<VersionRow>();
     if (readError || !data) throwDataApiError(readError);
     return toVersion(data);
+  }
+
+  async propertyHistory(
+    user: AuthenticatedUser,
+    contract: string,
+  ): Promise<PropertyHistoryDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_tenancy_property_history', { p_contract: contract })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as PropertyHistoryDto;
   }
 
   async renewal(
