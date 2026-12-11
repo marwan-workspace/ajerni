@@ -15,4 +15,4 @@ Run `node tool/verify.mjs` for the backend, Flutter, and PostgreSQL checks on yo
 
 Use Node 24 LTS and Flutter 3.41.9. The [backend setup](backend/README.md) explains environment variables and OpenAPI export. Use an isolated stack and synthetic data for migration and sign-in tests.
 
-The API uses `/api/v1`. Swagger UI is at `/api/docs` in development. The [Phase A handoff](Ajerni_Handoff.md) records the original design and implementation history.
+The API uses `/api/v1`. Swagger UI is at `/api/docs` in development. Start a new session with the [current engineering handoff](AJERNI_HANDOFF.md). The old Phase A handoff is retained in Git history, not as current instructions. See the [as-built architecture](docs/engineering/current-architecture.md), [requirements](docs/engineering/project-requirements.md), [feature status matrix](docs/engineering/feature-status-matrix.md), [technical decisions](docs/engineering/technical-decisions.md), [database reference](docs/engineering/database-reference.md), and [current GP1 resume audit](docs/engineering/gp1-resume-audit-2026-12-11.md).
