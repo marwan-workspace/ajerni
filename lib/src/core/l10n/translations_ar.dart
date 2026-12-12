@@ -242,6 +242,8 @@ const Map<String, String> arStrings = {
   'demoIdentityTitle': 'مراجعة الهوية التجريبية',
   'demoIdentityDetails': 'اختر مثالًا اصطناعيًا محددًا مسبقًا ليراجعه الموظف. تبقى حالة التحقق من ملفك الشخصي كما هي.',
   'demoIdentityLoadFailed': 'التجربة غير متاحة أو تعذر تحميلها.',
+  'reviewRefreshStatus': 'تحديث حالة الطلب',
+  'reviewRefreshQueue': 'تحديث قائمة المراجعة',
   'demoIdentitySubmit': 'إرسال الإثبات التجريبي',
   'demoIdentityQueue': 'طلبات المراجعة التجريبية الموكلة',
   'demoIdentityEmpty': 'لا توجد حالات تجريبية للمراجعة.',

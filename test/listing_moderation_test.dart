@@ -161,6 +161,7 @@ void main() {
       await tester.tap(find.text('False Listings Detection'));
       await tester.pumpAndSettle();
       expect(find.text('First rental'), findsOneWidget);
+      expect(find.byTooltip('Refresh queue'), findsOneWidget);
       final account =
           ProviderScope.containerOf(
                 tester.element(find.text('First rental')),

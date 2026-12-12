@@ -243,6 +243,8 @@ const Map<String, String> enStrings = {
   'demoIdentityTitle': 'Simulated identity review',
   'demoIdentityDetails': 'Use a predefined synthetic example for staff review. This demo leaves your profile verification unchanged.',
   'demoIdentityLoadFailed': 'The demo is unavailable or could not load.',
+  'reviewRefreshStatus': 'Refresh status',
+  'reviewRefreshQueue': 'Refresh queue',
   'demoIdentitySubmit': 'Submit demo evidence',
   'demoIdentityQueue': 'Assigned demo review queue',
   'demoIdentityEmpty': 'No demo cases to review.',
