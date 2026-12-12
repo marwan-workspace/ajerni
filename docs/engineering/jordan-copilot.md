@@ -10,6 +10,8 @@ The fictional handbook remains a separate test screen and route. This pilot only
 
 ## Source inventory
 
+The [official Amman rental form](https://ammancity.gov.jo/ar/eservices/app_rnt1.aspx) was checked on 12 December 2026. The pilot links to the public service and describes its options and property fields. It never submits a form.
+
 * [Civil Code No. 43 of 1976, Ministry of Labour hosted Arabic copy](https://www.mol.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%B1%D9%82%D9%85_43_%D9%84%D8%B3%D9%86%D8%A9_1976_%28%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D9%85%D8%AF%D9%86%D9%8A_%D9%84%D8%B3%D9%86%D8%A9_1976%29.pdf) · print dated 28 April 2021 · SHA-256 `bf2b39cfd84bceb5a91c8fd7c7b215ea8512114f4295a914b2dc50e0ce8c7faf`.
 * [Greater Amman Municipality lease registration card 100](https://ammancity.gov.jo/ar/eservices/servicedocs/100.pdf) · page 1 · SHA-256 `c16e3d0bc0a98d872d9641cd87b629d7932fe9a227e7f68daf6a933447ffec12`.
 
@@ -22,6 +24,7 @@ The fictional handbook remains a separate test screen and route. This pilot only
 | Tenant care | Article 692, p. 150 |
 | Return at the end of the lease | Article 700, p. 152 |
 | Subletting | Article 703, p. 153 |
+| Where to register a residential lease in Amman | Official form, service type and property fields |
 | Non-owner applicant in Amman | Service requirement 1 |
 | Registering an addendum in Amman | Service requirement 2 |
 | Municipal certificate in Amman | Service procedure 9 |

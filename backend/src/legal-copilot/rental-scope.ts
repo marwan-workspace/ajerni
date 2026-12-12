@@ -25,9 +25,9 @@ const rental = words(
 );
 const context = words(
   'a an at as is in on of the to for and by who what when which does do how must may can should are be has have i my it we about need required without with from permission consent rules rule terms obligations responsible responsibility responsibilities under allowed needs get his her their us behalf jordanian jordan law civil code owner agreement contract apartment property home house flat during after before end state condition part whole all ' +
-    'routine pays pay handles ordinary minor major damaged payment payments scheduled paid term date agreed dates provide hand keys move protect look looking give back ending expiry amman greater municipality authorization proof documents non needed download reference ' +
+    'residential where appear identifiers form online portal routine pays pay handles ordinary minor major damaged payment payments scheduled paid term date agreed dates provide hand keys move protect look looking give back ending expiry amman greater municipality authorization proof documents non needed download reference ' +
     'يتم ما من متى أين كيف هل هو هي على عن في الى وفي عند بعد قبل يجب يجوز يسمح يحق يمكن دون بدون مع حسب وفق وفقا قانون القانون الاردن الاردني الاردنية المدني المالك صاحب يتطلب تحتاج يحتاج عقدا عاتق مسؤول مسؤولية المسؤول يتحمل تقع شروط حكم المطلوب واجب واجبات موافقة اذن عقد العقد لعقد بدل العقار المأجور البيت شقة الشقة المنزل او جزء منه انتهاء نهاية ' +
-    'العادية المعتادة تكلفة تكاليف يدفع دفع ادفع تدفع تسديد تسدد تاريخ مدة حالة بحالة تأجير التأجير أؤجر ااجر يؤجر عمان امانة الامانة تفويض غير مالك مستندات وثائق الاوراق المطلوبة رمز تحميل تنزيل مين شو لازم بقدر بصير علي',
+    'العادية المعتادة تكلفة تكاليف يدفع دفع ادفع تدفع تسديد تسدد تاريخ مدة حالة بحالة تأجير التأجير أؤجر ااجر يؤجر عمان امانة الامانة تفويض غير مالك مستندات وثائق الاوراق المطلوبة رمز تحميل تنزيل بنموذج نموذج سكني بعمان وين بيانات الظاهرة مين شو لازم بقدر بصير علي',
 );
 const anchors: Record<Topic, Set<string>> = {
   repairs: words(
@@ -47,8 +47,9 @@ const anchors: Record<Topic, Set<string>> = {
   sublet: words(
     'sublet subletting sublease subleasing subleases للغير للآخرين لغيري الباطن بالباطن',
   ),
+  portal: words('portal form بنموذج نموذج'),
   registration: words(
-    'registration register registering registered تسجيل لتسجيل اسجل توثيق',
+    'registration register registering registered بسجل التسجيل تسجيل لتسجيل اسجل توثيق',
   ),
   addendum: words('addendum annex ملحق الملحق'),
   certificate: words('qr certificate شهادة الشهادة'),
@@ -73,19 +74,25 @@ export function matchTopic(question: string): Query | undefined {
     tokens.some((w) => anchors[t].has(w)),
   );
   const municipal = hits.includes('registration');
-  if (municipal && !includes(/^(amman|عمان)$/)) return;
+  if (municipal && !includes(/^(amman|عمان|بعمان)$/)) return;
   const topics = hits.filter(
     (t) =>
       !(
         t === 'registration' &&
-        hits.some((x) => x === 'certificate' || x === 'addendum')
+        hits.some(
+          (x) => x === 'certificate' || x === 'addendum' || x === 'portal',
+        )
       ),
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
-  if (!municipal && (topic === 'addendum' || topic === 'certificate')) return;
-  if (topic === 'registration' && !includes(/^(non|authorization|غير|تفويض)$/))
+  if (
+    !municipal &&
+    (topic === 'addendum' || topic === 'certificate' || topic === 'portal')
+  )
     return;
+  if (topic === 'registration' && !includes(/^(non|authorization|غير|تفويض)$/))
+    return { topic: 'portal', focus: 'general overview' };
   if (topic === 'payment' && !includes(/^(rent|الاجره|الايجار|ايجار)$/)) return;
   if (
     topic === 'return' &&

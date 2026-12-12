@@ -2,14 +2,14 @@
 /// translations_ar.dart — never hard-coded in a screen.
 const Map<String, String> enStrings = {
   'rentalLawTitle': 'Jordan rental copilot',
-  'rentalLawScope': 'Ask one general question about renting in Jordan. The sources cover selected Civil Code articles and lease registration in Amman. For personal advice, consult a Jordanian lawyer.',
+  'rentalLawScope': 'Ask one general question about renting in Jordan. This pilot summarizes selected Civil Code articles and lease registration in Amman. The summaries await legal review. For personal advice, consult a Jordanian lawyer.',
   'rentalLawPrivacy': 'Leave out names, numbers and contract text. Gemini can rank public sources using a topic label. Your question stays on the local server.',
   'rentalLawRepairs': 'Who handles routine rental repairs?',
   'rentalLawSublet': 'Can a tenant sublet an apartment?',
   'rentalLawAnnex': 'How do I register a lease addendum in Amman?',
   'rentalLawAsk': 'Ask about renting in Jordan',
   'rentalLawSearch': 'Find sources',
-  'rentalLawRefuse': 'I can only explain supported Jordanian rental topics. Try a sample question or ask about one topic without personal details.',
+  'rentalLawRefuse': 'I can only explain supported Jordanian rental topics. For registration, specify a rental lease and Amman. Leave out personal details. Consult a Jordanian lawyer for a personal decision.',
   'rentalLawLocal': 'Local source lookup',
   'rentalLawRanked': 'Sources ranked by Gemini',
   'rentalLawError': 'Could not retrieve the sources. Try again.',

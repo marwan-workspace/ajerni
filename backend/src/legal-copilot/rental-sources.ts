@@ -83,6 +83,14 @@ const sources = {
       ar: 'تشترط هذه المادة إذن المؤجر حتى يؤجر المستأجر العقار كله أو بعضه لشخص آخر.',
     },
   ],
+  portal: [
+    {
+      id: 'portal',
+      page: 1,
+      en: 'Greater Amman Municipality provides an online form with separate options for registering a lease or an addendum. The property section asks for village, basin, neighborhood and parcel numbers. Enter such details only on the official service.',
+      ar: 'تتيح أمانة عمّان الكبرى نموذجاً إلكترونياً بخيارين لتسجيل عقد إيجار أو ملحق عقد. يتضمن قسم العقار أرقام القرية والحوض والحي والقطعة. أدخل هذه البيانات في الخدمة الرسمية فقط.',
+    },
+  ],
   registration: [
     {
       id: 'authority',
@@ -115,6 +123,15 @@ export function passages(topic: Topic): readonly Passage[] {
 }
 export function citation(p: Passage, language: Language) {
   const ar = language === 'ar';
+  if (p.id === 'portal') {
+    return {
+      summary: p[language],
+      reference: ar
+        ? 'أمانة عمّان الكبرى · نموذج تسجيل عقد إيجار'
+        : 'Greater Amman Municipality · Lease registration form',
+      url: 'https://ammancity.gov.jo/ar/eservices/app_rnt1.aspx',
+    };
+  }
   const label = p.article
     ? ar
       ? 'القانون المدني الأردني 43 لسنة 1976 · نسخة 28 أبريل 2021 · المادة ' +

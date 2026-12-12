@@ -68,8 +68,9 @@ class _SessionState extends ConsumerState<_Session> {
     final question = _question.text.trim();
     if (question.isEmpty ||
         _busy ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -93,15 +94,17 @@ class _SessionState extends ConsumerState<_Session> {
             ),
           );
       if (!mounted ||
-          ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+          ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
         return;
+      }
       if (data['status'] == 'unsupported') {
         _message = 'rentalLawRefuse';
         return;
       }
       final refs = (data['sources'] as List).map(_source).toList();
-      if (data['status'] != 'matched' || refs.isEmpty || refs.length > 2)
+      if (data['status'] != 'matched' || refs.isEmpty || refs.length > 2) {
         throw const FormatException();
+      }
       _notice = data['notice'] as String;
       _message = switch (data['mode']) {
         'gemini-ranked' => 'rentalLawRanked',
