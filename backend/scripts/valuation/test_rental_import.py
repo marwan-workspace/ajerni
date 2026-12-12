@@ -105,3 +105,33 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(model['calibration'], 60)
         self.assertEqual(model['metrics']['testRows'], 90)
         self.assertLess(model['metrics']['maeJod'], model['metrics']['baselineMaeJod'])
+
+    def test_direct_training_uses_same_privacy_and_first_observation_rules(self):
+        base = normalize(SAMPLE)
+        path = self.write("direct.csv", [
+            dict(base, observed_on='2025-04-02', rent_amount_jod='6000'),
+            base,
+            dict(base, property_group_id='unit-2', neighborhood='Example Street'),
+            dict(base, property_group_id='unit-3', observed_on='2999-01-01'),
+        ])
+        rows, counts = read_rows(path, 'rent')
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][4:6], (350, '2025-01-02'))
+        self.assertEqual(counts['duplicate'], 1)
+
+    def test_minimum_three_date_split_keeps_whole_dates_separate(self):
+        base = normalize(SAMPLE)
+        data = []
+        for i in range(150):
+            day = 1 if i < 100 else 2 if i < 125 else 3
+            data.append(dict(base, property_group_id=str(i), observed_on=f'2025-04-0{day}',
+                             rent_amount_jod=4200 + 120 * (i % 3)))
+        path = self.write("three.csv", list(reversed(data)))
+        model = train(path, 'rent')
+        self.assertEqual((model['training'], model['calibration'], model['metrics']['testRows']),
+                         (100, 25, 25))
+        two_days = [dict(r, observed_on='2025-04-02') if i >= 125 else r
+                    for i, r in enumerate(data)]
+        path = self.write("two.csv", two_days)
+        with self.assertRaisesRegex(ValueError, 'dates'):
+            train(path, 'rent')

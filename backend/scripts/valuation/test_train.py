@@ -47,7 +47,11 @@ class TrainingTests(unittest.TestCase):
                              lease_duration_months=12))
         self.write(data + [data[0], dict(data[1], permission_record_id='')])
         rows, counts = read_rows(self.path, 'rent')
-        self.assertEqual(rows[0][4], 540)
+        # Export ordering is by date and hashed group. Check every monthly
+        # equivalent against the original fixture independent of row order.
+        expected = [(90 + i % 18, (4 if i % 2 else 6) * (90 + i % 18),
+                     f'2025-{1 + i // 30:02d}-01') for i in range(360)]
+        self.assertCountEqual([(r[1], r[4], r[5]) for r in rows], expected)
         self.assertEqual(counts['duplicate'], 1)
         model = train(self.path, 'rent')
         self.assertLess(model['metrics']['maeJod'], model['metrics']['baselineMaeJod'])

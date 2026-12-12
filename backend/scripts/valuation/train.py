@@ -14,61 +14,65 @@ import statistics as stats
 
 import numpy as np
 
+from rental_import import collect
+
 AGES = {'0 - 11 months': 'new', '1 - 5 years': '1-5', '6 - 9 years': '6-9',
         '10 - 19 years': '10-19', '20+ years': '20+'}
 
 
 def read_rows(path, kind):
+    if kind == 'rent':
+        # The trainer may also be called directly. Validate and deduplicate
+        # before splitting, even when the file did not pass through the CLI.
+        properties, counts = collect([path])
+        counts['rows'] = counts.pop('read', 0)
+        counts['duplicate'] = counts.pop('duplicates', 0)
+        rows = []
+        for r in properties:
+            price = float(r['rent_amount_jod']) / (12 if r['rent_period'] == 'year' else 1)
+            condition = 'furnished' if r['furnished'] == 'yes' else 'unfurnished'
+            rows.append((r['neighborhood'], r['area_sqm'], r['bedrooms'], condition,
+                         price, r['observed_on'], None))
+        return rows, counts
+    if kind != 'sale':
+        raise ValueError('Expected sale or rent')
     counts = Counter()
     rows = []
     seen = set()
     with path.open(encoding='utf-8-sig', newline='') as f:
         reader = csv.DictReader(f)
-        needed = ({'property_type', 'price', 'neighborhood', 'surface_area',
-                   'building_age', 'bedrooms', 'scraped_at'} if kind == 'sale' else
-                  {'property_group_id', 'observed_on', 'permission_record_id', 'city',
-                   'neighborhood', 'property_type', 'area_sqm', 'bedrooms',
-                   'furnished', 'rent_amount_jod', 'rent_period', 'price_type', 'lease_duration_months'})
+        needed = {'property_type', 'price', 'neighborhood', 'surface_area',
+                  'building_age', 'bedrooms', 'scraped_at'}
         if not needed.issubset(reader.fieldnames or []):
             raise ValueError(f'Wrong input for {kind}. Missing {sorted(needed-set(reader.fieldnames or []))}')
         for r in reader:
             counts['rows'] += 1
             try:
-                if kind == 'sale':
-                    if r['property_type'] != 'Apartments for Sale':
-                        counts['other_type'] += 1
-                        continue
-                    if not re.fullmatch(r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)', r['price']):
-                        raise ValueError()
-                    price = int(r['price'].replace(',', ''))
-                    area = int(r['surface_area'].removesuffix(' m2'))
-                    feature = AGES[r['building_age']]
-                    day = date.fromisoformat(r['scraped_at'][:10])
-                else:
-                    if (r['city'].casefold() != 'amman' or r['property_type'] != 'apartment'
-                            or r['price_type'] != 'asking' or not r['permission_record_id'].strip()
-                            or not r['property_group_id'].strip() or int(r['lease_duration_months']) < 12):
-                        raise ValueError()
-                    price = float(r['rent_amount_jod']) / {'month': 1, 'year': 12}[r['rent_period']]
-                    area = int(r['area_sqm'])
-                    feature = {'yes': 'furnished', 'no': 'unfurnished'}[r['furnished']]
-                    day = date.fromisoformat(r['observed_on'])
+                if r['property_type'] != 'Apartments for Sale':
+                    counts['other_type'] += 1
+                    continue
+                if not re.fullmatch(r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)', r['price']):
+                    raise ValueError()
+                price = int(r['price'].replace(',', ''))
+                area = int(r['surface_area'].removesuffix(' m2'))
+                feature = AGES[r['building_age']]
+                day = date.fromisoformat(r['scraped_at'][:10])
                 beds = int(r['bedrooms'])
                 name = ' '.join(r['neighborhood'].split())
                 if not name or len(name) > 60 or not 1 <= beds <= 5 or not 40 <= area <= 500:
                     raise ValueError()
-                if not (10000 <= price <= 1500000 if kind == 'sale' else 40 <= price <= 10000):
+                if not 10000 <= price <= 1500000:
                     raise ValueError()
             except (ValueError, KeyError, TypeError, AttributeError):
                 counts['missing_or_outside_scope'] += 1
                 continue
-            key = (name, beds, area, feature, price) if kind == 'sale' else r['property_group_id'].strip()
+            key = (name, beds, area, feature, price)
             if key in seen:
                 counts['duplicate'] += 1
                 continue
             seen.add(key)
             # Keep similar listings together across holdouts. Dates here are observation dates.
-            group = (name, area, beds, feature) if kind == 'sale' else key
+            group = (name, area, beds, feature)
             slot = int(sha256(repr(group).encode()).hexdigest(), 16) % 100
             rows.append((name, area, beds, feature, price, day.isoformat(), slot))
     return rows, counts
@@ -94,15 +98,31 @@ def fit(rows):
     return dict(zip(labels, coef.tolist()))
 
 
+def split_rentals(rows):
+    # Select boundaries using dates and row counts only, never model errors.
+    # Keep every observation from a given day in the same partition.
+    rows = sorted(rows, key=lambda r: r[5])
+    n = len(rows)
+    cuts = [i for i in range(100, n - 19) if rows[i - 1][5] != rows[i][5]]
+    if not cuts or cuts[-1] - cuts[0] < 20:
+        raise ValueError('Insufficient training examples or distinct dates for rental holdouts')
+
+    # Keep the existing 65% and 82% cuts where feasible. Otherwise take
+    # the earliest later date that leaves enough rows on both sides.
+    def boundary(options, target):
+        return max((i for i in options if i <= target), default=options[0])
+
+    first = boundary([i for i in cuts if i <= cuts[-1] - 20], int(n * .65))
+    second = boundary([i for i in cuts if i >= first + 20], int(n * .82))
+    return rows[:first], rows[first:second], rows[second:]
+
+
 def train(path, kind):
     rows, counts = read_rows(path, kind)
     if len(rows) < 150:
         raise ValueError('Too few eligible observations for separate training and evaluation')
     if kind == 'rent':
-        rows.sort(key=lambda r: r[5])
-        d1, d2 = (rows[int(len(rows) * p)][5] for p in (.65, .82))
-        splits = [[r for r in rows if test(r[5])] for test in (
-            lambda d: d < d1, lambda d: d1 <= d < d2, lambda d: d >= d2)]
+        splits = split_rentals(rows)
     else:
         splits = [[r for r in rows if lo <= r[6] < hi] for lo, hi in ((0, 65), (65, 82), (82, 100))]
     training, calibration, test = splits
