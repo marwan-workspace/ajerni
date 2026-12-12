@@ -180,7 +180,7 @@ const cls = (t, f) =>
     f.field,
   )
     ? "Personal"
-    : /^(code_mac|webp|image_bytes|pdf|photos|evidence|object_path|snapshot_text|rationale|grounds|body|details|note|notes|summary_notes|agreement_preview)$/.test(
+    : /^(code_mac|webp|image_bytes|content_sha256|pdf|photos|evidence|object_path|snapshot_text|rationale|grounds|body|details|note|notes|summary_notes|agreement_preview)$/.test(
           f.field,
         )
       ? "Restricted"

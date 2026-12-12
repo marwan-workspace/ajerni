@@ -1,6 +1,6 @@
 # Migration evidence index
 
-Local PostgreSQL metadata through migration **202612120052** · catalogue fingerprint e26a095bd00e.
+Local PostgreSQL metadata through migration **202612120053** · catalogue fingerprint af5b167ca8a9.
 
 The local Supabase ledger contains the baseline and every version below. Each migration depends on the previous cumulative schema. The object column identifies named DDL targets from source, which can include replacements. Review the linked SQL for grants, data changes and indirect dependencies. Fingerprints are the first 12 hex characters of SHA-256 over repository text with LF line endings, not server checksums.
 
@@ -65,3 +65,4 @@ Run `node tool/verify.mjs database` for independent migration, permission and co
 | 202612110050 | [202612110050_false_listing_signals.sql](../../supabase/migrations/202612110050_false_listing_signals.sql) | false listing signals | 202612110049 | public.list_false_listing_signals | `0d9d65f047bf` |
 | 202612120051 | [202612120051_demo_tenancy_activation.sql](../../supabase/migrations/202612120051_demo_tenancy_activation.sql) | demo tenancy activation | 202612110050 | public.contracts, contracts_initial_offer_idx, contracts_active_property_idx, public.draft_contract_from_offer, ajerni_internal.demo_tenancy_activations, public.notifications, ajerni_internal.notify_renewal_change, notify_lease_renewal_change, public.prepare_demo_renewal, public.activate_demo_tenancy | `bbaea3192922` |
 | 202612120052 | [202612120052_guard_renewal_revisions.sql](../../supabase/migrations/202612120052_guard_renewal_revisions.sql) | guard renewal revisions | 202612120051 | ajerni_internal.guard_renewal_revision, contract_versions_guard_renewal | `f5b4882824a2` |
+| 202612120053 | [202612120053_listing_photo_fingerprints.sql](../../supabase/migrations/202612120053_listing_photo_fingerprints.sql) | listing photo fingerprints | 202612120052 | ajerni_internal.listing_photos, public.list_false_listing_signals | `613293133d26` |
