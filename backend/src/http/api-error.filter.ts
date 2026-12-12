@@ -14,6 +14,7 @@ const knownErrors: Partial<Record<number, readonly [string, string]>> = {
   404: ['NOT_FOUND', 'The requested resource was not found'],
   409: ['CONFLICT', 'The request conflicts with the current state'],
   413: ['PAYLOAD_TOO_LARGE', 'The request body is too large'],
+  415: ['UNSUPPORTED_MEDIA_TYPE', 'The request body format is unsupported'],
   429: ['RATE_LIMITED', 'Too many requests'],
   503: ['SERVICE_UNAVAILABLE', 'The service is temporarily unavailable'],
 };
