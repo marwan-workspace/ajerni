@@ -1,0 +1,11 @@
+flowchart TB
+    Member[Agreement participant] --> Issue[Request PDF for signed version]
+    Issue --> Found{Already issued?}
+    Found -->|Yes| Existing[Reuse exact bytes]
+    Found -->|No| Render[Render bilingual PDF with document QR]
+    Render --> Store[Persist private file and SHA-256]
+    Store & Existing --> Download[Authorized download]
+    Download --> Scan[Scan document reference]
+    Scan --> Compare[Verifier obtains issued digest]
+    File[Local selected file] --> Hash[Hash on device]
+    Compare & Hash --> Result[Match or mismatch]

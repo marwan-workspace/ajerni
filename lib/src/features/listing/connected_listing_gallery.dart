@@ -195,7 +195,9 @@ class _OwnerPhotosState extends ConsumerState<_OwnerPhotos> {
       .read(connectedAccountProvider.notifier)
       .runAuthenticated(() => _repository.list(widget.listingId, owner: true));
 
-  void _refresh() => setState(() => _photos = _read());
+  void _refresh() => setState(() {
+    _photos = _read();
+  });
 
   Future<void> _add() async {
     if (_busy) return;

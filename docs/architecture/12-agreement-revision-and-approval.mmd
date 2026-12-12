@@ -1,0 +1,10 @@
+flowchart TB
+    Draft[Open current agreement version] --> Choice{Change terms?}
+    Choice -->|Yes| Check{Current version still matches?}
+    Check -->|No| Reload[Reject stale action and refresh]
+    Check -->|Yes| Next[Append immutable revision]
+    Next --> Draft
+    Choice -->|No| Decide[Record participant decision]
+    Decide --> Approvals{Both approve this version?}
+    Approvals -->|No| Pending[Await review or revised terms]
+    Approvals -->|Yes| Freeze[Freeze review text and SHA-256]

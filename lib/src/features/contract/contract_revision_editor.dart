@@ -121,10 +121,11 @@ class _ContractRevisionEditorState
         _error = 'connectedAccountError';
       }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
         });
+      }
     }
   }
 

@@ -1,0 +1,15 @@
+# Owners are eligible reviewers. Request an independent reviewer.
+* @marwanshashtari
+/lib/ @awni-basil @marwanshashtari
+/android/ @awni-basil @marwanshashtari
+/ios/ @awni-basil @marwanshashtari
+/assets/ @awni-basil @marwanshashtari
+/pubspec.* @awni-basil @marwanshashtari
+/backend/ @marwanshashtari @bushraalhabahbeh
+/supabase/ @marwanshashtari @bushraalhabahbeh
+/test/ @awni-basil @bushraalhabahbeh
+/docs/ @bushraalhabahbeh @marwanshashtari
+/.github/ @marwanshashtari @bushraalhabahbeh
+/tool/ @marwanshashtari @bushraalhabahbeh
+/AGENTS.md @marwanshashtari @bushraalhabahbeh
+/SECURITY.md @marwanshashtari @bushraalhabahbeh

@@ -669,6 +669,25 @@ describe('G1 routing and validation', () => {
     );
   });
 
+  it('guards demo-only activation and renewal preparation on hosted APIs', async () => {
+    const base = '/api/v1/contracts/' + draftId;
+    const activate = base + '/versions/' + owner + '/demo-signing/activate';
+    const renewal = base + '/renewal/' + owner + '/demo-draft';
+    for (const path of [activate, renewal]) {
+      await request(app.getHttpServer()).post(path).expect(401);
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(path === activate ? { expectedSha256: 'a'.repeat(64) } : {})
+        .expect(404);
+    }
+    await request(app.getHttpServer())
+      .post(activate)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ expectedSha256: 'a'.repeat(64), actorId: owner })
+      .expect(400);
+  });
+
   it('guards demo signing, requires explicit consent, and disables it for the hosted API', async () => {
     const base =
       '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-signing';
@@ -708,6 +727,34 @@ describe('G1 routing and validation', () => {
     await request(app.getHttpServer())
       .get('/api/v1/demo-agreement-verification/' + draftId)
       .expect(404);
+  });
+
+  it('keeps simulated identity unavailable on hosted APIs and rejects unexpected evidence fields', async () => {
+    const endpoint = '/api/v1/demo-identity/me';
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ scenario: 'sample_match', reference: 'synthetic-unused-field' })
+      .expect(400);
+  });
+
+  it('requires authentication and keeps ownership simulation unavailable on hosted APIs', async () => {
+    const endpoint = '/api/v1/demo-ownership/listings/' + draftId;
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ scenario: 'sample_match', document: 'unexpected' })
+      .expect(400);
   });
 
   it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {

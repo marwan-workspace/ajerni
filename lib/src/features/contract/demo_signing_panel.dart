@@ -20,6 +20,7 @@ class DemoSigningPanel extends ConsumerStatefulWidget {
     required this.digest,
     required this.actor,
     this.canSign = true,
+    this.onActivated,
   });
 
   final String contract;
@@ -27,6 +28,7 @@ class DemoSigningPanel extends ConsumerStatefulWidget {
   final String digest;
   final String actor;
   final bool canSign;
+  final VoidCallback? onActivated;
 
   @override
   ConsumerState<DemoSigningPanel> createState() => _DemoSigningPanelState();
@@ -133,6 +135,22 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
     });
   }
 
+  Future<void> _activate() => _run((repo) async {
+    try {
+      await repo.activateDemoTenancy(
+        widget.contract,
+        widget.version,
+        widget.digest,
+      );
+      if (mounted && _sameActor) widget.onActivated?.call();
+    } on ConnectedApiException catch (error) {
+      if (error.status != 409) rethrow;
+      if (mounted && _sameActor) {
+        setState(() => _error = 'demoActivateConflict');
+      }
+    }
+  });
+
   Future<void> _savePdf() => _run((repo) async {
     final issued = widget.canSign
         ? await repo.issueDemoPdf(
@@ -203,6 +221,15 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
                   icon: const Icon(Icons.download_outlined),
                   label: Text(context.t('demoDocumentSave')),
                 ),
+              if (status.yours &&
+                  status.other &&
+                  widget.onActivated != null) ...[
+                Text(context.t('demoActivateNotice')),
+                FilledButton(
+                  onPressed: _busy ? null : _activate,
+                  child: Text(context.t('demoActivate')),
+                ),
+              ],
               if (!status.yours && widget.canSign) ...[
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,

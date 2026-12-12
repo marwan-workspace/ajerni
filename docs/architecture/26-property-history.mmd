@@ -1,0 +1,9 @@
+flowchart TB
+    Contracts[My Contracts] --> Access{Party to active or completed rental?}
+    Access -->|No| Deny[Unavailable]
+    Access -->|Yes| Scope[Filter by agreement ID]
+    Scope --> Inspection[Acknowledged inspection]
+    Scope --> Repair[Completed repair]
+    Inspection & Repair --> Events[Most recent 20 event summaries]
+    Events --> View[Private participant timeline]
+    Scope -.-> Exclude[Exclude photos, notes and other tenancies]

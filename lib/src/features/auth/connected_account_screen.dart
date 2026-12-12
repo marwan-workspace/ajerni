@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,8 @@ import '../moderation/listing_moderation_screen.dart';
 import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
+import 'simulated_verification_screen.dart';
+import 'demo_source_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -215,15 +218,19 @@ class _ConnectedAccountScreenState
                   onPressed: _busy
                       ? null
                       : () async {
-                          final completed = await Navigator.of(context)
-                              .push<bool>(
+                          final email = await Navigator.of(context)
+                              .push<String>(
                                 MaterialPageRoute(
                                   builder: (_) => ConnectedEmailCodesScreen(
                                     recovery: recovery,
+                                    initialEmail: _email.text.trim(),
                                   ),
                                 ),
                               );
-                          if (context.mounted && completed == true) {
+                          if (context.mounted && email != null) {
+                            _email.text = email;
+                            _password.clear();
+                            setState(() => _errorKey = null);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
@@ -284,6 +291,32 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),
               ),
+              if (kDebugMode &&
+                  const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(context.t('demoIdentityTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SimulatedVerificationScreen.identity(
+                        actor: profile.id,
+                      ),
+                    ),
+                  ),
+                ),
+              if (demoOwnershipEnabled && profile.role == 'admin')
+                ListTile(
+                  leading: const Icon(Icons.rule_folder_outlined),
+                  title: Text(context.t('demoOwnershipQueue')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          SimulatedVerificationScreen.ownershipQueue(
+                            actor: profile.id,
+                          ),
+                    ),
+                  ),
+                ),
               const ConnectedListingReportsTile(),
               ListTile(
                 leading: const Icon(Icons.flag_outlined),
@@ -296,6 +329,17 @@ class _ConnectedAccountScreenState
                 ),
               ),
               const ListingModerationTile(),
+              if (kDebugMode &&
+                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text(context.t('demoSourceTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DemoSourceScreen(actorId: profile.id),
+                    ),
+                  ),
+                ),
               ListTile(
                 leading: const Icon(Icons.handshake_outlined),
                 title: Text(context.t('offersTab')),

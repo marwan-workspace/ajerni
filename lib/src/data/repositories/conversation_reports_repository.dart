@@ -41,7 +41,7 @@ class ConversationReportsRepository {
         body: {
           'conversationId': thread,
           'kind': message == null ? 'account' : 'message',
-          if (message != null) 'messageId': message,
+          'messageId': ?message,
           'reason': reason,
           'details': details,
         },
@@ -68,8 +68,8 @@ class ConversationReportsRepository {
         'GET',
         ['conversation-reports', if (staff) 'queue'],
         query: {
-          if (status != null) 'status': status,
-          if (cursor != null) 'cursor': cursor,
+          'status': ?status,
+          'cursor': ?cursor,
         },
       ),
     );
@@ -88,8 +88,9 @@ class ConversationReportsRepository {
       ['conversation-reports', 'queue', id],
       body: {'decision': decision, 'rationale': rationale},
     );
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
   }
 }
 

@@ -839,6 +839,45 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
 
     const reviewer = await createReviewer('reviewer');
     const appealReviewer = await createReviewer('appeal reviewer');
+    {
+      const duplicateListing = randomUUID();
+      const duplicatePhoto = randomUUID();
+      await localFixtureSql(`
+        begin;
+        insert into public.properties(id,owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
+        values ('${duplicateListing}','${publisher.id}','Duplicate photo fixture','Irbid','Synthetic private address','rent',350,'available');
+        insert into public.listing_photo_uploads(id,property_id,owner_id,request_id,slot,content_type,expires_at,closed_at)
+        values ('${duplicatePhoto}','${duplicateListing}','${publisher.id}',gen_random_uuid(),1,'image/png',now(),now());
+        insert into ajerni_internal.listing_photos(id,property_id,position,image_bytes)
+        select '${duplicatePhoto}','${duplicateListing}',1,image_bytes from ajerni_internal.listing_photos where id='${galleryPhoto}';
+        commit;
+      `);
+      undo.unshift(() =>
+        localFixtureSql(`
+        begin;
+        delete from ajerni_internal.listing_photos where id='${duplicatePhoto}';
+        delete from public.listing_photo_uploads where id='${duplicatePhoto}';
+        delete from public.properties where id='${duplicateListing}';
+        commit;
+      `),
+      );
+      const signalsPath = '/moderation/listing-reports/false-listing-signals';
+      await request(signalsPath, 401);
+      await request(signalsPath, 403, tenant.token);
+      const result = await request(signalsPath, 200, reviewer.token);
+      const fixture = result.items.find(
+        ({ first, second }) =>
+          [first.id, second.id].includes(alertListing) &&
+          [first.id, second.id].includes(duplicateListing),
+      );
+      assert.equal(fixture?.reason, 'same_photo_different_city');
+      assert.ok(
+        [fixture.first, fixture.second].every(
+          (listing) =>
+            Object.keys(listing).sort().join(',') === 'city,id,title',
+        ),
+      );
+    }
     const reportKey = randomUUID();
     const reportInput = {
       propertyId,
@@ -1318,6 +1357,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undo.unshift(() =>
         localFixtureSql(`
           begin;
+          delete from ajerni_internal.demo_tenancy_activations where contract_id in (
+            select id from public.contracts where property_id = '${negotiationListing}'
+          );
           delete from public.contract_version_reviews where version_id in (
             select v.id from public.contract_versions v
             join public.contracts c on c.id = v.contract_id
@@ -1476,6 +1518,136 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
 
     const rentedOwner = await createVerifiedLessor('rented listing owner');
+    {
+      const demoIdentityReviewer = await createAccount(
+        'demo identity reviewer',
+      );
+      await localFixtureSql(`
+      begin;
+      update public.profiles set role = 'admin' where id = '${demoIdentityReviewer.id}';
+      insert into ajerni_internal.demo_identity_reviewers(profile_id) values ('${demoIdentityReviewer.id}');
+      commit;
+    `);
+      undo.unshift(() =>
+        localFixtureSql(
+          `delete from ajerni_internal.demo_identity_cases where actor_id = '${tenant.id}'`,
+        ),
+      );
+      const identity = '/demo-identity';
+      await request(identity + '/me', 401);
+      assert.deepEqual(await request(identity + '/me', 200, tenant.token), {
+        canReview: false,
+        request: null,
+      });
+      const scenario = { scenario: 'sample_match' };
+      const evidence = await request(
+        identity + '/me',
+        201,
+        tenant.token,
+        scenario,
+      );
+      assert.deepEqual(
+        await request(identity + '/me', 201, tenant.token, scenario),
+        evidence,
+      );
+      assert.equal(
+        (await request(identity + '/me', 200, rateTenant.token)).request,
+        null,
+      );
+      await request(identity + '/reviews', 403, rateTenant.token);
+      const identityQueue = await request(
+        identity + '/reviews',
+        200,
+        demoIdentityReviewer.token,
+      );
+      assert.deepEqual(identityQueue.items, [evidence]);
+      const reviewPath = identity + '/reviews/' + evidence.id;
+      const decision = { decision: 'demo_approved' };
+      await request(
+        reviewPath,
+        403,
+        rateTenant.token,
+        decision,
+        undefined,
+        'PUT',
+      );
+      const reviewed = await request(
+        reviewPath,
+        200,
+        demoIdentityReviewer.token,
+        decision,
+        undefined,
+        'PUT',
+      );
+      assert.equal(reviewed.status, 'demo_approved');
+      assert.deepEqual(
+        (await request(identity + '/me', 200, tenant.token)).request,
+        reviewed,
+      );
+      assert.equal(
+        (await request('/profiles/me', 200, tenant.token)).is_verified,
+        false,
+      );
+    }
+
+    {
+      const reviewer = await createAccount('demo ownership reviewer');
+      const listing = randomUUID();
+      await localFixtureSql(`
+        begin;
+        update public.profiles set role = 'admin' where id = '${reviewer.id}';
+        insert into ajerni_internal.demo_ownership_reviewers(profile_id) values ('${reviewer.id}');
+        insert into public.properties(id, owner_id, title, city, address_line, listing_purpose, rental_price_monthly, status)
+        values ('${listing}', '${rentedOwner.id}', 'Synthetic ownership request', 'Amman', 'Synthetic private address', 'rent', 350, 'draft');
+        commit;
+      `);
+      undo.unshift(() =>
+        localFixtureSql(
+          `delete from public.properties where id = '${listing}'`,
+        ),
+      );
+      const endpoint = '/demo-ownership/listings/' + listing;
+      const queue = '/demo-ownership/reviews';
+      const scenario = { scenario: 'sample_match' };
+      await request(endpoint, 401);
+      await request(endpoint, 404, tenant.token);
+      await request(queue, 403, tenant.token);
+      await request(endpoint, 400, rentedOwner.token, { scenario: 'invalid' });
+      assert.deepEqual(await request(endpoint, 200, rentedOwner.token), {
+        request: null,
+      });
+      const pending = await request(endpoint, 201, rentedOwner.token, scenario);
+      assert.equal(pending.status, 'pending');
+      assert.equal(pending.listingId, listing);
+      assert.deepEqual(
+        await request(endpoint, 201, rentedOwner.token, scenario),
+        pending,
+      );
+      assert.ok(
+        (await request(queue, 200, reviewer.token)).items.some(
+          ({ id }) => id === pending.id,
+        ),
+      );
+      const review = queue + '/' + pending.id;
+      const approval = { decision: 'demo_approved' };
+      const approved = await request(
+        review,
+        200,
+        reviewer.token,
+        approval,
+        undefined,
+        'PUT',
+      );
+      assert.deepEqual(
+        await request(review, 200, reviewer.token, approval, undefined, 'PUT'),
+        approved,
+      );
+      assert.deepEqual(await request(endpoint, 200, rentedOwner.token), {
+        request: approved,
+      });
+      assert.equal(approved.status, 'demo_approved');
+    }
+
     const rentedProperty = randomUUID();
     const acceptedOffer = randomUUID();
     const activeLease = randomUUID();
@@ -2009,6 +2181,65 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         'PUT',
       );
     }
+    {
+      const history = '/contracts/' + contractId + '/property-history';
+      await request(history, 401);
+      await request(history, 404, reviewer.token);
+      const beforeReview = await request(history, 200, tenant.token);
+      assert.deepEqual(
+        beforeReview.items.map(({ kind }) => kind),
+        ['repair_completed'],
+      );
+
+      const checkout = await request(
+        '/inspections',
+        201,
+        tenant.token,
+        {
+          contractId,
+          type: 'check_out',
+          findings: [{ room: 'Hall', item: 'Door', condition: 'good' }],
+        },
+        randomUUID(),
+      );
+      undo.unshift(() =>
+        admin.from('inspections').delete().eq('id', checkout.id),
+      );
+      undo.unshift(() =>
+        admin
+          .from('inspection_findings')
+          .delete()
+          .eq('inspection_id', checkout.id),
+      );
+      undo.unshift(() =>
+        localFixtureSql(
+          "delete from ajerni_internal.inspection_reviews where inspection_id='" +
+            checkout.id +
+            "';",
+        ),
+      );
+      await request(
+        '/inspections/' + checkout.id + '/review',
+        200,
+        lessor.token,
+        { decision: 'acknowledged' },
+        undefined,
+        'PUT',
+      );
+      const afterReview = await request(history, 200, tenant.token);
+      assert.deepEqual(
+        afterReview.items.map(({ kind }) => kind),
+        ['check_out', 'repair_completed'],
+      );
+      assert.ok(
+        afterReview.items.every(
+          (event) =>
+            Object.keys(event).length === 2 &&
+            Number.isFinite(Date.parse(event.recordedAt)),
+        ),
+      );
+      assert.deepEqual(await request(history, 200, lessor.token), afterReview);
+    }
     const route = `/inspections/${inspection.id}/evidence-uploads`;
     const key = randomUUID();
     const contentType = 'image/png';
@@ -2139,6 +2370,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
             select id from public.rent_charges where contract_id='${contractId}' and id<>'${charge.id}'
           );
           delete from public.rent_charges where contract_id='${contractId}' and id<>'${charge.id}';
+          delete from ajerni_internal.inspection_reviews where inspection_id in (
+            select id from public.inspections where contract_id='${contractId}' and id<>'${inspection.id}'
+          );
           delete from public.inspection_findings where inspection_id in (
             select id from public.inspections where contract_id='${contractId}' and id<>'${inspection.id}'
           );

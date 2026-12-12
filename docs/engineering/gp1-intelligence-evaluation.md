@@ -1,0 +1,40 @@
+# GP1 search, signal and citation evaluation
+
+12 December 2026 · Local synthetic cases · Branch descended from `1595798`
+
+## Extracting public listing filters
+
+The new [100-query set](../../test/fixtures/gp1-search-annotated.json) was labeled before changing the parser. It consists of paired and independent synthetic prompts, 50 primarily Arabic and 50 primarily English, including code switching. No independent human review has been recorded. This is a regression set. Its results do not estimate accuracy on user traffic.
+
+Each expected array describes the supported filters. Plain words represent purpose, city or amenities. The prefix `@` marks a neighborhood and `?` marks ambiguity. The prefixes `min` and `max` carry the exact JOD text. Unsupported fields such as rooms and floor area must not affect the budget. A query with no supported terms should yield no filters.
+
+| Baseline language | Exact | Partial | Incorrect |
+| --- | ---: | ---: | ---: |
+| Arabic | 43 | 4 | 3 |
+| English | 42 | 5 | 3 |
+| Total | 85 | 9 | 6 |
+
+After the parser changes the same set produced 50 exact matches per language, with zero partial and zero incorrect on these known queries. All 55 Flutter test cases passed across the three files below, including the six NEXT cases. This is a post-tuning regression score.
+
+An incorrect result adds at least one unsupported filter. Partial means omissions or unmatched uncertainty flags without an extra filter. Exact requires matching every filter and flag. On the original code Arabic cases 39, 40 and 49 and English cases 39, 40 and 49 produced extra filters. The other errors came from negation scope, vocabulary and budget wording. In particular, a size smaller than 120 square meters should never set a maximum monthly rent of 120 JOD.
+
+Run `flutter test --no-pub test/gp1_search_evaluation_test.dart test/bilingual_listing_evaluation_test.dart test/listing_search_interpreter_test.dart`. The older six NEXT cases are now included with the original 14. The separate [reserve](../../test/fixtures/gp1-search-reserve.json) is excluded from these commands. Ask Bushra to review labels and supply additional unseen real phrasing before a prospective evaluation.
+
+Measure retrieval separately using [the eight-listing SQL fixture](../../supabase/tests/g6-bilingual-search-relevance.sql). It checks two sets of listing IDs. This does not assess ranking quality. Bedroom count and property type have no filter in the connected public query contract. Negation suppresses a positive amenity without enforcing an exclusion. Existing manual filters take precedence.
+
+## Staff photo reuse signals
+
+The separate eight-listing relevance fixture passed in disposable PostgreSQL and rolled back. All four mobile simulated-verification tests passed, including the new fictional source widget and local entry condition.
+
+[PostgreSQL evaluation](../../supabase/tests/gp1-signal-evaluation.sql) calls the real staff RPC with a synthetic assigned reviewer and rolls back its transaction. Fourteen synthetic listings supply seven specified pairs. Two excluded pairs check archived properties and conflicts of interest. The comparison uses synthetic binary equality fixtures and does not measure image recognition.
+
+| Label | Flagged | Unflagged |
+| --- | ---: | ---: |
+| Suspicious reuse | 1 | 1 |
+| Legitimate | 1 | 2 |
+
+This disposable run measured 50% precision, 50% recall and a 33.3% false-positive rate on the five eligible examples. The RPC excluded both ineligible pairs. Shared promotional artwork across cities triggered a false alarm. Copying within the same city escaped detection. A reviewer must check the pair before taking action. The rule applies to recent available rentals with processed photos and sees no previous staff verdict. Reusing an image across cities alone cannot establish wrongdoing. Five examples cannot support deployment claims.
+
+## Source lookup
+
+See the [fictional handbook runbook](gp1-legal-copilot-fixture.md). Four existing retrieval checks and five NestJS controller checks passed locally. They test Arabic and English retrieval, source citations, refusal on unsupported evidence and configuration gates. Jordanian law, factual legal advice, trained models and production provider integrations were outside these tests.

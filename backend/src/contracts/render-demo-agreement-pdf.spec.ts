@@ -4,6 +4,9 @@ import { PDFDocument } from 'pdf-lib';
 import { renderDemoDocumentVerifier } from './demo-document-verifier';
 import {
   demoVerificationUrl,
+  resolveDemoVerificationRuntime,
+} from './demo-verification-origin';
+import {
   renderDemoAgreementPdf,
   type ReservedDemoDocument,
 } from './render-demo-agreement-pdf';
@@ -43,6 +46,67 @@ describe('issued demo agreement', () => {
     );
   });
 
+  const localDemo = {
+    NODE_ENV: 'development',
+    AJERNI_LOCAL_SUPABASE: 'true',
+    AJERNI_LOCAL_DEMO_SIGNING: 'true',
+  };
+  const remote = { ...localDemo, AJERNI_LOCAL_DEMO_NETWORK: 'true' };
+  it('advertises only the secure verifier while the API stays on loopback', async () => {
+    const origin = 'https://verify.example.test:8443';
+    const runtime = resolveDemoVerificationRuntime({
+      ...remote,
+      AJERNI_DEMO_VERIFICATION_BASE_URL: origin + '/',
+    });
+    expect(runtime).toEqual({ host: '127.0.0.1', baseUrl: origin });
+    expect(demoVerificationUrl(synthetic.id, runtime.baseUrl)).toBe(
+      origin + '/api/v1/demo-agreement-verification/' + synthetic.id,
+    );
+    expect(
+      (
+        await PDFDocument.load(await renderDemoAgreementPdf(synthetic, origin))
+      ).getPageCount(),
+    ).toBe(2);
+  });
+  it('preserves loopback, actual port and the signing gate', () => {
+    expect(
+      resolveDemoVerificationRuntime({ ...localDemo, PORT: '3210' }),
+    ).toEqual({ host: '127.0.0.1', baseUrl: 'http://127.0.0.1:3210' });
+    expect(
+      resolveDemoVerificationRuntime({
+        ...localDemo,
+        AJERNI_LOCAL_DEMO_SIGNING: 'false',
+      }).host,
+    ).toBe('127.0.0.1');
+    expect(() =>
+      resolveDemoVerificationRuntime({ ...remote, NODE_ENV: 'production' }),
+    ).toThrow();
+    expect(() =>
+      resolveDemoVerificationRuntime({
+        ...localDemo,
+        AJERNI_DEMO_VERIFICATION_BASE_URL: 'https://verify.example.test',
+      }),
+    ).toThrow();
+    expect(() => demoVerificationUrl('../private')).toThrow();
+  });
+  it.each([
+    undefined,
+    'http://192.168.1.42:3000',
+    'http://127.0.0.1:3000',
+    'https://localhost',
+    'https://user:pass@host',
+    'https://host/path',
+    'https://host?secret',
+    'https://host#ref',
+    'javascript:alert(1)',
+  ])('rejects invalid phone origin %s', (origin) => {
+    expect(() =>
+      resolveDemoVerificationRuntime({
+        ...remote,
+        AJERNI_DEMO_VERIFICATION_BASE_URL: origin,
+      }),
+    ).toThrow();
+  });
   it('compares selected bytes locally without exposing contract data', async () => {
     const original = new File(['exact issued PDF bytes'], 'demo.pdf');
     const changed = new File(['different PDF bytes'], 'demo.pdf');

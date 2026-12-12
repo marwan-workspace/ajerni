@@ -19,14 +19,7 @@ import 'simulated_rent_receipt.dart';
 import 'tenancy_forms.dart';
 
 String tenancyPath(TenancyArea area, {String? contract, String? item}) => Uri(
-  pathSegments: [
-    '',
-    'browse',
-    'account',
-    'tenancy',
-    area.name,
-    if (item != null) item,
-  ],
+  pathSegments: ['', 'browse', 'account', 'tenancy', area.name, ?item],
   queryParameters: contract == null ? null : {'contract': contract},
 ).toString();
 
@@ -132,14 +125,15 @@ class _ItemsState extends ConsumerState<_Items> {
         () =>
             ref._tenancy.list(widget.area, widget.contractId, cursor: _cursor),
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _contract = contract;
           _items.addAll(page.items);
           _cursor = page.nextCursor;
         });
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = error;
           if (error is ConnectedApiException &&
@@ -149,6 +143,7 @@ class _ItemsState extends ConsumerState<_Items> {
             _cursor = null;
           }
         });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -285,11 +280,13 @@ class _ItemState extends ConsumerState<_Item> {
   String? _next(TenancyItem item, RentalContract contract) {
     if (contract.status != ContractStatus.active) return null;
     if (widget.area == TenancyArea.rent) {
-      if (widget.actor == contract.tenantId && item.status == 'due')
+      if (widget.actor == contract.tenantId && item.status == 'due') {
         return 'simulate-payment';
+      }
       if (widget.actor == contract.lessorId &&
-          item.status == 'payment_simulated')
+          item.status == 'payment_simulated') {
         return 'reconcile';
+      }
     }
     if (widget.area == TenancyArea.maintenance &&
         widget.actor == contract.lessorId) {
@@ -315,7 +312,10 @@ class _ItemState extends ConsumerState<_Item> {
         ),
       ),
     );
-    if (mounted) setState(() => _data = _get());
+    if (mounted)
+      setState(() {
+        _data = _get();
+      });
   }
 
   @override
@@ -328,7 +328,9 @@ class _ItemState extends ConsumerState<_Item> {
       if (snapshot.hasError) {
         return ErrorState(
           message: context.t(tenancyError(snapshot.error!)),
-          onRetry: () => setState(() => _data = _get()),
+          onRetry: () => setState(() {
+            _data = _get();
+          }),
         );
       }
       final data = snapshot.requireData;

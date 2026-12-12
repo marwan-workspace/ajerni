@@ -175,6 +175,15 @@ class ContractReviews {
 
 typedef DemoSigningStatus = ({bool yours, bool other});
 
+class PropertyHistoryEvent {
+  PropertyHistoryEvent.fromJson(Map<String, dynamic> json)
+    : kind = json['kind'] as String,
+      recordedAt = DateTime.parse(json['recordedAt'] as String);
+
+  final String kind;
+  final DateTime recordedAt;
+}
+
 class ContractReviewRepository {
   const ContractReviewRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -186,7 +195,7 @@ class ContractReviewRepository {
       await _account.sendAuthenticated(
         'GET',
         ['contracts'],
-        query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+        query: {'limit': '20', 'cursor': ?cursor},
       ),
     );
     return (
@@ -228,6 +237,21 @@ class ContractReviewRepository {
     return ContractVersion.fromJson(readApiObject(result));
   }
 
+  Future<List<PropertyHistoryEvent>> propertyHistory(String id) async {
+    final data = readApiObject(
+      await _account.sendAuthenticated('GET', [
+        'contracts',
+        id,
+        'property-history',
+      ]),
+    );
+    return (data['items'] as List<dynamic>)
+        .map(
+          (item) => PropertyHistoryEvent.fromJson(item as Map<String, dynamic>),
+        )
+        .toList(growable: false);
+  }
+
   Future<LeaseRenewalState> renewal(String id) async =>
       LeaseRenewalState.fromJson(
         readApiObject(
@@ -264,8 +288,35 @@ class ContractReviewRepository {
       ['contracts', id, 'renewal', proposal],
       body: {'decision': agree ? 'agreed' : 'declined'},
     );
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
+  }
+
+  Future<String> prepareDemoRenewal(String id, String proposal) async {
+    final reply = readApiObject(
+      await _account.sendAuthenticated('POST', [
+        'contracts',
+        id,
+        'renewal',
+        proposal,
+        'demo-draft',
+      ]),
+    );
+    return reply['id'] as String;
+  }
+
+  Future<void> activateDemoTenancy(
+    String id,
+    String version,
+    String digest,
+  ) async {
+    final reply = await _account.sendAuthenticated(
+      'POST',
+      [..._signingPath(id, version), 'activate'],
+      body: {'expectedSha256': digest},
+    );
+    if (reply.statusCode != 204) throw ConnectedApiException(reply.statusCode);
   }
 
   Future<ContractReviews> reviews(String id, String version) async =>

@@ -1,0 +1,184 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    contract_demo_review_copies["public.contract_demo_review_copies"] {
+        uuid version_id PK, FK
+        timestamptz frozen_at
+        text snapshot_text
+        text sha256
+    }
+    contract_version_reviews["public.contract_version_reviews"] {
+        uuid id PK
+        uuid version_id FK
+        uuid reviewer_id FK
+        text decision
+        text note
+        timestamptz created_at
+    }
+    contract_versions["public.contract_versions"] {
+        uuid id PK
+        uuid contract_id FK
+        integer version_no
+        uuid source_offer_id FK
+        integer source_offer_revision FK
+        numeric_12_2 monthly_rent
+        date start_date
+        date end_date
+        uuid created_by FK
+        timestamptz created_at
+        uuid previous_version_id FK
+        uuid author_request_id
+        jsonb agreement_preview
+    }
+    contracts["public.contracts"] {
+        uuid id PK
+        uuid property_id FK
+        uuid lessor_id FK
+        uuid tenant_id FK
+        uuid offer_id FK
+        public_listing_type agreement_type
+        numeric_14_2 total_agreed_price
+        date start_date
+        date end_date
+        public_contract_status status
+        text contract_pdf_url
+        character_64 document_hash_sha256
+        timestamptz lessor_signed_at
+        timestamptz tenant_signed_at
+        timestamptz created_at
+        timestamptz updated_at
+        numeric_12_2 monthly_rent
+        integer accepted_offer_revision FK
+        uuid renewal_request_id FK, UK
+    }
+    demo_agreement_documents["ajerni_internal.demo_agreement_documents"] {
+        uuid id PK
+        uuid version_id FK, UK
+        bytea pdf
+        timestamptz issued_at
+        text sha256
+    }
+    demo_signature_events["ajerni_internal.demo_signature_events"] {
+        uuid version_id PK, FK
+        uuid actor_id PK, FK
+        uuid challenge_id UK
+        text sha256
+        text consent_version
+        timestamptz signed_at
+    }
+    demo_signing_challenges["ajerni_internal.demo_signing_challenges"] {
+        uuid id UK
+        uuid contract_id PK, FK
+        uuid version_id FK
+        uuid actor_id PK, FK
+        text code_mac
+        timestamptz issued_at
+        integer attempts
+    }
+    demo_tenancy_activations["ajerni_internal.demo_tenancy_activations"] {
+        uuid contract_id PK, FK
+        uuid version_id FK, UK
+        uuid actor_id FK
+        timestamptz activated_at
+    }
+    lease_renewal_requests["ajerni_internal.lease_renewal_requests"] {
+        uuid id PK
+        uuid contract_id FK
+        uuid request_id
+        uuid proposer_id FK
+        date base_end_date
+        date starts_on
+        date ends_on
+        numeric_12_2 monthly_rent
+        timestamptz created_at
+        text decision
+        timestamptz responded_at
+    }
+    offer_revisions["public.offer_revisions"] {
+        uuid offer_id PK, FK
+        integer revision PK
+        uuid proposer_id FK
+        numeric_12_2 monthly_rent
+        date starts_on
+        date ends_on
+        text notes
+        timestamptz created_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties["public.properties"] {
+        uuid id PK
+        uuid owner_id FK
+        varchar_200 title
+        text description
+        public_listing_type listing_purpose
+        public_property_status status
+        numeric_12_2 rental_price_monthly
+        numeric_14_2 sale_price
+        numeric_12_2 security_deposit
+        varchar_100 city
+        text address_line
+        double_precision latitude
+        double_precision longitude
+        jsonb amenities
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    rental_offers["public.rental_offers"] {
+        uuid id PK, FK
+        uuid property_id FK
+        uuid bidder_id FK
+        numeric_12_2 offered_price
+        date proposed_start_date
+        date proposed_end_date
+        public_offer_status status
+        text notes
+        timestamptz created_at
+        timestamptz updated_at
+        uuid lessor_id FK
+        integer current_revision FK
+        integer accepted_revision FK
+    }
+    contract_versions ||--o| contract_demo_review_copies : "version_id"
+    profiles ||..o{ contract_version_reviews : "reviewer_id"
+    contract_versions ||..o{ contract_version_reviews : "version_id"
+    contracts ||..o{ contract_versions : "contract_id"
+    profiles ||..o{ contract_versions : "created_by"
+    contract_versions |o..o{ contract_versions : "contract_id + previous_version_id"
+    offer_revisions ||..o{ contract_versions : "source_offer_id + source_offer_revision"
+    offer_revisions |o..o{ contracts : "offer_id + accepted_offer_revision"
+    profiles ||..o{ contracts : "lessor_id"
+    rental_offers |o..o{ contracts : "offer_id"
+    properties ||..o{ contracts : "property_id"
+    lease_renewal_requests |o..o| contracts : "renewal_request_id"
+    profiles ||..o{ contracts : "tenant_id"
+    contract_demo_review_copies ||..o| demo_agreement_documents : "version_id"
+    profiles ||--o{ demo_signature_events : "actor_id"
+    contract_demo_review_copies ||--o{ demo_signature_events : "version_id"
+    profiles ||--o{ demo_signing_challenges : "actor_id"
+    contract_versions ||..o{ demo_signing_challenges : "contract_id + version_id"
+    profiles ||..o{ demo_tenancy_activations : "actor_id"
+    contracts ||--o| demo_tenancy_activations : "contract_id"
+    contract_versions ||..o| demo_tenancy_activations : "version_id"
+    contracts ||..o{ lease_renewal_requests : "contract_id"
+    profiles ||..o{ lease_renewal_requests : "proposer_id"
+    rental_offers ||--o{ offer_revisions : "offer_id"
+    profiles ||..o{ offer_revisions : "proposer_id"
+    users ||--o| profiles : "id"
+    profiles ||..o{ properties : "owner_id"
+    offer_revisions |o..o| rental_offers : "id + accepted_revision"
+    profiles ||..o{ rental_offers : "bidder_id"
+    offer_revisions ||..o| rental_offers : "id + current_revision"
+    profiles ||..o{ rental_offers : "lessor_id"
+    properties ||..o{ rental_offers : "property_id"

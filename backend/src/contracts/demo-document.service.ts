@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
+import { resolveDemoVerificationRuntime } from './demo-verification-origin';
 import { requireLocalAgreementDemo } from './local-agreement-demo';
 import {
   demoAgreementPdfLimit,
@@ -54,7 +55,10 @@ export class DemoDocumentService {
     this.rendering++;
     let bytes: Buffer;
     try {
-      bytes = await renderDemoAgreementPdf(reserved);
+      bytes = await renderDemoAgreementPdf(
+        reserved,
+        resolveDemoVerificationRuntime(process.env).baseUrl,
+      );
     } catch {
       throw new ServiceUnavailableException('Unable to render the demo PDF');
     } finally {

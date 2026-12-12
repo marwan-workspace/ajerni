@@ -17,6 +17,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -42,6 +43,25 @@ import {
 @Controller('contracts/:id/versions/:versionId/demo-signing')
 export class DemoSigningController {
   constructor(private readonly signing: DemoSigningService) {}
+
+  @Post('activate')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiNoContentResponse()
+  @ApiForbiddenResponse({ type: ApiErrorResponse })
+  activate(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) contract: string,
+    @Param('versionId', ParseUUIDPipe) version: string,
+    @Body() input: FrozenVersionDigestDto,
+  ) {
+    return this.signing.activate(
+      req.user,
+      contract,
+      version,
+      input.expectedSha256,
+    );
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

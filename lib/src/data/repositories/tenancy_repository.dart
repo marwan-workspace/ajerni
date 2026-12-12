@@ -174,7 +174,7 @@ class TenancyRepository {
         query: {
           'contractId': contractId,
           'limit': '20',
-          if (cursor != null) 'cursor': cursor,
+          'cursor': ?cursor,
         },
       ),
     );

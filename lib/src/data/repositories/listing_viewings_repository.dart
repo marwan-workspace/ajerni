@@ -25,8 +25,9 @@ class PrivateViewing {
   final ViewingStatus status;
 
   List<ViewingAction> availableActions(String actor, DateTime now) {
-    if (!startsAt.isAfter(now) || (actor != ownerId && actor != inquirerId))
+    if (!startsAt.isAfter(now) || (actor != ownerId && actor != inquirerId)) {
       return [];
+    }
     return [
       if (actor == ownerId && status == ViewingStatus.requested) ...[
         ViewingAction.confirm,
@@ -73,7 +74,7 @@ class ListingViewingsRepository {
       await _account.sendAuthenticated(
         'GET',
         ['viewings', 'conversation', conversationId],
-        query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+        query: {'limit': '20', 'cursor': ?cursor},
       ),
     ),
     PrivateViewing.fromJson,

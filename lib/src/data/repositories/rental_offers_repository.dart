@@ -147,7 +147,7 @@ class RentalOffersRepository {
     final response = await _account.sendAuthenticated(
       'GET',
       ['offers'],
-      query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+      query: {'limit': '20', 'cursor': ?cursor},
     );
     final data = readApiObject(response);
     return RentalOfferPage(

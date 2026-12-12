@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart' show ltr;
@@ -7,6 +8,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../auth/connected_account_screen.dart';
 import 'contract_revision_editor.dart';
+import 'demo_signing_panel.dart' show demoSigningEnabled;
 
 class LeaseRenewalPanel extends ConsumerStatefulWidget {
   const LeaseRenewalPanel({
@@ -69,6 +71,33 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
     }
   }
 
+  Future<void> _prepare(String proposal) async {
+    if (_busy || !_sameActor) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final repository = ref.read(contractReviewRepositoryProvider);
+      final id = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(
+            () => repository.prepareDemoRenewal(widget.contract.id, proposal),
+          );
+      if (mounted && _sameActor) {
+        await context.push(
+          '/browse/account/contracts/${Uri.encodeComponent(id)}',
+        );
+      }
+    } on Exception {
+      if (mounted && _sameActor) {
+        setState(() => _error = 'demoRenewalUnavailable');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _openEditor() async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -113,6 +142,11 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
             ],
             if (proposal != null) ...[
               Text(context.t('leaseRenewal_${proposal.status}')),
+              if (demoSigningEnabled && proposal.status == 'agreed')
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _prepare(proposal.id),
+                  child: Text(context.t('demoPrepareRenewal')),
+                ),
               Text(
                 context.t('publicRentPrice', {
                   'amount': ltr(proposal.monthlyRent),

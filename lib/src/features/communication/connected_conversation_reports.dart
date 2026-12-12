@@ -51,8 +51,9 @@ class _SubmitReportState extends ConsumerState<_SubmitReport> {
 
   Future<void> _submit() async {
     if (_busy ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _busy = true;
       _failed = false;
@@ -79,8 +80,9 @@ class _SubmitReportState extends ConsumerState<_SubmitReport> {
         _failed = true;
         if (error is ConnectedApiException &&
             error.status >= 400 &&
-            error.status < 500)
+            error.status < 500) {
           _key = null;
+        }
       });
     }
   }
@@ -109,10 +111,11 @@ class _SubmitReportState extends ConsumerState<_SubmitReport> {
                     onChanged: _key != null || _busy
                         ? null
                         : (reason) {
-                            if (reason != null)
+                            if (reason != null) {
                               setState(() {
                                 _reason = reason;
                               });
+                            }
                           },
                     items: [
                       for (final reason in [
@@ -122,7 +125,7 @@ class _SubmitReportState extends ConsumerState<_SubmitReport> {
                       ])
                         DropdownMenuItem(
                           value: reason,
-                          child: Text(context.t('reportReason_' + reason)),
+                          child: Text(context.t('reportReason_$reason')),
                         ),
                     ],
                   ),
@@ -214,15 +217,17 @@ class _ConversationReportsScreenState
         _cursor = page.nextCursor;
       });
     } on Exception {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _failed = true;
         });
+      }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
         });
+      }
     }
   }
 
@@ -298,7 +303,7 @@ class _ConversationReportsScreenState
                       ])
                         DropdownMenuItem(
                           value: status,
-                          child: Text(context.t('reportStatus_' + status)),
+                          child: Text(context.t('reportStatus_$status')),
                         ),
                     ],
                   ),
@@ -321,8 +326,8 @@ class _ConversationReportsScreenState
                                   : 'conversationReportAccount',
                             ),
                           ),
-                          Text(context.t('reportReason_' + item.reason)),
-                          Text(context.t('reportStatus_' + item.status)),
+                          Text(context.t('reportReason_${item.reason}')),
+                          Text(context.t('reportStatus_${item.status}')),
                           if (item.subjectId case final String subject)
                             SelectableText(
                               context.t('conversationReportSubject', {
@@ -348,8 +353,7 @@ class _ConversationReportsScreenState
                                         : () => _decide(item.id, decision),
                                     child: Text(
                                       context.t(
-                                        'conversationReportDecision_' +
-                                            decision,
+                                        'conversationReportDecision_$decision',
                                       ),
                                     ),
                                   ),
@@ -392,7 +396,7 @@ class _ReportDecisionState extends ConsumerState<_ReportDecision> {
     final allowed =
         ref.watch(connectedAccountProvider)?.profile?.id == widget.actor;
     return AlertDialog(
-      title: Text(context.t('conversationReportDecision_' + widget.decision)),
+      title: Text(context.t('conversationReportDecision_${widget.decision}')),
       content: allowed
           ? TextField(
               controller: _text,

@@ -1,0 +1,11 @@
+flowchart TB
+    Mobile[Flutter with Arabic and English] -->|Session| Auth[Supabase Auth]
+    Mobile -->|REST /api/v1| Nest[NestJS on Fastify]
+    Nest --> Safe[Public projections]
+    Nest --> JWT[Verify bearer token]
+    JWT --> User[Caller context]
+    JWT --> Admin[Restricted server operations]
+    Safe & User & Admin --> Rest[PostgREST]
+    Rest --> SQL[(PostgreSQL + RLS + routines)]
+    Admin --> Storage[Private storage]
+    Mobile -->|Reserved upload| Storage

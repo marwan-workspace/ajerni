@@ -85,8 +85,9 @@ Map<String, dynamic> readApiObject(http.Response response) {
     throw ConnectedApiException(response.statusCode);
   }
   final value = jsonDecode(utf8.decode(response.bodyBytes));
-  if (value is! Map<String, dynamic>)
+  if (value is! Map<String, dynamic>) {
     throw const FormatException('Unexpected Ajerni service response');
+  }
   return value;
 }
 

@@ -6,6 +6,7 @@ const form = document.querySelector('form');
 const field = document.querySelector('#document');
 const result = document.querySelector('#result');
 let attempt = 0;
+field.addEventListener?.('change', () => { ++attempt; result.textContent = ''; });
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const current = ++attempt;
@@ -14,13 +15,17 @@ form.addEventListener('submit', async (event) => {
     result.textContent = 'Choose the issued demo PDF (up to 1 MB).';
     return;
   }
+  if (!globalThis.crypto?.subtle) {
+    result.textContent = 'Use HTTPS or open the verifier on the demo computer. استخدم اتصالاً آمناً أو افتح الصفحة على جهاز العرض.';
+    return;
+  }
   try {
     const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
     if (current !== attempt) return;
     const actual = Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join('');
     result.textContent = actual === form.dataset.digest
-      ? 'Match. This file is the issued Ajerni demo PDF.'
-      : 'No match. This file differs from the issued demo PDF.';
+      ? 'Match. This file is the issued Ajerni demo PDF. الملف مطابق.'
+      : 'No match. This file differs from the issued demo PDF. الملف غير مطابق.';
   } catch {
     if (current === attempt) result.textContent = 'This browser could not check the file.';
   }
@@ -42,10 +47,11 @@ export function renderDemoDocumentVerifier(digest: string) {
 code{overflow-wrap:anywhere}form{display:grid;gap:1rem}button{width:fit-content;padding:.5rem .9rem}</style>
 <main><h1>Verify an Ajerni demo agreement</h1>
 <p>Choose the PDF to compare its exact bytes with the issued demo copy. Your file stays on this device.</p>
+<p lang="ar" dir="rtl">اختر نسخة العقد التجريبي للتحقق من مطابقتها. يبقى الملف على جهازك.</p>
 <p>Issued PDF SHA-256 <code>${digest}</code></p>
 <form data-digest="${digest}"><label for="document">Demo PDF</label>
 <input id="document" type="file" accept="application/pdf,.pdf" required>
-<button type="submit">Check file</button></form>
+<button type="submit">Check file / تحقق من الملف</button></form>
 <p id="result" role="status"></p></main>
 <script>${script}</script></html>`;
 }

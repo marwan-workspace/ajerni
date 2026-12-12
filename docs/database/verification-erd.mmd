@@ -1,0 +1,68 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    demo_identity_cases["ajerni_internal.demo_identity_cases"] {
+        uuid id PK
+        uuid actor_id FK, UK
+        text scenario
+        timestamptz created_at
+        text decision
+        uuid reviewer_id FK
+        timestamptz reviewed_at
+    }
+    demo_identity_reviewers["ajerni_internal.demo_identity_reviewers"] {
+        uuid profile_id PK, FK
+    }
+    demo_ownership_cases["ajerni_internal.demo_ownership_cases"] {
+        uuid id PK
+        uuid listing_id FK
+        uuid applicant_id FK
+        text scenario
+        timestamptz created_at
+        text decision
+        uuid reviewer_id FK
+        timestamptz reviewed_at
+    }
+    demo_ownership_reviewers["ajerni_internal.demo_ownership_reviewers"] {
+        uuid profile_id PK, FK
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties["public.properties"] {
+        uuid id PK
+        uuid owner_id FK
+        varchar_200 title
+        text description
+        public_listing_type listing_purpose
+        public_property_status status
+        numeric_12_2 rental_price_monthly
+        numeric_14_2 sale_price
+        numeric_12_2 security_deposit
+        varchar_100 city
+        text address_line
+        double_precision latitude
+        double_precision longitude
+        jsonb amenities
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles ||..o| demo_identity_cases : "actor_id"
+    profiles |o..o{ demo_identity_cases : "reviewer_id"
+    profiles ||--o| demo_identity_reviewers : "profile_id"
+    profiles ||..o{ demo_ownership_cases : "applicant_id"
+    properties ||..o{ demo_ownership_cases : "listing_id"
+    profiles |o..o{ demo_ownership_cases : "reviewer_id"
+    profiles ||--o| demo_ownership_reviewers : "profile_id"
+    users ||--o| profiles : "id"
+    profiles ||..o{ properties : "owner_id"

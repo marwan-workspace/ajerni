@@ -49,12 +49,12 @@ backend/node_modules/
 backend/dist/
 backend/.env
 
-# NestJS Backend
-backend/node_modules/
-backend/dist/
-backend/.env
-
 # TypeScript incremental build state
 *.tsbuildinfo
 .ajerni-local-postgres-*/
 /.ajerni-local-supabase/
+/supabase/.temp/
+
+# Local SDKs and private rehearsal artifacts
+/.ajerni-tools/
+/ajerni documents/

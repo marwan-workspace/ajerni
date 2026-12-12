@@ -13,6 +13,7 @@ import 'agreement_preview_panel.dart';
 import 'contract_revision_editor.dart';
 import 'demo_signing_panel.dart';
 import 'lease_renewal_panel.dart';
+import 'property_history_screen.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -132,11 +133,12 @@ class _ContractsState extends ConsumerState<_Contracts> {
     });
     try {
       final page = await ref._contracts((repo) => repo.list(cursor: _cursor));
-      if (mounted)
+      if (mounted) {
         setState(() {
           _items.addAll(page.items);
           _cursor = page.nextCursor;
         });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -340,6 +342,7 @@ class _ContractState extends ConsumerState<_Contract> {
                   contract.includes(widget.actor) &&
                   contract.status == ContractStatus.draft &&
                   chosen == latest,
+              isOwner: contract.lessorId == widget.actor,
               refreshContract: _refresh,
             ),
           if (contract.status == ContractStatus.active &&
@@ -350,6 +353,20 @@ class _ContractState extends ConsumerState<_Contract> {
               key: ValueKey((contract.id, contract.endsOn, widget.actor)),
               contract: contract,
               actor: widget.actor,
+            ),
+          if (contract.agreementType == 'rent' &&
+              contract.status != ContractStatus.draft &&
+              contract.status != ContractStatus.pending_signatures)
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PropertyHistoryScreen(
+                    contractId: contract.id,
+                    actor: widget.actor,
+                  ),
+                ),
+              ),
+              child: Text(context.t('propertyHistoryTitle')),
             ),
           if (contract.status != ContractStatus.draft &&
               contract.status != ContractStatus.pending_signatures)
@@ -376,12 +393,14 @@ class _ReviewPanel extends ConsumerStatefulWidget {
     required this.version,
     required this.actor,
     required this.canReview,
+    required this.isOwner,
     required this.refreshContract,
   });
   final String id;
   final ContractVersion version;
   final String actor;
   final bool canReview;
+  final bool isOwner;
   final VoidCallback refreshContract;
 
   @override
@@ -421,8 +440,9 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
     ({ContractReviewDecision decision, String? note}) intent,
   ) async {
     if (_posting ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _posting = true;
       _pending = intent;
@@ -493,6 +513,9 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               digest: digest,
               actor: widget.actor,
               canSign: widget.canReview,
+              onActivated: widget.canReview && widget.isOwner
+                  ? widget.refreshContract
+                  : null,
             ),
           for (final review in reviews.items)
             ListTile(

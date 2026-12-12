@@ -1,4 +1,5 @@
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
+import 'package:ajerni_app/src/core/theme/app_theme.dart';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/listing_moderation_repository.dart';
@@ -17,6 +18,14 @@ class _StaffAccount extends ConnectedAccountController {
 
   @override
   Future<void> signOut() async => state = null;
+
+  void switchToOtherAccount() {
+    state = const ConnectedAccount(
+      ConnectedProfile('other', 'Unrelated account', 'tenant', false),
+    );
+  }
+
+  void signBackIn() => state = build();
 }
 
 class _Cases extends ListingModerationRepository {
@@ -40,6 +49,19 @@ class _Cases extends ListingModerationRepository {
       );
 
   final bool allowed;
+  int signalReads = 0;
+
+  @override
+  Future<List<FalseListingSignal>> falseListingSignals() async {
+    if (++signalReads > 1) throw const ConnectedApiException(403);
+    return [
+      FalseListingSignal.fromJson({
+        'first': {'id': 'first', 'title': 'First rental', 'city': 'Amman'},
+        'second': {'id': 'second', 'title': 'Second rental', 'city': 'Irbid'},
+      }),
+    ];
+  }
+
   final decisions = <(ModerationQueue, String, String, String)>[];
 
   @override
@@ -85,9 +107,10 @@ void main() {
           connectedAccountProvider.overrideWith(_StaffAccount.new),
           listingModerationRepositoryProvider.overrideWithValue(repository),
         ],
-        child: const MaterialApp(
-          localizationsDelegates: [AppLocalizations.delegate],
-          home: Scaffold(body: ListingModerationTile()),
+        child: MaterialApp(
+          theme: AppTheme.build(const Locale('en')),
+          localizationsDelegates: const [AppLocalizations.delegate],
+          home: const Scaffold(body: ListingModerationTile()),
         ),
       ),
     );
@@ -100,6 +123,60 @@ void main() {
     await show(tester, _Cases(allowed: false));
     expect(find.text('Listing moderation'), findsNothing);
   });
+
+  testWidgets(
+    'sign-out hides open private details even after the queue is disposed',
+    (tester) async {
+      final repository = _Cases(allowed: true);
+      await show(tester, repository);
+      await tester.tap(find.text('Listing moderation'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other'));
+      await tester.pumpAndSettle();
+      expect(find.text('Private fixture details'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AlertDialog)),
+        listen: false,
+      );
+      await container.read(connectedAccountProvider.notifier).signOut();
+      await tester.pumpAndSettle();
+      // A new login rebuilds the dialog after the underlying list has unmounted.
+      final account = container.read(connectedAccountProvider.notifier);
+      (account as _StaffAccount).switchToOtherAccount();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Private fixture details'), findsNothing);
+      expect(find.text('Record decision'), findsNothing);
+      expect(repository.decisions, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a returning reviewer must regain access before seeing previous signals',
+    (tester) async {
+      final repository = _Cases(allowed: true);
+      await show(tester, repository);
+      await tester.tap(find.text('Listing moderation'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('False Listings Detection'));
+      await tester.pumpAndSettle();
+      expect(find.text('First rental'), findsOneWidget);
+      final account =
+          ProviderScope.containerOf(
+                tester.element(find.text('First rental')),
+                listen: false,
+              ).read(connectedAccountProvider.notifier)
+              as _StaffAccount;
+      await account.signOut();
+      await tester.pumpAndSettle();
+      expect(find.text('First rental'), findsNothing);
+      account.signBackIn();
+      await tester.pumpAndSettle();
+      expect(repository.signalReads, 2);
+      expect(find.text('First rental'), findsNothing);
+      expect(find.text('Listing signals could not load.'), findsOneWidget);
+    },
+  );
 
   testWidgets('staff can retry an identical decision and refresh the queue', (
     tester,

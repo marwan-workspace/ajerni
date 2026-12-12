@@ -8,6 +8,7 @@ export class SupabaseService implements OnModuleInit {
   private supabaseUrl!: string;
   private anonKey!: string;
   private serviceRoleKey!: string;
+  private publicClient?: SupabaseClient;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -25,13 +26,10 @@ export class SupabaseService implements OnModuleInit {
   }
 
   getPublicClient(): SupabaseClient {
-    return createClient(this.supabaseUrl, this.anonKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-    });
+    // A token provider disables the SDK's mutable auth session for public reads.
+    return (this.publicClient ??= createClient(this.supabaseUrl, this.anonKey, {
+      accessToken: async () => null,
+    }));
   }
 
   getUserClient(accessToken: string): SupabaseClient {

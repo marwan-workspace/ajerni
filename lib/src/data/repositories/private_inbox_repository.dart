@@ -76,7 +76,7 @@ class PrivateInboxRepository {
       query: {
         'limit': '20',
         if (unreadOnly) 'unread': 'true',
-        if (cursor != null) 'cursor': cursor,
+        'cursor': ?cursor,
       },
     );
     final data = readApiObject(response);
@@ -119,8 +119,9 @@ class PrivateInboxRepository {
     final data = readApiObject(
       await _account.sendAuthenticated('POST', ['notifications', id, 'read']),
     );
-    if (data['id'] != id)
+    if (data['id'] != id) {
       throw const FormatException('Invalid notification receipt');
+    }
     return DateTime.parse(data['readAt'] as String);
   }
 }

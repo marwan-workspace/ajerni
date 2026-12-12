@@ -1,0 +1,12 @@
+flowchart TB
+    Dev[Current dev] --> Topic[Issue-linked branch]
+    Topic --> Checks[Local verification]
+    Checks --> PR[Pull request targeting dev]
+    PR --> Review{Repository checks and required review pass?}
+    Review -->|No| Topic
+    Review -->|Yes| Merge[Integrate into dev]
+    Merge --> Verify[Verify integration commit]
+    Verify --> History[Annotated history/v0.N.0]
+    Verify --> Release[Separate reviewed release PR]
+    Release --> Main[Accepted main commit]
+    Main --> Tag[Annotated release tag]

@@ -1,0 +1,11 @@
+flowchart TB
+    Agreement[Issued demo PDF] --> Activate[Verified owner requests activation]
+    Activate --> Current{Current period, terms and occupancy valid?}
+    Current -->|No| Reject[Leave state unchanged]
+    Current -->|Yes| Active[Active simulated tenancy and rented listing]
+    Active --> Inspections[Inspections and repairs]
+    Active --> Ledger[Rent and deposit records]
+    Active --> Fixed{Fixed end date?}
+    Fixed -->|Yes| Reminder[Eligible expiry reminder]
+    Fixed -->|Yes| Renewal[Renewal request]
+    Fixed -->|No| Open[Open-ended tenancy]

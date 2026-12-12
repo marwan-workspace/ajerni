@@ -10,8 +10,9 @@ final connectedEmailCodesProvider = Provider<bool>(
 
 class EmailCodesRepository {
   EmailCodesRepository(this._auth, this._key) {
-    if (!isSupabasePublicKey(_key))
+    if (!isSupabasePublicKey(_key)) {
       throw const FormatException('Invalid Supabase public key');
+    }
   }
 
   final ConnectedApi _auth;
@@ -21,8 +22,9 @@ class EmailCodesRepository {
     final reply = readApiObject(
       await _post('signup', {'email': email, 'password': password}),
     );
-    if (reply['access_token'] case final String token)
+    if (reply['access_token'] case final String token) {
       await _logout(token, 'local');
+    }
   }
 
   Future<void> sendConfirmation(String email) async =>

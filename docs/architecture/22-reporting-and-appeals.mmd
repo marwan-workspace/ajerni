@@ -1,0 +1,12 @@
+flowchart TB
+    Reporter[Signed-in reporter] --> Listing[Report available listing]
+    Reporter --> Other[Report account or message]
+    Other --> Separate[Assigned conversation reviewer]
+    Listing --> Staff{Assigned listing reviewer}
+    Staff -->|Escalate| Follow[Further review]
+    Staff -->|Dismiss| Appeal[Reporter can appeal once]
+    Appeal --> Next{Different assigned reviewer}
+    Next -->|Confirm| Closed[Dismissal stands]
+    Next -->|Escalate| Follow
+    Closed & Follow --> Receipt[Reporter sees status]
+    Next --> Audit[Private decision history]

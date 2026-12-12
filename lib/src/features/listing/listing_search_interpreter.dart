@@ -85,21 +85,24 @@ const _neighborhoods = {
 
 const _amenities = {
   'furnished': r'furnished|مفروش[هة]?|مؤثث[هة]?',
-  'parking': r'parking|موقف(?: سيارات)?|مواقف(?: سيارات)?|كراج|جراج',
+  'parking':
+      r'parking|garage|ب?موقف(?: سيارات)?|ب?مواقف(?: سيارات)?|كراج|جراج|باركنج',
   'elevator': r'elevator|lift|مصعد|اصنصير',
   'balcony': r'balcony|شرف[هة]|بلكون(?:[هة])?',
-  'air_conditioning':
-      r'air conditioning|air conditioned|a/c|ac|تكييف|مكيف[هة]?',
+  'air_conditioning': r'air[ -]condition(?:ing|ed)|a/c|ac|تكييف|مكيف[هة]?',
 };
 
 const _letters = r'a-z0-9\u0621-\u064a';
-RegExp _words(String alternatives) => RegExp(
-  '(?:^|[^' + _letters + '])(?:' + alternatives + r')(?=$|[^' + _letters + '])',
+// Keys come exclusively from the fixed dictionaries and patterns below.
+final _wordPatterns = <String, RegExp>{};
+RegExp _words(String alternatives) => _wordPatterns.putIfAbsent(
+  alternatives,
+  () => RegExp('(?:^|[^$_letters])(?:$alternatives)(?=\$|[^$_letters])'),
 );
 
 final _clauseBoundary = RegExp(
   r'،\s*(?=(?:ايجار|للايجار|بيع|للبيع|شراء)(?:\s|$))'
-  r'|[,،]\s*(?=(?:under|below|up to|at most|over|above|between|حتي|اقل من|تحت)(?:\s|[:=]))',
+  r'|[,،]\s*(?=(?:under|below|up to|at most|over|above|between|budget|حتي|اقل من|تحت)(?:\s|[:=]))',
 );
 
 bool _isNegated(String text, int start) {
@@ -116,12 +119,12 @@ bool _positiveMention(String text, String words) => _words(
 ).allMatches(text).any((match) => !_isNegated(text, match.start));
 
 const _arabicMaximum =
-    r'(?:بسعر\s+ما|لا)\s+(?:(?:يزيد|تزيد)\s+عن|(?:يتجاوز|تتجاوز)(?:\s+عن)?)';
+    r'(?:(?:بسعر\s+ما|لا)\s+(?:(?:يزيد|تزيد)\s+عن|(?:يتجاوز|تتجاوز)(?:\s+عن)?)|ما\s+ب[يت]زيد\s+عن)';
 
 final _scope = RegExp(
   r'(?:^|[\s,،;.!?])(?:' +
       _arabicMaximum +
-      r'|ما\s+بين|(?<negative>no|not|without|و?(?:غير|بدون|بلا|مش|لا|ما))|but|with|و?(?:لكن|مع))(?=$|[\s,،;.!?])|[;.!?]',
+      r'|no more than|ما\s+بين|(?<negative>no|not|without|و?(?:غير|بدون|بلا|مش|لا|ما))|but|with|(?<!not )in|(?<!مش )(?<!لا )في|و?(?:لكن|مع))(?=$|[\s,،;.!?])|[;.!?]',
 );
 
 const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
@@ -136,7 +139,7 @@ final _range = RegExp(
       r')(?![0-9.,])',
 );
 final _upper = RegExp(
-  r'(?:under|below|up to|at most|maximum|max|budget|اقل من|تحت|لحد|حتي|حد اقصي|ميزانيتي|(?:^|[^' +
+  r'(?:under|below|up to|at most|no more than|maximum|max|budget|اقل من|تحت|لحد|حتي|حد اقصي|ميزانيتي|(?:^|[^' +
       _letters +
       r'])' +
       _arabicMaximum +
@@ -149,7 +152,12 @@ final _lower = RegExp(
       _amount +
       r')(?![0-9.,])',
 );
-final _quoted = RegExp('(' + _amount + r')\s*' + _unit);
+final _quoted = RegExp('($_amount)\\s*$_unit');
+final _measurement = RegExp(
+  '$_amount'
+  r'\s*[- ]?(?:bedrooms?|beds?|rooms?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|m²|m2|غرف(?:ة|تين)?|متر(?:ا)?|م²)'
+  '(?![$_letters])',
+);
 final _spelledJod = RegExp(
   r'(?:^|\s)(?:مية|مئة|مائه|الف|مليون|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين)(?:\s+و?(?:عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين))?\s+دينار(?:\s|$)',
 );
@@ -160,7 +168,7 @@ String _normalize(String source) {
   const persian = '۰۱۲۳۴۵۶۷۸۹';
   return source
       .toLowerCase()
-      .replaceAllMapped(RegExp('[' + eastern + persian + ']'), (match) {
+      .replaceAllMapped(RegExp('[$eastern$persian]'), (match) {
         final digit = match[0]!;
         final index = eastern.indexOf(digit);
         return (index >= 0 ? index : persian.indexOf(digit)).toString();
@@ -182,8 +190,13 @@ ListingSearchSuggestion interpretListingSearch(String source) {
     r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?|(?:بدي|بدنا|اريد(?: ان)?|نريد(?: ان)?)\s+(?:استاجر|نستاجر)',
   );
   final sale = _positiveMention(text, r'buy|sale|selling|للبيع|بيع|شراء');
+  // "Jabal Amman" denotes one neighborhood, not an explicit city filter.
+  final cityText = text.replaceAll(
+    RegExp(r'\b(?:jabal amman)\b|جبل عمان'),
+    ' ',
+  );
   final city = _cities.entries
-      .where((entry) => _positiveMention(text, 'و?ب?(?:${entry.value})'))
+      .where((entry) => _positiveMention(cityText, 'و?ب?(?:${entry.value})'))
       .map((entry) => entry.key)
       .toList();
   final neighborhood = _neighborhoods.entries
@@ -191,7 +204,7 @@ ListingSearchSuggestion interpretListingSearch(String source) {
       .map((entry) => entry.key)
       .toList();
   final amenities = _amenities.entries
-      .where((entry) => _positiveMention(text, 'و?(?:' + entry.value + ')'))
+      .where((entry) => _positiveMention(text, 'و?(?:${entry.value})'))
       .map((entry) => entry.key)
       .toSet();
   final budget = _budget(text);
@@ -217,6 +230,8 @@ ListingSearchSuggestion interpretListingSearch(String source) {
   const empty = (min: '', max: '', uncertain: false);
   const unclear = (min: '', max: '', uncertain: true);
   if (_spelledJod.hasMatch(text)) return unclear;
+  // Avoid reading a floor area or a bedroom count as a JOD amount.
+  text = text.replaceAll(_measurement, ' ');
   if (!RegExp(r'[0-9]').hasMatch(text)) return empty;
   if (_foreign(text) ||
       _words(
@@ -252,8 +267,9 @@ ListingSearchSuggestion interpretListingSearch(String source) {
   final range = ranges.singleOrNull;
   final min = range?[1]?.replaceAll(',', '') ?? lows.singleOrNull ?? '';
   final max = range?[2]?.replaceAll(',', '') ?? highs.singleOrNull ?? '';
-  if (min.isEmpty && max.isEmpty)
+  if (min.isEmpty && max.isEmpty) {
     return _quoted.hasMatch(text) ? unclear : empty;
+  }
   if (!PublicListingQuery(
     purpose: DiscoveryPurpose.rent,
     min: min,

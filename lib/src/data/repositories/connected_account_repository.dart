@@ -142,8 +142,9 @@ class ConnectedAccountRepository {
     final generation = _generation;
     await _vaultWrites;
     final token = await _vault.read();
-    if (token == null || token.isEmpty || _generation != generation)
+    if (token == null || token.isEmpty || _generation != generation) {
       return null;
+    }
     try {
       await _rotate(token, generation);
       final profile = await _profile();
@@ -215,7 +216,7 @@ class ConnectedAccountRepository {
     final response = await sendAuthenticated(
       'GET',
       ['favorites'],
-      query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+      query: {'limit': '20', 'cursor': ?cursor},
     );
     return PublicListingPage.fromJson(readApiObject(response));
   }
@@ -225,8 +226,9 @@ class ConnectedAccountRepository {
       'favorites',
       listingId,
     ]);
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
   }
 
   Future<http.Response> sendAuthenticated(
@@ -318,8 +320,9 @@ class ConnectedAccountRepository {
   Future<_Session> _activeSession() async {
     final session = _session;
     if (session == null) throw const ConnectedApiException(401);
-    if (session.expiry.isAfter(_now().add(const Duration(seconds: 30))))
+    if (session.expiry.isAfter(_now().add(const Duration(seconds: 30)))) {
       return session;
+    }
 
     final generation = _generation;
     final refresh = _refreshing ??= _rotate(session.refresh, generation);
@@ -356,7 +359,7 @@ class ConnectedAccountRepository {
     });
     _vaultWrites = update.then<void>(
       (_) {},
-      onError: (Object _, StackTrace __) {},
+      onError: (Object _, StackTrace _) {},
     );
     return update;
   }

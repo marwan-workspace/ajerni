@@ -1,0 +1,97 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    favorite_collection_items["ajerni_internal.favorite_collection_items"] {
+        uuid profile_id PK, FK
+        uuid collection_id PK, FK
+        uuid property_id PK, FK
+    }
+    favorite_collections["ajerni_internal.favorite_collections"] {
+        uuid profile_id PK, FK
+        uuid id PK
+        text name
+    }
+    listing_discovery["ajerni_internal.listing_discovery"] {
+        uuid property_id PK, FK
+        text neighborhood
+        text_array amenities
+        integer latitude_e2
+        integer longitude_e2
+    }
+    listing_photo_uploads["public.listing_photo_uploads"] {
+        uuid id PK
+        uuid property_id FK
+        uuid owner_id FK
+        uuid request_id
+        smallint slot
+        text content_type
+        text object_path UK
+        timestamptz expires_at
+        timestamptz closed_at
+    }
+    listing_photos["ajerni_internal.listing_photos"] {
+        uuid id PK, FK
+        uuid property_id FK
+        smallint position
+        text caption
+        bytea image_bytes
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties["public.properties"] {
+        uuid id PK
+        uuid owner_id FK
+        varchar_200 title
+        text description
+        public_listing_type listing_purpose
+        public_property_status status
+        numeric_12_2 rental_price_monthly
+        numeric_14_2 sale_price
+        numeric_12_2 security_deposit
+        varchar_100 city
+        text address_line
+        double_precision latitude
+        double_precision longitude
+        jsonb amenities
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    property_favorites["public.property_favorites"] {
+        uuid profile_id PK, FK
+        uuid property_id PK, FK
+        timestamptz created_at
+    }
+    saved_searches["public.saved_searches"] {
+        uuid profile_id PK, FK
+        uuid id PK
+        text name
+        text city
+        text purpose
+        numeric min_price_jod
+        numeric max_price_jod
+        boolean alerts_enabled
+    }
+    favorite_collections ||--o{ favorite_collection_items : "profile_id + collection_id"
+    property_favorites ||--o{ favorite_collection_items : "profile_id + property_id"
+    profiles ||--o{ favorite_collections : "profile_id"
+    properties ||--o| listing_discovery : "property_id"
+    profiles ||..o{ listing_photo_uploads : "owner_id"
+    properties ||..o{ listing_photo_uploads : "property_id"
+    listing_photo_uploads ||--o| listing_photos : "id"
+    properties ||..o{ listing_photos : "property_id"
+    users ||--o| profiles : "id"
+    profiles ||..o{ properties : "owner_id"
+    profiles ||--o{ property_favorites : "profile_id"
+    properties ||--o{ property_favorites : "property_id"
+    profiles ||--o{ saved_searches : "profile_id"

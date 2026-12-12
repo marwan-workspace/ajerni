@@ -1,0 +1,15 @@
+sequenceDiagram
+    actor Party
+    participant API as Signing API
+    participant Mail as Local Mailpit
+    participant DB as PostgreSQL
+    loop Each rental participant
+      Party->>API: Consent to frozen version and digest
+      API->>DB: Bind challenge to actor and version
+      API->>Mail: Synthetic one-time code
+      Party->>API: Confirm code
+      API->>DB: Validate attempts, expiry and digest
+      DB-->>API: Record demo signature or reject
+      API-->>Party: Confirmation or retry guidance
+    end
+    Note over Party,DB: PDF issuance requires both confirmations

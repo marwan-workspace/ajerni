@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:ajerni_app/src/app.dart';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
+import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -351,6 +352,125 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Synthetic saved listing'), findsOneWidget);
+  });
+
+  testWidgets('corrects a recovery email and signs in with the new password', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(480, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    const wrongEmail = 'typo@example.test';
+    const email = 'tenant@example.test';
+    const newPassword = 'synthetic-new-password';
+    final recoveryAddresses = <String>[];
+    var passwordChanged = false;
+    var recoveryLoggedOut = false;
+    final auth = ConnectedApi(
+      _auth,
+      MockClient((request) async {
+        final body = request.body.isEmpty ? null : jsonDecode(request.body);
+        expect(request.headers['apikey'], _key);
+        switch (request.url.path) {
+          case '/auth/v1/recover':
+            recoveryAddresses.add(body['email'] as String);
+            return http.Response('{}', 200);
+          case '/auth/v1/verify':
+            expect(body, {
+              'type': 'recovery',
+              'email': email,
+              'token': '123456',
+            });
+            return http.Response('{"access_token":"recovery-fixture"}', 200);
+          case '/auth/v1/user':
+            expect(request.method, 'PUT');
+            expect(request.headers['authorization'], 'Bearer recovery-fixture');
+            expect(body, {'password': newPassword});
+            passwordChanged = true;
+            return http.Response('{}', 200);
+          case '/auth/v1/logout':
+            expect(request.headers['authorization'], 'Bearer recovery-fixture');
+            expect(request.url.queryParameters['scope'], 'global');
+            recoveryLoggedOut = true;
+            return http.Response('', 204);
+          case '/auth/v1/token':
+            expect(request.url.queryParameters['grant_type'], 'password');
+            expect(body, {'email': email, 'password': newPassword});
+            expect(passwordChanged && recoveryLoggedOut, isTrue);
+            return _session('recovered');
+          default:
+            fail('Unexpected auth route ${request.url.path}');
+        }
+      }),
+    );
+    final api = ConnectedApi(
+      _api,
+      MockClient((request) async {
+        if (request.url.path == '/api/v1/profiles/me') {
+          expect(request.headers['authorization'], 'Bearer access-recovered');
+          return _verifiedProfile();
+        }
+        expect(request.url.path, '/api/v1/properties');
+        return http.Response('{"items":[],"nextCursor":null}', 200);
+      }),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_api),
+          connectedAuthConfigProvider.overrideWithValue(
+            const ConnectedAuthConfig(_auth, _key),
+          ),
+          publicListingsRepositoryProvider.overrideWithValue(
+            PublicListingsRepository(api),
+          ),
+          connectedAccountRepositoryProvider.overrideWithValue(
+            ConnectedAccountRepository(api, auth, _key),
+          ),
+          connectedEmailCodesProvider.overrideWithValue(true),
+          emailCodesRepositoryProvider.overrideWithValue(
+            EmailCodesRepository(auth, _key),
+          ),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.first, wrongEmail);
+    await tester.enterText(fields.at(1), 'old-password');
+    await tester.tap(find.text('Forgot password'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.first).controller!.text, wrongEmail);
+    await tester.tap(find.text('Send recovery code'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.first).enabled, isFalse);
+    await tester.enterText(fields.at(1), '999999');
+    await tester.enterText(fields.at(2), 'abandoned-password');
+    await tester.tap(find.text('Change email'));
+    await tester.pumpAndSettle();
+    expect(fields, findsOneWidget);
+    expect(tester.widget<TextField>(fields).enabled, isTrue);
+    await tester.enterText(fields.first, email);
+    await tester.tap(find.text('Send recovery code'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
+    await tester.enterText(fields.at(1), '١٢٣٤٥٦');
+    await tester.enterText(fields.at(2), newPassword);
+    await tester.tap(find.text('Save new password'));
+    await tester.pumpAndSettle();
+    expect(recoveryAddresses, [wrongEmail, email]);
+    expect(tester.widget<TextField>(fields.first).controller!.text, email);
+    expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+    await tester.enterText(fields.at(1), newPassword);
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Synthetic tenant'), findsOneWidget);
   });
 
   testWidgets('saves and reopens the applied search through the account', (

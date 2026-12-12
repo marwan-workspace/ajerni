@@ -31,6 +31,39 @@ export class DemoSigningService {
     return { p_contract: contract, p_version: version, p_actor: user.id };
   }
 
+  async activate(
+    user: AuthenticatedUser,
+    contract: string,
+    version: string,
+    expectedSha256: string,
+  ) {
+    requireLocalAgreementDemo(this.config);
+    const { error } = await this.supabase
+      .getAdminClient()
+      .rpc('activate_demo_tenancy', {
+        ...this.binding(user, contract, version),
+        p_sha256: expectedSha256,
+      });
+    if (error) throwDataApiError(error);
+  }
+
+  async prepareRenewal(
+    user: AuthenticatedUser,
+    contract: string,
+    proposal: string,
+  ) {
+    requireLocalAgreementDemo(this.config);
+    const { data: id, error } = await this.supabase
+      .getAdminClient()
+      .rpc('prepare_demo_renewal', {
+        p_contract: contract,
+        p_proposal: proposal,
+        p_actor: user.id,
+      });
+    if (error || typeof id !== 'string') throwDataApiError(error);
+    return { id };
+  }
+
   private mac(challenge: string, code: string) {
     return createHmac('sha256', this.key)
       .update(challenge)

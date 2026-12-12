@@ -31,6 +31,8 @@ import {
   idempotencyHeader,
 } from '../http/idempotency-key.decorator';
 import { ContractsService } from './contracts.service';
+import { DemoSigningService } from './demo-signing.service';
+import { PropertyHistoryDto } from './dto/property-history.dto';
 import {
   ContractDetailDto,
   ContractPageDto,
@@ -52,7 +54,22 @@ import {
 @UseGuards(SupabaseAuthGuard)
 @Controller('contracts')
 export class ContractsController {
-  constructor(private readonly contracts: ContractsService) {}
+  constructor(
+    private readonly contracts: ContractsService,
+    private readonly signing: DemoSigningService,
+  ) {}
+
+  @Post(':id/renewal/:proposal/demo-draft')
+  @Header('Cache-Control', 'no-store')
+  @ApiCreatedResponse({ type: LeaseRenewalReceiptDto })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  prepareRenewal(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) contract: string,
+    @Param('proposal', ParseUUIDPipe) proposal: string,
+  ) {
+    return this.signing.prepareRenewal(req.user, contract, proposal);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -83,6 +100,16 @@ export class ContractsController {
     @Body() input: ProposeContractVersionDto,
   ) {
     return this.contracts.proposeVersion(req.user, id, requestId, input);
+  }
+
+  @Get(':id/property-history')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: PropertyHistoryDto })
+  propertyHistory(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.contracts.propertyHistory(req.user, id);
   }
 
   @Get(':id/renewal')

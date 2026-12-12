@@ -29,20 +29,8 @@ try {
     }
     $started = $true
 
-    $files = @((Join-Path $PSScriptRoot 'fixture-auth.sql'), (Join-Path $PSScriptRoot 'fixture-storage.sql'))
-    $files += Join-Path $PSScriptRoot '../schema.sql'
-    $files += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '../migrations') -File -Filter '*.sql' |
-        Sort-Object Name | Select-Object -ExpandProperty FullName
-    $files += Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter 'g*-*.sql' |
-        Sort-Object Name | Select-Object -ExpandProperty FullName
-    foreach ($file in $files) {
-        Write-Output (Split-Path -Leaf $file)
-        $output = & $psql -X -q -v ON_ERROR_STOP=1 -d $fixture -f $file
-        if ($LASTEXITCODE -ne 0) { $output | Write-Output; throw 'Fixture SQL failed' }
-    }
-    & node (Join-Path $PSScriptRoot 'verify-state-races.cjs') --psql $psql $fixture
-    if ($LASTEXITCODE -ne 0) { throw 'Concurrent fixture audit failed' }
-    Write-Output 'Migration replay and PostgreSQL fixture suites passed.'
+    & node (Join-Path $PSScriptRoot 'verify-fixtures.mjs') --psql $psql $fixture
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL fixture audit failed' }
 } finally {
     if ($started -or (Test-Path -LiteralPath (Join-Path $dataPath 'postmaster.pid'))) {
         & $controller -D $dataPath status
