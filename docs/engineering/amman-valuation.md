@@ -27,3 +27,21 @@ For sales, use an Amman-only JOD export with property_type, price, neighborhood,
 For rent, add --rent with a separate authorized CSV. Supply property_group_id, observed_on, permission_record_id, city (Amman), neighborhood, property_type (apartment), area_sqm, bedrooms, furnished (yes/no), rent_amount_jod, rent_period (month/year), price_type (asking) and lease_duration_months (at least 12). Use non-identifying group codes and verify permissions independently. Include several dates for chronological training, calibration and test partitions. The trainer rejects a sale CSV as rent input. Rental model support has synthetic tests only.
 
 The trainer fits a regularized robust regression of log asking price per square metre on area, neighborhood, bedroom count and age or furnishing. For a single-day sale snapshot, a stable group split keeps identical predictor combinations together. This cannot rule out all duplicate advertisements. Supported districts require eight training records and observed feature values. The interval uses a pooled absolute log-residual calibration quantile targeting 80%. The app shows measured test coverage because the target is not guaranteed. Report error on supported rows and the number of abstentions together. The trainer refuses a model that fails to improve on a neighborhood median price-per-square-metre baseline. Keep a new untouched later sample for release acceptance. Do not rely on this research prototype for a transaction.
+
+## Prepare rental observations
+
+Use a licensed rental export or observations supplied by consenting owners. [OpenSooq Jordan section 6.1(o)](https://jo.opensooq.com/en/termOfUse?view=termOfUse) requires express permission for automated collection. Confirm that the data agreement covers the intended research and training. The converter reads local CSV files only. It neither obtains permission nor verifies the permission record. Never include contact details, supporting documents or property addresses.
+
+```powershell
+py -B backend/scripts/valuation/rental_import.py --template .ajerni-tools/rent-fields.csv
+py -B backend/scripts/valuation/rental_import.py --input .ajerni-tools/authorized.csv --limit 10
+py -B backend/scripts/valuation/rental_import.py --input .ajerni-tools/authorized.csv .ajerni-tools/later.csv --out .ajerni-tools/rent-ready.csv
+py -B -m unittest discover -s backend/scripts/valuation
+```
+
+Use a new output path. Without `--out` the importer only prints aggregate checks. A small sample tests ingestion. Use multiple collection dates and omit the limit for training. Each source must supply a stable nonpersonal property group code across reposts and a nonpersonal reference to the actual permission record. Do not derive lease length from the rent frequency.
+
+- Amounts in `rent_amount_jod` are explicit JOD. An export using `price` must include a JOD `currency` column. Arabic and Western digits are supported, including annual rent divided by 12 in the trainer. The importer accepts aliases for observation time, size, period, furnishing and district. It rejects unknown periods, missing permissions, non-apartments, sale categories and stays under 12 months.
+- Only required fields leave the importer. Identifiers are hashed, not anonymized, and the output is still private. Manually review district labels and grouping before use. The earliest eligible observation wins across files. For conflicting observations on the same date the first supplied row wins. Supply consistent corrected data before evaluation.
+- The trainer needs at least 150 unique eligible groups across at least three dates, at least 100 training rows, eight training examples per supported neighborhood and at least 20 supported rows in each of calibration and testing. These minima alone cannot guarantee an acceptable model. A later independent holdout is still required.
+- Pass `--rent .ajerni-tools/rent-ready.csv` alongside the existing sale and benchmark sources when preparing a combined snapshot. Do not import evaluation fixtures into the active database. A single rental feed must never overwrite the other modes by accident.
