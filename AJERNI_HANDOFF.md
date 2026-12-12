@@ -26,6 +26,12 @@ Earlier ancestors include `2436c88a61a9685161e1505cde7cb0577f7be1de`, `ab1ce574d
 
 The approved merge contains all three PR heads. Keep credentials and ignored demonstration files local. Verify the Git author and GitHub account before publishing. Start the local services using [demo commands](docs/engineering/gp1-demo.md).
 
+## Latest connected rehearsal on 12 December 2026
+
+The [Pixel 7 rehearsal](https://github.com/marwan-workspace/ajerni/blob/408c61b2173640744b48e026bbce19dfeed119ab/docs/engineering/pixel-rehearsal-2026-12-12.md) used two builds from [#85](https://github.com/marwan-workspace/ajerni/pull/85) with the disposable database through 053. Owner and renter completed a counteroffer, an exact-version revision to 363.250 JOD, two simulated signatures and two identical native saves. The host browser verified the QR and rejected a changed file. The rental starts on 22 December. Keep the activation guard in place. Use a separate eligible synthetic agreement for an earlier activation rehearsal.
+
+The renter and owner also saw their respective simulated review outcomes. The applicant and staff refresh fixes are in [#86](https://github.com/marwan-workspace/ajerni/pull/86). Combining 4712c37 and 408c61b locally passed analysis, 115 Flutter tests, the Android demo build and 11 separate connected tests. The combined Pixel build reopened the owner's listing and refreshed the decision. The full journey used the earlier two builds. Check the live PR heads and required reviews before integration. Continue at the next unverified step below.
+
 ## Prior emulator evidence before migration 051
 
 Docker Desktop/Engine `29.10.1`, Supabase CLI `3.5.0`, the six-service disposable stack, and the demo API were restarted. Five services reported healthy; PostgREST was running without a reported health status. Host `GET /api/v1/health` passed. Android emulator `emulator-5558` (API 36) installed the existing ignored APK.
@@ -86,7 +92,7 @@ Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpi
 1. Marwan and Awni should rehearse activation on the updated emulator build. Host match and mismatch have passed. Physical QR acceptance remains open.
 2. Awni + Bushra: physical Android/iOS sign-in/recovery, RTL/LTR, photo picker, PDF save/open, QR scan, large text and screen reader. Record device models and OS. No physical evidence exists yet.
 3. Review the fixes for [#79](https://github.com/marwan-workspace/ajerni/issues/79) against the current `dev` head. Require passing checks and independent review for each merge. Keep release promotion separate.
-4. Bushra + Marwan: verify scoped reviewer permissions and decide whether any approved Property History event may be shared across tenancies.
+4. Bushra and Marwan should confirm independent appeals and loss of reviewer access on a device. Keep Property History private to the current tenancy unless a sharing policy is approved.
 5. If Legal Copilot remains in GP1, obtain an approved/versioned Jordanian legal corpus and reviewed bilingual evaluation questions. Valuation requires separate scope approval and authorized rent comparables/holdout. Search needs representative labeled bilingual queries/listings.
 6. Complete staging migration/backup/restore, retention, security, accessibility and performance gates. Keep evidence by environment.
 
