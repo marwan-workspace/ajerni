@@ -41,8 +41,9 @@ void main() {
       _api,
       MockClient((request) async {
         final path = request.url.path;
-        if (path == '/api/v1/properties')
+        if (path == '/api/v1/properties') {
           return _json({'items': [], 'nextCursor': null});
+        }
         expect(request.headers['authorization'], 'Bearer fixture-tenant-token');
         if (path == '/api/v1/profiles/me') {
           return _json({
@@ -91,10 +92,11 @@ void main() {
         expect(request.method, 'POST');
         expect(jsonDecode(request.body), {'body': _content});
         keys.add(request.headers['idempotency-key']);
-        if (keys.length == 1)
+        if (keys.length == 1) {
           return _json({
             'error': {'code': 'RATE_LIMITED'},
           }, 429);
+        }
         return _json({
           'id': 'fixture-message',
           'senderId': 'fixture-tenant',

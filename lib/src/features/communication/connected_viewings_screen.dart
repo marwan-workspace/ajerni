@@ -263,10 +263,11 @@ class _ViewingDetailState extends ConsumerState<_ViewingDetail> {
       final latest = await ref._viewings(
         (repo) => repo.decide(widget.id, action),
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _viewing = Future.value(latest);
         });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
