@@ -117,6 +117,8 @@ void main() {
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
     expect(find.textContaining('375 JOD / month'), findsOneWidget);
+    expect(find.bySemanticsLabel('375 JOD / month'), findsOneWidget);
+    expect(find.bySemanticsLabel('Listings 12'), findsOneWidget);
     expect(find.textContaining('Dawarna'), findsOneWidget);
     expect(find.textContaining('total sale'), findsNothing);
   });
