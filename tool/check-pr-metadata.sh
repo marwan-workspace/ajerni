@@ -7,7 +7,7 @@ fail() {
 }
 
 title_pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9_. /-]+\))?(!)?: [^[:space:]].*$'
-branch_pattern='^(feat|fix|chore|docs|test)/([1-9][0-9]*)-[a-z0-9]+(-[a-z0-9]+)*$'
+branch_pattern='^(feat|fix|chore|docs|test|refactor)/([1-9][0-9]*)-[a-z0-9]+(-[a-z0-9]+)*$'
 
 [[ $PR_TITLE =~ $title_pattern ]] || fail 'Use a Conventional Commit title such as feat(listings): add an amenity filter.'
 

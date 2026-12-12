@@ -209,6 +209,28 @@ try {
       console.log(`Ajerni local Supabase is running at ${origin}.`);
       break;
     }
+    case 'seed': {
+      const { seedDemo } = await import('./seed-demo.mjs');
+      await seedDemo(configuration(), project);
+      break;
+    }
+    case 'android-config': {
+      const config = configuration();
+      writeFileSync(
+        join(project, 'android-demo.json'),
+        JSON.stringify({
+          AJERNI_DEMO_SIGNING: 'true',
+          AJERNI_DEMO_IDENTITY: 'true',
+          AJERNI_DEMO_OWNERSHIP: 'true',
+          AJERNI_EMAIL_CODES_ENABLED: 'true',
+          AJERNI_AUTH_URL: 'http://10.0.2.2:54321',
+          AJERNI_API_BASE_URL: 'http://10.0.2.2:3000/api/v1',
+          AJERNI_SUPABASE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
+        }),
+        { mode: 0o600 },
+      );
+      break;
+    }
     case 'api': {
       const config = {
         ...configuration(),
@@ -252,7 +274,7 @@ try {
       break;
     default:
       throw new Error(
-        'Usage: node backend/scripts/local.mjs <start|api [--with-demo-signing] [--with-demo-identity]|smoke [--with-mobile]|reminders|stop>',
+        'Usage: node backend/scripts/local.mjs <start|seed|android-config|api [--with-demo-signing] [--with-demo-identity] [--with-demo-ownership]|smoke [--with-mobile]|reminders|stop>',
       );
   }
 } catch (error) {

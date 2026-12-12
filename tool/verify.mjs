@@ -38,7 +38,11 @@ function flutter(...args) {
   // These checks target mobile. Avoid desktop plugin regeneration and symlinks.
   run('flutter', args, {
     useShell: true,
-    env: { FLUTTER_LINUX: 'false', FLUTTER_MACOS: 'false', FLUTTER_WINDOWS: 'false' },
+    env: {
+      FLUTTER_LINUX: 'false',
+      FLUTTER_MACOS: 'false',
+      FLUTTER_WINDOWS: 'false',
+    },
   });
 }
 
@@ -87,7 +91,29 @@ function verifyDatabase() {
   ]);
 }
 
+function demoAndroid() {
+  run(process.execPath, ['backend/scripts/local.mjs', 'android-config']);
+  if (!install) flutter('pub', 'get', '--offline', '--enforce-lockfile');
+  flutter(
+    'build',
+    'apk',
+    '--debug',
+    '--no-pub',
+    '--dart-define-from-file=.ajerni-local-supabase/android-demo.json',
+  );
+}
+
 const checks = new Map([
+  ['demo-android', demoAndroid],
+  [
+    'ai',
+    () =>
+      run(process.execPath, [
+        '--test',
+        'backend/scripts/gp1-ai/legal-copilot-fixture.test.mjs',
+        'backend/scripts/gp1-ai/rent-valuation-fixture.test.mjs',
+      ]),
+  ],
   ['backend', verifyBackend],
   ['mobile', verifyMobile],
   ['database', verifyDatabase],
@@ -105,7 +131,7 @@ const checks = new Map([
 
 if (args.length === 1 && args[0] === '--help') {
   console.log(
-    'Usage: node tool/verify.mjs [backend] [mobile] [database] [android] [integration] [--install]',
+    'Usage: node tool/verify.mjs [backend] [mobile] [database] [android] [integration] [demo-android] [ai] [--install]',
   );
   console.log(
     'Default: backend, mobile, database. Integration uses an already running disposable stack.',
@@ -138,7 +164,7 @@ const failedSetup = new Set();
 for (const [neededBy, setup] of [
   [['backend', 'integration'], () => npm('ci')],
   [
-    ['mobile', 'android', 'integration'],
+    ['mobile', 'android', 'integration', 'demo-android'],
     () => flutter('pub', 'get', '--enforce-lockfile'),
   ],
 ]) {
