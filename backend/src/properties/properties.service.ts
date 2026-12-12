@@ -1,11 +1,10 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { formatJod } from '../http/jod';
 import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -48,10 +47,7 @@ type OwnedPropertyRow = PropertyRow & {
 };
 
 function jod(value: number | null): JodPrice | null {
-  // The current bounded scale-2 NUMERIC columns round-trip at scale 2.
-  return value === null
-    ? null
-    : { amount: value.toFixed(2) + '0', currency: 'JOD' };
+  return value === null ? null : { amount: formatJod(value), currency: 'JOD' };
 }
 
 function toPublicProperty(row: PropertyRow) {
@@ -95,16 +91,6 @@ function draftColumns(input: SavePropertyDraft) {
     rental_price_monthly: rent,
     sale_price: sale,
   };
-}
-
-function raiseWriteError(error: { code: string }): never {
-  if (error.code === '42501') {
-    throw new ForbiddenException('This property action is not permitted');
-  }
-  if (error.code === '23514' || error.code === '22003') {
-    throw new BadRequestException('Invalid property details');
-  }
-  throw new ServiceUnavailableException('Properties unavailable');
 }
 
 @Injectable()
@@ -356,7 +342,7 @@ export class PropertiesService {
       .select(publicColumns)
       .single()
       .returns<PropertyRow>();
-    if (error) raiseWriteError(error);
+    if (error) throwDataApiError(error);
     return { ...toPublicProperty(data), status: 'draft' };
   }
 
@@ -369,7 +355,7 @@ export class PropertiesService {
       .eq('status', 'draft')
       .maybeSingle()
       .returns<PropertyRow | null>();
-    if (error) throw new ServiceUnavailableException('Properties unavailable');
+    if (error) throwDataApiError(error);
     if (!data) throw new NotFoundException('Property draft not found');
     return { ...toPublicProperty(data), status: 'draft' };
   }
@@ -388,7 +374,7 @@ export class PropertiesService {
       .select(publicColumns)
       .maybeSingle()
       .returns<PropertyRow | null>();
-    if (error) raiseWriteError(error);
+    if (error) throwDataApiError(error);
     if (!data) throw new NotFoundException('Property draft not found');
     return { ...toPublicProperty(data), status: 'draft' };
   }
@@ -398,7 +384,7 @@ export class PropertiesService {
       .getUserClient(user.accessToken)
       .rpc('publish_property', { property_id: id })
       .returns<boolean>();
-    if (error) raiseWriteError(error);
+    if (error) throwDataApiError(error);
     if (!data) throw new NotFoundException('Property draft not found');
   }
 }

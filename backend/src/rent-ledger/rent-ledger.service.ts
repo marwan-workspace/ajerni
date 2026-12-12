@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { formatJod } from '../http/jod';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
@@ -28,6 +29,12 @@ type LedgerRow = {
   }[];
 };
 
+// Nested events can arrive in either order, including when timestamps tie.
+const eventOrder: Record<RentChargeEvent['action'], number> = {
+  payment_simulated: 0,
+  reconciled: 1,
+};
+
 function charge(row: LedgerRow): RentCharge {
   const events = row.rent_charge_events
     .map(({ id, actor_id, action, payment_method, created_at }) => ({
@@ -37,13 +44,13 @@ function charge(row: LedgerRow): RentCharge {
       paymentMethod: payment_method,
       createdAt: created_at,
     }))
-    .sort((a, b) => a.action.localeCompare(b.action));
+    .sort((a, b) => eventOrder[a.action] - eventOrder[b.action]);
   return {
     id: row.id,
     contractId: row.contract_id,
     createdBy: row.created_by,
     dueOn: row.due_on,
-    amount: { amount: row.amount_jod.toFixed(2) + '0', currency: 'JOD' },
+    amount: { amount: formatJod(row.amount_jod), currency: 'JOD' },
     mode: 'simulated',
     status: events.at(-1)?.action ?? 'due',
     createdAt: row.created_at,
