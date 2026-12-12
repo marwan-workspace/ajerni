@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+[Draft #84](https://github.com/marwan-workspace/ajerni/pull/84) adds simulated activation and renewal safeguards through migration 052, protected QR verification, synthetic review workflows, private history, bilingual filter fixes, fictional source lookup and repeatable emulator setup. Mobile retries and account changes have regression coverage. See [the verification record](docs/engineering/execution-state.md) before release.
+
 The integrated development baseline includes connected accounts, listing discovery and owner lifecycle, offers, messaging and viewings, private agreements and inspections, and simulated tenancy operations. Selected recent changes include:
 
 - Participant-only lease expiry notices and Arabic/English entry points. [PR #69](https://github.com/marwan-workspace/ajerni/pull/69)

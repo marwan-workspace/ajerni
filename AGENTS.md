@@ -8,8 +8,9 @@
 - Preserve branches, tags, PRs and authorship. Never rewrite history or push until GitHub identity and destination are verified. Don't tag features before accepted integration.
 - Inspect status before editing. Run the smallest applicable `node tool/verify.mjs` group and `git diff --check`. Don't claim staging, hosted CI, physical-device or real-world AI evidence from local tests.
 - Never commit `.env`, `.ajerni-tools/`, Supabase signing/JWT/service keys, private PDFs, emulator state, or personal source material. Essential docs belong in tracked `docs/`; `ajerni documents/` is locally excluded.
+- For PR #84 resume at [the latest test evidence](docs/engineering/execution-state.md) and use [the Pixel setup](docs/engineering/gp1-demo.md). The local SDK may be visible under a Windows short name. Analyze lib, test and tool together.
 
-# Ajerni engineering rules
+## Review and verification
 
 1. Read [project status](PROJECT_STATUS.md), the [requirements matrix](docs/requirements/traceability.md), [CONTRIBUTING.md](CONTRIBUTING.md), and any narrower AGENTS.md before changing the application.
 2. Use an existing tracking issue or create one when authorized. Record requirement IDs, acceptance criteria, and dependencies. Start an issue-linked short-lived branch from current `dev`. Use a draft PR when hosted checks or external acceptance remain pending.

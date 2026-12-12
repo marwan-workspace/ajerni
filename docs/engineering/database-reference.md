@@ -29,8 +29,10 @@
 | --- | --- | --- |
 | `202612110049_private_property_history.sql` | Participant-only Property History projection. | Local migration/permission checks previously passed. |
 | `202612110050_false_listing_signals.sql` | Scoped exact-photo review signal. | Migration, actor, negative and connected checks previously passed. |
+| `202612120051_demo_tenancy_activation.sql` | Explicit demo activation and successor agreement. | Connected and isolated checks. |
+| `202612120052_guard_renewal_revisions.sql` | Guard predecessor dates and stale terms. | Migration replay and renewal checks. |
 
-Confirm filenames/sequence before editing or applying. Previous successful database replay reached migration 050.
+Confirm filenames/sequence before editing or applying. Replay reached 052. See the [migration index](../database/migration-index.md).
 
 ## Time, money, recovery
 

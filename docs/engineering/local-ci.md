@@ -1,5 +1,7 @@
 # Run Ajerni checks locally
 
+For the connected emulator build use [the demo guide](gp1-demo.md). Run `node tool/verify.mjs ai` for offline fixtures.
+
 From the repository root, run `node tool/verify.mjs`. It runs the backend, Flutter, and isolated PostgreSQL groups, prints a result for each, and exits with an error if any selected group fails. The output includes the starting Git revision and working tree status. Select one or more groups to run a smaller set.
 
 | Command | Checks | Prerequisites |

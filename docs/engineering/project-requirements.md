@@ -43,7 +43,7 @@ Ajerni is a Jordan rental marketplace and management app with Arabic and English
 ## AI scope and naming
 
 - **False Listings Detection** (formerly FraudShield): deterministic exact-photo signal for assigned human reviewers. It is not a trained model, fraud score or automatic suspension.
-- **Jordanian Legal Copilot** is only a GP1 capability if an approved, versioned Jordanian legal corpus and reviewed bilingual evaluation are supplied. Current code has fictional offline fixtures only.
+- **Jordanian Legal Copilot** is only a GP1 capability if an approved, versioned Jordanian legal corpus and reviewed bilingual evaluation are supplied. The connected debug demonstration uses fictional passages only.
 - Natural-language search uses deterministic filter extraction.
 - AI valuation has fixture tests only and is not selected for GP1 product scope.
 - YOLO, AI Contract Studio, AI negotiation assistance and independent agreements are removed. Property History is a normal private data view.

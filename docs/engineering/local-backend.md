@@ -42,6 +42,8 @@ Replace the example with the approved origin. These settings only select the URL
 
 ## GP1 rental rehearsal
 
+Use the [seeded Pixel walkthrough](gp1-demo.md) to automate setup. The manual route below also works without pre-created accounts.
+
 From the project root, make the project Flutter SDK available as `flutter` and use the package cache for this checkout. Check `docker version` and `supabase --version` before starting. If `smoke` reports that the disposable stack needs preparation, run `start` first. A running Supabase container stack and a built backend are required for connected checks. The Flutter suite can run without them, with the connected tests skipped.
 
 Run the automated rehearsal:
@@ -78,7 +80,7 @@ Sign the owner in again to reload the profile. Give the renter and unrelated acc
 | Sign the demo | Both participants give explicit demo consent, obtain their own code from the local Mailpit inbox on port 54324, and confirm the current version. The agreement remains a demo draft. |
 | Check the issued PDF and QR | Both participants can save the bilingual PDF and obtain the same bytes on repeat. Open the QR link on the computer hosting the demo API on port 3000. Verify the issued file and then a modified local copy. |
 | Check an unrelated account | The third account cannot read the private agreement, issued PDF, conversation, or private inspection photos. Check inspection photos on an active synthetic tenancy fixture. Demo signing leaves the agreement in draft. |
-| Check an existing active tenancy | Use the separate active fixture from the connected smoke suite to exercise maintenance, participant-only photos, and the simulated rent ledger. Keep this evidence separate from the demo-signed draft. |
+| Check an existing active tenancy | Use the separate active fixture from the connected smoke suite to exercise maintenance, participant-only photos, and the simulated rent ledger. Record separately whether the tenancy used a smoke fixture or explicit simulated activation after PDF issuance. |
 
 If the container stack is unavailable, the [local verification groups](local-ci.md) can still check migrations, database permissions, retries, and Flutter and NestJS behavior at their own layers. Record the connected rehearsal as pending in that situation.
 

@@ -1,11 +1,9 @@
-# Ajerni roadmap
+# Ajerni delivery order
 
-| Sequence | Milestone | Work and dependencies | Owner and exit evidence |
-| --- | --- | --- | --- |
-| 1 | Governance rollout | Review the baseline and draft governance PR. Confirm Projects access, required checks and review rules. Preserve existing refs while branch proposals are reviewed. | Marwan coordinates. Awni and Bushra review ownership and traceability. Exit with accepted rules, issue links, validated automation and a populated board when organization permission allows it. |
-| 2 | Pilot readiness | Verify fresh accounts and hosted recovery. Rehearse both sides of the rental journey, private object recovery, accessibility, and Arabic/English layouts. Resolve hosted CI and device evidence gaps. | Marwan runs staging and CI. Awni verifies Android/iOS. Bushra records acceptance, privacy and graduation evidence. |
-| 3 | Rental lifecycle | Close the pilot gaps around agreement, inspections, manual maintenance and renewals. Decide separately whether to ship independent agreements, final signatures, payments and any further activation transitions. | Marwan links exact-version and database evidence. Awni verifies both participant flows. Bushra records signer, retention and scope approvals. |
-| 4 | Trust and property history | Review simulated identity PR #73. Define DLS ownership verification scope, moderation escalation, and consent and retention for Property Passport sharing across occupants. | Marwan owns integration. Bushra owns privacy and reviewer verification. Awni owns consent UX. |
-| 5 | AI research and evaluation | Preserve and extend bilingual search evaluation. Begin a human-reviewed FraudShield baseline with synthetic labels if approved. Obtain authoritative sources, bilingual templates, licensed data and media consent before the relevant Legal Copilot, Contract Studio, valuation or vision trials. | Bushra owns evaluation sets and criteria. Marwan and Awni implement integrated slices after prerequisites. Report held-out metrics and failure cases for each experiment. |
+1. Review [GP1 integration](https://github.com/marwan-workspace/ajerni/pull/84), including #73 and #83, and clear hosted checks.
+2. Rehearse exact-version signing, PDF verification, simulated activation and renewal with synthetic participants.
+3. Accept bilingual device UX, private media, reviewer permissions and private Property History.
+4. Evaluate bilingual listing search and staff-reviewed False Listings Detection. Keep real legal answers disabled pending source review.
+5. Rehearse staging restoration and prepare a separate reviewed release from dev.
 
-The first release has a separate promotion PR. Its version is selected from accepted scope using the [release policy](docs/releases/README.md). Dates, production integrations and rollout approvals are recorded in the corresponding issues. [Milestones](https://github.com/marwan-workspace/ajerni/milestones) · [Traceability](docs/requirements/traceability.md)
+See the [matrix](docs/engineering/feature-status-matrix.md) for owners’ acceptance gates and exclusions.

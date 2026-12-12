@@ -7,7 +7,7 @@ This handoff supersedes the historical Phase A instructions in the file's Git hi
 ## Current repository state
 
 - Checkout: `C:\Users\user\Desktop\marwan-workplace (github)\ajerni`
-- Current branch: `fix/gp1-qr-lan-verification`; verified code checkpoint `a5e940d8b3419a4e814d24de35bab4a09e5ef2d0`. A documentation checkpoint follows this commit. `dev` remains `326ddfbdf714d9666770e1081008944c5b33f124`; `main` remains `92d1f5fed5edfaf406367cd4106c067a7d4efeda`.
+- Continue on `fix/78-gp1-rental-integration` in [draft PR #84](https://github.com/marwan-workspace/ajerni/pull/84). Application checkpoint `03aee0d`. See [the verification record](docs/engineering/execution-state.md) and [demo commands](docs/engineering/gp1-demo.md).
 - Local `dev`: `326ddfbdf714d9666770e1081008944c5b33f124`; local `main`: `92d1f5fed5edfaf406367cd4106c067a7d4efeda`.
 - Current feature branch is a **stack**, not independent branches based on dev. Bottom-up dependency order:
 
@@ -20,15 +20,13 @@ This handoff supersedes the historical Phase A instructions in the file's Git hi
 | `feat/gp1-false-listings-detection` · `343d2f6e0b4e11dd67867918f8a7af85a3e44593` | Human-reviewed exact-photo reuse rule; not an AI model. |
 | `feat/gp1-legal-copilot-fixtures` · `991effe45497e330025fb71de8a15a3c9a8822e8` | Four offline tests with fictional bilingual fixtures; not Jordanian legal sources or app integration. |
 | `feat/gp1-valuation-fixtures` · `93a2e7c26bf1e5dff0167120421e0e587332bdbd` | Four synthetic estimate/holdout tests; not a deployed valuation feature or real-market result. |
-| `fix/gp1-qr-lan-verification` · `a5e940d8b3419a4e814d24de35bab4a09e5ef2d0` | Configurable demo PDF QR origin; LAN mode is explicit and binds only the configured private IPv4 address. |
+| `fix/gp1-qr-lan-verification` · `a5e940d8b3419a4e814d24de35bab4a09e5ef2d0` | Configurable demo PDF QR origin; initial LAN mode superseded by 48f1763. |
 
 Earlier ancestors include `2436c88a61a9685161e1505cde7cb0577f7be1de`, `ab1ce574ddeb030d9576efc2a4acbf7c1a05092b`, and `3666295d1866e6a0c0451be4b7bc8b96c92d6ef1` for local setup, account recovery UI, and Android plugin registration/agreement wording.
 
-The working tree was clean at resume start and is kept clean after the local code and documentation checkpoints. The feature history remains a local stack over `dev`, with no remote publication yet. The QR fix changes backend code and its runbook; no database migration is needed. `ajerni documents/` is excluded by `.git/info/exclude`; transfer essential ignored artifacts separately. Existing published tags and branches, PR #73 and PR #83 remain untouched. No remote writes were made.
+The branch combines the stack above with governance #83 and the patch-equivalent identity work from #73. Preserve both original PRs. GitHub CLI and Git author were verified as marwanshashtari. Recheck before remote writes. The latest hosted jobs failed to start under the organization billing gate. No release or tag is assigned. The ignored ajerni documents directory stays local.
 
-Git author is configured as `marwanshashtari` (private email omitted). **GitHub CLI credentials are invalid** for both stored accounts. `origin` is `https://github.com/marwan-workspace/ajerni.git`. Reauthenticate as Marwan and confirm the destination before any push, PR, or merge.
-
-## Resume-session mobile evidence
+## Prior emulator evidence before migration 051
 
 Docker Desktop/Engine `29.10.1`, Supabase CLI `3.5.0`, the six-service disposable stack, and the demo API were restarted. Five services reported healthy; PostgREST was running without a reported health status. Host `GET /api/v1/health` passed. Android emulator `emulator-5558` (API 36) installed the existing ignored APK.
 
@@ -53,8 +51,8 @@ Prior results on this feature code: backend lint/build/OpenAPI, 22 unit + 39 HTT
 - Manual inspections remain. YOLO, independent contracts, AI Contract Studio and AI negotiation assistant were removed.
 - Rename FraudShield to **False Listings Detection**. Current exact-photo rule is deterministic and staff-reviewed, not a model or automatic enforcement.
 - Rename Property Passport to **Property History**: a private participant timeline, not AI or cross-tenancy sharing. Sharing policy needs approval.
-- Natural-language search is deterministic. Legal Copilot tests use fictional offline fixtures only. Valuation tests are synthetic and valuation is not selected as a GP1 product feature.
-- The resumed PDF was issued before the QR-origin fix and embeds `127.0.0.1`, which points to the scanning device. Host browser verification can use laptop loopback. For a phone, use the documented private-LAN opt-in and create a new synthetic agreement version/document after configuration; repeat-safe issuance will not rewrite an already-issued PDF.
+- Natural-language search is deterministic. The connected Legal Copilot demo retrieves only fictional excerpts. Valuation tests are synthetic and valuation is not selected as a GP1 product feature.
+- The resumed PDF was issued before the QR-origin fix and embeds `127.0.0.1`, which points to the scanning device. Host browser verification can use laptop loopback. For a phone, use adb reverse for an existing PDF or a trusted verifier-only HTTPS proxy before issuing a new PDF; repeat-safe issuance will not rewrite an already-issued PDF.
 
 ## Tracked source-of-truth docs
 
@@ -72,21 +70,22 @@ Prior results on this feature code: backend lint/build/OpenAPI, 22 unit + 39 HTT
 Tools are under ignored `.ajerni-tools/`: Node 24.24.0, Flutter 3.41.9, Supabase CLI 3.5.0, Docker Engine 29.10.1, Android SDK, PostgreSQL tools 18. Follow `docs/engineering/local-ci.md` and `local-backend.md`; don't copy local keys.
 
 ```powershell
-node tool/verify.mjs
-node tool/verify.mjs backend mobile database android integration
+. ./tool/desktop.ps1
+node tool/verify.mjs backend mobile database ai
 node backend/scripts/local.mjs start
-node backend/scripts/local.mjs smoke --with-mobile
+node backend/scripts/local.mjs seed
+node tool/verify.mjs integration
 node backend/scripts/local.mjs api --with-demo-signing --with-demo-identity --with-demo-ownership
-node backend/scripts/local.mjs stop
+# Stop the API before stopping the stack when finished.
 ```
 
-Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpit: `127.0.0.1:54324`. Local demo credentials and agreement metadata are in ignored `.ajerni-tools/gp1-device-accounts.json` and `gp1-device-agreement.json`. Never print or commit them. The local API and emulator were left running on the renter's agreement screen for review.
+Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpit: `127.0.0.1:54324`. Use the ignored .ajerni-local-supabase/gp1-fixture-users.json for generated accounts. Keep it out of commits. Use the demo guide for startup and emulator state.
 
 ## Remaining steps, in order
 
-1. On the demo laptop open `http://127.0.0.1:3000/api/v1/demo-agreement-verification/<document-id>`, select the resumed PDF and check “Match”; verify a changed-byte copy says “No match”. To scan on a phone, follow the private-LAN instructions, issue a new synthetic agreement version/document, then scan its QR. The backend change has unit/build/lint evidence; a real phone scan is still pending.
+1. Marwan and Awni should rehearse activation on the updated emulator build. Host match and mismatch have passed. Physical QR acceptance remains open.
 2. Awni + Bushra: physical Android/iOS sign-in/recovery, RTL/LTR, photo picker, PDF save/open, QR scan, large text and screen reader. Record device models and OS. No physical evidence exists yet.
-3. Marwan: review the feature stack and split dependency-ordered PRs. Reauthenticate GitHub as `marwanshashtari`; verify live PR/tag state and destination first. Do not retag unintegrated work.
+3. Check hosted Actions on PR #84 and require successful checks and review before integration.
 4. Bushra + Marwan: verify scoped reviewer permissions and decide whether any approved Property History event may be shared across tenancies.
 5. If Legal Copilot remains in GP1, obtain an approved/versioned Jordanian legal corpus and reviewed bilingual evaluation questions. Valuation requires separate scope approval and authorized rent comparables/holdout. Search needs representative labeled bilingual queries/listings.
 6. Complete staging migration/backup/restore, retention, security, accessibility and performance gates. Keep evidence by environment.
@@ -95,8 +94,7 @@ Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpi
 
 1. Open this Desktop checkout in VS Code. Run `git status -sb`, `git log --oneline --decorate -10`, `git branch --contains HEAD`, `git diff --check`.
 2. Read [AGENTS.md](AGENTS.md), this file, and tracked docs above. Preserve `.ajerni-tools/` and ignored demo artifacts locally; don't copy credentials to Business.
-3. Continue with the laptop PDF match/mismatch check. Don't rerun completed suites unless code changes or the audit requires it.
-4. Before any remote action, reauthenticate GitHub, check integration identity, verify live refs and confirm target repository/workspace. Current GitHub credentials fail.
+3. Use the execution record above to resume at the first unverified step. Check active account and destination before remote actions.
 
 ## Team
 

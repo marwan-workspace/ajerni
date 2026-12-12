@@ -37,7 +37,7 @@ Data flow: Flutter form → Nest DTO → domain service → PostgreSQL transacti
 
 ## Data, media and ML boundary
 
-There is no integrated production ML service in this branch. False Listings Detection is a deterministic exact-processed-photo rule for human review; bilingual search uses deterministic parsing. Legal Copilot and valuation are offline synthetic test exercises only. They do not prove a model, provider integration, training pipeline or Jordan-specific accuracy.
+There is no integrated production ML service in this branch. False Listings Detection is a deterministic exact-processed-photo rule for human review; bilingual search uses deterministic parsing. Legal Copilot has a local Flutter and API path for fictional passages. Valuation remains an offline exercise. They do not prove a model, provider integration, training pipeline or Jordan-specific accuracy.
 
 ## Local endpoints
 
@@ -47,3 +47,4 @@ There is no integrated production ML service in this branch. False Listings Dete
 - Current PDF QR encodes loopback. A phone's `127.0.0.1` is the phone itself; configure and test a reachable demo verifier origin before physical QR acceptance.
 
 See [local backend](local-backend.md), [OpenAPI](../api/openapi.json), and [handoff](../../AJERNI_HANDOFF.md).
+See [the architecture diagrams](../architecture/README.md) and [the data dictionary](../database/data-dictionary.md).

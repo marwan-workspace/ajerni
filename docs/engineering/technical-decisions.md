@@ -14,8 +14,12 @@
 | History | **Property History** is a private participant timeline for approved event types. | Not AI, not a public passport, and no cross-tenancy disclosure without an approved policy. |
 | AI/scope | Manual inspections; YOLO, independent contracts, AI Contract Studio and AI negotiation assistance removed. Search remains deterministic. | Keeps GP1 scope realistic and evidence-based. |
 | Local data | Synthetic accounts/records in disposable local Supabase. | Reproducible; no production/identity data. |
-| QR verifier | Browser compares local PDF bytes to the issued digest; PDF itself is not uploaded. | Protects file privacy. Current encoded loopback origin is not reachable from another device. |
+| QR verifier | Browser compares local PDF bytes to the issued digest; PDF itself is not uploaded. | Protects file privacy. Use adb reverse for loopback or a trusted verifier-only HTTPS proxy for a new PDF. Plain LAN HTTP cannot support the required browser digest reliably. |
 | Git | Preserve authorship, published tags, branches and PRs. Review local feature stack before integration. | Avoid accidental release claims or history rewrite. |
+
+## Demo activation
+
+Explicit activation follows both simulated signatures and PDF issuance. A successor goes through a new review. It cannot rewrite predecessor dates. Migrations 051 and 052 enforce these boundaries.
 
 ## Open decisions
 
