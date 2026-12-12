@@ -84,10 +84,15 @@ export async function seedDemo(config, dir) {
         );
       }
     }
-    if (role === 'owner')
+    if (role === 'owner') {
+      statements.push(
+        `set local ajerni.fixture_owner = '${user.id}';`,
+        readFileSync(new URL('./demo-rentals.sql', import.meta.url), 'utf8'),
+      );
       statements.push(`insert into public.properties(owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
       select '${user.id}','GP1 Rainbow Street apartment','Amman','Synthetic unit 17','rent',350,'available'
       where not exists (select 1 from public.properties where owner_id='${user.id}' and title='GP1 Rainbow Street apartment');`);
+    }
     await auth.auth.signOut({ scope: 'local' });
   }
   const result = spawnSync(
