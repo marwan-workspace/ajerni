@@ -39,6 +39,12 @@ erDiagram
         bytea image_bytes
         bytea content_sha256
     }
+    market_snapshots["ajerni_internal.market_snapshots"] {
+        text revision PK
+        jsonb document
+        boolean active
+        timestamptz imported_at
+    }
     profiles["public.profiles"] {
         uuid id PK, FK
         varchar_150 full_name

@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612120053** · catalogue fingerprint af5b167ca8a9.
+Local PostgreSQL metadata through migration **202612120054** · catalogue fingerprint 3203732a746c.
 
 ## Actor boundaries
 
@@ -58,6 +58,7 @@ Actor roles above are application concepts. Owners, renters and staff connect as
 | [public.maintenance_events](data-dictionary.md#publicmaintenance_events) | on | — | SELECT (id, maintenance_id, actor_id, sequence, status, note, scheduled_for, created_at) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [ajerni_internal.maintenance_photos](data-dictionary.md#ajerni_internalmaintenance_photos) | on | — | — | — |
 | [public.maintenance_requests](data-dictionary.md#publicmaintenance_requests) | on | — | SELECT | DELETE<br>INSERT<br>SELECT<br>UPDATE |
+| [ajerni_internal.market_snapshots](data-dictionary.md#ajerni_internalmarket_snapshots) | on | — | — | — |
 | [ajerni_internal.notification_preferences](data-dictionary.md#ajerni_internalnotification_preferences) | on | — | — | — |
 | [public.notifications](data-dictionary.md#publicnotifications) | on | — | SELECT (id, notification_no, notification_cursor, kind, resource_id, created_at, read_at) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.offer_events](data-dictionary.md#publicoffer_events) | on | — | — | DELETE<br>INSERT<br>SELECT<br>UPDATE |
@@ -147,6 +148,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `ajerni_internal.snapshot_rental_agreement_preview()` | Definer | — |
 | `public.activate_demo_tenancy(uuid, uuid, uuid, text)` | Definer | service_role |
 | `public.advance_maintenance_request(uuid, uuid, text, timestamp with time zone, text)` | Definer | authenticated, service_role |
+| `public.ajerni_market_snapshot()` | Definer | service_role |
 | `public.archive_owned_property(uuid)` | Definer | authenticated, service_role |
 | `public.assign_maintenance_coordinator(uuid, uuid, uuid, text)` | Definer | authenticated, service_role |
 | `public.close_stale_inspection_photo_uploads()` | Definer | service_role |

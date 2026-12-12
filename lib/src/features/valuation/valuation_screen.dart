@@ -1,0 +1,310 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/l10n/app_localizations.dart';
+import '../../data/repositories/connected_account_repository.dart';
+import '../../data/repositories/connected_api.dart';
+import '../auth/connected_account_screen.dart';
+
+class ValuationScreen extends ConsumerStatefulWidget {
+  const ValuationScreen({super.key, required this.actor});
+  final String actor;
+  @override
+  ConsumerState<ValuationScreen> createState() => _MarketState();
+}
+
+class _MarketState extends ConsumerState<ValuationScreen> {
+  final _size = TextEditingController();
+  List<Map<String, dynamic>> _areas = [];
+  String? _mode, _district, _condition;
+  int? _beds;
+  bool _busy = true, _error = false;
+  Map<String, dynamic>? _result;
+  bool get _active =>
+      mounted &&
+      ref.read(connectedAccountProvider)?.profile?.id == widget.actor;
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_load);
+  }
+
+  @override
+  void dispose() {
+    _size.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!_active) return;
+    setState(() {
+      _busy = true;
+      _error = false;
+    });
+    try {
+      final items = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(() async {
+            final r = await ref
+                .read(connectedAccountRepositoryProvider)
+                .sendAuthenticated('GET', ['valuation', 'areas']);
+            if (r.statusCode != 200) throw ConnectedApiException(r.statusCode);
+            return (jsonDecode(utf8.decode(r.bodyBytes)) as List)
+                .cast<Map<String, dynamic>>()
+                .toList();
+          });
+      if (_active) {
+        _areas = items;
+        _mode = items.any((v) => v['mode'] == 'reference')
+            ? 'reference'
+            : items.firstOrNull?['mode'] as String?;
+      }
+    } catch (_) {
+      if (_active) _error = true;
+    } finally {
+      if (_active) setState(() => _busy = false);
+    }
+  }
+
+  int? get _sqm {
+    final digits = _size.text.trim().replaceAllMapped(
+      RegExp('[٠-٩]'),
+      (m) => (m[0]!.codeUnitAt(0) - 0x660).toString(),
+    );
+    return int.tryParse(digits);
+  }
+
+  Future<void> _estimate() async {
+    if (!_active || _busy) return;
+    setState(() {
+      _error = false;
+      _result = null;
+      _busy = true;
+    });
+    try {
+      final result = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(
+            () async => readApiObject(
+              await ref
+                  .read(connectedAccountRepositoryProvider)
+                  .sendAuthenticated(
+                    'POST',
+                    ['valuation', 'estimate'],
+                    body: {
+                      'mode': _mode,
+                      'neighborhood': _district,
+                      'bedrooms': _beds,
+                      if (_mode != 'reference') ...{
+                        'condition': _condition,
+                        'areaSqm': _sqm,
+                      },
+                    },
+                  ),
+            ),
+          );
+      if (!_active) return;
+      if (result['mode'] != _mode ||
+          ![
+            'insufficient_data',
+            _mode == 'reference' ? 'benchmark' : 'estimate',
+          ].contains(result['status'])) {
+        throw const FormatException();
+      }
+      _result = result;
+    } catch (_) {
+      if (_active) _error = true;
+    } finally {
+      if (_active) setState(() => _busy = false);
+    }
+  }
+
+  void _change(VoidCallback action) {
+    setState(() {
+      _result = null;
+      _error = false;
+      action();
+    });
+  }
+
+  Widget _choice<T>(
+    String title,
+    T? selected,
+    List<T> items,
+    String Function(T) label,
+    ValueChanged<T> onPick,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: DropdownButtonFormField<T>(
+        key: ValueKey((title, _mode, _district, selected)),
+        initialValue: selected,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: context.t(title),
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          for (final item in items)
+            DropdownMenuItem<T>(value: item, child: Text(label(item))),
+        ],
+        onChanged: _busy
+            ? null
+            : (value) {
+                if (value != null) _change(() => onPick(value));
+              },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ref.watch(connectedAccountProvider)?.profile?.id != widget.actor) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(context.t('connectedSignIn'))),
+      );
+    }
+    final districts = _areas.where((a) => a['mode'] == _mode);
+    final area = districts.where((v) => v['name'] == _district).firstOrNull;
+    final benchmark = _mode == 'reference';
+    final valid =
+        area != null &&
+        _beds != null &&
+        (benchmark ||
+            (_condition != null &&
+                _sqm != null &&
+                _sqm! >= (area['minArea'] as int) &&
+                _sqm! <= (area['maxArea'] as int)));
+    final result = _result;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('marketTitle'))),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(context.t('marketIntro')),
+          if (_areas.isNotEmpty) ...[
+            _choice<String>(
+              'marketType',
+              _mode,
+              _areas.map((a) => a['mode'] as String).toSet().toList(),
+              (v) => context.t('market$v'),
+              (v) {
+                _mode = v;
+                _district = null;
+                _beds = null;
+                _condition = null;
+                _size.clear();
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(
+              context.t(
+                benchmark
+                    ? 'marketBenchmark'
+                    : _mode == 'sale'
+                    ? 'marketSaleNote'
+                    : 'marketRentNote',
+              ),
+            ),
+            _choice<String>(
+              'marketDistrict',
+              _district,
+              districts.map((a) => a['name'] as String).toList(),
+              (v) => v,
+              (v) {
+                _district = v;
+                _beds = null;
+                _condition = null;
+                _size.clear();
+              },
+            ),
+            if (area != null) ...[
+              _choice<int>(
+                'marketBeds',
+                _beds,
+                (area['bedrooms'] as List).cast<int>(),
+                (v) => v.toString(),
+                (v) => _beds = v,
+              ),
+              if (!benchmark) ...[
+                _choice<String>(
+                  _mode == 'sale' ? 'marketAge' : 'marketFurniture',
+                  _condition,
+                  (area['conditions'] as List).cast<String>(),
+                  (v) => context.t('market$v'),
+                  (v) => _condition = v,
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  enabled: !_busy,
+                  controller: _size,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => _change(() {}),
+                  decoration: InputDecoration(
+                    labelText: context.t('marketSize'),
+                    helperText: "${area['minArea']} – ${area['maxArea']} m²",
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: !_busy && valid ? _estimate : null,
+                child: Text(context.t('marketAction')),
+              ),
+            ],
+          ],
+          if (_busy) const LinearProgressIndicator(),
+          if (_error) ...[
+            Text(context.t('marketError')),
+            if (_areas.isEmpty)
+              TextButton(
+                onPressed: _load,
+                child: Text(context.t('marketRetry')),
+              ),
+          ],
+          if (!_busy &&
+              !_error &&
+              (_areas.isEmpty || result?['status'] == 'insufficient_data'))
+            Text(context.t('marketNone')),
+          if (result != null && result['status'] != 'insufficient_data')
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "${result['jod']} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    Text("${context.t('marketDate')} ${result['asOf']}"),
+                    Text(
+                      "${context.t(benchmark ? 'marketObservations' : 'marketTrain')} ${result['count']}",
+                    ),
+                    if (!benchmark) ...[
+                      Text(
+                        "${context.t('marketInterval')} ${result['lowerJod']} – ${result['upperJod']} JOD",
+                      ),
+                      Text(
+                        "${context.t('marketValidation')} ${result['tested']}/${result['totalTestRows']}",
+                      ),
+                      Text("${context.t('marketMae')} ${result['maeJod']} JOD"),
+                      Text(
+                        "${context.t('marketCoverage')} ${result['coveragePercent']}%",
+                      ),
+                    ] else
+                      const SelectableText(
+                        'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/',
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

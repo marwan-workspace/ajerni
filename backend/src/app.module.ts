@@ -1,3 +1,4 @@
+import { ValuationController } from './valuation/valuation.controller';
 import { ConversationReportsModule } from './conversation-reports/conversation-reports.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -18,7 +19,7 @@ import { SavedSearchesModule } from './saved-searches/saved-searches.module';
 import { DemoCopilotController } from './legal-copilot/demo-copilot.controller';
 
 @Module({
-  controllers: [DemoCopilotController],
+  controllers: [DemoCopilotController, ValuationController],
   imports: [
     ConversationReportsModule,
     ConfigModule.forRoot({ isGlobal: true }),

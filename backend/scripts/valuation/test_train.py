@@ -1,0 +1,55 @@
+"""Run with python -B -m unittest discover -s backend/scripts/valuation."""
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from train import read_rows, train
+
+
+class TrainingTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "observations.csv"
+
+    def write(self, data):
+        with self.path.open("w", newline="", encoding="utf-8") as f:
+            out = csv.DictWriter(f, fieldnames=data[0].keys())
+            out.writeheader()
+            out.writerows(data)
+
+    def test_sale_is_not_rent(self):
+        row = dict(property_type='Apartments for Sale', price='95,000',
+                   neighborhood='Test', surface_area='180 m2', bedrooms='3',
+                   building_age='1 - 5 years', scraped_at='2026-10-01T12:00')
+        self.write([row, row, dict(row, property_type='Villas for Sale')])
+        rows, counts = read_rows(self.path, 'sale')
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(counts['duplicate'], 1)
+        with self.assertRaises(ValueError):
+            train(self.path, 'rent')
+        with self.assertRaises(ValueError):
+            train(self.path, 'sale')
+
+    def test_monthly_normalization_and_future_holdout(self):
+        data = []
+        for i in range(360):
+            size = 90 + i % 18
+            annual = i % 3 == 0
+            month = 1 + i // 30
+            rent = (4 if i % 2 else 6) * size
+            data.append(dict(property_group_id=str(i), observed_on=f'2025-{month:02d}-01',
+                             permission_record_id='test', city='Amman', neighborhood='Sample',
+                             property_type='apartment', area_sqm=size, bedrooms=2,
+                             furnished='no' if i % 2 else 'yes', rent_amount_jod=rent * (12 if annual else 1),
+                             rent_period='year' if annual else 'month', price_type='asking',
+                             lease_duration_months=12))
+        self.write(data + [data[0], dict(data[1], permission_record_id='')])
+        rows, counts = read_rows(self.path, 'rent')
+        self.assertEqual(rows[0][4], 540)
+        self.assertEqual(counts['duplicate'], 1)
+        model = train(self.path, 'rent')
+        self.assertLess(model['metrics']['maeJod'], model['metrics']['baselineMaeJod'])
+        self.assertEqual(model['metrics']['testRows'], 90)
+        self.assertEqual(model['training'], 210)

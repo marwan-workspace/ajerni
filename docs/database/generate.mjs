@@ -67,7 +67,7 @@ const stamp =
 const domains = {
   authentication: "profiles",
   listings:
-    "properties listing_discovery listing_photo_uploads listing_photos property_favorites favorite_collections favorite_collection_items saved_searches",
+    "market_snapshots properties listing_discovery listing_photo_uploads listing_photos property_favorites favorite_collections favorite_collection_items saved_searches",
   communication: "listing_conversations listing_messages viewing_appointments",
   offers: "rental_offers offer_revisions offer_events",
   agreements:
@@ -90,6 +90,7 @@ const purposes = {
   listing_discovery:
     "Optional coarse map pin and structured discovery filters.",
   listing_photo_uploads: "Owner upload reservations and quarantine expiry.",
+  market_snapshots: "Private aggregate market references and model coefficients.",
   listing_photos: "Ordered, processed gallery derivatives.",
   property_favorites: "Private saved listing membership.",
   favorite_collections: "Named folders for an account’s saved listings.",
