@@ -55,7 +55,8 @@ function verifyBackend() {
 }
 
 function verifyMobile() {
-  flutter('analyze', '--no-pub', '--no-fatal-infos');
+  // The Windows short path for the local SDK can otherwise be analyzed as app source.
+  flutter('analyze', '--no-pub', '--no-fatal-infos', 'lib', 'test', 'tool');
   flutter('test', '--no-pub');
 }
 
