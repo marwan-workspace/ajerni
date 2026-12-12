@@ -1,6 +1,6 @@
 # Feature status and evidence matrix
 
-**12 December 2026** · [Draft #84](https://github.com/marwan-workspace/ajerni/pull/84) contains the local branch stack. See [evidence](execution-state.md). The dev baseline is 326ddfb.
+**12 December 2026** · [PR #84](https://github.com/marwan-workspace/ajerni/pull/84) merged into `dev` at [99b7fe4](https://github.com/marwan-workspace/ajerni/commit/99b7fe4401b0eff6c3b5262c8010a028afdf6955). The [post-merge checks](https://github.com/marwan-workspace/ajerni/actions/runs/48976053679) passed. See the [execution record](execution-state.md) and [follow-up review](reliability-review.md).
 
 | ID | Feature | Status at dev / current local branch | Open acceptance |
 | --- | --- | --- | --- |

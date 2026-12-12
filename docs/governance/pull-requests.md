@@ -1,5 +1,11 @@
 # Pull request inventory
 
+## Update on 12 December 2026
+
+[#84](https://github.com/marwan-workspace/ajerni/pull/84) merged into dev at [`99b7fe4401`](https://github.com/marwan-workspace/ajerni/commit/99b7fe4401b0eff6c3b5262c8010a028afdf6955). GitHub reports [#73](https://github.com/marwan-workspace/ajerni/pull/73) and [#83](https://github.com/marwan-workspace/ajerni/pull/83) as merged. All three heads are reachable from that merge. See the [current branch guide](branches.md) for their final tips and the review queue.
+
+## Historical snapshot
+
 The 10 December 2026 audit snapshot contains **74 PRs**. GitHub reports **50 merged, 22 closed without merge, and two open drafts**. Each row retains the original head, target, and GitHub author. A merge commit is shown when GitHub reported one. [Branch inventory](branches.md) · [Consolidation plan](consolidation.md)
 
 | PR | Title | GitHub state | Head and target | Head | Merge | GitHub author | Disposition |

@@ -2,14 +2,18 @@
 
 Start a new work item from the latest `origin/dev`. Use `main` for reviewed release promotion from `dev`. Use an issue-linked branch such as `feat/76-listing-filters`, `fix/78-pdf-download`, or `chore/74-repository-governance` and open the PR against `dev`. [Contribution workflow](../../CONTRIBUTING.md) · [Version catalog](../releases/history.md) · [Requirements and tests](../requirements/traceability.md)
 
-## Active branches and open PRs
+## Integration and recent reviews
 
-| Branch | Purpose | Tracking issue and PR | Tip at audit start |
+| Branch | Use | Tracking | Verified commit or source |
 | --- | --- | --- | --- |
-| `dev` | Daily integration and the base for both open draft PRs. Feature verification starts here. | [#79](https://github.com/marwan-workspace/ajerni/issues/79) for release assurance · [#73](https://github.com/marwan-workspace/ajerni/pull/73), [#83](https://github.com/marwan-workspace/ajerni/pull/83) | [`326ddfbdf7`](https://github.com/marwan-workspace/ajerni/commit/326ddfbdf714d9666770e1081008944c5b33f124) |
-| `main` | Repository default and reviewed release branch. | [#74](https://github.com/marwan-workspace/ajerni/issues/74), [#79](https://github.com/marwan-workspace/ajerni/issues/79) for governance and release assurance | [`92d1f5fed5`](https://github.com/marwan-workspace/ajerni/commit/92d1f5fed5edfaf406367cd4106c067a7d4efeda) |
-| `chore/74-repository-governance` | Continue the existing governance and traceability draft. | [#74](https://github.com/marwan-workspace/ajerni/issues/74) · [#83](https://github.com/marwan-workspace/ajerni/pull/83) → `dev` | [`0e10a7c9e6`](https://github.com/marwan-workspace/ajerni/commit/0e10a7c9e6a8fa93368a536659bbf23360a657d1) |
-| `feat/simulated-identity-review` | Keep the legacy name while its draft depends on it. Use `feat/80-<slug>` for future independent trust work. | [#80](https://github.com/marwan-workspace/ajerni/issues/80) · [#73](https://github.com/marwan-workspace/ajerni/pull/73) → `dev` | [`70085e9ef3`](https://github.com/marwan-workspace/ajerni/commit/70085e9ef364b6db036a39a46b46907a734ba277) |
+| `dev` | Start work here. Verified after the integration merge. | [#79](https://github.com/marwan-workspace/ajerni/issues/79) · [#84](https://github.com/marwan-workspace/ajerni/pull/84) | [`99b7fe4401`](https://github.com/marwan-workspace/ajerni/commit/99b7fe4401b0eff6c3b5262c8010a028afdf6955) |
+| `main` | Reviewed releases only. | [#74](https://github.com/marwan-workspace/ajerni/issues/74) · [#79](https://github.com/marwan-workspace/ajerni/issues/79) | [`92d1f5fed5`](https://github.com/marwan-workspace/ajerni/commit/92d1f5fed5edfaf406367cd4106c067a7d4efeda) |
+| `fix/79-prototype-reliability` | Follow-up fixes targeting dev. | [#79](https://github.com/marwan-workspace/ajerni/issues/79) · [Find PR](https://github.com/marwan-workspace/ajerni/pulls?q=is%3Apr+head%3Afix%2F79-prototype-reliability) | [Branch commits](https://github.com/marwan-workspace/ajerni/commits/fix/79-prototype-reliability) |
+| `fix/78-gp1-rental-integration` | Merged into dev. | [#78](https://github.com/marwan-workspace/ajerni/issues/78) · [#84](https://github.com/marwan-workspace/ajerni/pull/84) | [`6b5c9b44b9`](https://github.com/marwan-workspace/ajerni/commit/6b5c9b44b96546d1d37922e1da502a2ac54f54fe) |
+| `chore/74-repository-governance` | Included through #84. | [#74](https://github.com/marwan-workspace/ajerni/issues/74) · [#83](https://github.com/marwan-workspace/ajerni/pull/83) | [`edcd301070`](https://github.com/marwan-workspace/ajerni/commit/edcd301070a02c70c0d5733b2fb6fa55981f02e6) |
+| `feat/simulated-identity-review` | Included through #84. Use an issue number for new branches. | [#80](https://github.com/marwan-workspace/ajerni/issues/80) · [#73](https://github.com/marwan-workspace/ajerni/pull/73) | [`70085e9ef3`](https://github.com/marwan-workspace/ajerni/commit/70085e9ef364b6db036a39a46b46907a734ba277) |
+
+The remaining tables preserve the 10 December snapshot. Verify current reachability before any archive decision.
 
 ## Historical branches that need separate review
 

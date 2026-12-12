@@ -1,12 +1,16 @@
 # GP1 execution record · 12 December 2026
 
-## Integration
+## Integrated checkpoint
 
-The Desktop checkout started clean at `1595798`, sixteen commits above dev `326ddfb`. Main remains `92d1f5f`. Use `fix/78-gp1-rental-integration` on [draft PR #84](https://github.com/marwan-workspace/ajerni/pull/84). GitHub CLI and Git author matched marwanshashtari. Local starting refs are preserved under ajerni documents/engineering/gp1-start-1595798.txt.
+[PR #84](https://github.com/marwan-workspace/ajerni/pull/84) merged into `dev` at [99b7fe4](https://github.com/marwan-workspace/ajerni/commit/99b7fe4401b0eff6c3b5262c8010a028afdf6955). The [post-merge checks](https://github.com/marwan-workspace/ajerni/actions/runs/48976053679) passed. The two earlier drafts were merged with it. See [subsequent checks and migration 053](reliability-review.md).
+
+## Starting state
+
+The Desktop checkout started clean at `1595798`, sixteen commits above dev `326ddfb`. Main remains `92d1f5f`. The work started on `fix/78-gp1-rental-integration` in [draft PR #84](https://github.com/marwan-workspace/ajerni/pull/84). GitHub CLI and Git author matched marwanshashtari. Local starting refs are preserved under ajerni documents/engineering/gp1-start-1595798.txt.
 
 | Commit | Scope and evidence |
 | --- | --- |
-| cc585ba, bb9e477 | Resolved five document conflicts from #83. Git patch comparison found identity commit 70085e9 equivalent to 09b6529. Preserved #73 ancestry. Both original drafts remain open. |
+| cc585ba, bb9e477 | Resolved five document conflicts from #83. Git patch comparison found identity commit 70085e9 equivalent to 09b6529. Preserved #73 ancestry. Both original drafts remained open at this step. |
 | 48f1763 | Host browser accepted the issued file, rejected one edited byte and returned 404 for an unknown ID. No PDF upload. Phone verification still needs adb reverse or a trusted verifier-only HTTPS origin. |
 | 6dc15f8, 1fd612e | Migrations 051–052 add an explicit simulated activation step, immutable predecessor and renewal revision checks. |
 | e84cd31 | Local fictional lookup and bilingual discovery. See [evaluation](gp1-intelligence-evaluation.md). |
@@ -41,7 +45,7 @@ After the visibility change, the [integration checks](https://github.com/marwan-
 
 ### Next assignments
 
-1. Marwan checks Actions under the repository owner, secures review and keeps main promotion separate. No billing settings, tags or published history changed. Leave #73 and #83 intact pending review of their inclusion.
+1. Marwan verifies follow-up PR checks and keeps promotion to main separate. Preserve tag targets and billing settings.
 2. Awni rehearses the full mobile flow in both languages, then records device and OS details for picker, recovery, native save, QR and accessibility.
 3. Bushra repeats outsider and reviewer boundaries, evaluates unseen bilingual search and labels realistic photo examples. Require a versioned, approved Jordanian corpus and expert questions before real legal retrieval.
 4. Rehearse staging backups, private media restore and retention after authorization. No cross-tenancy sharing or live integrations.
