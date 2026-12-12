@@ -7,6 +7,7 @@ import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
 import 'package:ajerni_app/src/features/auth/simulated_verification_screen.dart';
 import 'package:ajerni_app/src/features/auth/demo_source_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -32,8 +33,9 @@ http.Response _json(Map<String, Object?> data) => http.Response(
 Future<void> _mount(
   WidgetTester tester,
   Widget screen,
-  http.Response Function(http.Request) respond,
-) async {
+  http.Response Function(http.Request) respond, {
+  Locale locale = const Locale('en'),
+}) async {
   final api = MockClient((request) async {
     expect(request.headers['authorization'], 'Bearer fixture-access');
     if (request.url.path.endsWith('/profiles/me')) {
@@ -69,7 +71,12 @@ Future<void> _mount(
         connectedAccountRepositoryProvider.overrideWithValue(account),
       ],
       child: MaterialApp(
-        localizationsDelegates: const [AppLocalizations.delegate],
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         home: screen,
       ),
     ),
@@ -120,6 +127,108 @@ void main() {
     expect(isLocalSourceDemo('http://localhost.example.com'), isFalse);
   });
 
+  testWidgets('Arabic review screens distinguish status and queue refresh', (
+    tester,
+  ) async {
+    await _mount(
+      tester,
+      const SimulatedVerificationScreen.identity(actor: _actor),
+      (_) => _json({'request': null, 'canReview': false}),
+      locale: const Locale('ar'),
+    );
+    final action = find.text('تحديث حالة الطلب');
+    expect(action, findsOneWidget);
+    expect(Directionality.of(tester.element(action)), TextDirection.rtl);
+    await _mount(
+      tester,
+      const SimulatedVerificationScreen.ownershipQueue(actor: _actor),
+      (_) => _json({'items': []}),
+      locale: const Locale('ar'),
+    );
+    expect(find.text('تحديث قائمة المراجعة'), findsOneWidget);
+  });
+
+  testWidgets('a denied refresh clears the previous ownership result', (
+    tester,
+  ) async {
+    var reads = 0;
+    await _mount(
+      tester,
+      const SimulatedVerificationScreen.ownership(
+        actor: _actor,
+        listingId: _listing,
+      ),
+      (request) {
+        expect(request.method, 'GET');
+        reads++;
+        if (reads == 2) return http.Response('{}', 404);
+        return _json({
+          'request': {
+            'id': _caseId,
+            'scenario': 'sample_match',
+            'status': 'demo_approved',
+          },
+        });
+      },
+    );
+    expect(find.text('Demo case approved'), findsOneWidget);
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The demo is unavailable'), findsOneWidget);
+    expect(find.text('Demo case approved'), findsNothing);
+    expect(find.text('Matching synthetic evidence'), findsNothing);
+    expect(find.text('Submit demo evidence'), findsNothing);
+    await tester.tap(find.text('Refresh status'));
+    await tester.pumpAndSettle();
+    expect(reads, 3);
+    expect(find.text('Demo case approved'), findsOneWidget);
+    expect(find.textContaining('The demo is unavailable'), findsNothing);
+  });
+
+  testWidgets('identity refresh drops cases when an assignment ends', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(420, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var assigned = true;
+    var queueReads = 0;
+    await _mount(
+      tester,
+      const SimulatedVerificationScreen.identity(actor: _actor),
+      (request) {
+        expect(request.method, 'GET');
+        if (request.url.path == '/api/v1/demo-identity/me') {
+          return _json({'request': null, 'canReview': assigned});
+        }
+        expect(request.url.path, '/api/v1/demo-identity/reviews');
+        queueReads++;
+        return _json({
+          'items': [
+            {
+              'id': _caseId,
+              'scenario': 'sample_incomplete',
+              'status': 'pending',
+            },
+          ],
+        });
+      },
+    );
+    expect(queueReads, 1);
+    // Incomplete evidence can only be declined, even by assigned staff.
+    expect(find.text('Approve demo case'), findsNothing);
+    expect(find.text('Decline demo case'), findsOneWidget);
+    assigned = false;
+    final refresh = find.text('Refresh status');
+    await tester.ensureVisible(refresh);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('Assigned demo review queue'), findsNothing);
+    expect(find.text('Approve demo case'), findsNothing);
+    expect(find.text('Decline demo case'), findsNothing);
+    expect(find.text('Submit demo evidence'), findsOneWidget);
+    expect(queueReads, 1);
+  });
+
   testWidgets('owner submits a synthetic case for the selected listing', (
     tester,
   ) async {
@@ -152,6 +261,7 @@ void main() {
     );
 
     expect(find.text('Simulated ownership review'), findsOneWidget);
+    expect(find.text('Refresh status'), findsOneWidget);
     await tester.tap(find.text('Submit demo evidence'));
     await tester.pumpAndSettle();
     expect(find.text('Awaiting demo review'), findsOneWidget);
@@ -190,6 +300,7 @@ void main() {
       );
 
       expect(find.text('Ownership review queue'), findsOneWidget);
+      expect(find.text('Refresh queue'), findsOneWidget);
       expect(find.text('Submit demo evidence'), findsNothing);
       expect(find.text('Listing reference 7c0d04d5'), findsOneWidget);
       await tester.tap(find.text('Approve demo case'));
