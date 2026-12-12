@@ -158,6 +158,14 @@ class _ConnectedAccountScreenState
 
   @override
   Widget build(BuildContext context) {
+    // This route stays mounted across sign-out, including session expiry.
+    ref.listen(connectedAccountProvider, (previous, next) {
+      if (previous != null && next == null) {
+        _email.clear();
+        _password.clear();
+        _name.clear();
+      }
+    });
     final account = ref.watch(connectedAccountProvider);
     final restore = ref.watch(connectedSessionRestoreProvider);
     final emailCodes = ref.watch(connectedEmailCodesProvider);
