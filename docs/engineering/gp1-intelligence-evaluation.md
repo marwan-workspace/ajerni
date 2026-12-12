@@ -18,7 +18,19 @@ After the parser changes the same set produced 50 exact matches per language, wi
 
 An incorrect result adds at least one unsupported filter. Partial means omissions or unmatched uncertainty flags without an extra filter. Exact requires matching every filter and flag. On the original code Arabic cases 39, 40 and 49 and English cases 39, 40 and 49 produced extra filters. The other errors came from negation scope, vocabulary and budget wording. In particular, a size smaller than 120 square meters should never set a maximum monthly rent of 120 JOD.
 
-Run `flutter test --no-pub test/gp1_search_evaluation_test.dart test/bilingual_listing_evaluation_test.dart test/listing_search_interpreter_test.dart`. The older six NEXT cases are now included with the original 14. The separate [reserve](../../test/fixtures/gp1-search-reserve.json) is excluded from these commands. Ask Bushra to review labels and supply additional unseen real phrasing before a prospective evaluation.
+Run `flutter test --no-pub test/gp1_search_evaluation_test.dart test/bilingual_listing_evaluation_test.dart test/listing_search_interpreter_test.dart`. The older six NEXT cases are now included with the original 14. The [six reserved prompts](../../test/fixtures/gp1-search-reserve.json) were evaluated on 13 December using the unchanged interpreter from `821e756`. All six matched on the first run, with no partial or incorrect results. These prompts are now regression cases. Keep the [next six proposed labels](../../test/fixtures/gp1-search-next.json) separate for future evaluation. Bushra should review those labels before scoring and collect independent phrasing.
+
+### Connected rental search
+
+After seeding the twelve fictional apartments on a disposable stack and starting the demo API, run the following in an initialized PowerShell session.
+
+```powershell
+$env:AJERNI_SEARCH_DEMO = '1'
+flutter test --no-pub test/demo_rental_retrieval_test.dart
+Remove-Item Env:AJERNI_SEARCH_DEMO
+```
+
+This optional test goes through the Flutter interpreter, filter merge, repository, local NestJS API and PostgreSQL. It checks membership by seeded ID across all result pages. All twelve queries (six per language) matched on the first local run, including two empty results, a decimal range and a list-only apartment. The test ignores unrelated listings. It requires unchanged sample listings and measures neither result order nor user satisfaction.
 
 Measure retrieval separately using [the eight-listing SQL fixture](../../supabase/tests/g6-bilingual-search-relevance.sql). It checks two sets of listing IDs. This does not assess ranking quality. Bedroom count and property type have no filter in the connected public query contract. Negation suppresses a positive amenity without enforcing an exclusion. Existing manual filters take precedence.
 
