@@ -86,7 +86,7 @@ class _ConnectedInspectionReviewState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      context.t('inspectionReview_' + response.decision.name),
+                      context.t('inspectionReview_${response.decision.name}'),
                     ),
                     subtitle: Text(
                       [
@@ -103,7 +103,7 @@ class _ConnectedInspectionReviewState
                           onPressed: () => _open(decision),
                           child: Text(
                             context.t(
-                              'inspectionReviewAction_' + decision.name,
+                              'inspectionReviewAction_${decision.name}',
                             ),
                           ),
                         ),
@@ -178,10 +178,11 @@ class _ResponseDialogState extends ConsumerState<_ResponseDialog> {
         _failure = !_conflict;
       });
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
         });
+      }
     }
   }
 
@@ -191,7 +192,7 @@ class _ResponseDialogState extends ConsumerState<_ResponseDialog> {
         ref.watch(connectedAccountProvider)?.profile?.id == widget.actor;
     final required = widget.decision == InspectionReviewDecision.disagreed;
     return AlertDialog(
-      title: Text(context.t('inspectionReviewAction_' + widget.decision.name)),
+      title: Text(context.t('inspectionReviewAction_${widget.decision.name}')),
       content: allowed
           ? SingleChildScrollView(
               child: Column(

@@ -86,10 +86,11 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         if (mounted) Navigator.of(context).pop(email);
       }
     } on ConnectedApiException catch (error) {
-      if (mounted)
+      if (mounted) {
         _message = error.status == 429
             ? 'connectedTryLater'
             : 'emailCodesRejected';
+      }
     } catch (_) {
       if (mounted) _message = 'connectedAccountError';
     } finally {

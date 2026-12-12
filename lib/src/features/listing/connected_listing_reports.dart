@@ -300,7 +300,9 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
             if (state.hasError)
               ErrorState(
                 message: context.t('connectedAccountError'),
-                onRetry: () => setState(() => _existing = _findAppeal()),
+                onRetry: () => setState(() {
+                  _existing = _findAppeal();
+                }),
               ),
           ],
         ),

@@ -136,8 +136,9 @@ class ListingModerationRepository {
       ['moderation', queue.resource, id, 'decision'],
       body: {'decision': decision, 'rationale': rationale},
     );
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
   }
 }
 

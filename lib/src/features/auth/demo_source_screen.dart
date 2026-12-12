@@ -12,15 +12,31 @@ bool isLocalSourceDemo(String api) {
       const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri?.host);
 }
 
-class DemoSourceScreen extends ConsumerStatefulWidget {
+class DemoSourceScreen extends ConsumerWidget {
   const DemoSourceScreen({super.key, required this.actorId});
   final String actorId;
 
   @override
-  ConsumerState<DemoSourceScreen> createState() => _DemoSourceScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(connectedAccountProvider)?.profile?.id != actorId) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(context.t('connectedSignIn'))),
+      );
+    }
+    return _SourceSession(key: ValueKey(actorId), actorId: actorId);
+  }
 }
 
-class _DemoSourceScreenState extends ConsumerState<DemoSourceScreen> {
+class _SourceSession extends ConsumerStatefulWidget {
+  const _SourceSession({super.key, required this.actorId});
+  final String actorId;
+
+  @override
+  ConsumerState<_SourceSession> createState() => _DemoSourceScreenState();
+}
+
+class _DemoSourceScreenState extends ConsumerState<_SourceSession> {
   final _question = TextEditingController();
   bool _busy = false;
   String? _message;
@@ -92,58 +108,52 @@ class _DemoSourceScreenState extends ConsumerState<DemoSourceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled =
-        ref.watch(connectedAccountProvider)?.profile?.id == widget.actorId;
     final sample = context.t('demoSourceSample');
     return Scaffold(
       appBar: AppBar(title: Text(context.t('demoSourceTitle'))),
-      body: !enabled
-          ? Center(child: Text(context.t('connectedSignIn')))
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(context.t('demoSourceDisclosure')),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                          _clear();
-                          _question.text = sample;
-                        }),
-                  child: Text(sample),
-                ),
-                TextField(
-                  controller: _question,
-                  enabled: !_busy,
-                  maxLength: 240,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: context.t('demoSourceQuestion'),
-                    border: const OutlineInputBorder(),
-                  ),
-                  onChanged: (_) => setState(_clear),
-                ),
-                FilledButton(
-                  onPressed: _busy || _question.text.trim().isEmpty
-                      ? null
-                      : _lookup,
-                  child: Text(context.t('demoSourceSearch')),
-                ),
-                if (_busy) const LinearProgressIndicator(),
-                if (_message case final key?)
-                  Semantics(liveRegion: true, child: Text(context.t(key))),
-                if (_citation case final source?)
-                  Card(
-                    child: ListTile(
-                      title: Text(source.excerpt),
-                      subtitle: Text(
-                        "${context.t('demoSourceRef')} ${source.reference}",
-                      ),
-                    ),
-                  ),
-              ],
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(context.t('demoSourceDisclosure')),
+          const SizedBox(height: 16),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _clear();
+                    _question.text = sample;
+                  }),
+            child: Text(sample),
+          ),
+          TextField(
+            controller: _question,
+            enabled: !_busy,
+            maxLength: 240,
+            maxLines: 3,
+            decoration: InputDecoration(
+              labelText: context.t('demoSourceQuestion'),
+              border: const OutlineInputBorder(),
             ),
+            onChanged: (_) => setState(_clear),
+          ),
+          FilledButton(
+            onPressed: _busy || _question.text.trim().isEmpty ? null : _lookup,
+            child: Text(context.t('demoSourceSearch')),
+          ),
+          if (_busy) const LinearProgressIndicator(),
+          if (_message case final key?)
+            Semantics(liveRegion: true, child: Text(context.t(key))),
+          if (_citation case final source?)
+            Card(
+              child: ListTile(
+                title: Text(source.excerpt),
+                subtitle: Text(
+                  "${context.t('demoSourceRef')} ${source.reference}",
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

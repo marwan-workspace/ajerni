@@ -76,16 +76,18 @@ class _ConnectedInspectionPhotosState
       }
       _selection = (bytes: bytes, type: type, key: newConnectedCommandKey());
     } on Exception {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = 'connectedAccountError';
         });
+      }
       return;
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
         });
+      }
     }
     if (mounted && _selection != null) await _upload();
   }
@@ -167,8 +169,9 @@ class _ConnectedInspectionPhotosState
                 : FutureBuilder<Uint8List>(
                     future: request,
                     builder: (context, snapshot) {
-                      if (snapshot.hasError)
+                      if (snapshot.hasError) {
                         return Text(context.t('connectedAccountError'));
+                      }
                       if (!snapshot.hasData) {
                         return const SizedBox(
                           width: 48,
@@ -196,8 +199,9 @@ class _ConnectedInspectionPhotosState
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(connectedAccountProvider)?.profile?.id != widget.actor)
+    if (ref.watch(connectedAccountProvider)?.profile?.id != widget.actor) {
       return const SizedBox.shrink();
+    }
     return ExpansionTile(
       tilePadding: EdgeInsets.zero,
       title: Text(context.t('inspectionPhotosTitle')),

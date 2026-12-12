@@ -106,7 +106,7 @@ class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
                 ),
                 Expanded(
                   child: _ModerationList(
-                    key: ValueKey((_queue, _status)),
+                    key: ValueKey((widget.actorId, _queue, _status)),
                     actorId: widget.actorId,
                     queue: _queue,
                     status: _status,
@@ -195,13 +195,17 @@ class _ModerationListState extends ConsumerState<_ModerationList> {
   }
 
   Future<void> _open(ModerationItem item) async {
+    // The dialog route outlives this list on sign-out. Capture its owner
+    // before opening so a provider change cannot read a disposed State.
+    final actorId = widget.actorId;
+    final queue = widget.queue;
     final result = await showDialog<_DecisionResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final actor = ref.watch(connectedAccountProvider)?.profile?.id;
-          if (actor != widget.actorId) {
+          if (actor != actorId) {
             return AlertDialog(
               content: Text(context.t('connectedSignIn')),
               actions: [
@@ -214,11 +218,7 @@ class _ModerationListState extends ConsumerState<_ModerationList> {
               ],
             );
           }
-          return _ModerationDetail(
-            actorId: widget.actorId,
-            item: item,
-            queue: widget.queue,
-          );
+          return _ModerationDetail(actorId: actorId, item: item, queue: queue);
         },
       ),
     );
@@ -310,8 +310,9 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
   Future<void> _save() async {
     if (_saving ||
         ref.read(connectedAccountProvider)?.profile?.id != widget.actorId ||
-        !_form.currentState!.validate())
+        !_form.currentState!.validate()) {
       return;
+    }
     final attempt = _attempt ??= (
       decision: _decision!,
       rationale: _rationale.text.trim(),

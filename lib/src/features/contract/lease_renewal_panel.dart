@@ -90,8 +90,9 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
         );
       }
     } on Exception {
-      if (mounted && _sameActor)
+      if (mounted && _sameActor) {
         setState(() => _error = 'demoRenewalUnavailable');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

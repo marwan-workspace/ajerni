@@ -133,11 +133,12 @@ class _ContractsState extends ConsumerState<_Contracts> {
     });
     try {
       final page = await ref._contracts((repo) => repo.list(cursor: _cursor));
-      if (mounted)
+      if (mounted) {
         setState(() {
           _items.addAll(page.items);
           _cursor = page.nextCursor;
         });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -439,8 +440,9 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
     ({ContractReviewDecision decision, String? note}) intent,
   ) async {
     if (_posting ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _posting = true;
       _pending = intent;

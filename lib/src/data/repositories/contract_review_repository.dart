@@ -195,7 +195,7 @@ class ContractReviewRepository {
       await _account.sendAuthenticated(
         'GET',
         ['contracts'],
-        query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+        query: {'limit': '20', 'cursor': ?cursor},
       ),
     );
     return (
@@ -288,8 +288,9 @@ class ContractReviewRepository {
       ['contracts', id, 'renewal', proposal],
       body: {'decision': agree ? 'agreed' : 'declined'},
     );
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
   }
 
   Future<String> prepareDemoRenewal(String id, String proposal) async {

@@ -145,8 +145,9 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
       if (mounted && _sameActor) widget.onActivated?.call();
     } on ConnectedApiException catch (error) {
       if (error.status != 409) rethrow;
-      if (mounted && _sameActor)
+      if (mounted && _sameActor) {
         setState(() => _error = 'demoActivateConflict');
+      }
     }
   });
 

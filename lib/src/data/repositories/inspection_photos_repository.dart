@@ -46,8 +46,9 @@ class InspectionPhotosRepository {
       photoId,
       'content',
     ]);
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw ConnectedApiException(response.statusCode);
+    }
     if (response.headers['content-type']?.split(';').first != 'image/webp' ||
         response.bodyBytes.isEmpty ||
         response.bodyBytes.length > 512 * 1024) {
@@ -66,8 +67,9 @@ class InspectionPhotosRepository {
         'finalize',
       ]),
     );
-    if (result['status'] != 'processed')
+    if (result['status'] != 'processed') {
       throw const FormatException('Unexpected inspection photo state');
+    }
   }
 
   Future<void> add(
