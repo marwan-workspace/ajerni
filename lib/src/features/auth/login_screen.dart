@@ -8,6 +8,7 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/buttons.dart';
+import '../../data/mock/dev_admin_credentials.dart';
 import '../../data/models/app_user.dart';
 
 /// Reached from [WelcomeScreen] with the role the person already picked
@@ -153,12 +154,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Center(
-                child: TextLinkButton(
-                  label: context.t('adminSignIn'),
-                  onPressed: () => context.push('/admin-login'),
+              if (kDevAdminEnabled)
+                Center(
+                  child: TextLinkButton(
+                    label: context.t('adminSignIn'),
+                    onPressed: () => context.push('/admin-login'),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
