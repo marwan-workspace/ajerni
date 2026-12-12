@@ -33,6 +33,20 @@ select id, property_id, 1,
   end, 'hex')
 from public.listing_photo_uploads where property_id::text like 'af970000-%';
 
+-- A caption edit preserves matching, while changed image bytes must be
+-- reflected in the next queue read. No client can read the digest directly.
+update ajerni_internal.listing_photos set caption = 'Updated fixture'
+where property_id = 'af970000-0000-4000-8000-000000000011';
+do $$ begin
+  if exists (
+    select 1 from ajerni_internal.listing_photos where property_id::text like 'af970000-%'
+      and content_sha256 is distinct from pg_catalog.sha256(image_bytes)
+  ) then raise exception 'Generated photo digest mismatch'; end if;
+  if has_column_privilege('anon', 'ajerni_internal.listing_photos', 'content_sha256', 'select')
+    or has_column_privilege('authenticated', 'ajerni_internal.listing_photos', 'content_sha256', 'select')
+    then raise exception 'Client can read private photo digest'; end if;
+end $$;
+
 set local role authenticated;
 do $$
 declare
@@ -53,6 +67,16 @@ begin
       "second":{"id":"af970000-0000-4000-8000-000000000012","title":"Second fixture","city":"Irbid"}
     }]
   }'::jsonb then raise exception 'Unexpected or overbroad staff signal'; end if;
+end $$;
+
+reset role;
+update ajerni_internal.listing_photos
+set image_bytes = decode('524946460300000057454250', 'hex')
+where property_id = 'af970000-0000-4000-8000-000000000012';
+set local role authenticated;
+do $$ begin
+  if public.list_false_listing_signals() is distinct from '{"items":[]}'::jsonb
+    then raise exception 'Stale match after photo changed'; end if;
 end $$;
 
 reset role;

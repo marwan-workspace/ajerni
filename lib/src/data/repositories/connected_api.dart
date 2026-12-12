@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -42,7 +43,8 @@ class ConnectedApi {
     ({List<int> data, String contentType})? upload,
   }) {
     assert(body == null || upload == null);
-    final request = http.Request(
+    final abort = Completer<void>();
+    final request = http.AbortableRequest(
       method,
       _base.replace(
         pathSegments: [
@@ -51,6 +53,7 @@ class ConnectedApi {
         ],
         queryParameters: query,
       ),
+      abortTrigger: abort.future,
     )..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
@@ -65,10 +68,19 @@ class ConnectedApi {
       request.headers['x-upsert'] = 'false';
       request.bodyBytes = upload.data;
     }
+    // Keep one deadline through the last response byte. Timing out the future
+    // alone leaves the underlying transfer running alongside a manual retry.
+    const deadline = Duration(seconds: 10);
     return _client
         .send(request)
         .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 10));
+        .timeout(
+          deadline,
+          onTimeout: () {
+            abort.complete();
+            throw TimeoutException('Ajerni request timed out', deadline);
+          },
+        );
   }
 }
 

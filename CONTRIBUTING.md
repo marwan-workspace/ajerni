@@ -7,6 +7,8 @@
 - Use Conventional Commits for new commits and PR titles. Examples include `feat(leases): add expiry reminder` and `fix(auth): preserve retry state`. Put the tracking issue on a line such as `Tracking issue #74` in the PR description. Reserve automatic closing keywords for changes that satisfy the entire tracked issue.
 - Request an independent reviewer. Marwan reviews backend, schema, authorization, and release changes. Awni reviews mobile and localization changes. Bushra reviews acceptance evidence, privacy and traceability. Ask the affected owners when a change crosses modules. Use a merge commit for a dependency stack so child branches retain ancestry. A release PR promotes reviewed `dev` to `main`.
 
+Keep the branch up to date and resolve review threads. [Protected branches](docs/governance/automation.md) require all five checks and an independent approval after the latest push.
+
 ## Definition of done
 
 - The PR links the issue, requirements, acceptance criteria, and prerequisites.

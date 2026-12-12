@@ -27,19 +27,21 @@ void main() {
                 200,
               );
             }
-            calls.add(request.method + ' ' + path);
+            calls.add('${request.method} $path');
             if (path == file) {
               expect(request.headers['idempotency-key'], 'command');
               expect(jsonDecode(request.body), {'contentType': 'image/png'});
               return http.Response('{"id":"photo","status":"reserved"}', 201);
             }
-            if (path == '$file/photo')
+            if (path == '$file/photo') {
               return http.Response(
                 '{"id":"photo","status":"quarantined"}',
                 200,
               );
-            if (path == '$photos/photo/finalize')
+            }
+            if (path == '$photos/photo/finalize') {
               return http.Response('{"id":"photo","status":"processed"}', 200);
+            }
             expect(path, '$photos/photo/content');
             return http.Response.bytes(
               [1, 2, 3],

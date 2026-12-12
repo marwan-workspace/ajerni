@@ -92,7 +92,10 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
   Future<T> runAuthenticated<T>(Future<T> Function() action) async {
     final generation = _generation;
     try {
-      return await action();
+      final result = await action();
+      // A late response belongs to the session that started the action.
+      if (generation != _generation) throw const ConnectedApiException(401);
+      return result;
     } on ConnectedApiException catch (error) {
       if (generation == _generation && error.status == 401) await signOut();
       rethrow;
@@ -155,6 +158,14 @@ class _ConnectedAccountScreenState
 
   @override
   Widget build(BuildContext context) {
+    // This route stays mounted across sign-out, including session expiry.
+    ref.listen(connectedAccountProvider, (previous, next) {
+      if (previous != null && next == null) {
+        _email.clear();
+        _password.clear();
+        _name.clear();
+      }
+    });
     final account = ref.watch(connectedAccountProvider);
     final restore = ref.watch(connectedSessionRestoreProvider);
     final emailCodes = ref.watch(connectedEmailCodesProvider);

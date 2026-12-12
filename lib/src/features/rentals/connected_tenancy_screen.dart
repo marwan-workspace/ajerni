@@ -312,10 +312,11 @@ class _ItemState extends ConsumerState<_Item> {
         ),
       ),
     );
-    if (mounted)
+    if (mounted) {
       setState(() {
         _data = _get();
       });
+    }
   }
 
   @override

@@ -1,12 +1,11 @@
 import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { formatJod } from '../http/jod';
+import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import { offerStatuses } from './dto/offer.dto';
 import type {
@@ -134,7 +133,7 @@ export class OffersService {
         .map((revision) => ({
           revision: revision.revision,
           proposerId: revision.proposer_id,
-          monthlyRentJod: revision.monthly_rent.toFixed(2) + '0',
+          monthlyRentJod: formatJod(revision.monthly_rent),
           startsOn: revision.starts_on,
           endsOn: revision.ends_on,
           notes: revision.notes,
@@ -165,17 +164,6 @@ export class OffersService {
       });
     const result = !error ? commandResult(data) : null;
     if (result) return result;
-    switch (error?.code) {
-      case '23514':
-        throw new BadRequestException('Invalid offer terms');
-      case '42501':
-        throw new ForbiddenException('Offer action not permitted');
-      case 'P0002':
-        throw new NotFoundException('Offer or listing not found');
-      case 'P0001':
-        throw new ConflictException('Offer state or idempotency conflict');
-      default:
-        throw new ServiceUnavailableException('Offers unavailable');
-    }
+    throwDataApiError(error);
   }
 }

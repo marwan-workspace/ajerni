@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-[Draft #84](https://github.com/marwan-workspace/ajerni/pull/84) adds simulated activation and renewal safeguards through migration 052, protected QR verification, synthetic review workflows, private history, bilingual filter fixes, fictional source lookup and repeatable emulator setup. Mobile retries and account changes have regression coverage. See [the verification record](docs/engineering/execution-state.md) before release.
+The [reliability update](docs/engineering/reliability-review.md) covers stale account responses, transport cancellation, parser errors, shared simulation and money handling, and private listing fingerprints in migration 053. Review the database lock and storage impact before rollout.
+
+[Merged PR #84](https://github.com/marwan-workspace/ajerni/pull/84) adds simulated activation and renewal safeguards through migration 052, protected QR verification, synthetic review workflows, private history, bilingual filter fixes, fictional source lookup and repeatable emulator setup. Mobile retries and account changes have regression coverage. See [the verification record](docs/engineering/execution-state.md) before release.
 
 The integrated development baseline includes connected accounts, listing discovery and owner lifecycle, offers, messaging and viewings, private agreements and inspections, and simulated tenancy operations. Selected recent changes include:
 
@@ -10,7 +12,7 @@ The integrated development baseline includes connected accounts, listing discove
 - Participant renewal proposals and responses that preserve current tenancy terms pending further review. [PR #70](https://github.com/marwan-workspace/ajerni/pull/70)
 - Owner transition from reserved to rented with public listing and map visibility coverage. [PR #71](https://github.com/marwan-workspace/ajerni/pull/71)
 - Separate extraction and relevance checks for Arabic and English listing search. [PR #72](https://github.com/marwan-workspace/ajerni/pull/72)
-- Proposed repository conventions, traceability and reviewable release drafts. [Issue #74](https://github.com/marwan-workspace/ajerni/issues/74)
+- Repository conventions, traceability and reviewable release drafts. [Issue #74](https://github.com/marwan-workspace/ajerni/issues/74)
 
 ## Development history
 

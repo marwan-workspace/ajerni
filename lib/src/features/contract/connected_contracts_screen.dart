@@ -160,7 +160,9 @@ class _ContractsState extends ConsumerState<_Contracts> {
                 'id': ltr(contract.id.split('-').first),
               }),
             ),
-            subtitle: Text(context.t('contractStatus_${contract.status.name}')),
+            subtitle: Text(
+              context.t('contractStatus_${contract.status.wireName}'),
+            ),
             trailing: const DirectionalIcon(Icons.chevron_right),
             onTap: () => context.push(_path(contract.id)),
           ),
@@ -255,7 +257,7 @@ class _ContractState extends ConsumerState<_Contract> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            context.t('contractStatus_${contract.status.name}'),
+            context.t('contractStatus_${contract.status.wireName}'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           if (contract.status == ContractStatus.draft)
@@ -356,7 +358,7 @@ class _ContractState extends ConsumerState<_Contract> {
             ),
           if (contract.agreementType == 'rent' &&
               contract.status != ContractStatus.draft &&
-              contract.status != ContractStatus.pending_signatures)
+              contract.status != ContractStatus.pendingSignatures)
             OutlinedButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -369,7 +371,7 @@ class _ContractState extends ConsumerState<_Contract> {
               child: Text(context.t('propertyHistoryTitle')),
             ),
           if (contract.status != ContractStatus.draft &&
-              contract.status != ContractStatus.pending_signatures)
+              contract.status != ContractStatus.pendingSignatures)
             for (final area in TenancyArea.values)
               OutlinedButton(
                 onPressed: () =>
@@ -495,7 +497,7 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(context.t('contractReviewState_${reviews.state.name}')),
+          Text(context.t('contractReviewState_${reviews.state.wireName}')),
           if (reviews.frozenSha256 case final String digest)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -529,7 +531,7 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               ),
               subtitle: Text(
                 [
-                  context.t('contractDecision_${review.decision.name}'),
+                  context.t('contractDecision_${review.decision.wireName}'),
                   if (review.note case final String note) note,
                 ].join('\n'),
               ),
@@ -544,7 +546,7 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
             for (final decision in ContractReviewDecision.values)
               OutlinedButton(
                 onPressed: _posting ? null : () => _choose(decision),
-                child: Text(context.t('contractDecision_${decision.name}')),
+                child: Text(context.t('contractDecision_${decision.wireName}')),
               ),
           if (_posting) const Center(child: CircularProgressIndicator()),
         ],
@@ -572,7 +574,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(context.t('contractDecision_${widget.decision.name}')),
+    title: Text(context.t('contractDecision_${widget.decision.wireName}')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [

@@ -4,6 +4,7 @@ import type {
 } from './dto/lease-renewal.dto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { formatJod } from '../http/jod';
 import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -58,7 +59,7 @@ function summary(row: ContractRow) {
     offerId: row.offer_id,
     agreementType: row.agreement_type,
     monthlyRentJod:
-      row.monthly_rent === null ? null : row.monthly_rent.toFixed(2) + '0',
+      row.monthly_rent === null ? null : formatJod(row.monthly_rent),
     acceptedOfferRevision: row.accepted_offer_revision,
     startsOn: row.start_date,
     endsOn: row.end_date,
@@ -73,7 +74,7 @@ function toVersion(version: VersionRow): ContractVersionDto {
     version: version.version_no,
     sourceOfferId: version.source_offer_id,
     sourceOfferRevision: version.source_offer_revision,
-    monthlyRentJod: version.monthly_rent.toFixed(2) + '0',
+    monthlyRentJod: formatJod(version.monthly_rent),
     startsOn: version.start_date,
     endsOn: version.end_date,
     createdBy: version.created_by,
