@@ -3,7 +3,6 @@ import {
   Controller,
   Header,
   HttpCode,
-  NotFoundException,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -17,10 +16,7 @@ import {
 } from '@nestjs/swagger';
 import { IsIn, IsString, Length, Matches } from 'class-validator';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
-import {
-  getSupabaseOrigin,
-  LOCAL_SUPABASE_ORIGIN,
-} from '../supabase/supabase-origin';
+import { requireLocalDemo } from '../supabase/local-demo';
 import { demoPassages } from './demo-handbook';
 
 class QuestionDto {
@@ -67,13 +63,7 @@ export class DemoCopilotController {
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: LookupDto })
   async lookup(@Body() input: QuestionDto): Promise<LookupDto> {
-    if (
-      this.config.get('NODE_ENV') !== 'development' ||
-      this.config.get('AJERNI_LOCAL_SUPABASE') !== 'true' ||
-      getSupabaseOrigin(this.config) !== LOCAL_SUPABASE_ORIGIN
-    ) {
-      throw new NotFoundException('Source demo unavailable');
-    }
+    requireLocalDemo(this.config, 'handbook');
     const { lookupSyntheticSource } =
       await import('../../scripts/gp1-ai/legal-copilot-fixture.mjs');
     const result = lookupSyntheticSource(

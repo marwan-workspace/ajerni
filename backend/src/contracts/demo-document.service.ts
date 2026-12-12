@@ -8,7 +8,7 @@ import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import { resolveDemoVerificationRuntime } from './demo-verification-origin';
-import { requireLocalAgreementDemo } from './local-agreement-demo';
+import { requireLocalDemo } from '../supabase/local-demo';
 import {
   demoAgreementPdfLimit,
   renderDemoAgreementPdf,
@@ -33,7 +33,7 @@ export class DemoDocumentService {
     version: string,
     expectedSha256: string,
   ) {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const client = this.supabase.getAdminClient();
     const binding = {
       p_contract: contract,
@@ -79,7 +79,7 @@ export class DemoDocumentService {
   }
 
   async download(user: AuthenticatedUser, contract: string, version: string) {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('read_demo_agreement_document', {
@@ -99,7 +99,7 @@ export class DemoDocumentService {
   }
 
   async verificationDigest(document: string) {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('verify_demo_agreement_document', { p_document: document });

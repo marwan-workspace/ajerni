@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
-import { requireLocalAgreementDemo } from './local-agreement-demo';
+import { requireLocalDemo } from '../supabase/local-demo';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
   ConfirmDemoSignatureDto,
@@ -37,7 +37,7 @@ export class DemoSigningService {
     version: string,
     expectedSha256: string,
   ) {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { error } = await this.supabase
       .getAdminClient()
       .rpc('activate_demo_tenancy', {
@@ -52,7 +52,7 @@ export class DemoSigningService {
     contract: string,
     proposal: string,
   ) {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { data: id, error } = await this.supabase
       .getAdminClient()
       .rpc('prepare_demo_renewal', {
@@ -77,7 +77,7 @@ export class DemoSigningService {
     contract: string,
     version: string,
   ): Promise<DemoSigningStatusDto> {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('read_demo_signing_status', this.binding(user, contract, version))
@@ -92,7 +92,7 @@ export class DemoSigningService {
     version: string,
     expectedSha256: string,
   ): Promise<DemoSigningChallengeDto> {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { data, error: authError } = await this.supabase
       .getUserClient(user.accessToken)
       .auth.getUser(user.accessToken);
@@ -131,7 +131,7 @@ export class DemoSigningService {
     version: string,
     input: ConfirmDemoSignatureDto,
   ): Promise<DemoSigningStatusDto> {
-    requireLocalAgreementDemo(this.config);
+    requireLocalDemo(this.config, 'signing');
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('confirm_demo_signing_challenge', {

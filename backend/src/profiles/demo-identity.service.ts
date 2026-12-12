@@ -1,10 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { throwDataApiError } from '../supabase/data-api-error';
-import {
-  getSupabaseOrigin,
-  LOCAL_SUPABASE_ORIGIN,
-} from '../supabase/supabase-origin';
+import { requireLocalDemo } from '../supabase/local-demo';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
   DecideDemoIdentityDto,
@@ -22,14 +19,7 @@ export class DemoIdentityService {
   ) {}
 
   private client() {
-    if (
-      this.config.get('NODE_ENV') !== 'development' ||
-      this.config.get('AJERNI_LOCAL_SUPABASE') !== 'true' ||
-      this.config.get('AJERNI_LOCAL_DEMO_IDENTITY') !== 'true' ||
-      getSupabaseOrigin(this.config) !== LOCAL_SUPABASE_ORIGIN
-    ) {
-      throw new NotFoundException('Identity demo is unavailable');
-    }
+    requireLocalDemo(this.config, 'identity');
     return this.supabase.getAdminClient();
   }
 
