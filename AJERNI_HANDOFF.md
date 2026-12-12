@@ -24,7 +24,7 @@ This handoff supersedes the historical Phase A instructions in the file's Git hi
 
 Earlier ancestors include `2436c88a61a9685161e1505cde7cb0577f7be1de`, `ab1ce574ddeb030d9576efc2a4acbf7c1a05092b`, and `3666295d1866e6a0c0451be4b7bc8b96c92d6ef1` for local setup, account recovery UI, and Android plugin registration/agreement wording.
 
-The branch combines the stack above with governance #83 and the patch-equivalent identity work from #73. Preserve both original PRs. GitHub CLI and Git author were verified as marwanshashtari. Recheck before remote writes. The latest hosted jobs failed to start under the organization billing gate. No release or tag is assigned. The ignored ajerni documents directory stays local.
+The branch combines the stack above with governance #83 and the patch-equivalent identity work from #73. Preserve both original PRs. GitHub CLI and Git author were verified as marwanshashtari. Recheck before remote writes. Hosted checks resumed after public visibility was enabled. Check the current head on GitHub before integration. No release or tag is assigned. The ignored ajerni documents directory stays local.
 
 ## Prior emulator evidence before migration 051
 

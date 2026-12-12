@@ -9,7 +9,7 @@ Checked 12 December 2026. [Draft #84](https://github.com/marwan-workspace/ajerni
 | Signing, documents and money | Local signing, protected PDF/QR and simulated rent/deposit ledger are available as demos. | Approved signers, templates, records retention and payment integration decisions for live use. |
 | Trust and moderation | Reports, appeals and staff audit are on `dev`. The simulated identity review is in draft [PR #73](https://github.com/marwan-workspace/ajerni/pull/73). | Review and hosted checks for the draft. Draft #84 also includes simulated ownership and participant-only history. |
 | AI | Deterministic Arabic/English search and extraction/relevance evaluation are on `dev`. | Review exact-photo flags and the fictional Legal Copilot demo in #84. Real sources remain pending. |
-| Deployment and acceptance | Local suites passed on the audited base. The latest exact integrated GitHub Actions runs are billing-blocked. | Hosted CI, authorized staging, backup and media recovery, and physical device acceptance. |
+| Deployment and acceptance | Local suites passed on the audited base. Hosted runs for draft #84 resumed after the visibility change. Check the latest commit separately. | Hosted CI, authorized staging, backup and media recovery, and physical device acceptance. |
 
 Use the [requirements matrix](docs/requirements/traceability.md) and [feature evidence](docs/engineering/feature-status-matrix.md) together.
 

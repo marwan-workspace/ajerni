@@ -26,8 +26,12 @@ The Desktop checkout started clean at `1595798`, sixteen commits above dev `326d
 | Analysis | PASS · after b2eb782, lib, test and tool cover all tracked Dart files. 17 informational style findings, zero warnings or errors. Unscoped analysis also scanned an ignored SDK via a Windows short path and failed. |
 | Android | PARTIAL · debug APK installed on Pixel_7, Android 17 API 37. Cold startup timed out with launcher and System UI delays. After waiting, the activity resumed, health returned 200 from the emulator and Search retried a failed first load successfully. Synthetic listings appeared and English input suggested Amman. Filtered results changed. After slow keyboard input truncated the first phrase, entering “under 400 JOD” in smaller chunks populated the editable maximum of 400 and retained Amman. Search returned visible monthly rents of 350.000 and 350.250 JOD. Boundary equality was not tested on device. Full mobile rental journey pending. |
 | AI fixtures | PASS · eight offline tests. Filter extraction improved from 85 to 100 exact matches on 100 known synthetic examples. Five photo pairs showed both a false positive and a missed reuse. No market or legal validation. |
-| Hosted | BLOCKED · [backend job](https://github.com/marwan-workspace/ajerni/actions/runs/48970440656/job/150619780670) did not start. The organization payment or spending-limit gate persisted after the plan update. Local PR metadata check passed. |
+| Hosted at initial rehearsal | BLOCKED · [backend job](https://github.com/marwan-workspace/ajerni/actions/runs/48970440656/job/150619780670) did not start. The organization payment or spending-limit gate persisted after the plan update. Local PR metadata check passed. |
 | Physical devices and staging | PENDING · no physical device, staging restore, live civic, real signature or payment acceptance. |
+
+### Hosted recovery on 12 December
+
+After the visibility change, the [integration checks](https://github.com/marwan-workspace/ajerni/actions/runs/48971882159), [metadata](https://github.com/marwan-workspace/ajerni/actions/runs/48971882011) and [push checks](https://github.com/marwan-workspace/ajerni/actions/runs/48971878724) passed for dad6490. Commit 0bbbdf0 disables shared mock staff access by default and passed 106 ordinary Flutter tests plus the focused debug configuration checks. The installer pin in 0193624 keeps the existing CLI version. Verify the latest head separately. See [visibility guidance](../security/repository-visibility.md).
 
 ### Connected journey
 
