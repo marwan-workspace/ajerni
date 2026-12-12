@@ -1,6 +1,6 @@
 # Database model
 
-Local PostgreSQL metadata through migration **202612120054** · catalogue fingerprint 3203732a746c.
+Local PostgreSQL metadata through migration **202612120055** · catalogue fingerprint ee422acbf9b4.
 
 Ajerni joins a public inventory to private rental records. Follow the accepted revision from rental_offers to contracts, then inspect a specific version before following signatures or PDF evidence. Inspections, maintenance and payments refer to the tenancy. Public visibility and database schema names are independent. The internal schema holds restricted operations and supporting records.
 
@@ -10,9 +10,9 @@ Crow’s feet mark repeatable references. A circle at the parent allows a missin
 
 | View | Tables plus stubs | Physical links |
 |---|---:|---:|
-| [complete](complete-erd.mmd) | 52 | 101 |
+| [complete](complete-erd.mmd) | 53 | 101 |
 | [core](core-erd.mmd) | 11 | 26 |
-| [authentication](authentication-erd.mmd) | 2 | 1 |
+| [authentication](authentication-erd.mmd) | 3 | 1 |
 | [listings](listings-erd.mmd) | 11 | 13 |
 | [communication](communication-erd.mmd) | 6 | 11 |
 | [offers](offers-erd.mmd) | 6 | 11 |

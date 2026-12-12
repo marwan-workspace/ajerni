@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612120054** · catalogue fingerprint 3203732a746c.
+Local PostgreSQL metadata through migration **202612120055** · catalogue fingerprint ee422acbf9b4.
 
-366 columns in 51 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+369 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -199,6 +199,21 @@ Account and message reports with scoped evidence. See the [moderation model](mod
 - `conversation_reports_subject_id_fkey` — `FOREIGN KEY (subject_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
 - `CREATE INDEX conversation_reports_by_author ON ajerni_internal.conversation_reports USING btree (reporter_id, id)`
 - `CREATE INDEX conversation_reports_by_status ON ajerni_internal.conversation_reports USING btree (status, id)`
+
+## ajerni_internal.copilot_budgets
+
+Daily pseudonymous and overall Gemini request counts. No questions or responses. See the [authentication model](authentication-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `day_utc` | `date` | No | — | PK | Account / operational |
+| `scope` | `text` | No | — | PK | Account / operational |
+| `requests` | `integer` | No | — | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `copilot_budgets_pkey` — `PRIMARY KEY (day_utc, scope)`
+- `copilot_budgets_requests_check` — `CHECK (requests >= 1 AND requests <= 100)`
 
 ## ajerni_internal.demo_agreement_documents
 

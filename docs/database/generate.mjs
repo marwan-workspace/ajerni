@@ -65,7 +65,7 @@ const stamp =
   hash(raw.trim()) +
   ".";
 const domains = {
-  authentication: "profiles",
+  authentication: "profiles copilot_budgets",
   listings:
     "market_snapshots properties listing_discovery listing_photo_uploads listing_photos property_favorites favorite_collections favorite_collection_items saved_searches",
   communication: "listing_conversations listing_messages viewing_appointments",
@@ -85,6 +85,7 @@ const domains = {
     "demo_identity_cases demo_identity_reviewers demo_ownership_cases demo_ownership_reviewers",
 };
 const purposes = {
+  copilot_budgets: "Daily pseudonymous and overall Gemini request counts. No questions or responses.",
   profiles: "Identity, role and verification fields for one Auth user.",
   properties: "Listing details, private address, purpose and availability.",
   listing_discovery:

@@ -1,0 +1,48 @@
+# Jordan rental copilot
+
+[AI-02 · #81](https://github.com/marwan-workspace/ajerni/issues/81) · signed-in, local research pilot · English and Arabic
+
+## What a participant can ask
+
+Open **Account → Jordan rental copilot** in the connected debug app. Choose a sample question, edit it if needed and select **Find sources**. Expand a citation for a selectable official document URL. Ask one general question at a time. The app uses the question language for source summaries. Officials or a Jordanian lawyer must check current applicability before individual reliance. Special legislation and later amendments may change the result.
+
+The fictional handbook remains a separate test screen and route. This pilot only returns fixed bilingual summaries of the documents below. It cannot interpret uploaded agreements, resolve disputes, decide eviction or deposit cases, recommend a course of action, submit a registration, move money, or look up people. The in-app QR verifies Ajerni file integrity only.
+
+## Source inventory
+
+* [Civil Code No. 43 of 1976, Ministry of Labour hosted Arabic copy](https://www.mol.gov.jo/ebv4.0/root_storage/ar/eb_list_page/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%B1%D9%82%D9%85_43_%D9%84%D8%B3%D9%86%D8%A9_1976_%28%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D9%85%D8%AF%D9%86%D9%8A_%D9%84%D8%B3%D9%86%D8%A9_1976%29.pdf) · print dated 28 April 2021 · SHA-256 `bf2b39cfd84bceb5a91c8fd7c7b215ea8512114f4295a914b2dc50e0ce8c7faf`.
+* [Greater Amman Municipality lease registration card 100](https://ammancity.gov.jo/ar/eservices/servicedocs/100.pdf) · page 1 · SHA-256 `c16e3d0bc0a98d872d9641cd87b629d7932fe9a227e7f68daf6a933447ffec12`.
+
+| Supported question | Source locator |
+| --- | --- |
+| Advance, deferred or instalment rent | Article 666, p. 145 |
+| Lease commencement | Article 669, p. 145 |
+| Property handover | Article 677, p. 147 |
+| Defects and ordinary repairs, always shown together | Articles 681 and 695, pp. 148 and 151 |
+| Tenant care | Article 692, p. 150 |
+| Return at the end of the lease | Article 700, p. 152 |
+| Subletting | Article 703, p. 153 |
+| Non-owner applicant in Amman | Service requirement 1 |
+| Registering an addendum in Amman | Service requirement 2 |
+| Municipal certificate in Amman | Service procedure 9 |
+
+These are paraphrases of a dated source set. The document hashes identify the copies used. They do not establish that a text is the latest consolidated law. Verify changes in the issuing authority’s document, recheck both languages and update the citation tests before replacing a source.
+
+## Run locally
+
+1. Follow [local backend setup](local-backend.md) using the disposable project. From the repository root in PowerShell load `. ./tool/desktop.ps1`, run `node backend/scripts/local.mjs start` and `npm --prefix backend run build`. Migration 055 is required for optional provider ranking.
+2. For optional ranking, set `GEMINI_API_KEY` only in ignored `backend/.env` before starting the API. Keep billing disabled. Leave the value absent for a fully offline lookup. Never put it in a Flutter define, CI log, request URL or source control.
+3. Start `node backend/scripts/local.mjs api --with-demo-signing --with-demo-identity --with-demo-ownership`. In a second initialized shell run `node tool/verify.mjs demo-android`. Use a synthetic signed-in account on an emulator. The local development and loopback checks block non-demo backends.
+4. Try “Who handles routine rental repairs?” and “هل يجوز للمستأجر التأجير من الباطن؟”. Confirm the repair pair or article 703. Then try “What is the weather?” and check that all prior citations disappear. The signed-in route is `POST /api/v1/legal-copilot/ask` with exactly `language` (en or ar) and `question` (1–240 characters). Inspect only the status, mode and public citations.
+
+## Trust boundaries
+
+* The server normalizes the question and checks the whole vocabulary, rental context, one topic and any required location. Unknown words, identifiers, amounts, URLs and mixed topics normally cause abstention. Conservative matching can also reject valid paraphrases. Never enter private details.
+* [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output) selects one ID from static public summaries using only a fixed topic and focus. No question text, chat history, lease, credentials or profile data is in the model prompt. This restriction is important under the [unpaid API terms](https://ai.google.dev/gemini-api/terms). There are no model tools, dynamic prompts, arbitrary URLs or generated legal statements.
+* Server code intersects that ID with locally eligible sources. A validated choice sets `gemini-ranked`. An explicit lack of evidence yields `unsupported` with no sources. Missing credentials, budget errors, timeouts, provider faults or invalid output revert to `local` with the matching fixed references. One attempt with a six-second limit, redirects disabled. The client never receives raw provider responses.
+* The service-role RPC obtains the account from the verified token. Under a database transaction lock it reserves at most 12 calls per account and 100 overall per UTC day. Out-of-scope questions do not reserve calls. Failures consume existing reservations. Only counts and daily pseudonymous buckets persist. On the first reservation of a later day old buckets are removed. The key has independent upstream limits.
+* Run `node tool/verify.mjs backend mobile database ai` and, with the disposable services up, `node tool/verify.mjs integration`. Tests mock the model and exercise the real local authorization boundaries separately. Live checks are manual and opt-in.
+
+## Acceptance remaining
+
+Marwan maintains the server and budget limits. Awni checks Android and iOS, Arabic text direction, citations and screen-reader behavior. Bushra coordinates a bilingual, independently labeled evaluation of correct citations, false answers, refusals and paraphrase coverage. A qualified Jordanian reviewer must check the editions, special legislation, summaries and limits before a wider rollout. Developer-authored regression cases alone cannot measure legal accuracy.

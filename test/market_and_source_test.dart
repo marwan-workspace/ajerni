@@ -1,3 +1,4 @@
+import 'package:ajerni_app/src/features/auth/rental_law_screen.dart';
 import 'package:ajerni_app/src/features/valuation/valuation_screen.dart';
 import 'dart:convert';
 
@@ -75,6 +76,51 @@ Future<void> _mount(
 }
 
 void main() {
+  testWidgets(
+    'copilot uses an authenticated question, shows a source and clears it on refusal',
+    (tester) async {
+      await _mount(tester, const RentalLawScreen(actor: _actor), (request) {
+        expect(request.url.path, '/api/v1/legal-copilot/ask');
+        final input = jsonDecode(utf8.decode(request.bodyBytes));
+        if (input['language'] == 'ar') {
+          return _json({
+            'status': 'unsupported',
+            'sources': [],
+            'mode': 'local',
+          });
+        }
+        expect(input, {
+          'language': 'en',
+          'question': 'Who handles routine rental repairs?',
+        });
+        return _json({
+          'status': 'matched',
+          'mode': 'gemini-ranked',
+          'notice': 'General information only.',
+          'sources': [
+            {
+              'summary': 'Example about repairs',
+              'reference': 'Article 695',
+              'url': 'https://www.mol.gov.jo/example.pdf#page=151',
+            },
+          ],
+        });
+      });
+      await tester.tap(find.text('Who handles routine rental repairs?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find sources'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sources ranked by Gemini'), findsOneWidget);
+      expect(find.text('Article 695'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'ما هي نتيجة المباراة؟');
+      await tester.pumpAndSettle();
+      expect(find.text('Article 695'), findsNothing);
+      await tester.tap(find.text('Find sources'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('I can only explain'), findsOneWidget);
+      expect(find.text('Example about repairs'), findsNothing);
+    },
+  );
   testWidgets('reported monthly median is distinct from sale pricing', (
     tester,
   ) async {
