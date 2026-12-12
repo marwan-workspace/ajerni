@@ -46,6 +46,8 @@ The [GitHub workflow](../../.github/workflows/checks.yml) calls the same group c
 
 GitHub's [billing documentation](https://docs.github.com/en/actions/concepts/billing-and-usage) lists self-hosted runner usage as free. If the team later wants automated GitHub check results without hosted compute, provision an isolated runner for trusted code and review its [security requirements](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before registering it. A normal development checkout with saved credentials is unsuitable as a shared CI runner. Deployment and release promotion remain separate steps.
 
+On GitHub Actions, a Docker host-port collision on 54321, 54322 or 54324 during Supabase startup triggers one retry after 65 seconds. The first error stays visible. A second failure stops the job. Developer machines fail immediately so the user can check which project owns the port. Migrations and test failures are never retried by this startup handler.
+
 ### Private photo recovery in the disposable stack
 
 Run `node tool/verify.mjs integration` with the disposable stack running. The test uploads synthetic inspection and maintenance photos, checks that unauthorized accounts cannot fetch the delivered content and checks that the finalized inspection upload leaves quarantine. For each processed WebP it uses PostgreSQL binary COPY to read just the new row into memory and restore it to a temporary table on a second connection. Both SHA-256 digests must match the corresponding authorized HTTP downloads. The transactions roll back. The test writes no backup files and never restores raw uploads.
