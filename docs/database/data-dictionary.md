@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612120052** · catalogue fingerprint e26a095bd00e.
+Local PostgreSQL metadata through migration **202612120053** · catalogue fingerprint af5b167ca8a9.
 
-361 columns in 50 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+362 columns in 50 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -672,6 +672,7 @@ Ordered, processed gallery derivatives. See the [listings model](listings-erd.mm
 | `position` | `smallint` | No | — | — | Account / operational |
 | `caption` | `text` | No | `''::text` | — | Account / operational |
 | `image_bytes` | `bytea` | No | — | — | Restricted |
+| `content_sha256` | `bytea` | Yes | `Generated sha256(image_bytes)` | — | Restricted |
 
 **Constraints, indexes and application triggers**
 

@@ -7,22 +7,35 @@ import 'connected_account_repository.dart';
 import 'connected_api.dart';
 import 'rental_offers_repository.dart' show RentalOfferTerms;
 
+// Keep the API and translation keys stable when Dart identifiers change.
 enum ContractStatus {
-  draft,
-  pending_signatures,
-  active,
-  completed,
-  disputed,
-  terminated,
+  draft('draft'),
+  pendingSignatures('pending_signatures'),
+  active('active'),
+  completed('completed'),
+  disputed('disputed'),
+  terminated('terminated');
+
+  const ContractStatus(this.wireName);
+  final String wireName;
 }
 
-enum ContractReviewDecision { approved, changes_requested }
+enum ContractReviewDecision {
+  approved('approved'),
+  changesRequested('changes_requested');
+
+  const ContractReviewDecision(this.wireName);
+  final String wireName;
+}
 
 enum ContractReviewState {
-  awaiting_review,
-  one_approved,
-  both_approved,
-  changes_requested,
+  awaitingReview('awaiting_review'),
+  oneApproved('one_approved'),
+  bothApproved('both_approved'),
+  changesRequested('changes_requested');
+
+  const ContractReviewState(this.wireName);
+  final String wireName;
 }
 
 class RentalContract {
@@ -31,7 +44,9 @@ class RentalContract {
       tenantId = json['tenantId'] as String,
       lessorId = json['lessorId'] as String,
       agreementType = json['agreementType'] as String,
-      status = ContractStatus.values.byName(json['status'] as String),
+      status = ContractStatus.values.firstWhere(
+        (item) => item.wireName == json['status'],
+      ),
       versions = ((json['versions'] as List<dynamic>?) ?? const [])
           .map((row) => ContractVersion.fromJson(row as Map<String, dynamic>))
           .toList(growable: false),
@@ -144,8 +159,8 @@ class RecordedContractReview {
   RecordedContractReview.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
       actor = json['reviewerId'] as String,
-      decision = ContractReviewDecision.values.byName(
-        json['decision'] as String,
+      decision = ContractReviewDecision.values.firstWhere(
+        (item) => item.wireName == json['decision'],
       ),
       note = json['note'] as String?;
 
@@ -157,7 +172,9 @@ class RecordedContractReview {
 
 class ContractReviews {
   ContractReviews.fromJson(Map<String, dynamic> json)
-    : state = ContractReviewState.values.byName(json['state'] as String),
+    : state = ContractReviewState.values.firstWhere(
+        (item) => item.wireName == json['state'],
+      ),
       frozenSha256 =
           (json['frozenReviewCopy'] as Map<String, dynamic>?)?['sha256']
               as String?,
@@ -444,7 +461,7 @@ class ContractReviewRepository {
       await _account.sendAuthenticated(
         'POST',
         ['contracts', id, 'versions', version, 'reviews'],
-        body: {'decision': decision.name, 'note': note},
+        body: {'decision': decision.wireName, 'note': note},
       ),
     ),
   );

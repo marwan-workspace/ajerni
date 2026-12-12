@@ -1,6 +1,6 @@
 # GP1 rehearsal on the disposable stack
 
-Use the integration branch of [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
+Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). Use a matching disposable migration directory when switching between 052 and 053. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
 
 ## Prepare the host
 

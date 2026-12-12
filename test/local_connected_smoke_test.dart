@@ -498,8 +498,9 @@ void main() {
           _fixture('${who}_EMAIL'),
           _fixture('${who}_PASSWORD'),
         );
-        if (profile == null)
+        if (profile == null) {
           await account.provision('Synthetic mobile offer $who');
+        }
         return account;
       }
 
@@ -612,7 +613,7 @@ void main() {
         missing,
       );
       final initial = await ownerContracts.reviews(draft.id, version.id);
-      expect(initial.state, ContractReviewState.awaiting_review);
+      expect(initial.state, ContractReviewState.awaitingReview);
       expect(initial.frozenSha256, isNull);
       final first = await bidderContracts.record(
         draft.id,
@@ -641,7 +642,7 @@ void main() {
       );
       expect(
         (await ownerContracts.reviews(draft.id, version.id)).state,
-        ContractReviewState.both_approved,
+        ContractReviewState.bothApproved,
       );
       final frozen = (await ownerContracts.reviews(
         draft.id,
@@ -718,10 +719,10 @@ void main() {
       );
       expect(
         (await ownerContracts.reviews(draft.id, version.id)).state,
-        ContractReviewState.both_approved,
+        ContractReviewState.bothApproved,
       );
       final nextReview = await bidderContracts.reviews(draft.id, newVersion.id);
-      expect(nextReview.state, ContractReviewState.awaiting_review);
+      expect(nextReview.state, ContractReviewState.awaitingReview);
       expect(nextReview.frozenSha256, isNull);
       await Future.wait([
         ownerContracts.record(

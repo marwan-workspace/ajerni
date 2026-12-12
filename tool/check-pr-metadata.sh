@@ -14,10 +14,6 @@ branch_pattern='^(feat|fix|chore|docs|test|refactor)/([1-9][0-9]*)-[a-z0-9]+(-[a
 if [[ $BASE_BRANCH == main ]]; then
   [[ $HEAD_BRANCH == dev && $SAME_REPOSITORY == true ]] || fail 'Promote into main from this repository’s dev branch.'
 elif [[ $BASE_BRANCH == dev ]]; then
-  # This draft predates the issue-number naming policy.
-  if [[ $PR_NUMBER == 73 && $HEAD_BRANCH == feat/simulated-identity-review && $SAME_REPOSITORY == true ]]; then
-    exit 0
-  fi
   [[ $HEAD_BRANCH =~ $branch_pattern ]] || fail 'Use an issue-linked branch such as feat/76-discovery-filter.'
   branch_issue=${BASH_REMATCH[2]}
 else

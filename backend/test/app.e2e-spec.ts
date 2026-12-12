@@ -188,6 +188,41 @@ describe('G1 routing and validation', () => {
     await app.getHttpAdapter().getInstance().ready();
   });
 
+  it.each([
+    [
+      'application/json',
+      JSON.stringify({ label: 'x'.repeat(1_048_576) }),
+      413,
+      'PAYLOAD_TOO_LARGE',
+    ],
+    [
+      'application/x-unsupported',
+      'private fixture',
+      415,
+      'UNSUPPORTED_MEDIA_TYPE',
+    ],
+    ['application/json', '{"private fixture":', 400, 'INVALID_REQUEST'],
+  ] as const)(
+    'normalizes Fastify parser errors for %s to a safe envelope',
+    async (type, input, status, code) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: base,
+        headers: { 'content-type': type },
+        payload: input,
+      });
+      expect(res.statusCode).toBe(status);
+      expect(res.json()).toEqual({
+        error: {
+          code,
+          message: expect.any(String),
+          requestId: expect.any(String),
+        },
+      });
+      expect(res.body).not.toContain('private fixture');
+    },
+  );
+
   afterAll(async () => {
     jest.restoreAllMocks();
     await app?.close();
