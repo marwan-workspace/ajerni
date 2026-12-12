@@ -41,13 +41,13 @@ const s: Snapshot = {
     entries: [{ area: 'Test', bedrooms: 2, median: 300, count: 9 }],
   },
 };
-const input: MarketInput = {
+const input = {
   mode: 'sale',
   neighborhood: 'Test',
   bedrooms: 2,
   condition: 'new',
   areaSqm: 100,
-};
+} satisfies MarketInput;
 test('apartment total and empirical range stay distinct from rent', () => {
   expect(predict(s, input)).toMatchObject({
     status: 'estimate',

@@ -55,7 +55,7 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
         title: Text(context.t('falseListingsTitle')),
         actions: [
           IconButton(
-            tooltip: context.t('contractRefresh'),
+            tooltip: context.t('reviewRefreshQueue'),
             onPressed: () => setState(() {
               _signals = _load();
             }),

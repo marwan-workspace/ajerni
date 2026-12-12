@@ -102,6 +102,10 @@ class _SimulatedVerificationScreenState
     setState(() {
       _busy = true;
       _failed = false;
+      // A failed refresh must not leave the previous actor or listing's
+      // evidence visible alongside an access or availability error.
+      _request = null;
+      _canReview = false;
       _queue = [];
     });
     try {
@@ -251,7 +255,11 @@ class _SimulatedVerificationScreenState
           ],
           TextButton(
             onPressed: _busy ? null : _refresh,
-            child: Text(context.t('contractRefresh')),
+            child: Text(
+              context.t(
+                _reviewOnly ? 'reviewRefreshQueue' : 'reviewRefreshStatus',
+              ),
+            ),
           ),
         ],
       ),

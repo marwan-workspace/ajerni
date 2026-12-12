@@ -271,6 +271,8 @@ class _MarketState extends ConsumerState<ValuationScreen> {
             Text(context.t('marketNone')),
           if (result != null && result['status'] != 'insufficient_data')
             Card(
+              // Keep the amount accessible beside the selectable attribution.
+              semanticContainer: false,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
