@@ -155,14 +155,57 @@ class ListingAreaMap extends StatelessWidget {
     );
   }
 
+  static const _pinSize = 36.0;
+
+  // Work in map coordinates, anchored to a public pin. Close points share
+  // the existing chooser until there is room to tap them separately.
+  Iterable<Widget> _markers(
+    BuildContext context,
+    _MapProjection projection,
+    double inverseZoom,
+  ) sync* {
+    final groups = <Offset, List<PublicListing>>{};
+    final span = _pinSize * inverseZoom;
+    for (final listing in listings) {
+      final pin = listing.mapPin;
+      if (pin == null) continue;
+      final point = projection.point(pin);
+      final anchor = groups.keys.firstWhere(
+        (other) =>
+            (other.dx - point.dx).abs() < span &&
+            (other.dy - point.dy).abs() < span,
+        orElse: () => point,
+      );
+      (groups[anchor] ??= []).add(listing);
+    }
+    for (final entry in groups.entries) {
+      final matches = entry.value;
+      final count = matches.length;
+      yield Positioned(
+        left: entry.key.dx - _pinSize / 2,
+        top: entry.key.dy - _pinSize / 2,
+        child: Transform.scale(
+          scale: inverseZoom,
+          child: SizedBox.square(
+            dimension: _pinSize,
+            child: IconButton.filled(
+              padding: EdgeInsets.zero,
+              tooltip: count == 1
+                  ? matches.single.title
+                  : context.t('mapListingCount', {'count': count}),
+              onPressed: () => _openListings(context, matches),
+              icon: count == 1
+                  ? const Icon(Icons.location_on_outlined, size: 20)
+                  : Text('$count'),
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final markers = <ListingMapPoint, List<PublicListing>>{};
-    for (final listing in listings) {
-      if (listing.mapPin case final ListingMapPoint point) {
-        (markers[point] ??= []).add(listing);
-      }
-    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: ColoredBox(
@@ -174,76 +217,61 @@ class ListingAreaMap extends StatelessWidget {
             return Stack(
               children: [
                 Positioned.fill(
-                  child: InteractiveViewer(
+                  child: InteractiveViewer.builder(
                     maxScale: 8,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapUp: onSelectArea == null
-                          ? null
-                          : (details) {
-                              if (projection.areaAt(details.localPosition)
-                                  case final ListingMapPoint point) {
-                                onSelectArea!(point);
-                              }
-                            },
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CustomPaint(painter: _RegionPainter(radius: radius)),
-                          for (final (label, point) in _referenceCities)
-                            Positioned(
-                              left: projection.point(point).dx + 4,
-                              top: projection.point(point).dy - 6,
-                              child: IgnorePointer(
-                                child: Text(
-                                  context.t(label),
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    color: Color(0xff3d5147),
+                    builder: (context, viewport) {
+                      final inverseZoom =
+                          (viewport.point1.x - viewport.point0.x) / size.width;
+                      return SizedBox.fromSize(
+                        size: size,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: onSelectArea == null
+                              ? null
+                              : (details) {
+                                  if (projection.areaAt(details.localPosition)
+                                      case final ListingMapPoint point) {
+                                    onSelectArea!(point);
+                                  }
+                                },
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CustomPaint(
+                                painter: _RegionPainter(radius: radius),
+                              ),
+                              for (final (label, point) in _referenceCities)
+                                Positioned(
+                                  left: projection.point(point).dx + 4,
+                                  top: projection.point(point).dy - 6,
+                                  child: IgnorePointer(
+                                    child: Text(
+                                      context.t(label),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: Color(0xff3d5147),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          for (final entry in markers.entries)
-                            Positioned(
-                              left: projection.point(entry.key).dx - 18,
-                              top: projection.point(entry.key).dy - 18,
-                              child: SizedBox(
-                                width: 36,
-                                height: 36,
-                                child: IconButton.filled(
-                                  padding: EdgeInsets.zero,
-                                  tooltip: entry.value.length == 1
-                                      ? entry.value.single.title
-                                      : context.t('mapListingCount', {
-                                          'count': entry.value.length,
-                                        }),
-                                  onPressed: () =>
-                                      _openListings(context, entry.value),
-                                  icon: entry.value.length == 1
-                                      ? const Icon(
-                                          Icons.location_on_outlined,
-                                          size: 20,
-                                        )
-                                      : Text('${entry.value.length}'),
+                              ..._markers(context, projection, inverseZoom),
+                              if (selected case final ListingMapPoint point)
+                                Positioned(
+                                  left: projection.point(point).dx - 14,
+                                  top: projection.point(point).dy - 14,
+                                  child: const IgnorePointer(
+                                    child: Icon(
+                                      Icons.place,
+                                      size: 28,
+                                      color: Color(0xff1f5f52),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          if (selected case final ListingMapPoint point)
-                            Positioned(
-                              left: projection.point(point).dx - 14,
-                              top: projection.point(point).dy - 14,
-                              child: const IgnorePointer(
-                                child: Icon(
-                                  Icons.place,
-                                  size: 28,
-                                  color: Color(0xff1f5f52),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const Positioned(
