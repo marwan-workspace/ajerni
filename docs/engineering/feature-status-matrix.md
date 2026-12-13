@@ -34,7 +34,7 @@
 | FR-28 | Arabic/English/JOD/accessibility | Bilingual UI and precision exist. | Physical RTL/LTR, screen reader, scaling, keyboard/media checks. |
 | FR-29 | Security/privacy | RLS/JWT/negative tests exist in prior evidence. | Release threat review, staging controls, retention/incident operation. |
 | AI-01 | False Listings Detection (formerly FraudShield) | Migration 050 and the staff-reviewed photo reuse rule are on dev through #84. The Pixel queue opened with no signals. | Evaluate positive flags and false positives with authorized data. |
-| AI-02 | Jordanian Legal Copilot | Connected debug UI and API for cited fictional material only. | Approved sources and bilingual expert review. |
+| AI-02 | Jordanian Legal Copilot | [Jordan rental pilot](jordan-copilot.md) on the feature branch. Signed-in local lookup with optional Gemini source ranking. | Expert review of dated texts, representative bilingual evaluation and device acceptance. |
 | AI-03 | AI Contract Studio | Removed. | None. |
 | AI-04 | AI Property Valuation | [Separate sale and rent estimators](amman-valuation.md). Real sale snapshot tested locally. Rental model tested on synthetic data only. | Representative rental observations and future holdout. |
 | AI-05 | Natural-language search | [Synthetic extraction evaluation](gp1-intelligence-evaluation.md) reached 100/100 after tuning. | Unseen relevance and device acceptance. |

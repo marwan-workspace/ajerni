@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612120054** · catalogue fingerprint 3203732a746c.
+Local PostgreSQL metadata through migration **202612120055** · catalogue fingerprint ee422acbf9b4.
 
 ## Actor boundaries
 
@@ -27,6 +27,7 @@ Actor roles above are application concepts. Owners, renters and staff connect as
 | [public.contracts](data-dictionary.md#publiccontracts) | on | — | SELECT (id, property_id, lessor_id, tenant_id, offer_id, agreement_type, start_date, end_date, status, created_at, updated_at, monthly_rent, accepted_offer_revision) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [ajerni_internal.conversation_report_reviewers](data-dictionary.md#ajerni_internalconversation_report_reviewers) | on | — | — | — |
 | [ajerni_internal.conversation_reports](data-dictionary.md#ajerni_internalconversation_reports) | on | — | — | — |
+| [ajerni_internal.copilot_budgets](data-dictionary.md#ajerni_internalcopilot_budgets) | on | — | — | — |
 | [ajerni_internal.demo_agreement_documents](data-dictionary.md#ajerni_internaldemo_agreement_documents) | on | — | — | — |
 | [ajerni_internal.demo_identity_cases](data-dictionary.md#ajerni_internaldemo_identity_cases) | on | — | — | — |
 | [ajerni_internal.demo_identity_reviewers](data-dictionary.md#ajerni_internaldemo_identity_reviewers) | on | — | — | — |
@@ -149,6 +150,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.activate_demo_tenancy(uuid, uuid, uuid, text)` | Definer | service_role |
 | `public.advance_maintenance_request(uuid, uuid, text, timestamp with time zone, text)` | Definer | authenticated, service_role |
 | `public.ajerni_market_snapshot()` | Definer | service_role |
+| `public.ajerni_reserve_copilot_call(uuid)` | Definer | service_role |
 | `public.archive_owned_property(uuid)` | Definer | authenticated, service_role |
 | `public.assign_maintenance_coordinator(uuid, uuid, uuid, text)` | Definer | authenticated, service_role |
 | `public.close_stale_inspection_photo_uploads()` | Definer | service_role |

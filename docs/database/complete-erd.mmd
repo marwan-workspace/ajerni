@@ -39,6 +39,10 @@ erDiagram
         uuid message_id FK
         uuid reviewer_id FK
     }
+    copilot_budgets["ajerni_internal.copilot_budgets"] {
+        date day_utc PK
+        text scope PK
+    }
     demo_agreement_documents["ajerni_internal.demo_agreement_documents"] {
         uuid id PK
         uuid version_id FK, UK
