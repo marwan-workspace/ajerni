@@ -185,6 +185,12 @@ const Map<String, String> enStrings = {
   'connectedSaved': 'Listing saved',
   'connectedRetryRestore': 'Retry restoring session',
   'emailCodesRecover': 'Forgot password',
+  'emailCodesDemoNotice':
+      'I understand this prototype uses test data. I will use a test email and a unique password, and keep real IDs and payment details out of the app.',
+  'emailCodesPasswordRejected':
+      'That password was rejected. Request a new code and choose a different password.',
+  'emailCodesPasswordUncertain':
+      'The password change could not be confirmed. Try signing in with the new password first. If that fails, request a new code.',
   'emailCodesRegister': 'Create account',
   'emailCodesInvalid': 'Check your email, password, or verification code.',
   'emailCodesSent': 'If the request can be completed, an email with a code will arrive shortly.',

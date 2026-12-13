@@ -6,6 +6,8 @@ This handoff supersedes the historical Phase A instructions in the file's Git hi
 
 ## Current repository state
 
+[PR #96](https://github.com/marwan-workspace/ajerni/pull/96) brought the verified `dev` tree to `main` at [7bc1e26](https://github.com/marwan-workspace/ajerni/commit/7bc1e264d89e3dd5afd562a206d6b9fa7e8e361d) on 13 December 2026. The [post-merge build](https://github.com/marwan-workspace/ajerni/actions/runs/49092319123) passed. GitHub marked all 25 tracked Dependabot alerts fixed and showed zero open at verification. No release tag or deployment was created.
+
 Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). Read the [GP1 acceptance record](docs/engineering/gp1-acceptance-2026-12-13.md) first. [#87](https://github.com/marwan-workspace/ajerni/pull/87) and [#88](https://github.com/marwan-workspace/ajerni/pull/88) integrated the [Amman market pilot](docs/engineering/amman-valuation.md) and the [Jordan rental copilot](docs/engineering/jordan-copilot.md). The model snapshot and optional backend-only Gemini key are provisioned separately. Migration 056 fixes pending renewal permissions. The current demo still uses simulated signing, identity, ownership and payments. Follow local setup on a disposable database only.
 
 ### Earlier checkpoints
@@ -95,7 +97,7 @@ Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpi
 
 1. Marwan and Awni should rehearse activation on the updated emulator build. Host match and mismatch have passed. Physical QR acceptance remains open.
 2. Awni + Bushra: physical Android/iOS sign-in/recovery, RTL/LTR, photo picker, PDF save/open, QR scan, large text and screen reader. Record device models and OS. No physical evidence exists yet.
-3. Review the fixes for [#79](https://github.com/marwan-workspace/ajerni/issues/79) against the current `dev` head. Follow the [branch rules](docs/governance/automation.md). Solo merges to `dev` require an up-to-date PR, resolved threads and all five checks. Release promotion to `main` also requires independent approval of the latest push.
+3. Review the fixes for [#79](https://github.com/marwan-workspace/ajerni/issues/79) against the current `dev` head. Follow the [branch rules](docs/governance/automation.md). Solo merges to `dev` require an up-to-date PR, resolved threads and all five checks. For `main`, use a separate promotion PR from `dev` under the same solo merge gates.
 4. Bushra and Marwan should confirm independent appeals and loss of reviewer access on a device. Keep Property History private to the current tenancy unless a sharing policy is approved.
 5. Before wider use, validate the cited legal editions and summaries with a Jordanian reviewer and obtain reviewed bilingual evaluation questions. Validate valuation permissions, later holdouts and monthly rent comparables. Search needs representative labeled bilingual queries/listings.
 6. Complete staging migration/backup/restore, retention, security, accessibility and performance gates. Keep evidence by environment.
