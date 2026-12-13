@@ -39,8 +39,9 @@ void main() {
         _api,
         MockClient((request) async {
           final path = request.url.path;
-          if (path == '/api/v1/properties')
+          if (path == '/api/v1/properties') {
             return _json({'items': [], 'nextCursor': null});
+          }
           expect(request.headers['authorization'], 'Bearer fixture-user-token');
           if (path == '/api/v1/profiles/me') {
             return _json({
@@ -58,11 +59,12 @@ void main() {
             'revision': 1,
             'acceptedRevision': null,
           };
-          if (path == '/api/v1/offers')
+          if (path == '/api/v1/offers') {
             return _json({
               'items': [summary],
               'nextCursor': null,
             });
+          }
           if (path == '/api/v1/offers/$_id') {
             return _json({
               ...summary,
@@ -82,10 +84,11 @@ void main() {
           expect(request.method, 'POST');
           expect(jsonDecode(request.body), {'expectedRevision': 1});
           keys.add(request.headers['idempotency-key']);
-          if (keys.length == 1)
+          if (keys.length == 1) {
             return _json({
               'error': {'code': 'SERVICE_UNAVAILABLE'},
             }, 503);
+          }
           status = 'cancelled';
           return _json({
             'id': _id,

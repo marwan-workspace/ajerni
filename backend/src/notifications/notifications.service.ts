@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -6,6 +10,7 @@ import type {
   NotificationAcknowledgementDto,
   NotificationDto,
   NotificationPageDto,
+  NotificationPreferencesDto,
   NotificationsQueryDto,
 } from './notifications.dto';
 
@@ -51,6 +56,40 @@ export class NotificationsService {
       nextCursor:
         data.length > limit ? data[limit - 1].notification_cursor : null,
     };
+  }
+
+  async preferences(
+    user: AuthenticatedUser,
+  ): Promise<NotificationPreferencesDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_my_notification_preferences')
+      .overrideTypes<unknown, { merge: false }>();
+    if (error) throwDataApiError(error);
+    if (!data) throw new NotFoundException('Profile not initialized');
+    return data as NotificationPreferencesDto;
+  }
+
+  async savePreferences(
+    user: AuthenticatedUser,
+    preferences: NotificationPreferencesDto,
+  ): Promise<NotificationPreferencesDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('set_my_notification_preferences', {
+        p_viewing_reminders: preferences.viewingReminders,
+        p_saved_search_alerts: preferences.savedSearchAlerts,
+      })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as NotificationPreferencesDto;
+  }
+
+  async markAllRead(user: AuthenticatedUser, throughId: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_notifications_through', { p_through_id: throughId });
+    if (error) throwDataApiError(error);
   }
 
   async markRead(

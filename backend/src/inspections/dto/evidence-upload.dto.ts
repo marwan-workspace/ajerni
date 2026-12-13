@@ -7,6 +7,8 @@ export const evidenceStates = [
   'expired',
   'closed',
   'quarantined',
+  'processed',
+  'rejected',
 ] as const;
 export const evidenceBucket = 'inspection-evidence-quarantine';
 

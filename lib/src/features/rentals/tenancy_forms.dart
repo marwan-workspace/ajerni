@@ -170,8 +170,9 @@ class _TenancyFormState extends ConsumerState<TenancyForm> {
 
   Future<void> _submit() async {
     if (_busy ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -187,8 +188,9 @@ class _TenancyFormState extends ConsumerState<TenancyForm> {
     } catch (error) {
       if (!mounted) return;
       if (error is FormatException ||
-          (error is ConnectedApiException && error.status < 500))
+          (error is ConnectedApiException && error.status < 500)) {
         _pending = null;
+      }
       _error = _pending == null ? tenancyError(error) : 'tenancyRetry';
     } finally {
       if (mounted) setState(() => _busy = false);

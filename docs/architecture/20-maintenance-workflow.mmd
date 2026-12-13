@@ -1,0 +1,9 @@
+flowchart TB
+    Party[Tenant] --> Ticket[Submit repair request]
+    Ticket --> Media[Optional private photo]
+    Ticket --> Assign[Assign coordinator]
+    Ticket --> Acknowledge[Acknowledge]
+    Acknowledge --> Schedule[Schedule work]
+    Schedule --> Complete[Record completion]
+    Complete --> History[Private Property History]
+    Acknowledge & Schedule & Complete --> Events[Ordered maintenance events]

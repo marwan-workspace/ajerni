@@ -1,0 +1,78 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    offer_events["public.offer_events"] {
+        uuid actor_id PK, FK
+        uuid request_id PK
+        uuid offer_id FK
+        jsonb intent
+        jsonb result
+        timestamptz created_at
+    }
+    offer_revisions["public.offer_revisions"] {
+        uuid offer_id PK, FK
+        integer revision PK
+        uuid proposer_id FK
+        numeric_12_2 monthly_rent
+        date starts_on
+        date ends_on
+        text notes
+        timestamptz created_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties["public.properties"] {
+        uuid id PK
+        uuid owner_id FK
+        varchar_200 title
+        text description
+        public_listing_type listing_purpose
+        public_property_status status
+        numeric_12_2 rental_price_monthly
+        numeric_14_2 sale_price
+        numeric_12_2 security_deposit
+        varchar_100 city
+        text address_line
+        double_precision latitude
+        double_precision longitude
+        jsonb amenities
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    rental_offers["public.rental_offers"] {
+        uuid id PK, FK
+        uuid property_id FK
+        uuid bidder_id FK
+        numeric_12_2 offered_price
+        date proposed_start_date
+        date proposed_end_date
+        public_offer_status status
+        text notes
+        timestamptz created_at
+        timestamptz updated_at
+        uuid lessor_id FK
+        integer current_revision FK
+        integer accepted_revision FK
+    }
+    profiles ||--o{ offer_events : "actor_id"
+    rental_offers ||..o{ offer_events : "offer_id"
+    rental_offers ||--o{ offer_revisions : "offer_id"
+    profiles ||..o{ offer_revisions : "proposer_id"
+    users ||--o| profiles : "id"
+    profiles ||..o{ properties : "owner_id"
+    offer_revisions |o..o| rental_offers : "id + accepted_revision"
+    profiles ||..o{ rental_offers : "bidder_id"
+    offer_revisions ||..o| rental_offers : "id + current_revision"
+    profiles ||..o{ rental_offers : "lessor_id"
+    properties ||..o{ rental_offers : "property_id"

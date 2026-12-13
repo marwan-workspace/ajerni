@@ -1,0 +1,19 @@
+sequenceDiagram
+    actor Member
+    participant App as Flutter
+    participant Auth as Supabase Auth
+    participant API as NestJS
+    participant DB as Data API
+    Member->>App: Sign in
+    App->>Auth: Authenticate
+    Auth-->>App: Session
+    App->>API: Bearer token and private request
+    API->>Auth: Resolve JWKS on cache miss
+    API->>API: Verify signature, issuer, audience, subject and expiry
+    alt Valid authenticated user
+        API->>DB: Pass caller token
+        DB-->>API: Permitted rows or denied action
+        API-->>App: Typed result
+    else Invalid token
+        API-->>App: Unauthorized
+    end

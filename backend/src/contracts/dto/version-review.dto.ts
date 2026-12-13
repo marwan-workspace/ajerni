@@ -36,9 +36,19 @@ const states = [
   'both_approved',
   'changes_requested',
 ] as const;
+export class FrozenReviewCopyDto {
+  @ApiProperty({ pattern: '^[0-9a-f]{64}$' })
+  sha256!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  frozenAt!: string;
+}
+
 export class VersionReviewsDto {
   @ApiProperty({ enum: states })
   state!: (typeof states)[number];
   @ApiProperty({ type: [VersionReviewDto] })
   reviews!: VersionReviewDto[];
+  @ApiProperty({ type: FrozenReviewCopyDto, nullable: true })
+  frozenReviewCopy!: FrozenReviewCopyDto | null;
 }

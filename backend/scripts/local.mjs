@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const repository = fileURLToPath(new URL('../../', import.meta.url));
@@ -20,7 +21,29 @@ const localConfig = join(project, 'supabase');
 const jwtSecretFile = join(localConfig, 'jwt-secret');
 const cliVersion = '3.5.0';
 
-function supabase(args, { quiet = false } = {}) {
+function requireDocker() {
+  const result = spawnSync(
+    'docker',
+    ['version', '--format', '{{.Server.Version}}'],
+    {
+      stdio: 'ignore',
+      timeout: 10_000,
+      windowsHide: true,
+    },
+  );
+  if (result.error?.code === 'ENOENT') {
+    throw new Error(
+      'Install Docker and add its executable to PATH before starting local Supabase.',
+    );
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      'Docker is not ready. Start the local Docker engine and verify docker version reports a Server section.',
+    );
+  }
+}
+
+function supabase(args, { quiet = false, cwd = project } = {}) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !/^supabase_/i.test(name)),
   );
@@ -28,7 +51,7 @@ function supabase(args, { quiet = false } = {}) {
     env.AJERNI_LOCAL_JWT_SECRET = readFileSync(jwtSecretFile, 'utf8');
   }
   const result = spawnSync('supabase', args, {
-    cwd: project,
+    cwd,
     env,
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
@@ -39,10 +62,20 @@ function supabase(args, { quiet = false } = {}) {
     );
   }
   if (!quiet && result.stderr) process.stderr.write(result.stderr);
-  if (result.status !== 0)
-    throw new Error(
+  if (result.status !== 0) {
+    const error = new Error(
       `Supabase ${args[0]} failed (${result.status ?? result.error?.code}).`,
     );
+    if (
+      args[0] === 'start' &&
+      /failed to bind host port 0\.0\.0\.0:5432[124]\/tcp: address already in use/.test(
+        result.stderr ?? '',
+      )
+    ) {
+      error.code = 'EADDRINUSE';
+    }
+    throw error;
+  }
   return result.stdout;
 }
 
@@ -110,6 +143,12 @@ function prepareProject() {
 }
 
 function configuration() {
+  if (!existsSync(join(localConfig, 'config.toml'))) {
+    throw new Error(
+      'Prepare the disposable stack with node backend/scripts/local.mjs start first.',
+    );
+  }
+  requireDocker();
   const status = Object.fromEntries(
     supabase(['status', '-o', 'env'], { quiet: true })
       .split(/\r?\n/)
@@ -158,6 +197,9 @@ async function smoke({ withMobile }) {
     throw new Error('Run npm run build in backend first.');
   process.chdir(backend);
   Object.assign(process.env, config, {
+    AJERNI_LOCAL_DEMO_SIGNING: 'true',
+    AJERNI_LOCAL_DEMO_IDENTITY: 'true',
+    AJERNI_LOCAL_DEMO_OWNERSHIP: 'true',
     OBSERVE_APP_KEY: '',
     OBSERVE_APP_SECRET: '',
   });
@@ -168,17 +210,65 @@ async function smoke({ withMobile }) {
 try {
   switch (process.argv[2]) {
     case 'start': {
-      prepareProject();
-      if (supabase(['--version']).trim() !== cliVersion)
+      if (supabase(['--version'], { cwd: repository }).trim() !== cliVersion)
         throw new Error(`Use Supabase CLI ${cliVersion}.`);
-      supabase(['start']);
+      requireDocker();
+      prepareProject();
+      try {
+        supabase(['start']);
+      } catch (error) {
+        if (
+          process.env.GITHUB_ACTIONS !== 'true' ||
+          error.code !== 'EADDRINUSE'
+        )
+          throw error;
+        // A hosted runner's outgoing connection can occupy a disposable port.
+        // Allow one TCP timeout before retrying only the failed startup.
+        console.warn('Local stack port busy. Retrying startup once in 65s.');
+        await delay(65_000);
+        supabase(['start']);
+      }
       supabase(['migration', 'up']);
       configuration();
       console.log(`Ajerni local Supabase is running at ${origin}.`);
       break;
     }
+    case 'seed': {
+      const { seedDemo } = await import('./seed-demo.mjs');
+      await seedDemo(configuration(), project);
+      break;
+    }
+    case 'android-config': {
+      const config = configuration();
+      writeFileSync(
+        join(project, 'android-demo.json'),
+        JSON.stringify({
+          AJERNI_DEMO_SIGNING: 'true',
+          AJERNI_DEMO_IDENTITY: 'true',
+          AJERNI_DEMO_OWNERSHIP: 'true',
+          AJERNI_EMAIL_CODES_ENABLED: 'true',
+          AJERNI_AUTH_URL: 'http://10.0.2.2:54321',
+          AJERNI_API_BASE_URL: 'http://10.0.2.2:3000/api/v1',
+          AJERNI_SUPABASE_PUBLIC_KEY: config.SUPABASE_ANON_KEY,
+        }),
+        { mode: 0o600 },
+      );
+      break;
+    }
     case 'api': {
-      const [code] = await once(startApi(configuration(), 3000), 'exit');
+      const config = {
+        ...configuration(),
+        AJERNI_LOCAL_DEMO_SIGNING: String(
+          process.argv.includes('--with-demo-signing'),
+        ),
+        AJERNI_LOCAL_DEMO_IDENTITY: String(
+          process.argv.includes('--with-demo-identity'),
+        ),
+        AJERNI_LOCAL_DEMO_OWNERSHIP: String(
+          process.argv.includes('--with-demo-ownership'),
+        ),
+      };
+      const [code] = await once(startApi(config, 3000), 'exit');
       process.exitCode = code ?? 1;
       break;
     }
@@ -198,6 +288,9 @@ try {
       const { data, error } = await client.rpc('dispatch_viewing_reminders');
       if (error) throw new Error('Local viewing reminder dispatch failed.');
       console.log(`Created ${data} in-app viewing reminders.`);
+      const lease = await client.rpc('dispatch_lease_expiry_reminders');
+      if (lease.error) throw new Error('Local lease expiry dispatch failed.');
+      console.log(`Created ${lease.data} in-app lease expiry reminders.`);
       break;
     }
     case 'stop':
@@ -205,7 +298,7 @@ try {
       break;
     default:
       throw new Error(
-        'Usage: node backend/scripts/local.mjs <start|api|smoke [--with-mobile]|reminders|stop>',
+        'Usage: node backend/scripts/local.mjs <start|seed|android-config|api [--with-demo-signing] [--with-demo-identity] [--with-demo-ownership]|smoke [--with-mobile]|reminders|stop>',
       );
   }
 } catch (error) {

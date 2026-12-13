@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -33,6 +34,10 @@ import {
   SubmitInspectionDto,
 } from './dto/handover-inspection.dto';
 import { InspectionsService } from './inspections.service';
+import {
+  InspectionReviewDto,
+  RespondToInspectionDto,
+} from './dto/inspection-review.dto';
 
 @ApiTags('Inspections')
 @ApiBearerAuth()
@@ -60,6 +65,28 @@ export class InspectionsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.inspections.find(req.user, id);
+  }
+
+  @Get(':id/review')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: InspectionReviewDto })
+  review(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.inspections.review(req.user, id);
+  }
+
+  @Put(':id/review')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: InspectionReviewDto })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  respond(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: RespondToInspectionDto,
+  ) {
+    return this.inspections.respond(req.user, id, input);
   }
 
   @Post()

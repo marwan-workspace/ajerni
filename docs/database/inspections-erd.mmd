@@ -1,0 +1,92 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    contracts["public.contracts"] {
+        uuid id PK
+        uuid property_id FK
+        uuid lessor_id FK
+        uuid tenant_id FK
+        uuid offer_id FK
+        public_listing_type agreement_type
+        numeric_14_2 total_agreed_price
+        date start_date
+        date end_date
+        public_contract_status status
+        text contract_pdf_url
+        character_64 document_hash_sha256
+        timestamptz lessor_signed_at
+        timestamptz tenant_signed_at
+        timestamptz created_at
+        timestamptz updated_at
+        numeric_12_2 monthly_rent
+        integer accepted_offer_revision FK
+        uuid renewal_request_id FK, UK
+    }
+    inspection_evidence_uploads["public.inspection_evidence_uploads"] {
+        uuid id PK
+        uuid inspection_id FK
+        uuid uploader_id FK
+        uuid request_id
+        smallint slot
+        text content_type
+        text object_path UK
+        timestamptz created_at
+        timestamptz expires_at
+    }
+    inspection_findings["public.inspection_findings"] {
+        uuid inspection_id PK, FK
+        smallint position PK
+        text room
+        text item
+        text condition
+        text note
+    }
+    inspection_photo_results["ajerni_internal.inspection_photo_results"] {
+        uuid upload_id PK, FK
+        text state
+        bytea webp
+        timestamptz created_at
+    }
+    inspection_reviews["ajerni_internal.inspection_reviews"] {
+        uuid inspection_id PK, FK
+        uuid reviewer_id FK
+        text decision
+        text note
+        timestamptz recorded_at
+    }
+    inspections["public.inspections"] {
+        uuid id PK
+        uuid contract_id FK
+        uuid inspector_id FK
+        public_inspection_type type
+        timestamptz inspection_date
+        jsonb defects_detected
+        jsonb photos
+        text summary_notes
+        timestamptz created_at
+        uuid request_id
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles ||..o{ contracts : "lessor_id"
+    profiles ||..o{ contracts : "tenant_id"
+    inspections ||..o{ inspection_evidence_uploads : "inspection_id"
+    profiles ||..o{ inspection_evidence_uploads : "uploader_id"
+    inspections ||--o{ inspection_findings : "inspection_id"
+    inspection_evidence_uploads ||--o| inspection_photo_results : "upload_id"
+    inspections ||--o| inspection_reviews : "inspection_id"
+    profiles ||..o{ inspection_reviews : "reviewer_id"
+    contracts ||..o{ inspections : "contract_id"
+    profiles ||..o{ inspections : "inspector_id"
+    users ||--o| profiles : "id"

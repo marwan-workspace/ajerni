@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
+import type { FalseListingSignalsDto } from './false-listing-signals.dto';
 import type {
   ListingReportDto,
   ListingReportPageDto,
@@ -44,6 +45,14 @@ function receipt(report: ReportRow) {
 @Injectable()
 export class ListingReportsService {
   constructor(private readonly supabase: SupabaseService) {}
+
+  async access(user: AuthenticatedUser): Promise<{ allowed: boolean }> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('has_listing_moderation_access');
+    if (error || typeof data !== 'boolean') throwDataApiError(error);
+    return { allowed: data };
+  }
 
   async listMine(
     user: AuthenticatedUser,
@@ -87,6 +96,17 @@ export class ListingReportsService {
     if (readError) throwDataApiError(readError);
     if (!data) throw new NotFoundException();
     return receipt(data);
+  }
+
+  async falseListingSignals(
+    user: AuthenticatedUser,
+  ): Promise<FalseListingSignalsDto> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('list_false_listing_signals')
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as FalseListingSignalsDto;
   }
 
   async queue(

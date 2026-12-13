@@ -1,3 +1,6 @@
+import { RentalCopilotController } from './legal-copilot/rental-copilot.controller';
+import { ValuationController } from './valuation/valuation.controller';
+import { ConversationReportsModule } from './conversation-reports/conversation-reports.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -13,9 +16,17 @@ import { InspectionsModule } from './inspections/inspections.module';
 import { ListingReportsModule } from './listing-reports/listing-reports.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { RentLedgerModule } from './rent-ledger/rent-ledger.module';
+import { SavedSearchesModule } from './saved-searches/saved-searches.module';
+import { DemoCopilotController } from './legal-copilot/demo-copilot.controller';
 
 @Module({
+  controllers: [
+    DemoCopilotController,
+    ValuationController,
+    RentalCopilotController,
+  ],
   imports: [
+    ConversationReportsModule,
     ConfigModule.forRoot({ isGlobal: true }),
     SupabaseModule,
     HealthModule,
@@ -30,6 +41,7 @@ import { RentLedgerModule } from './rent-ledger/rent-ledger.module';
     ListingReportsModule,
     MaintenanceModule,
     RentLedgerModule,
+    SavedSearchesModule,
   ],
 })
 export class AppModule {}

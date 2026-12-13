@@ -31,6 +31,7 @@ import {
   OwnedPropertyPage,
 } from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
+import { OwnedListingDiscovery } from './dto/listing-discovery.dto';
 import {
   ListPropertiesQuery,
   PropertyPage,
@@ -44,12 +45,14 @@ export class PropertiesController {
   constructor(private readonly properties: PropertiesService) {}
 
   @Get()
+  @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: PropertyPage })
   list(@Query() query: ListPropertiesQuery): Promise<PropertyPage> {
     return this.properties.list(query);
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: PublicProperty })
   find(@Param('id', new ParseUUIDPipe()) id: string): Promise<PublicProperty> {
     return this.properties.find(id);
@@ -79,6 +82,48 @@ export class PropertiesController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.properties.ownedDetail(req.user, id);
+  }
+
+  @Get('mine/:id/discovery')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: OwnedListingDiscovery })
+  ownedDiscovery(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.ownedDiscovery(req.user, id);
+  }
+
+  @Put('mine/:id/discovery')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse()
+  updateDiscovery(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: OwnedListingDiscovery,
+  ) {
+    return this.properties.saveOwnedDiscovery(req.user, id, input);
+  }
+
+  @Post('mine/:id/mark-rented')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({
+    description: 'Marked as rented by the verified owner',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiForbiddenResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  markRented(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.markRented(req.user, id);
   }
 
   @Post('mine/:id/archive')

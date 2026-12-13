@@ -142,8 +142,9 @@ class ConnectedAccountRepository {
     final generation = _generation;
     await _vaultWrites;
     final token = await _vault.read();
-    if (token == null || token.isEmpty || _generation != generation)
+    if (token == null || token.isEmpty || _generation != generation) {
       return null;
+    }
     try {
       await _rotate(token, generation);
       final profile = await _profile();
@@ -202,11 +203,20 @@ class ConnectedAccountRepository {
     return ConnectedProfile.fromJson(readApiObject(response));
   }
 
+  Future<ConnectedProfile> rename(String fullName) async {
+    final response = await sendAuthenticated(
+      'PATCH',
+      ['profiles', 'me'],
+      body: {'fullName': fullName.trim()},
+    );
+    return ConnectedProfile.fromJson(readApiObject(response));
+  }
+
   Future<PublicListingPage> favorites({String? cursor}) async {
     final response = await sendAuthenticated(
       'GET',
       ['favorites'],
-      query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+      query: {'limit': '20', 'cursor': ?cursor},
     );
     return PublicListingPage.fromJson(readApiObject(response));
   }
@@ -216,8 +226,9 @@ class ConnectedAccountRepository {
       'favorites',
       listingId,
     ]);
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
   }
 
   Future<http.Response> sendAuthenticated(
@@ -252,11 +263,66 @@ class ConnectedAccountRepository {
     return response;
   }
 
+  Future<void> uploadListingPhoto(
+    String propertyId,
+    String photoId,
+    List<int> data,
+    String contentType,
+  ) => _uploadQuarantinePhoto(
+    'listing-photo-quarantine',
+    propertyId,
+    photoId,
+    data,
+    contentType,
+  );
+
+  Future<void> uploadInspectionPhoto(
+    String inspectionId,
+    String photoId,
+    List<int> data,
+    String contentType,
+  ) => _uploadQuarantinePhoto(
+    'inspection-evidence-quarantine',
+    inspectionId,
+    photoId,
+    data,
+    contentType,
+  );
+
+  Future<void> _uploadQuarantinePhoto(
+    String bucket,
+    String subjectId,
+    String photoId,
+    List<int> data,
+    String contentType,
+  ) async {
+    final extension = switch (contentType) {
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      _ => throw const FormatException('Unsupported image'),
+    };
+    final generation = _generation;
+    final session = await _activeSession();
+    if (_generation != generation) throw const ConnectedApiException(401);
+    final response = await _auth.send(
+      'POST',
+      ['storage', 'v1', 'object', bucket, subjectId, '$photoId.$extension'],
+      token: session.access,
+      publicKey: _publicKey,
+      upload: (data: data, contentType: contentType),
+    );
+    if (_generation != generation) throw const ConnectedApiException(401);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
   Future<_Session> _activeSession() async {
     final session = _session;
     if (session == null) throw const ConnectedApiException(401);
-    if (session.expiry.isAfter(_now().add(const Duration(seconds: 30))))
+    if (session.expiry.isAfter(_now().add(const Duration(seconds: 30)))) {
       return session;
+    }
 
     final generation = _generation;
     final refresh = _refreshing ??= _rotate(session.refresh, generation);
@@ -293,7 +359,7 @@ class ConnectedAccountRepository {
     });
     _vaultWrites = update.then<void>(
       (_) {},
-      onError: (Object _, StackTrace __) {},
+      onError: (Object _, StackTrace _) {},
     );
     return update;
   }

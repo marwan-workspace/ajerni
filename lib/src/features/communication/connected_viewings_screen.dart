@@ -252,8 +252,9 @@ class _ViewingDetailState extends ConsumerState<_ViewingDetail> {
     if (!mounted ||
         confirmed != true ||
         _busy ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _busy = true;
       _message = null;
@@ -262,7 +263,11 @@ class _ViewingDetailState extends ConsumerState<_ViewingDetail> {
       final latest = await ref._viewings(
         (repo) => repo.decide(widget.id, action),
       );
-      if (mounted) setState(() => _viewing = Future.value(latest));
+      if (mounted) {
+        setState(() {
+          _viewing = Future.value(latest);
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -284,7 +289,9 @@ class _ViewingDetailState extends ConsumerState<_ViewingDetail> {
       if (snapshot.hasError) {
         return ErrorState(
           message: context.t(_error(snapshot.error!)),
-          onRetry: () => setState(() => _viewing = _get()),
+          onRetry: () => setState(() {
+            _viewing = _get();
+          }),
         );
       }
       final viewing = snapshot.requireData;
@@ -316,7 +323,11 @@ class _ViewingDetailState extends ConsumerState<_ViewingDetail> {
           if (_message case final String key) Text(context.t(key)),
           if (_busy) const Center(child: CircularProgressIndicator()),
           TextButton(
-            onPressed: _busy ? null : () => setState(() => _viewing = _get()),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _viewing = _get();
+                  }),
             child: Text(context.t('inboxRefreshViewing')),
           ),
         ],
@@ -389,8 +400,9 @@ class _RequestViewingFormState extends ConsumerState<_RequestViewingForm> {
 
   Future<void> _submit() async {
     if (_busy ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _busy = true;
       _message = null;
@@ -398,8 +410,9 @@ class _RequestViewingFormState extends ConsumerState<_RequestViewingForm> {
     try {
       final start = _startsAt;
       final duration = int.tryParse(OwnerDraft.normalizePrice(_duration.text));
-      if (start == null || duration == null)
+      if (start == null || duration == null) {
         throw const FormatException('Viewing date and duration required');
+      }
       final pending = _pending ??= ViewingSubmission(
         conversationId: widget.conversationId,
         startsAt: start,

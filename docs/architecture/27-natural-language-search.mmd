@@ -1,0 +1,9 @@
+flowchart TB
+    Text[Arabic or English query] --> Normalize[Normalize numerals and expressions]
+    Normalize --> Extract[Identify known places, amenities and budget]
+    Extract --> Certain{Supported and unambiguous?}
+    Certain -->|Yes| Suggest[Suggest editable filters]
+    Certain -->|No| Retain[Preserve manual filters and show guidance]
+    Suggest & Retain --> User[Review and edit]
+    User --> API[Submit typed public listing filters]
+    API --> Results[Show matching available properties]

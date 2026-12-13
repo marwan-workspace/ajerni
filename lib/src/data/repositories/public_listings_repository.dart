@@ -4,6 +4,44 @@ import 'connected_api.dart';
 
 enum PublicListingPurpose { rent, sale, both }
 
+const listingAmenities = <String>[
+  'parking',
+  'elevator',
+  'furnished',
+  'balcony',
+  'air_conditioning',
+];
+
+class ListingMapPoint {
+  const ListingMapPoint(this.latitudeE2, this.longitudeE2);
+
+  final int latitudeE2;
+  final int longitudeE2;
+  double get latitude => latitudeE2 / 100;
+  double get longitude => longitudeE2 / 100;
+
+  bool get isInArea =>
+      latitudeE2 >= 2900 &&
+      latitudeE2 <= 3360 &&
+      longitudeE2 >= 3480 &&
+      longitudeE2 <= 3960;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ListingMapPoint &&
+      latitudeE2 == other.latitudeE2 &&
+      longitudeE2 == other.longitudeE2;
+
+  @override
+  int get hashCode => Object.hash(latitudeE2, longitudeE2);
+}
+
+class ListingRadius {
+  const ListingRadius(this.center, this.km);
+  final ListingMapPoint center;
+  final int km;
+}
+
 class PublicListing {
   const PublicListing({
     required this.id,
@@ -13,6 +51,9 @@ class PublicListing {
     this.description,
     this.monthlyRentJod,
     this.salePriceJod,
+    this.neighborhood,
+    this.amenities = const [],
+    this.mapPin,
   });
 
   factory PublicListing.fromJson(Map<String, dynamic> json) => PublicListing(
@@ -25,6 +66,15 @@ class PublicListing {
     description: json['description'] as String?,
     monthlyRentJod: _jod(json['monthlyRent']),
     salePriceJod: _jod(json['salePrice']),
+    neighborhood: json['neighborhood'] as String?,
+    amenities:
+        (json['amenities'] as List<dynamic>?)?.cast<String>() ?? const [],
+    mapPin: json['mapPin'] is Map<String, dynamic>
+        ? ListingMapPoint(
+            (json['mapPin'] as Map<String, dynamic>)['latitudeE2'] as int,
+            (json['mapPin'] as Map<String, dynamic>)['longitudeE2'] as int,
+          )
+        : null,
   );
 
   final String id;
@@ -34,6 +84,9 @@ class PublicListing {
   final String? description;
   final String? monthlyRentJod;
   final String? salePriceJod;
+  final String? neighborhood;
+  final List<String> amenities;
+  final ListingMapPoint? mapPin;
 
   static String? _jod(Object? value) {
     if (value == null) return null;
@@ -54,6 +107,9 @@ class PublicListingQuery {
     this.city = '',
     this.min = '',
     this.max = '',
+    this.neighborhood = '',
+    this.amenities = const {},
+    this.radius,
   });
   static final _price = RegExp(r'^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$');
 
@@ -61,23 +117,47 @@ class PublicListingQuery {
   final String city;
   final String min;
   final String max;
+  final String neighborhood;
+  final Set<String> amenities;
+  final ListingRadius? radius;
+
+  bool get hasAreaFilters =>
+      neighborhood.isNotEmpty || amenities.isNotEmpty || radius != null;
 
   bool get isValid {
     if (city.length > 100 ||
-        (purpose == DiscoveryPurpose.all && (min.isNotEmpty || max.isNotEmpty)))
+        neighborhood.runes.length > 80 ||
+        !amenities.every(listingAmenities.contains) ||
+        (radius != null &&
+            (!radius!.center.isInArea || radius!.km < 1 || radius!.km > 100)) ||
+        (purpose == DiscoveryPurpose.all &&
+            (min.isNotEmpty || max.isNotEmpty))) {
       return false;
-    if ([min, max].any((p) => p.isNotEmpty && !_price.hasMatch(p)))
+    }
+    if ([min, max].any((p) => p.isNotEmpty && !_price.hasMatch(p))) {
       return false;
+    }
     return min.isEmpty || max.isEmpty || double.parse(min) <= double.parse(max);
   }
 
-  Map<String, String> parameters(String? cursor) => {
-    'limit': '20',
-    if (cursor != null) 'cursor': cursor,
+  Map<String, String> get filterParameters => {
     if (city.isNotEmpty) 'city': city,
     if (purpose != DiscoveryPurpose.all) 'purpose': purpose.name,
     if (min.isNotEmpty) 'minPriceJod': min,
     if (max.isNotEmpty) 'maxPriceJod': max,
+  };
+
+  Map<String, String> parameters(String? cursor) => {
+    'limit': '20',
+    'cursor': ?cursor,
+    ...filterParameters,
+    if (neighborhood.isNotEmpty) 'neighborhood': neighborhood,
+    if (amenities.isNotEmpty) 'amenities': amenities.join(','),
+    if (radius case final value?) ...{
+      'centerLatitudeE2': '${value.center.latitudeE2}',
+      'centerLongitudeE2': '${value.center.longitudeE2}',
+      'radiusKm': '${value.km}',
+    },
   };
 }
 

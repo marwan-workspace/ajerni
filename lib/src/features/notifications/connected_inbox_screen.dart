@@ -26,7 +26,13 @@ String _kindLabel(String kind) => switch (kind) {
   'maintenance_requested' ||
   'maintenance_acknowledged' ||
   'maintenance_scheduled' ||
-  'maintenance_completed' => 'inbox_$kind',
+  'maintenance_completed' ||
+  'saved_search_match' ||
+  'demo_tenancy_active' ||
+  'demo_renewal_draft' ||
+  'renewal_proposed' ||
+  'renewal_responded' ||
+  'lease_expiry_reminder' => 'inbox_$kind',
   _ => 'inboxUnknown',
 };
 
@@ -47,7 +53,21 @@ class ConnectedInboxScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('notificationsTitle'))),
+      appBar: AppBar(
+        title: Text(context.t('notificationsTitle')),
+        actions: [
+          if (account?.profile != null)
+            IconButton(
+              tooltip: context.t('inboxPreferencesTitle'),
+              icon: const Icon(Icons.tune),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _InboxPreferencesScreen(account: account!),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: account?.profile == null
           ? EmptyState(
               icon: Icons.lock_outline,
@@ -58,6 +78,114 @@ class ConnectedInboxScreen extends ConsumerWidget {
               ),
             )
           : _Inbox(key: ObjectKey(account)),
+    );
+  }
+}
+
+class _InboxPreferencesScreen extends ConsumerStatefulWidget {
+  const _InboxPreferencesScreen({required this.account});
+  final ConnectedAccount account;
+
+  @override
+  ConsumerState<_InboxPreferencesScreen> createState() =>
+      _InboxPreferencesScreenState();
+}
+
+class _InboxPreferencesScreenState
+    extends ConsumerState<_InboxPreferencesScreen> {
+  InboxPreferences? _saved;
+  InboxPreferences? _draft;
+  bool _busy = true;
+  bool _failed = false;
+
+  bool get _sameAccount =>
+      identical(ref.read(connectedAccountProvider), widget.account);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({InboxPreferences? change}) async {
+    if (!_sameAccount) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final preferences = await ref._inboxRequest(
+        (repo) => change == null
+            ? repo.getPreferences()
+            : repo.savePreferences(change),
+      );
+      if (!mounted || !_sameAccount) return;
+      setState(() => _saved = _draft = preferences);
+    } catch (_) {
+      if (mounted && _sameAccount) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = ref.watch(connectedAccountProvider);
+    final draft = _draft;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('inboxPreferencesTitle'))),
+      body: !identical(account, widget.account)
+          ? Center(child: Text(context.t('inboxSignInRequired')))
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (_busy) const LinearProgressIndicator(),
+                if (_failed && draft == null)
+                  ErrorState(
+                    message: context.t('inboxPreferencesFailed'),
+                    onRetry: _load,
+                  ),
+                if (draft != null) ...[
+                  Text(context.t('inboxPreferencesHint')),
+                  SwitchListTile(
+                    title: Text(context.t('inboxViewingReminders')),
+                    value: draft.viewingReminders,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _draft = InboxPreferences(
+                              viewingReminders: value,
+                              savedSearchAlerts: draft.savedSearchAlerts,
+                            );
+                          }),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.t('inboxSavedSearchAlerts')),
+                    value: draft.savedSearchAlerts,
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _draft = InboxPreferences(
+                              viewingReminders: draft.viewingReminders,
+                              savedSearchAlerts: value,
+                            );
+                          }),
+                  ),
+                  if (_failed) Text(context.t('inboxPreferencesFailed')),
+                  FilledButton(
+                    onPressed:
+                        _busy ||
+                            (draft.viewingReminders ==
+                                    _saved?.viewingReminders &&
+                                draft.savedSearchAlerts ==
+                                    _saved?.savedSearchAlerts)
+                        ? null
+                        : () => _load(change: draft),
+                    child: Text(context.t('save')),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }
@@ -73,6 +201,8 @@ class _InboxState extends ConsumerState<_Inbox> {
   final _items = <InboxNotice>[];
   String? _cursor;
   String? _marking;
+  bool _markingAll = false;
+  bool get _busy => _loading || _marking != null || _markingAll;
   bool _unreadOnly = false;
   bool _loading = false;
   bool _failed = false;
@@ -84,7 +214,7 @@ class _InboxState extends ConsumerState<_Inbox> {
   }
 
   Future<void> _load({required bool reset}) async {
-    if (_loading || _marking != null) return;
+    if (_busy) return;
     setState(() {
       if (reset) {
         _items.clear();
@@ -110,7 +240,7 @@ class _InboxState extends ConsumerState<_Inbox> {
   }
 
   Future<void> _markRead(InboxNotice item) async {
-    if (_loading || _marking != null) return;
+    if (_busy) return;
     setState(() => _marking = item.id);
     try {
       final readAt = await ref._inboxRequest((repo) => repo.markRead(item.id));
@@ -135,9 +265,28 @@ class _InboxState extends ConsumerState<_Inbox> {
     }
   }
 
+  Future<void> _markAllRead() async {
+    if (_busy || _items.isEmpty) return;
+    final latest = _items.first.id;
+    setState(() => _markingAll = true);
+    try {
+      await ref._inboxRequest((repo) => repo.markAllRead(latest));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t('inboxReadAllFailed'))),
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _markingAll = false);
+    }
+    if (mounted) await _load(reset: true);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final busy = _loading || _marking != null;
+    final busy = _busy;
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
       child: ListView(
@@ -155,6 +304,14 @@ class _InboxState extends ConsumerState<_Inbox> {
                     _load(reset: true);
                   },
           ),
+          if (_items.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: busy ? null : _markAllRead,
+                child: Text(context.t('markAllRead')),
+              ),
+            ),
           for (final item in _items)
             Card(
               child: ListTile(
@@ -216,8 +373,16 @@ class _InboxState extends ConsumerState<_Inbox> {
     if (item.kind == 'message_received') {
       return () => context.push('/browse/account/messages/$id');
     }
-    if (item.kind == 'contract_version_reviewed') {
+    if (item.kind == 'contract_version_reviewed' ||
+        item.kind == 'demo_tenancy_active' ||
+        item.kind == 'demo_renewal_draft' ||
+        item.kind == 'renewal_proposed' ||
+        item.kind == 'renewal_responded' ||
+        item.kind == 'lease_expiry_reminder') {
       return () => context.push('/browse/account/contracts/$id');
+    }
+    if (item.kind == 'saved_search_match') {
+      return () => context.push('/browse/$id');
     }
     if (item.kind.startsWith('maintenance_')) {
       return () => context.push(

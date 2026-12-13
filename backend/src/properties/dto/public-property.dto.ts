@@ -1,33 +1,20 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { BadRequestException } from '@nestjs/common';
 import {
-  IsInt,
-  IsIn,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Matches,
-  Max,
-  Min,
-} from 'class-validator';
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { UuidPageDto } from '../../http/paging.dto';
+import {
+  ListingAreaFilterDto,
+  PublicListingPin,
+  listingAmenities,
+} from './listing-discovery.dto';
 
 const pricePattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$/;
 
-export class ListPropertiesQuery {
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
-  @Type(() => Number)
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit?: number;
-
-  @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
-  @IsUUID()
-  cursor?: string;
-
+export class PropertySearchFiltersDto {
   @ApiPropertyOptional({ maxLength: 100 })
   @IsOptional()
   @IsString()
@@ -62,6 +49,23 @@ export class ListPropertiesQuery {
   maxPriceJod?: string;
 }
 
+export class ListPropertiesQuery extends IntersectionType(
+  UuidPageDto,
+  PropertySearchFiltersDto,
+  ListingAreaFilterDto,
+) {}
+
+export function validatePropertySearchBounds(query: PropertySearchFiltersDto) {
+  const min = query.minPriceJod ?? undefined;
+  const max = query.maxPriceJod ?? undefined;
+  if (!query.purpose && (min !== undefined || max !== undefined)) {
+    throw new BadRequestException('A price range requires a listing purpose');
+  }
+  if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
+    throw new BadRequestException('The price range is inverted');
+  }
+}
+
 export class JodPrice {
   @ApiProperty({ type: String, example: '350.250' })
   amount!: string;
@@ -91,6 +95,15 @@ export class PublicProperty {
 
   @ApiProperty({ type: JodPrice, nullable: true })
   salePrice!: JodPrice | null;
+
+  @ApiPropertyOptional()
+  neighborhood?: string;
+
+  @ApiPropertyOptional({ enum: listingAmenities, isArray: true })
+  amenities?: string[];
+
+  @ApiPropertyOptional({ type: PublicListingPin })
+  mapPin?: PublicListingPin;
 }
 
 export class PropertyPage {

@@ -25,6 +25,8 @@ export class RentChargeEvent {
   @ApiProperty({ format: 'uuid' }) actorId!: string;
   @ApiProperty({ enum: ['payment_simulated', 'reconciled'] }) action!:
     'payment_simulated' | 'reconciled';
+  @ApiProperty({ enum: ['manual_demo', 'cliq_demo'], nullable: true })
+  paymentMethod!: 'manual_demo' | 'cliq_demo' | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 

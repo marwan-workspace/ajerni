@@ -111,7 +111,7 @@ class ListingMessagesRepository {
     final response = await _account.sendAuthenticated(
       'GET',
       path,
-      query: {'limit': '20', if (cursor != null) 'cursor': cursor},
+      query: {'limit': '20', 'cursor': ?cursor},
     );
     return readApiObject(response);
   }

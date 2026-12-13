@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
+import { formatJod } from '../http/jod';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
@@ -11,7 +12,7 @@ import type {
 } from './rent-ledger.dto';
 
 const columns =
-  'id,contract_id,created_by,due_on,amount_jod,created_at,rent_charge_events(id,actor_id,action,created_at)';
+  'id,contract_id,created_by,due_on,amount_jod,created_at,rent_charge_events(id,actor_id,action,payment_method,created_at)';
 type LedgerRow = {
   id: string;
   contract_id: string;
@@ -23,25 +24,33 @@ type LedgerRow = {
     id: string;
     actor_id: string;
     action: RentChargeEvent['action'];
+    payment_method: RentChargeEvent['paymentMethod'];
     created_at: string;
   }[];
 };
 
+// Nested events can arrive in either order, including when timestamps tie.
+const eventOrder: Record<RentChargeEvent['action'], number> = {
+  payment_simulated: 0,
+  reconciled: 1,
+};
+
 function charge(row: LedgerRow): RentCharge {
   const events = row.rent_charge_events
-    .map(({ id, actor_id, action, created_at }) => ({
+    .map(({ id, actor_id, action, payment_method, created_at }) => ({
       id,
       actorId: actor_id,
       action,
+      paymentMethod: payment_method,
       createdAt: created_at,
     }))
-    .sort((a, b) => a.action.localeCompare(b.action));
+    .sort((a, b) => eventOrder[a.action] - eventOrder[b.action]);
   return {
     id: row.id,
     contractId: row.contract_id,
     createdBy: row.created_by,
     dueOn: row.due_on,
-    amount: { amount: row.amount_jod.toFixed(2) + '0', currency: 'JOD' },
+    amount: { amount: formatJod(row.amount_jod), currency: 'JOD' },
     mode: 'simulated',
     status: events.at(-1)?.action ?? 'due',
     createdAt: row.created_at,
@@ -114,15 +123,17 @@ export class RentLedgerService {
     user: AuthenticatedUser,
     id: string,
     key: string,
-    action: RentChargeEvent['action'],
+    action: RentChargeEvent['action'] | 'cliq_demo',
   ): Promise<RentCharge> {
-    const { error } = await this.supabase
-      .getUserClient(user.accessToken)
-      .rpc('record_simulated_rent_event', {
-        p_id: id,
-        p_key: key,
-        p_action: action,
-      });
+    const client = this.supabase.getUserClient(user.accessToken);
+    const args = { p_id: id, p_key: key };
+    const { error } =
+      action === 'cliq_demo'
+        ? await client.rpc('record_cliq_demo_payment', args)
+        : await client.rpc('record_simulated_rent_event', {
+            ...args,
+            p_action: action,
+          });
     if (error) throwDataApiError(error);
     return this.find(user, id);
   }

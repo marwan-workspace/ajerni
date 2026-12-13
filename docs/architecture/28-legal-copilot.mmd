@@ -1,0 +1,12 @@
+flowchart TB
+    subgraph Offline[Offline experiment]
+      Query[Bilingual test question] --> Search[Match versioned fictional sections]
+      Search --> Confidence{Unambiguous supported result?}
+      Confidence -->|Yes| Cite[Excerpt with source, version and section]
+      Confidence -->|No| Abstain[Decline to answer]
+    end
+    subgraph Future[Release dependencies]
+      Corpus[Approved Jordanian sources] --> Experts[Expert review]
+      Experts --> Set[Reviewed bilingual evaluation]
+      Set --> Gate[Acceptance before legal guidance]
+    end

@@ -4,8 +4,19 @@ import { InspectionsController } from './inspections.controller';
 import { InspectionEvidenceController } from './inspection-evidence.controller';
 import { InspectionEvidenceService } from './inspection-evidence.service';
 
+import { InspectionPhotosController } from './inspection-photos.controller';
+import { InspectionPhotosService } from './inspection-photos.service';
+
 @Module({
-  controllers: [InspectionsController, InspectionEvidenceController],
-  providers: [InspectionsService, InspectionEvidenceService],
+  controllers: [
+    InspectionsController,
+    InspectionEvidenceController,
+    InspectionPhotosController,
+  ],
+  providers: [
+    InspectionsService,
+    InspectionEvidenceService,
+    InspectionPhotosService,
+  ],
 })
 export class InspectionsModule {}

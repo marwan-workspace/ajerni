@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Available: Verified lessor publishes
+    Draft --> Archived: Archive
+    Available --> Archived: No conflicting commitments
+    Available --> Reserved: Accept current rental offer
+    Reserved --> Rented: Matching active rental
+    note right of Available
+      Only available listings enter public results.
+      Review signals alone do not hide a listing.
+    end note

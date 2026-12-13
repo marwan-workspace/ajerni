@@ -1,12 +1,21 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, Length } from 'class-validator';
+import { IsString, Length, Matches } from 'class-validator';
 
 export class ProvisionProfileDto {
   @ApiProperty({ minLength: 1, maxLength: 150 })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(1, 150)
+  fullName!: string;
+}
+
+export class RenameProfileDto {
+  @ApiProperty({ minLength: 1, maxLength: 150 })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 150)
+  @Matches(/^\P{Cc}+$/u)
   fullName!: string;
 }
 

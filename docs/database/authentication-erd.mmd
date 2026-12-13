@@ -1,0 +1,22 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    copilot_budgets["ajerni_internal.copilot_budgets"] {
+        date day_utc PK
+        text scope PK
+        integer requests
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    users ||--o| profiles : "id"

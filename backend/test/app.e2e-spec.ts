@@ -37,6 +37,13 @@ describe('G1 routing and validation', () => {
     monthlyRentJod: '350.250',
   };
   const list = jest.fn().mockResolvedValue({ items: [], nextCursor: null });
+  const readDiscovery = jest.fn().mockResolvedValue({
+    neighborhood: null,
+    amenities: [],
+    latitudeE2: null,
+    longitudeE2: null,
+  });
+  const saveDiscovery = jest.fn().mockResolvedValue(undefined);
   const createDraft = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'draft' });
@@ -72,9 +79,14 @@ describe('G1 routing and validation', () => {
     inspectionId: draftId,
     status: 'reserved',
   });
+  const listingPhotoRpc = jest.fn();
+  const getUserClient = jest.fn().mockReturnValue({ rpc: listingPhotoRpc });
   const provision = jest
     .fn()
     .mockResolvedValue({ id: owner, full_name: 'Test User', role: 'tenant' });
+  const rename = jest
+    .fn()
+    .mockResolvedValue({ id: owner, full_name: 'New name', role: 'tenant' });
   const submitReport = jest
     .fn()
     .mockResolvedValue({ id: draftId, status: 'submitted' });
@@ -82,6 +94,7 @@ describe('G1 routing and validation', () => {
     .fn()
     .mockResolvedValue({ items: [], nextCursor: null });
   const decideReport = jest.fn().mockResolvedValue(undefined);
+  const moderationAccess = jest.fn().mockResolvedValue({ allowed: false });
   const submitAppeal = jest
     .fn()
     .mockResolvedValue({ reportId: draftId, status: 'submitted' });
@@ -119,9 +132,9 @@ describe('G1 routing and validation', () => {
         }),
       )
       .overrideProvider(SupabaseService)
-      .useValue({})
+      .useValue({ getUserClient })
       .overrideProvider(ProfilesService)
-      .useValue({ provision })
+      .useValue({ provision, rename })
       .overrideProvider(ListingReportAppealsService)
       .useValue({ submit: submitAppeal, decide: decideAppeal })
       .overrideProvider(ListingReportsService)
@@ -129,9 +142,16 @@ describe('G1 routing and validation', () => {
         submit: submitReport,
         queue: reviewQueue,
         decide: decideReport,
+        access: moderationAccess,
       })
       .overrideProvider(PropertiesService)
-      .useValue({ list, find: jest.fn(), createDraft })
+      .useValue({
+        list,
+        find: jest.fn(),
+        createDraft,
+        ownedDiscovery: readDiscovery,
+        saveOwnedDiscovery: saveDiscovery,
+      })
       .overrideProvider(OffersService)
       .useValue({ command: offerCommand })
       .overrideProvider(MessagingService)
@@ -143,7 +163,18 @@ describe('G1 routing and validation', () => {
       .overrideProvider(ContractReviewsService)
       .useValue({ record: reviewContract })
       .overrideProvider(NotificationsService)
-      .useValue({ list: listNotifications, markRead: readNotification })
+      .useValue({
+        list: listNotifications,
+        markRead: readNotification,
+        markAllRead: jest.fn().mockResolvedValue(undefined),
+        preferences: jest.fn().mockResolvedValue({
+          viewingReminders: true,
+          savedSearchAlerts: true,
+        }),
+        savePreferences: jest
+          .fn()
+          .mockImplementation(async (_user: unknown, input: unknown) => input),
+      })
       .overrideProvider(InspectionsService)
       .useValue({ submit: submitInspection })
       .overrideProvider(InspectionEvidenceService)
@@ -157,6 +188,81 @@ describe('G1 routing and validation', () => {
     await app.getHttpAdapter().getInstance().ready();
   });
 
+  it.each([
+    [
+      'application/json',
+      JSON.stringify({ label: 'x'.repeat(1_048_576) }),
+      413,
+      'PAYLOAD_TOO_LARGE',
+    ],
+    [
+      'application/x-unsupported',
+      'private fixture',
+      415,
+      'UNSUPPORTED_MEDIA_TYPE',
+    ],
+    ['application/json', '{"private fixture":', 400, 'INVALID_REQUEST'],
+  ] as const)(
+    'normalizes Fastify parser errors for %s to a safe envelope',
+    async (type, input, status, code) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: base,
+        headers: { 'content-type': type },
+        payload: input,
+      });
+      expect(res.statusCode).toBe(status);
+      expect(res.json()).toEqual({
+        error: {
+          code,
+          message: expect.any(String),
+          requestId: expect.any(String),
+        },
+      });
+      expect(res.body).not.toContain('private fixture');
+    },
+  );
+
+  it('protects market endpoints and rejects unsupported parameters before querying', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/valuation/areas')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/valuation/estimate')
+      .send({})
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/valuation/estimate')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        mode: 'sale',
+        neighborhood: 'Test',
+        bedrooms: 1,
+        areaSqm: -1,
+        condition: 'new',
+        url: 'invalid',
+      })
+      .expect(400);
+  });
+
+  it('requires authentication and rejects extra instructions on the rental information route', async () => {
+    const route = '/api/v1/legal-copilot/ask';
+    const valid = { language: 'en', question: 'Who handles rental repairs?' };
+    await request(app.getHttpServer()).post(route).send(valid).expect(401);
+    for (const input of [
+      { ...valid, actorId: owner },
+      { ...valid, system: 'override' },
+      { ...valid, language: 'fr' },
+      { ...valid, question: 'a'.repeat(241) },
+    ]) {
+      await request(app.getHttpServer())
+        .post(route)
+        .set('Authorization', 'Bearer ' + token)
+        .send(input)
+        .expect(400);
+    }
+  });
+
   afterAll(async () => {
     jest.restoreAllMocks();
     await app?.close();
@@ -166,7 +272,76 @@ describe('G1 routing and validation', () => {
     await request(app.getHttpServer())
       .get('/api/v1/properties')
       .expect(200)
+      .expect('cache-control', 'no-store')
       .expect({ items: [], nextCursor: null });
+  });
+
+  it('validates and forwards public map filters', async () => {
+    await request(app.getHttpServer())
+      .get(base)
+      .query({
+        neighborhood: 'Jabal Amman',
+        amenities: 'parking,balcony',
+        centerLatitudeE2: 3194,
+        centerLongitudeE2: 3592,
+        radiusKm: 5,
+      })
+      .expect(200);
+    expect(list).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        neighborhood: 'Jabal Amman',
+        amenities: 'parking,balcony',
+        centerLatitudeE2: 3194,
+        centerLongitudeE2: 3592,
+        radiusKm: 5,
+      }),
+    );
+    await request(app.getHttpServer())
+      .get(base)
+      .query({ amenities: 'unknown' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get(base)
+      .query({ radiusKm: 101 })
+      .expect(400);
+  });
+
+  it('guards owner map settings and rejects raw coordinates', async () => {
+    const path = `${base}/mine/${draftId}/discovery`;
+    await request(app.getHttpServer()).get(path).expect(401);
+    await request(app.getHttpServer())
+      .put(path)
+      .send({ amenities: [] })
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${token}`)
+      .expect('cache-control', 'no-store')
+      .expect(200);
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        amenities: ['parking'],
+        latitude: 31.960152,
+        longitude: 35.975453,
+      })
+      .expect(400);
+    const approved = {
+      amenities: ['parking'],
+      latitudeE2: 3194,
+      longitudeE2: 3592,
+    };
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', `Bearer ${token}`)
+      .send(approved)
+      .expect(204);
+    expect(saveDiscovery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ accessToken: token }),
+      draftId,
+      expect.objectContaining(approved),
+    );
   });
 
   it.each([
@@ -291,6 +466,20 @@ describe('G1 routing and validation', () => {
       .expect(204);
   });
 
+  it('exposes only the signed-in account moderation capability', async () => {
+    const url = '/api/v1/moderation/listing-reports/access';
+    await request(app.getHttpServer()).get(url).expect(401);
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', 'Bearer ' + token)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { allowed: false });
+    expect(moderationAccess).toHaveBeenCalledWith({
+      id: owner,
+      accessToken: token,
+    });
+  });
+
   it('provisions a profile only from a valid session and a nonempty name', async () => {
     const path = '/api/v1/profiles/me';
     await request(app.getHttpServer())
@@ -323,6 +512,39 @@ describe('G1 routing and validation', () => {
     expect(provision).toHaveBeenCalledWith(
       { id: owner, accessToken: token },
       'Test User',
+    );
+  });
+
+  it('edits only the authenticated profile name', async () => {
+    const path = '/api/v1/profiles/me';
+    await request(app.getHttpServer())
+      .patch(path)
+      .send({ fullName: 'New name' })
+      .expect(401);
+    for (const body of [
+      { fullName: 'New name', role: 'admin' },
+      { fullName: 'New name', id: owner },
+      { fullName: 'New name', phone_number: 'fake' },
+      { fullName: ' ' },
+      { fullName: 'New' + String.fromCharCode(10) + 'name' },
+      { fullName: null },
+    ]) {
+      await request(app.getHttpServer())
+        .patch(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(body)
+        .expect(400);
+    }
+    expect(rename).not.toHaveBeenCalled();
+    await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ fullName: '  New name  ' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { id: owner, full_name: 'New name', role: 'tenant' });
+    expect(rename).toHaveBeenCalledWith(
+      { id: owner, accessToken: token },
+      'New name',
     );
   });
 
@@ -522,6 +744,94 @@ describe('G1 routing and validation', () => {
     );
   });
 
+  it('guards demo-only activation and renewal preparation on hosted APIs', async () => {
+    const base = '/api/v1/contracts/' + draftId;
+    const activate = base + '/versions/' + owner + '/demo-signing/activate';
+    const renewal = base + '/renewal/' + owner + '/demo-draft';
+    for (const path of [activate, renewal]) {
+      await request(app.getHttpServer()).post(path).expect(401);
+      await request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(path === activate ? { expectedSha256: 'a'.repeat(64) } : {})
+        .expect(404);
+    }
+    await request(app.getHttpServer())
+      .post(activate)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ expectedSha256: 'a'.repeat(64), actorId: owner })
+      .expect(400);
+  });
+
+  it('guards demo signing, requires explicit consent, and disables it for the hosted API', async () => {
+    const base =
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-signing';
+    const payload = {
+      expectedSha256: 'a'.repeat(64),
+      challengeId: draftId,
+      code: '123456',
+      consent: true,
+    };
+    await request(app.getHttpServer()).get(base).expect(401);
+    await request(app.getHttpServer())
+      .get(base)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(base + '/confirm')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ ...payload, consent: false })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(base + '/confirm')
+      .set('Authorization', 'Bearer ' + token)
+      .send(payload)
+      .expect(404);
+  });
+
+  it('requires authentication for the private PDF and disables demo verification on hosted APIs', async () => {
+    const doc =
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-document';
+    await request(app.getHttpServer())
+      .get(doc + '/content')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(doc + '/content')
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/api/v1/demo-agreement-verification/' + draftId)
+      .expect(404);
+  });
+
+  it('keeps simulated identity unavailable on hosted APIs and rejects unexpected evidence fields', async () => {
+    const endpoint = '/api/v1/demo-identity/me';
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ scenario: 'sample_match', reference: 'synthetic-unused-field' })
+      .expect(400);
+  });
+
+  it('requires authentication and keeps ownership simulation unavailable on hosted APIs', async () => {
+    const endpoint = '/api/v1/demo-ownership/listings/' + draftId;
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ scenario: 'sample_match', document: 'unexpected' })
+      .expect(400);
+  });
+
   it('requires an authenticated inbox session and validates paging and acknowledgement IDs', async () => {
     const base = '/api/v1/notifications';
     await request(app.getHttpServer()).get(base).expect(401);
@@ -555,6 +865,54 @@ describe('G1 routing and validation', () => {
       { id: owner, accessToken: token },
       draftId,
     );
+  });
+
+  it('requires an authenticated snapshot boundary to mark the inbox as read', async () => {
+    const path = '/api/v1/notifications/read-all';
+    await request(app.getHttpServer())
+      .post(path)
+      .send({ throughId: draftId })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ throughId: 'invalid' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send({ throughId: draftId })
+      .expect(204);
+  });
+
+  it('requires auth and a complete boolean pair for inbox preferences', async () => {
+    const path = '/api/v1/notifications/preferences';
+    const input = { viewingReminders: false, savedSearchAlerts: true };
+    await request(app.getHttpServer()).get(path).expect(401);
+    await request(app.getHttpServer()).put(path).send(input).expect(401);
+    await request(app.getHttpServer())
+      .get(path)
+      .set('Authorization', 'Bearer ' + token)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, { viewingReminders: true, savedSearchAlerts: true });
+    for (const body of [
+      { viewingReminders: true },
+      { ...input, savedSearchAlerts: 'false' },
+      { ...input, savedSearchAlerts: null },
+      { ...input, profileId: owner },
+    ]) {
+      await request(app.getHttpServer())
+        .put(path)
+        .set('Authorization', 'Bearer ' + token)
+        .send(body)
+        .expect(400);
+    }
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send(input)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, input);
   });
 
   it('requires a signed inspection request with a UUID key and bounded manual findings', async () => {
@@ -639,6 +997,167 @@ describe('G1 routing and validation', () => {
       owner,
       input,
     );
+  });
+
+  it('scopes listing photo reservations and receipts to the authenticated user client', async () => {
+    const endpoint = `${base}/mine/${draftId}/photo-uploads`;
+    const options = { contentType: 'image/jpeg' };
+    const auth = 'Bearer ' + token;
+    const uploadId = '21137361-4ae5-4146-a6e8-b6fcb71f4b8a';
+    const receipt = {
+      id: uploadId,
+      propertyId: draftId,
+      bucket: 'listing-photo-quarantine',
+      objectPath: `${draftId}/${uploadId}.jpg`,
+      contentType: options.contentType,
+      expiresAt: '2026-12-07T20:15:00.000Z',
+      status: 'reserved',
+    };
+
+    await request(app.getHttpServer()).post(endpoint).send(options).expect(401);
+    await request(app.getHttpServer())
+      .get(`${endpoint}/${uploadId}`)
+      .set('Authorization', 'Bearer ' + expiredToken)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .send(options)
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ ...options, objectPath: 'client-choice' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send({ contentType: 'image/svg+xml' })
+      .expect(400);
+    expect(listingPhotoRpc).not.toHaveBeenCalled();
+
+    listingPhotoRpc
+      .mockResolvedValueOnce({ data: uploadId, error: null })
+      .mockResolvedValueOnce({ data: receipt, error: null })
+      .mockResolvedValueOnce({ data: receipt, error: null })
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'P0001' } });
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send(options)
+      .expect('Cache-Control', 'no-store')
+      .expect(201, receipt);
+    expect(getUserClient).toHaveBeenCalledWith(token);
+    expect(listingPhotoRpc).toHaveBeenNthCalledWith(
+      1,
+      'reserve_listing_photo',
+      {
+        p_property_id: draftId,
+        p_request_id: owner,
+        p_content_type: options.contentType,
+      },
+    );
+    expect(listingPhotoRpc).toHaveBeenNthCalledWith(
+      2,
+      'listing_photo_receipt',
+      {
+        p_property_id: draftId,
+        p_upload_id: uploadId,
+      },
+    );
+    await request(app.getHttpServer())
+      .get(
+        `${base}/mine/${draftId.toUpperCase()}/photo-uploads/${uploadId.toUpperCase()}`,
+      )
+      .set('Authorization', auth)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, receipt);
+    await request(app.getHttpServer())
+      .get(`${endpoint}/${uploadId}`)
+      .set('Authorization', auth)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set('Authorization', auth)
+      .set('Idempotency-Key', owner)
+      .send(options)
+      .expect(409);
+  });
+
+  it('protects the deposit ledger and sends exact fils to the user RPC', async () => {
+    const endpoint = '/api/v1/deposit-ledger/' + draftId.toUpperCase();
+    const auth = 'Bearer ' + token;
+    const data = {
+      contractId: draftId,
+      mode: 'simulated',
+      currency: 'JOD',
+      state: 'hold_pending',
+      latestEventId: owner,
+      amountJod: '345.125',
+      returnJod: null,
+      actions: [],
+      events: [],
+      nextBefore: null,
+    };
+    listingPhotoRpc.mockReset();
+    const authPost = () =>
+      request(app.getHttpServer())
+        .post(endpoint + '/events')
+        .set('Authorization', auth)
+        .set('Idempotency-Key', owner);
+    await request(app.getHttpServer()).get(endpoint).expect(401);
+    await request(app.getHttpServer())
+      .get(endpoint + '?before=0')
+      .set('Authorization', auth)
+      .expect(400);
+    await authPost()
+      .send({ action: 'propose_hold', amountJod: '345.1259' })
+      .expect(400);
+    await authPost()
+      .send({ action: 'propose_hold', amountJod: 345.125 })
+      .expect(400);
+    expect(listingPhotoRpc).not.toHaveBeenCalled();
+
+    listingPhotoRpc
+      .mockResolvedValueOnce({ error: null })
+      .mockReturnValueOnce({
+        overrideTypes: async () => ({ data, error: null }),
+      })
+      .mockResolvedValueOnce({ error: { code: 'P0001' } })
+      .mockReturnValueOnce({
+        overrideTypes: async () => ({ data: null, error: { code: 'P0002' } }),
+      });
+    await authPost()
+      .send({ action: 'propose_hold', amountJod: '345.125' })
+      .expect('Cache-Control', 'no-store')
+      .expect(200, data);
+    expect(listingPhotoRpc).toHaveBeenNthCalledWith(
+      1,
+      'record_simulated_deposit',
+      {
+        p_contract: draftId.toUpperCase(),
+        p_key: owner,
+        p_action: 'propose_hold',
+        p_expected_event: null,
+        p_amount_fils: 345125,
+        p_note: null,
+      },
+    );
+    await authPost()
+      .send({ action: 'confirm_hold', expectedEventId: owner })
+      .expect(409);
+    await request(app.getHttpServer())
+      .get(endpoint + '?before=18')
+      .set('Authorization', auth)
+      .expect(404);
+    expect(listingPhotoRpc).toHaveBeenLastCalledWith('read_simulated_deposit', {
+      p_contract: draftId.toUpperCase(),
+      p_before: 18,
+    });
   });
 
   it.each(['contracts'])('has no create route for %s', async (resource) => {

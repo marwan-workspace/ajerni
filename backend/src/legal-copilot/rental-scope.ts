@@ -1,0 +1,118 @@
+import type { Topic } from './rental-sources';
+
+function normalize(v: string) {
+  return v
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\b(landlord|tenant|owner)['’]s\b/gu, '$1')
+    .replace(/\u0640|[\u064b-\u065f]|\u0670/gu, '')
+    .replace(/[إأآٱ]/gu, 'ا')
+    .replace(/ى/gu, 'ي')
+    .replace(/ة/gu, 'ه')
+    .replace(/[?؟.,،!]/gu, ' ')
+    .trim()
+    .replace(/ +/g, ' ');
+}
+
+function words(text: string) {
+  return new Set(normalize(text).split(' '));
+}
+
+// A single recognized subject AND a rental context are mandatory. All other
+// words must belong to a bounded vocabulary. Unknown content fails closed.
+const rental = words(
+  'landlord lessor renter tenant rent rental rented renting lease sublet subletting sublease subleasing subleases ' +
+    'للمستأجر المستأجر المؤجر للمؤجر المأجور إيجار الإيجار إيجاري للإيجار بالإيجار الأجرة الباطن بالباطن',
+);
+const context = words(
+  'a an at as is in on of the to for and by who what when which does do how must may can should are be has have i my it we about need required without with from permission consent rules rule terms obligations duties responsible responsibility responsibilities under allowed needs get his her their us behalf jordanian jordan law civil code owner agreement contract apartment property home house flat during after before end state condition part whole all ' +
+    'residential where appear identifiers form online portal routine pays pay handles ordinary minor major damaged payment payments scheduled paid term date agreed dates provide hand keys move protect look looking give back ending expiry amman greater municipality authorization proof documents non needed download reference ' +
+    'يتم ما من متى أين كيف هل هو هي على عن في الى وفي عند بعد قبل يجب يجوز يسمح يحق يمكن دون بدون مع حسب وفق وفقا قانون القانون الاردن الاردني الاردنية المدني المالك صاحب يتطلب تحتاج يحتاج عقدا عاتق مسؤول مسؤولية المسؤول يتحمل تقع شروط حكم المطلوب واجب واجبات موافقة اذن عقد العقد لعقد بدل العقار المأجور البيت شقة الشقة المنزل او جزء منه انتهاء نهاية ' +
+    'العادية المعتادة تكلفة تكاليف يدفع دفع ادفع تدفع تسديد تسدد تاريخ مدة حالة بحالة تأجير التأجير أؤجر ااجر يؤجر عمان امانة الامانة تفويض غير مالك مستندات وثائق الاوراق المطلوبة رمز تحميل تنزيل بنموذج نموذج سكني بعمان عليه وين بيانات الظاهرة مين شو لازم بقدر بصير علي',
+);
+const anchors: Record<Topic, Set<string>> = {
+  repairs: words(
+    'repair repairs maintenance maintains upkeep fixes fix defects defect صيانة الصيانة اصلاح الإصلاح اصلاحات الإصلاحات تصليحات التصليحات تصليح التصليح خلل الخلل عيوب العيوب يصلح',
+  ),
+  payment: words(
+    'advance deferred instalments installments instalment installment schedule timing مقدما مقدم تقسيط اقساط الاقساط بالتقسيط دفعات مواعيد تأجيل',
+  ),
+  start: words(
+    'starts start begins begin commencement بداية بدء يبدأ تبدأ يسري سريان ببلش',
+  ),
+  handover: words(
+    'handover delivery delivered deliver تسليم يسلم تسلم استلام التسليم',
+  ),
+  care: words('care neglect misuse عناية العناية المحافظة يحافظ اهمال تقصير'),
+  return: words('returned return رد يرد اعادة يعيد يرجع ارجاع'),
+  sublet: words(
+    'sublet subletting sublease subleasing subleases للغير للآخرين لغيري الباطن بالباطن',
+  ),
+  portal: words('portal form بنموذج نموذج'),
+  registration: words(
+    'registration register registering registered بسجل التسجيل تسجيل لتسجيل اسجل توثيق',
+  ),
+  addendum: words('addendum annex ملحق الملحق'),
+  certificate: words('qr certificate شهادة الشهادة'),
+};
+const allowed = new Set([
+  ...rental,
+  ...context,
+  ...Object.values(anchors).flatMap((set) => [...set]),
+]);
+export type Query = {
+  topic: Topic;
+  focus: 'ordinary upkeep' | 'defects affecting use' | 'general overview';
+};
+
+export function matchTopic(question: string): Query | undefined {
+  if (/[\p{Cc}\p{Cf}]/u.test(question)) return;
+  const tokens = [...words(question)];
+  if (!tokens.some((w) => rental.has(w)) || tokens.some((w) => !allowed.has(w)))
+    return;
+  const includes = (r: RegExp) => tokens.some((w) => r.test(w));
+  const hits = (Object.keys(anchors) as Topic[]).filter((t) =>
+    tokens.some((w) => anchors[t].has(w)),
+  );
+  const municipal = hits.includes('registration');
+  if (municipal && !includes(/^(amman|عمان|بعمان)$/)) return;
+  const topics = hits.filter(
+    (t) =>
+      !(
+        t === 'registration' &&
+        hits.some(
+          (x) => x === 'certificate' || x === 'addendum' || x === 'portal',
+        )
+      ),
+  );
+  if (topics.length !== 1) return;
+  const topic = topics[0];
+  if (
+    !municipal &&
+    (topic === 'addendum' || topic === 'certificate' || topic === 'portal')
+  )
+    return;
+  if (topic === 'registration' && !includes(/^(non|authorization|غير|تفويض)$/))
+    return { topic: 'portal', focus: 'general overview' };
+  // A question about the first payment needs evidence on the payment
+  // date. The cited commencement passage only addresses the lease term.
+  if (
+    topic === 'start' &&
+    includes(/^(pay|paid|payments?|دفع|ادفع|يدفع|تدفع|تسديد|تسدد)$/)
+  )
+    return;
+  if (topic === 'payment' && !includes(/^(rent|الاجره|الايجار|ايجار)$/)) return;
+  if (
+    topic === 'return' &&
+    !includes(
+      /^(apartment|property|home|house|flat|العقار|الشقه|المنزل|البيت|الماجور)$/,
+    )
+  )
+    return;
+  const focus = includes(/^(ordinary|routine|minor|العاديه|المعتاده)$/)
+    ? 'ordinary upkeep'
+    : includes(/^(major|defects?|الخلل|العيوب|عيوب|خلل)$/)
+      ? 'defects affecting use'
+      : 'general overview';
+  return { topic, focus };
+}

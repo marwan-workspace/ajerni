@@ -36,12 +36,14 @@ void main() {
       ),
     );
     final keys = <String?>[];
+    final reports = <Map<String, dynamic>>[];
     final api = ConnectedApi(
       _api,
       MockClient((request) async {
         final path = request.url.path;
-        if (path == '/api/v1/properties')
+        if (path == '/api/v1/properties') {
           return _json({'items': [], 'nextCursor': null});
+        }
         expect(request.headers['authorization'], 'Bearer fixture-tenant-token');
         if (path == '/api/v1/profiles/me') {
           return _json({
@@ -64,16 +66,37 @@ void main() {
             'nextCursor': null,
           });
         }
+        if (path == '/api/v1/conversation-reports') {
+          expect(request.method, 'POST');
+          expect(
+            request.headers['idempotency-key'],
+            matches(RegExp(r'^[0-9a-f-]{36}$')),
+          );
+          reports.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return _json({'id': 'synthetic-report'}, 201);
+        }
         expect(path, '/api/v1/conversations/$_thread/messages');
-        if (request.method == 'GET')
-          return _json({'items': [], 'nextCursor': null});
+        if (request.method == 'GET') {
+          return _json({
+            'items': [
+              {
+                'id': 'fixture-received-message',
+                'senderId': 'fixture-owner',
+                'body': 'A synthetic reply',
+                'createdAt': '2026-12-07T10:00:00Z',
+              },
+            ],
+            'nextCursor': null,
+          });
+        }
         expect(request.method, 'POST');
         expect(jsonDecode(request.body), {'body': _content});
         keys.add(request.headers['idempotency-key']);
-        if (keys.length == 1)
+        if (keys.length == 1) {
           return _json({
-            'error': {'code': 'SERVICE_UNAVAILABLE'},
-          }, 503);
+            'error': {'code': 'RATE_LIMITED'},
+          }, 429);
+        }
         return _json({
           'id': 'fixture-message',
           'senderId': 'fixture-tenant',
@@ -113,6 +136,7 @@ void main() {
     await tester.enterText(find.byType(TextField), _content);
     await tester.tap(find.text('Send message'));
     await tester.pumpAndSettle();
+    expect(find.text('Too many attempts. Try again later.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     await tester.tap(find.text('Retry same message'));
     await tester.pumpAndSettle();
@@ -120,5 +144,30 @@ void main() {
     expect(keys.first, matches(RegExp(r'^[0-9a-f-]{36}$')));
     expect(keys.last, keys.first);
     expect(find.widgetWithText(SelectableText, _content), findsOneWidget);
+    expect(find.text('Report message'), findsOneWidget);
+    await tester.tap(find.text('Report message'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report submitted.'), findsOneWidget);
+    await tester.tap(find.text('Report account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit report'));
+    await tester.pumpAndSettle();
+    expect(reports, [
+      {
+        'conversationId': _thread,
+        'kind': 'message',
+        'messageId': 'fixture-received-message',
+        'reason': 'suspected_fraud',
+        'details': '',
+      },
+      {
+        'conversationId': _thread,
+        'kind': 'account',
+        'reason': 'suspected_fraud',
+        'details': '',
+      },
+    ]);
   });
 }

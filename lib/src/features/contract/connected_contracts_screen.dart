@@ -9,6 +9,11 @@ import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../rentals/connected_tenancy_screen.dart';
+import 'agreement_preview_panel.dart';
+import 'contract_revision_editor.dart';
+import 'demo_signing_panel.dart';
+import 'lease_renewal_panel.dart';
+import 'property_history_screen.dart';
 
 String _path(String id) =>
     '/browse/account/contracts/${Uri.encodeComponent(id)}';
@@ -128,11 +133,12 @@ class _ContractsState extends ConsumerState<_Contracts> {
     });
     try {
       final page = await ref._contracts((repo) => repo.list(cursor: _cursor));
-      if (mounted)
+      if (mounted) {
         setState(() {
           _items.addAll(page.items);
           _cursor = page.nextCursor;
         });
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -154,7 +160,9 @@ class _ContractsState extends ConsumerState<_Contracts> {
                 'id': ltr(contract.id.split('-').first),
               }),
             ),
-            subtitle: Text(context.t('contractStatus_${contract.status.name}')),
+            subtitle: Text(
+              context.t('contractStatus_${contract.status.wireName}'),
+            ),
             trailing: const DirectionalIcon(Icons.chevron_right),
             onTap: () => context.push(_path(contract.id)),
           ),
@@ -197,8 +205,28 @@ class _ContractState extends ConsumerState<_Contract> {
     _record = ref._contracts((repo) => repo.get(widget.id));
   }
 
-  void _refresh() =>
-      setState(() => _record = ref._contracts((repo) => repo.get(widget.id)));
+  void _refresh() {
+    final request = ref._contracts((repo) => repo.get(widget.id));
+    setState(() {
+      _record = request;
+    });
+  }
+
+  Future<void> _openRevision(ContractVersion version) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ContractRevisionEditor(
+          id: widget.id,
+          version: version,
+          actor: widget.actor,
+        ),
+      ),
+    );
+    if (mounted && changed == true) {
+      _selected = null;
+      _refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<RentalContract>(
@@ -219,12 +247,17 @@ class _ContractState extends ConsumerState<_Contract> {
       final chosen =
           versions.where((version) => version.id == _selected).firstOrNull ??
           latest;
+      final previous = chosen == null
+          ? null
+          : versions
+                .where((version) => version.number == chosen.number - 1)
+                .firstOrNull;
       final dates = MaterialLocalizations.of(context);
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            context.t('contractStatus_${contract.status.name}'),
+            context.t('contractStatus_${contract.status.wireName}'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           if (contract.status == ContractStatus.draft)
@@ -266,6 +299,40 @@ class _ContractState extends ConsumerState<_Contract> {
             Text(
               context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
             ),
+          if (previous != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                context.t('contractRevisionFrom', {'version': previous.number}),
+              ),
+              subtitle: Text(
+                [
+                  context.t('publicRentPrice', {
+                    'amount': ltr(previous.monthlyRent),
+                  }),
+                  context.t('startsOn', {
+                    'date': dates.formatShortDate(previous.startsOn),
+                  }),
+                  if (previous.endsOn case final DateTime end)
+                    context.t('offerEndsOn', {
+                      'date': dates.formatShortDate(end),
+                    }),
+                ].join('\n'),
+              ),
+            ),
+          if (latest != null &&
+              contract.status == ContractStatus.draft &&
+              contract.agreementType == 'rent' &&
+              contract.includes(widget.actor))
+            OutlinedButton(
+              onPressed: () => _openRevision(latest),
+              child: Text(context.t('contractProposeRevision')),
+            ),
+          if (chosen case ContractVersion(
+            id: final id,
+            agreementPreview: final AgreementPreview preview,
+          ))
+            AgreementPreviewPanel(key: ValueKey(id), preview: preview),
           const SizedBox(height: 12),
           if (chosen != null)
             _ReviewPanel(
@@ -277,10 +344,34 @@ class _ContractState extends ConsumerState<_Contract> {
                   contract.includes(widget.actor) &&
                   contract.status == ContractStatus.draft &&
                   chosen == latest,
+              isOwner: contract.lessorId == widget.actor,
               refreshContract: _refresh,
             ),
+          if (contract.status == ContractStatus.active &&
+              contract.agreementType == 'rent' &&
+              contract.endsOn != null &&
+              contract.includes(widget.actor))
+            LeaseRenewalPanel(
+              key: ValueKey((contract.id, contract.endsOn, widget.actor)),
+              contract: contract,
+              actor: widget.actor,
+            ),
+          if (contract.agreementType == 'rent' &&
+              contract.status != ContractStatus.draft &&
+              contract.status != ContractStatus.pendingSignatures)
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PropertyHistoryScreen(
+                    contractId: contract.id,
+                    actor: widget.actor,
+                  ),
+                ),
+              ),
+              child: Text(context.t('propertyHistoryTitle')),
+            ),
           if (contract.status != ContractStatus.draft &&
-              contract.status != ContractStatus.pending_signatures)
+              contract.status != ContractStatus.pendingSignatures)
             for (final area in TenancyArea.values)
               OutlinedButton(
                 onPressed: () =>
@@ -304,12 +395,14 @@ class _ReviewPanel extends ConsumerStatefulWidget {
     required this.version,
     required this.actor,
     required this.canReview,
+    required this.isOwner,
     required this.refreshContract,
   });
   final String id;
   final ContractVersion version;
   final String actor;
   final bool canReview;
+  final bool isOwner;
   final VoidCallback refreshContract;
 
   @override
@@ -349,8 +442,9 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
     ({ContractReviewDecision decision, String? note}) intent,
   ) async {
     if (_posting ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     setState(() {
       _posting = true;
       _pending = intent;
@@ -403,7 +497,28 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(context.t('contractReviewState_${reviews.state.name}')),
+          Text(context.t('contractReviewState_${reviews.state.wireName}')),
+          if (reviews.frozenSha256 case final String digest)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.t('agreementReviewCopyFrozen')),
+              subtitle: SelectableText(
+                digest,
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+          if (reviews.frozenSha256 case final String digest
+              when demoSigningEnabled)
+            DemoSigningPanel(
+              contract: widget.id,
+              version: widget.version.id,
+              digest: digest,
+              actor: widget.actor,
+              canSign: widget.canReview,
+              onActivated: widget.canReview && widget.isOwner
+                  ? widget.refreshContract
+                  : null,
+            ),
           for (final review in reviews.items)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -416,7 +531,7 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               ),
               subtitle: Text(
                 [
-                  context.t('contractDecision_${review.decision.name}'),
+                  context.t('contractDecision_${review.decision.wireName}'),
                   if (review.note case final String note) note,
                 ].join('\n'),
               ),
@@ -431,7 +546,7 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
             for (final decision in ContractReviewDecision.values)
               OutlinedButton(
                 onPressed: _posting ? null : () => _choose(decision),
-                child: Text(context.t('contractDecision_${decision.name}')),
+                child: Text(context.t('contractDecision_${decision.wireName}')),
               ),
           if (_posting) const Center(child: CircularProgressIndicator()),
         ],
@@ -459,7 +574,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(context.t('contractDecision_${widget.decision.name}')),
+    title: Text(context.t('contractDecision_${widget.decision.wireName}')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [

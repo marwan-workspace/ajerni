@@ -14,12 +14,16 @@ enum TenancyArea {
 
 class TenancyEvent {
   TenancyEvent.fromJson(Map<String, dynamic> json)
-    : label = (json['action'] ?? json['status']) as String,
+    : id = json['id'] as String?,
+      label = (json['action'] ?? json['status']) as String,
+      paymentMethod = json['paymentMethod'] as String?,
       note = json['note'] as String?,
       time = DateTime.parse(
         (json['scheduledFor'] ?? json['createdAt']) as String,
       );
+  final String? id;
   final String label;
+  final String? paymentMethod;
   final String? note;
   final DateTime time;
 }
@@ -53,6 +57,7 @@ class TenancyItem {
       title = json['title'] as String?,
       description = (json['description'] ?? json['summaryNotes']) as String?,
       priority = json['priority'] as String?,
+      submittedAt = _date(json['submittedAt']),
       due = _date(json['dueOn']),
       scheduled = _date(json['scheduledFor']),
       rent = _simulatedAmount(json),
@@ -69,6 +74,7 @@ class TenancyItem {
   final String? title;
   final String? description;
   final String? priority;
+  final DateTime? submittedAt;
   final DateTime? due;
   final DateTime? scheduled;
   final String? rent;
@@ -89,6 +95,33 @@ class TenancyItem {
   }
 }
 
+enum InspectionReviewDecision { acknowledged, disagreed }
+
+class InspectionReview {
+  InspectionReview.fromJson(Map<String, dynamic> json)
+    : mayRespond = json['mayRespond'] as bool,
+      response = switch (json['response']) {
+        final Map<String, dynamic> value => InspectionResponse.fromJson(value),
+        _ => null,
+      };
+
+  final bool mayRespond;
+  final InspectionResponse? response;
+}
+
+class InspectionResponse {
+  InspectionResponse.fromJson(Map<String, dynamic> json)
+    : decision = InspectionReviewDecision.values.byName(
+        json['decision'] as String,
+      ),
+      note = json['note'] as String?,
+      recordedAt = DateTime.parse(json['recordedAt'] as String);
+
+  final InspectionReviewDecision decision;
+  final String? note;
+  final DateTime recordedAt;
+}
+
 class TenancyCommand {
   TenancyCommand(this.area, {this.id, this.action, Map<String, Object?>? body})
     : body = body == null ? null : Map.unmodifiable(body),
@@ -104,6 +137,31 @@ class TenancyRepository {
   const TenancyRepository(this._account);
   final ConnectedAccountRepository _account;
 
+  Future<InspectionReview> inspectionReview(String id) async =>
+      InspectionReview.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated('GET', [
+            'inspections',
+            id,
+            'review',
+          ]),
+        ),
+      );
+
+  Future<InspectionReview> respondToInspection(
+    String id,
+    InspectionReviewDecision decision,
+    String note,
+  ) async => InspectionReview.fromJson(
+    readApiObject(
+      await _account.sendAuthenticated(
+        'PUT',
+        ['inspections', id, 'review'],
+        body: {'decision': decision.name, 'note': note},
+      ),
+    ),
+  );
+
   Future<({List<TenancyItem> items, String? nextCursor})> list(
     TenancyArea area,
     String contractId, {
@@ -116,7 +174,7 @@ class TenancyRepository {
         query: {
           'contractId': contractId,
           'limit': '20',
-          if (cursor != null) 'cursor': cursor,
+          'cursor': ?cursor,
         },
       ),
     );

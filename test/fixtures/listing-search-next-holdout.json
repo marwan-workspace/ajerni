@@ -1,0 +1,92 @@
+[
+  {
+    "id": "NEXT-01",
+    "query": "Rental in Dabouq with parking but without a lift, at most 570 JD",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Dabouq",
+      "min": "",
+      "max": "570",
+      "amenities": [
+        "parking"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "NEXT-02",
+    "query": "في السلط للإيجار حتى ٣٧٥٫٥٠ دينار مع شرفة",
+    "expected": {
+      "purpose": "rent",
+      "city": "Salt",
+      "neighborhood": null,
+      "min": "",
+      "max": "375.50",
+      "amenities": [
+        "balcony"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "NEXT-03",
+    "query": "قريب من الدوار السابع، للبيع بأقل من ٨٥٬٠٠٠ دينار",
+    "expected": {
+      "purpose": "sale",
+      "city": null,
+      "neighborhood": "7th Circle",
+      "min": "",
+      "max": "85000",
+      "amenities": [],
+      "issues": []
+    }
+  },
+  {
+    "id": "NEXT-04",
+    "query": "For sale in Aqaba or Madaba with a balcony under 64,750 JD",
+    "expected": {
+      "purpose": "sale",
+      "city": null,
+      "neighborhood": null,
+      "min": "",
+      "max": "64750",
+      "amenities": [
+        "balcony"
+      ],
+      "issues": [
+        "city"
+      ]
+    }
+  },
+  {
+    "id": "NEXT-05",
+    "query": "بدنا نستأجر بدابوق بدون تكييف ومع موقف فوق ٤١٠ دينار",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Dabouq",
+      "min": "410",
+      "max": "",
+      "amenities": [
+        "parking"
+      ],
+      "issues": []
+    }
+  },
+  {
+    "id": "NEXT-06",
+    "query": "Apartment near Jabal Amman, around 340 dollars for rent",
+    "expected": {
+      "purpose": "rent",
+      "city": null,
+      "neighborhood": "Jabal Amman",
+      "min": "",
+      "max": "",
+      "amenities": [],
+      "issues": [
+        "budget"
+      ]
+    }
+  }
+]

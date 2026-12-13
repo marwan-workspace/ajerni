@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, Matches } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { PageLimitDto } from '../http/paging.dto';
+
+export class NotificationPreferencesDto {
+  @ApiProperty()
+  @IsBoolean()
+  viewingReminders!: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  savedSearchAlerts!: boolean;
+}
 
 export class NotificationsQueryDto extends PageLimitDto {
   @ApiPropertyOptional({
@@ -34,6 +44,12 @@ const kinds = [
   'maintenance_acknowledged',
   'maintenance_scheduled',
   'maintenance_completed',
+  'saved_search_match',
+  'lease_expiry_reminder',
+  'demo_tenancy_active',
+  'demo_renewal_draft',
+  'renewal_proposed',
+  'renewal_responded',
 ] as const;
 
 export class NotificationDto {
@@ -54,6 +70,15 @@ export class NotificationPageDto {
   items!: NotificationDto[];
   @ApiProperty({ type: String, nullable: true })
   nextCursor!: string | null;
+}
+
+export class ReadNotificationsDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Latest notification in the client snapshot',
+  })
+  @IsUUID()
+  throughId!: string;
 }
 
 export class NotificationAcknowledgementDto {

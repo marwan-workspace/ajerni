@@ -25,12 +25,14 @@ import {
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
+import { FalseListingSignalsDto } from './false-listing-signals.dto';
 import {
   IdempotencyKey,
   idempotencyHeader,
 } from '../http/idempotency-key.decorator';
 import { UuidPageDto } from '../http/paging.dto';
 import {
+  ListingModerationAccessDto,
   ListingReportDto,
   ListingReportPageDto,
   ListingReportQueuePageDto,
@@ -78,6 +80,20 @@ export class ListingReportsController {
 @Controller('moderation/listing-reports')
 export class ListingReportModerationController {
   constructor(private readonly reports: ListingReportsService) {}
+
+  @Get('false-listing-signals')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: FalseListingSignalsDto })
+  falseListingSignals(@Req() req: AuthenticatedRequest) {
+    return this.reports.falseListingSignals(req.user);
+  }
+
+  @Get('access')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: ListingModerationAccessDto })
+  access(@Req() req: AuthenticatedRequest) {
+    return this.reports.access(req.user);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

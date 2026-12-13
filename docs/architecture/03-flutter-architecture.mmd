@@ -1,0 +1,11 @@
+flowchart TB
+    Screens[Connected screens] --> Widgets[Shared widgets + localization]
+    Screens --> Providers[Riverpod providers]
+    Providers --> Repos[Domain repositories]
+    Repos --> API[Connected API client]
+    Repos --> Session[Account session]
+    Session --> Auth[Supabase Auth]
+    Session --> Local[Secure local persistence]
+    API --> HTTP[NestJS REST API]
+    HTTP -->|Typed responses| Models[Models and error mapping]
+    Models --> Screens

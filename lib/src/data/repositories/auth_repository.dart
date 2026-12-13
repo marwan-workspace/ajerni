@@ -25,7 +25,10 @@ class MockAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser?> signInAdmin(String email, String password) async {
-    if (email.trim().toLowerCase() == kDevAdminEmail && password == kDevAdminPassword) {
+    if (kDevAdminEnabled &&
+        password.trim().isNotEmpty &&
+        email.trim().toLowerCase() == kDevAdminEmail &&
+        password == kDevAdminPassword) {
       return const AppUser(id: 'u_admin', name: 'Admin', initials: 'AD', phone: '', role: UserRole.admin);
     }
     return null;

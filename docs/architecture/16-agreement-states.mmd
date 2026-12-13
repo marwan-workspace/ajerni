@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> Draft: Accepted offer
+    state Draft {
+      [*] --> Review
+      Review --> Review: Revise
+      Review --> Frozen: Both approvals
+      Frozen --> Signed: Two demo confirmations
+      Signed --> Issued: Private PDF
+    }
+    Draft --> Active: Explicit owner demo activation after issuance
+    Active --> Completed: Successor activated
+    note right of Draft
+      Inner states describe evidence.
+      The database contract remains draft during signing.
+    end note

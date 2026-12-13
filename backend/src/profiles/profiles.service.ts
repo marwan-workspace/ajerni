@@ -27,6 +27,18 @@ export class ProfilesService {
     return data;
   }
 
+  async rename(
+    user: AuthenticatedUser,
+    fullName: string,
+  ): Promise<ProfileMeResponse> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('rename_my_profile', { p_full_name: fullName })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data) throwDataApiError(error);
+    return data as ProfileMeResponse;
+  }
+
   async provision(
     user: AuthenticatedUser,
     fullName: string,

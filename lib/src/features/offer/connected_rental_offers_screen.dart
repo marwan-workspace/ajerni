@@ -208,7 +208,9 @@ class _OfferDetailState extends ConsumerState<_OfferDetail> {
   }
 
   Future<RentalOffer> _get() => ref._offers((repo) => repo.get(widget.id));
-  void _reload() => setState(() => _detail = _get());
+  void _reload() => setState(() {
+    _detail = _get();
+  });
 
   Future<void> _confirm(RentalOffer offer, RentalOfferDecision decision) async {
     final accepted = await showDialog<bool>(
@@ -447,8 +449,9 @@ class _OfferEditorState extends ConsumerState<_OfferEditor> {
   Future<void> _submit() async {
     if (_busy ||
         _stale ||
-        ref.read(connectedAccountProvider)?.profile?.id != widget.actor)
+        ref.read(connectedAccountProvider)?.profile?.id != widget.actor) {
       return;
+    }
     if (_start == null) {
       setState(() => _error = 'offerInvalidTerms');
       return;

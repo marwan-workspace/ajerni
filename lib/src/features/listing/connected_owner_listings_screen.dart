@@ -9,6 +9,9 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/owner_listings_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../auth/simulated_verification_screen.dart';
+import 'connected_listing_gallery.dart';
+import 'owner_listing_discovery_screen.dart';
 import 'listing_prices.dart';
 
 String _status(BuildContext context, OwnerListingStatus status) =>
@@ -200,6 +203,8 @@ Widget _detail(String id) => _LessorPage(
   ),
 );
 
+enum _ListingAction { publish, archive, markRented }
+
 class _OwnerDetail extends ConsumerStatefulWidget {
   const _OwnerDetail({super.key, required this.id, required this.verified});
   final String id;
@@ -231,15 +236,21 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
     if (mounted && saved == true) _refresh();
   }
 
-  Future<void> _transition({required bool publish}) async {
+  Future<void> _transition(_ListingAction action) async {
     if (_busy) return;
+    final (title, explanation) = switch (action) {
+      _ListingAction.publish => ('publishListing', 'ownerConfirmPublish'),
+      _ListingAction.archive => ('ownerArchive', 'ownerConfirmArchive'),
+      _ListingAction.markRented => (
+        'ownerMarkRented',
+        'ownerConfirmMarkRented',
+      ),
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(context.t(publish ? 'publishListing' : 'ownerArchive')),
-        content: Text(
-          context.t(publish ? 'ownerConfirmPublish' : 'ownerConfirmArchive'),
-        ),
+        title: Text(context.t(title)),
+        content: Text(context.t(explanation)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -247,7 +258,7 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(context.t(publish ? 'publishListing' : 'ownerArchive')),
+            child: Text(context.t(title)),
           ),
         ],
       ),
@@ -259,9 +270,11 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
     });
     try {
       await ref._ownerRequest(
-        (repository) => publish
-            ? repository.publish(widget.id)
-            : repository.archive(widget.id),
+        (repository) => switch (action) {
+          _ListingAction.publish => repository.publish(widget.id),
+          _ListingAction.archive => repository.archive(widget.id),
+          _ListingAction.markRented => repository.markRented(widget.id),
+        },
       );
       if (mounted) _refresh();
     } catch (error) {
@@ -312,6 +325,57 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
             if (listing.description case final String description)
               Text(description),
             const SizedBox(height: 16),
+            if (ref.watch(connectedAccountProvider)?.profile?.id
+                case final String actorId) ...[
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => OwnerListingDiscoveryScreen(
+                            actorId: actorId,
+                            listingId: widget.id,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.map_outlined),
+                label: Text(context.t('mapListingDiscovery')),
+              ),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => OwnerListingGallery(
+                            actorId: actorId,
+                            listingId: widget.id,
+                            canUpload:
+                                item.status == OwnerListingStatus.draft ||
+                                item.status == OwnerListingStatus.available,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(context.t('listingPhotosTitle')),
+              ),
+              if (demoOwnershipEnabled &&
+                  item.status != OwnerListingStatus.archived)
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                SimulatedVerificationScreen.ownership(
+                                  actor: actorId,
+                                  listingId: widget.id,
+                                ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: Text(context.t('demoOwnershipTitle')),
+                ),
+            ],
             if (item.status == OwnerListingStatus.draft) ...[
               OutlinedButton(
                 onPressed: _busy ? null : () => _edit(item),
@@ -319,15 +383,26 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
               ),
               if (widget.verified)
                 FilledButton(
-                  onPressed: _busy ? null : () => _transition(publish: true),
+                  onPressed: _busy
+                      ? null
+                      : () => _transition(_ListingAction.publish),
                   child: Text(context.t('publishListing')),
                 )
               else
                 Text(context.t('ownerVerificationRequired')),
             ],
+            if (item.status == OwnerListingStatus.reserved && widget.verified)
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _transition(_ListingAction.markRented),
+                child: Text(context.t('ownerMarkRented')),
+              ),
             if (item.canArchive)
               OutlinedButton(
-                onPressed: _busy ? null : () => _transition(publish: false),
+                onPressed: _busy
+                    ? null
+                    : () => _transition(_ListingAction.archive),
                 child: Text(context.t('ownerArchive')),
               ),
             if (_busy) const Center(child: CircularProgressIndicator()),

@@ -1,0 +1,13 @@
+erDiagram
+    direction TB
+    profiles ||..o{ properties : owner_id
+    properties ||..o{ rental_offers : property_id
+    rental_offers ||--o{ offer_revisions : offer_id
+    rental_offers |o..o{ contracts : offer_id
+    contracts ||..o{ contract_versions : contract_id
+    contracts ||..o{ inspections : contract_id
+    contracts ||..o{ rent_charges : contract_id
+    contracts ||..o{ maintenance_requests : contract_id
+    contract_versions ||..o{ contract_version_reviews : version_id
+    contract_versions ||--o| contract_demo_review_copies : version_id
+    contract_demo_review_copies ||..o| demo_agreement_documents : version_id

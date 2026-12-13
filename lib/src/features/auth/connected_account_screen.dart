@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+import 'rental_law_screen.dart';
+import '../valuation/valuation_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,9 +11,15 @@ import '../../data/repositories/connected_account_repository.dart';
 import '../listing/connected_listing_reports.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/email_codes_repository.dart';
+import '../../data/repositories/favorite_collections_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../listing/listing_prices.dart';
+import '../moderation/listing_moderation_screen.dart';
+import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
+import 'favorite_collections_screen.dart';
+import 'simulated_verification_screen.dart';
+import 'demo_source_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -66,6 +75,16 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
     if (generation == _generation) state = ConnectedAccount(profile);
   }
 
+  Future<void> rename(String actorId, String fullName) async {
+    if (state?.profile?.id != actorId) throw const ConnectedApiException(401);
+    final generation = _generation;
+    final profile = await runAuthenticated(() => _repository.rename(fullName));
+    if (generation != _generation || profile.id != actorId) {
+      throw const ConnectedApiException(401);
+    }
+    state = ConnectedAccount(profile);
+  }
+
   Future<PublicListingPage> favorites(String? cursor) =>
       runAuthenticated(() => _repository.favorites(cursor: cursor));
 
@@ -75,7 +94,10 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
   Future<T> runAuthenticated<T>(Future<T> Function() action) async {
     final generation = _generation;
     try {
-      return await action();
+      final result = await action();
+      // A late response belongs to the session that started the action.
+      if (generation != _generation) throw const ConnectedApiException(401);
+      return result;
     } on ConnectedApiException catch (error) {
       if (generation == _generation && error.status == 401) await signOut();
       rethrow;
@@ -138,6 +160,14 @@ class _ConnectedAccountScreenState
 
   @override
   Widget build(BuildContext context) {
+    // This route stays mounted across sign-out, including session expiry.
+    ref.listen(connectedAccountProvider, (previous, next) {
+      if (previous != null && next == null) {
+        _email.clear();
+        _password.clear();
+        _name.clear();
+      }
+    });
     final account = ref.watch(connectedAccountProvider);
     final restore = ref.watch(connectedSessionRestoreProvider);
     final emailCodes = ref.watch(connectedEmailCodesProvider);
@@ -201,15 +231,19 @@ class _ConnectedAccountScreenState
                   onPressed: _busy
                       ? null
                       : () async {
-                          final completed = await Navigator.of(context)
-                              .push<bool>(
+                          final email = await Navigator.of(context)
+                              .push<String>(
                                 MaterialPageRoute(
                                   builder: (_) => ConnectedEmailCodesScreen(
                                     recovery: recovery,
+                                    initialEmail: _email.text.trim(),
                                   ),
                                 ),
                               );
-                          if (context.mounted && completed == true) {
+                          if (context.mounted && email != null) {
+                            _email.text = email;
+                            _password.clear();
+                            setState(() => _errorKey = null);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
@@ -251,17 +285,74 @@ class _ConnectedAccountScreenState
                 profile.fullName,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              _ConnectedProfileEditor(
+                key: ValueKey(profile.id),
+                profile: profile,
+              ),
               ListTile(
                 leading: const Icon(Icons.bookmark_border),
                 title: Text(context.t('connectedFavoritesTitle')),
                 onTap: () => context.push('/browse/account/saved'),
               ),
               ListTile(
+                leading: const Icon(Icons.manage_search),
+                title: Text(context.t('savedSearchesTitle')),
+                onTap: () => context.push('/browse/account/searches'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.notifications_none),
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),
               ),
+              if (kDebugMode &&
+                  const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(context.t('demoIdentityTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SimulatedVerificationScreen.identity(
+                        actor: profile.id,
+                      ),
+                    ),
+                  ),
+                ),
+              if (demoOwnershipEnabled && profile.role == 'admin')
+                ListTile(
+                  leading: const Icon(Icons.rule_folder_outlined),
+                  title: Text(context.t('demoOwnershipQueue')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          SimulatedVerificationScreen.ownershipQueue(
+                            actor: profile.id,
+                          ),
+                    ),
+                  ),
+                ),
               const ConnectedListingReportsTile(),
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: Text(context.t('conversationReportsTitle')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ConversationReportsScreen(actor: profile.id),
+                  ),
+                ),
+              ),
+              const ListingModerationTile(),
+              if (kDebugMode &&
+                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text(context.t('demoSourceTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DemoSourceScreen(actorId: profile.id),
+                    ),
+                  ),
+                ),
               ListTile(
                 leading: const Icon(Icons.handshake_outlined),
                 title: Text(context.t('offersTab')),
@@ -277,6 +368,26 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('chatMessages')),
                 onTap: () => context.push('/browse/account/messages'),
               ),
+              ListTile(
+                leading: const Icon(Icons.price_change_outlined),
+                title: Text(context.t('marketTitle')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ValuationScreen(actor: profile.id),
+                  ),
+                ),
+              ),
+              if (kDebugMode &&
+                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                ListTile(
+                  leading: const Icon(Icons.balance_outlined),
+                  title: Text(context.t('rentalLawTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RentalLawScreen(actor: profile.id),
+                    ),
+                  ),
+                ),
               if (profile.isLessor)
                 ListTile(
                   leading: const Icon(Icons.home_work_outlined),
@@ -302,15 +413,46 @@ class _ConnectedAccountScreenState
 }
 
 class ConnectedFavoritesScreen extends ConsumerWidget {
-  const ConnectedFavoritesScreen({super.key});
+  const ConnectedFavoritesScreen({
+    super.key,
+    this.collection,
+    this.collectionActorId,
+  });
+  final FavoriteCollection? collection;
+  final String? collectionActorId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
+    final actorId = account?.profile?.id;
+    final canOpen =
+        actorId != null && (collection == null || actorId == collectionActorId);
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('connectedFavoritesTitle'))),
-      body: account?.profile != null
-          ? _ConnectedFavoritesList(key: ObjectKey(account))
+      appBar: AppBar(
+        title: Text(
+          canOpen && collection != null
+              ? collection!.name
+              : context.t('connectedFavoritesTitle'),
+        ),
+        actions: [
+          if (canOpen && collection == null)
+            IconButton(
+              tooltip: context.t('collectionsTitle'),
+              icon: const Icon(Icons.folder_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FavoriteCollectionsScreen(actorId: actorId),
+                ),
+              ),
+            ),
+        ],
+      ),
+      body: canOpen
+          ? _ConnectedFavoritesList(
+              key: ObjectKey(account),
+              collectionId: collection?.id,
+              actorId: actorId,
+            )
           : Center(
               child: FilledButton(
                 onPressed: () => context.go('/browse/account'),
@@ -322,7 +464,13 @@ class ConnectedFavoritesScreen extends ConsumerWidget {
 }
 
 class _ConnectedFavoritesList extends ConsumerStatefulWidget {
-  const _ConnectedFavoritesList({super.key});
+  const _ConnectedFavoritesList({
+    super.key,
+    required this.actorId,
+    this.collectionId,
+  });
+  final String actorId;
+  final String? collectionId;
 
   @override
   ConsumerState<_ConnectedFavoritesList> createState() =>
@@ -350,9 +498,15 @@ class _ConnectedFavoritesScreenState
       _failed = false;
     });
     try {
-      final page = await ref
-          .read(connectedAccountProvider.notifier)
-          .favorites(_cursor);
+      final actor = ref.read(connectedAccountProvider.notifier);
+      final id = widget.collectionId;
+      final page = await (id == null
+          ? actor.favorites(_cursor)
+          : actor.runAuthenticated(
+              () => ref
+                  .read(favoriteCollectionsProvider)
+                  .listings(id, cursor: _cursor),
+            ));
       if (!mounted) return;
       setState(() {
         _items.addAll(page.items);
@@ -370,9 +524,17 @@ class _ConnectedFavoritesScreenState
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await ref
-          .read(connectedAccountProvider.notifier)
-          .setFavorite(id, saved: false);
+      final actor = ref.read(connectedAccountProvider.notifier);
+      final collectionId = widget.collectionId;
+      if (collectionId == null) {
+        await actor.setFavorite(id, saved: false);
+      } else {
+        await actor.runAuthenticated(
+          () => ref
+              .read(favoriteCollectionsProvider)
+              .setListing(collectionId, id, false),
+        );
+      }
       if (mounted) setState(() => _items.removeWhere((item) => item.id == id));
     } catch (_) {
       if (mounted) {
@@ -394,10 +556,34 @@ class _ConnectedFavoritesScreenState
           title: Text(item.title),
           subtitle: ListingPrices(listing: item),
           onTap: () => context.push('/browse/${Uri.encodeComponent(item.id)}'),
-          trailing: IconButton(
-            tooltip: context.t('connectedRemoveFavorite'),
-            onPressed: _busy ? null : () => _remove(item.id),
-            icon: const Icon(Icons.bookmark_remove_outlined),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.collectionId == null)
+                IconButton(
+                  tooltip: context.t('collectionsOrganize'),
+                  icon: const Icon(Icons.drive_file_move_outline),
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FavoriteCollectionsScreen(
+                              actorId: widget.actorId,
+                              listingId: item.id,
+                            ),
+                          ),
+                        ),
+                ),
+              IconButton(
+                tooltip: context.t(
+                  widget.collectionId == null
+                      ? 'connectedRemoveFavorite'
+                      : 'collectionsRemoveListing',
+                ),
+                onPressed: _busy ? null : () => _remove(item.id),
+                icon: const Icon(Icons.bookmark_remove_outlined),
+              ),
+            ],
           ),
         ),
       if (_busy) const Center(child: CircularProgressIndicator()),
@@ -413,6 +599,77 @@ class _ConnectedFavoritesScreenState
           icon: Icons.bookmark_border,
           title: context.t('connectedNoFavorites'),
         ),
+    ],
+  );
+}
+
+class _ConnectedProfileEditor extends ConsumerStatefulWidget {
+  const _ConnectedProfileEditor({super.key, required this.profile});
+  final ConnectedProfile profile;
+
+  @override
+  ConsumerState<_ConnectedProfileEditor> createState() =>
+      _ConnectedProfileEditorState();
+}
+
+class _ConnectedProfileEditorState
+    extends ConsumerState<_ConnectedProfileEditor> {
+  late final _name = TextEditingController(text: widget.profile.fullName);
+  bool _saving = false;
+  bool _failed = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await ref
+          .read(connectedAccountProvider.notifier)
+          .rename(widget.profile.id, _name.text);
+      if (!mounted) return;
+      _name.text = _name.text.trim();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.t('profileUpdated'))));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    leading: const Icon(Icons.edit_outlined),
+    title: Text(context.t('editProfile')),
+    maintainState: true,
+    children: [
+      TextField(
+        controller: _name,
+        maxLength: 150,
+        enabled: !_saving,
+        onChanged: (_) => setState(() => _failed = false),
+        decoration: InputDecoration(
+          labelText: context.t('connectedFullName'),
+          errorText: _failed ? context.t('connectedAccountError') : null,
+        ),
+      ),
+      FilledButton(
+        onPressed:
+            _saving ||
+                _name.text.trim().isEmpty ||
+                _name.text.trim() == widget.profile.fullName
+            ? null
+            : _save,
+        child: Text(context.t('save')),
+      ),
     ],
   );
 }

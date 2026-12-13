@@ -1,0 +1,91 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    contracts["public.contracts"] {
+        uuid id PK
+        uuid property_id FK
+        uuid lessor_id FK
+        uuid tenant_id FK
+        uuid offer_id FK
+        public_listing_type agreement_type
+        numeric_14_2 total_agreed_price
+        date start_date
+        date end_date
+        public_contract_status status
+        text contract_pdf_url
+        character_64 document_hash_sha256
+        timestamptz lessor_signed_at
+        timestamptz tenant_signed_at
+        timestamptz created_at
+        timestamptz updated_at
+        numeric_12_2 monthly_rent
+        integer accepted_offer_revision FK
+        uuid renewal_request_id FK, UK
+    }
+    maintenance_assignments["ajerni_internal.maintenance_assignments"] {
+        uuid id PK
+        uuid maintenance_id FK
+        uuid actor_id FK
+        uuid request_key
+        uuid expected_id
+        integer sequence
+        text coordinator
+        timestamptz created_at
+    }
+    maintenance_events["public.maintenance_events"] {
+        uuid id PK
+        uuid maintenance_id FK
+        uuid actor_id FK
+        uuid request_key
+        smallint sequence
+        text status
+        text note
+        timestamptz scheduled_for
+        timestamptz created_at
+    }
+    maintenance_photos["ajerni_internal.maintenance_photos"] {
+        uuid id PK
+        uuid maintenance_id FK
+        uuid actor_id FK
+        uuid request_key
+        bytea source_sha256
+        integer position
+        bytea webp
+        timestamptz created_at
+    }
+    maintenance_requests["public.maintenance_requests"] {
+        uuid id PK
+        uuid contract_id FK
+        uuid reported_by FK
+        text title
+        text description
+        text priority
+        text status
+        timestamptz scheduled_for
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles ||..o{ contracts : "lessor_id"
+    profiles ||..o{ contracts : "tenant_id"
+    profiles ||..o{ maintenance_assignments : "actor_id"
+    maintenance_requests ||..o{ maintenance_assignments : "maintenance_id"
+    profiles ||..o{ maintenance_events : "actor_id"
+    maintenance_requests ||..o{ maintenance_events : "maintenance_id"
+    profiles ||..o{ maintenance_photos : "actor_id"
+    maintenance_requests ||..o{ maintenance_photos : "maintenance_id"
+    contracts ||..o{ maintenance_requests : "contract_id"
+    profiles ||..o{ maintenance_requests : "reported_by"
+    users ||--o| profiles : "id"

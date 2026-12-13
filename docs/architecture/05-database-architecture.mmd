@@ -1,0 +1,12 @@
+flowchart TB
+    API[NestJS API] --> Anonymous[Anonymous client]
+    API --> Caller[Caller JWT]
+    API --> Privileged[Server credentials]
+    Anonymous --> Safe[Public listing projections]
+    Caller --> Rows[Column grants and row policies]
+    Caller --> Commands[Actor-scoped SQL routines]
+    Privileged --> Control[Restricted server routines]
+    Commands & Control --> Internal[(ajerni_internal)]
+    Commands & Control & Rows & Safe --> Public[(public)]
+    Public -->|Profile identity| Users[(auth.users)]
+    API --> Media[(Storage quarantine)]

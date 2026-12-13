@@ -44,6 +44,27 @@ class InboxPage {
   final String? nextCursor;
 }
 
+class InboxPreferences {
+  const InboxPreferences({
+    required this.viewingReminders,
+    required this.savedSearchAlerts,
+  });
+
+  factory InboxPreferences.fromJson(Map<String, dynamic> json) =>
+      InboxPreferences(
+        viewingReminders: json['viewingReminders'] as bool,
+        savedSearchAlerts: json['savedSearchAlerts'] as bool,
+      );
+
+  final bool viewingReminders;
+  final bool savedSearchAlerts;
+
+  Map<String, bool> toJson() => {
+    'viewingReminders': viewingReminders,
+    'savedSearchAlerts': savedSearchAlerts,
+  };
+}
+
 class PrivateInboxRepository {
   const PrivateInboxRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -55,7 +76,7 @@ class PrivateInboxRepository {
       query: {
         'limit': '20',
         if (unreadOnly) 'unread': 'true',
-        if (cursor != null) 'cursor': cursor,
+        'cursor': ?cursor,
       },
     );
     final data = readApiObject(response);
@@ -67,12 +88,40 @@ class PrivateInboxRepository {
     );
   }
 
+  Future<InboxPreferences> getPreferences() => _preferences('GET');
+
+  Future<InboxPreferences> savePreferences(InboxPreferences input) =>
+      _preferences('PUT', input);
+
+  Future<InboxPreferences> _preferences(
+    String method, [
+    InboxPreferences? input,
+  ]) async {
+    final response = await _account.sendAuthenticated(method, [
+      'notifications',
+      'preferences',
+    ], body: input?.toJson());
+    return InboxPreferences.fromJson(readApiObject(response));
+  }
+
+  Future<void> markAllRead(String throughId) async {
+    final response = await _account.sendAuthenticated(
+      'POST',
+      ['notifications', 'read-all'],
+      body: {'throughId': throughId},
+    );
+    if (response.statusCode != 204) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
   Future<DateTime> markRead(String id) async {
     final data = readApiObject(
       await _account.sendAuthenticated('POST', ['notifications', id, 'read']),
     );
-    if (data['id'] != id)
+    if (data['id'] != id) {
       throw const FormatException('Invalid notification receipt');
+    }
     return DateTime.parse(data['readAt'] as String);
   }
 }

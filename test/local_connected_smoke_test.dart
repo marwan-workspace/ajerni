@@ -4,13 +4,16 @@ import 'package:ajerni_app/src/data/repositories/connected_account_repository.da
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
 import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_gallery_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_moderation_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_reports_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
+import 'package:ajerni_app/src/data/repositories/saved_searches_repository.dart';
 import 'package:ajerni_app/src/data/repositories/tenancy_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -31,7 +34,111 @@ String _localUrl(String name) {
   return value;
 }
 
+// Forward the request to the real local service, then lose just the first
+// successful reply. The client cannot tell whether the send committed.
+class _LoseFirstMessageReply extends http.BaseClient {
+  final _inner = http.Client();
+  bool dropped = false;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _inner.send(request);
+    if (!dropped &&
+        request.method == 'POST' &&
+        request.url.path.endsWith('/messages') &&
+        response.statusCode >= 200 &&
+        response.statusCode < 300) {
+      dropped = true;
+      await response.stream.drain<void>();
+      throw http.ClientException('Synthetic response loss');
+    }
+    return response;
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
 void main() {
+  test('Flutter guest reads the processed listing photo', () async {
+    final client = http.Client();
+    addTearDown(client.close);
+    final repository = ListingGalleryRepository(
+      ConnectedApi(_localUrl('API'), client, allowDebugHttp: true),
+      () => throw StateError('Public gallery must not need an account'),
+    );
+    final propertyId = _fixture('GALLERY_LISTING');
+    final items = await repository.list(propertyId);
+    expect(items.single.id, _fixture('GALLERY_PHOTO'));
+    expect(items.single.caption, 'Synthetic gallery photo');
+    final bytes = await repository.read(propertyId, items.single.id);
+    expect(String.fromCharCodes(bytes.take(4)), 'RIFF');
+    expect(String.fromCharCodes(bytes.skip(8).take(4)), 'WEBP');
+  }, skip: _skip);
+
+  test(
+    'Flutter staff sees permitted queues and independent appeal decisions',
+    () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
+      final auth = ConnectedApi(
+        _localUrl('AUTH'),
+        client,
+        allowDebugHttp: true,
+      );
+      Future<ListingModerationRepository> signIn(String prefix) async {
+        final account = ConnectedAccountRepository(
+          api,
+          auth,
+          _fixture('PUBLIC_KEY'),
+        );
+        addTearDown(account.signOut);
+        await account.signIn(
+          _fixture('${prefix}_EMAIL'),
+          _fixture('${prefix}_PASSWORD'),
+        );
+        return ListingModerationRepository(account);
+      }
+
+      final outsider = await signIn('CONTACT');
+      final original = await signIn('REVIEWER');
+      final independent = await signIn('APPEAL_REVIEWER');
+      final id = _fixture('APPEALED_REPORT');
+      expect(await outsider.hasAccess(), isFalse);
+      expect(await original.hasAccess(), isTrue);
+      expect(await independent.hasAccess(), isTrue);
+      await expectLater(
+        outsider.list(ModerationQueue.reports, 'submitted'),
+        throwsA(
+          isA<ConnectedApiException>().having(
+            (value) => value.status,
+            'status',
+            403,
+          ),
+        ),
+      );
+      final originalAppeals = await original.list(
+        ModerationQueue.appeals,
+        'escalated',
+      );
+      expect(originalAppeals.items.map((item) => item.id), isNot(contains(id)));
+      final appeals = await independent.list(
+        ModerationQueue.appeals,
+        'escalated',
+      );
+      final appeal = appeals.items.singleWhere((item) => item.id == id);
+      expect(appeal.dismissalRationale, 'Synthetic human review');
+      expect(appeal.rationale, 'Independent review found new evidence');
+      await independent.decide(
+        ModerationQueue.appeals,
+        id,
+        'escalated',
+        appeal.rationale!,
+      );
+    },
+    skip: _skip,
+  );
+
   test('Flutter listing reports and appeal receipts stay private', () async {
     final client = http.Client();
     addTearDown(client.close);
@@ -153,6 +260,46 @@ void main() {
       ]);
       expect((await second.favorites()).items, isEmpty);
 
+      final searches = SavedSearchesRepository(first);
+      final otherSearches = SavedSearchesRepository(second);
+      final searchId = newConnectedCommandKey();
+      const filters = PublicListingQuery(
+        city: 'Amman',
+        purpose: DiscoveryPurpose.rent,
+        min: '350.000',
+        max: '350.000',
+      );
+      await searches.save(searchId, 'Synthetic mobile search', filters);
+      await searches.save(searchId, 'Renamed mobile search', filters);
+      final saved = (await searches.list(null)).items.single;
+      expect(saved.name, 'Renamed mobile search');
+      expect(saved.alertsEnabled, isFalse);
+      expect(saved.filters.filterParameters, filters.filterParameters);
+      expect(
+        (await PublicListingsRepository(
+          api,
+        ).browse(saved.filters)).items.map((listing) => listing.id),
+        contains(propertyId),
+      );
+      expect((await otherSearches.list(null)).items, isEmpty);
+      await searches.setAlerts(searchId, enabled: true);
+      await expectLater(
+        otherSearches.setAlerts(searchId, enabled: false),
+        throwsA(
+          isA<ConnectedApiException>().having(
+            (error) => error.status,
+            'status',
+            404,
+          ),
+        ),
+      );
+      expect((await searches.list(null)).items.single.alertsEnabled, isTrue);
+      await searches.setAlerts(searchId, enabled: false);
+      await otherSearches.remove(searchId);
+      expect((await searches.list(null)).items.single.id, searchId);
+      await searches.remove(searchId);
+      expect((await searches.list(null)).items, isEmpty);
+
       await first.setFavorite(propertyId, saved: false);
       await first.setFavorite(propertyId, saved: false);
       expect((await first.favorites()).items, isEmpty);
@@ -249,7 +396,42 @@ void main() {
       );
       expect(await owned.save(edited, id: id), id);
       expect((await owned.get(id)).address, edited.address);
+      // Two overlapping, explicitly enabled searches must produce a single
+      // private inbox item only after the property becomes public.
+      final savedSearches = SavedSearchesRepository(outsider);
+      final subscriber = PrivateInboxRepository(outsider);
+      final publisher = PrivateInboxRepository(owner);
+      bool matches(InboxNotice n) =>
+          n.kind == 'saved_search_match' && n.resourceId == id;
+      for (final max in ['82000.000', '83000.000']) {
+        final searchId = newConnectedCommandKey();
+        await savedSearches.save(
+          searchId,
+          'Synthetic alert $max',
+          PublicListingQuery(
+            city: 'Amman',
+            purpose: DiscoveryPurpose.sale,
+            max: max,
+          ),
+        );
+        addTearDown(() => savedSearches.remove(searchId));
+        await savedSearches.setAlerts(searchId, enabled: true);
+      }
+      expect((await subscriber.list()).items.where(matches), isEmpty);
       await owned.publish(id);
+      final match = (await subscriber.list(
+        unreadOnly: true,
+      )).items.singleWhere(matches);
+      expect((await publisher.list()).items.where(matches), isEmpty);
+      await expectLater(
+        publisher.markRead(match.id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      final seen = await subscriber.markRead(match.id);
+      expect(await subscriber.markRead(match.id), seen);
+      expect((await subscriber.list()).items.where(matches), hasLength(1));
       final publicResponse = readApiObject(
         await api.send('GET', ['properties', id]),
       );
@@ -375,8 +557,9 @@ void main() {
           _fixture('${who}_EMAIL'),
           _fixture('${who}_PASSWORD'),
         );
-        if (profile == null)
+        if (profile == null) {
           await account.provision('Synthetic mobile offer $who');
+        }
         return account;
       }
 
@@ -460,6 +643,19 @@ void main() {
       await expectLater(outsiderContracts.get(draft.id), missing);
       final version = draft.versions.single;
       expect(version.sourceRevision, 2);
+      final preview = version.agreementPreview!;
+      expect(preview.templateId, 'residential-rental-demo-v1');
+      expect(preview.sections, hasLength(7));
+      expect(preview.sections[3].ar.title, 'الفواتير وقراءات العدادات');
+      expect(
+        (await ownerContracts.get(draft.id))
+            .versions
+            .single
+            .agreementPreview!
+            .sections
+            .map((section) => section.en.body),
+        preview.sections.map((section) => section.en.body),
+      );
       expect(version.monthlyRent, '355.500');
       expect(version.endsOn, DateTime(2027, 7, 1));
       await expectLater(
@@ -476,7 +672,8 @@ void main() {
         missing,
       );
       final initial = await ownerContracts.reviews(draft.id, version.id);
-      expect(initial.state, ContractReviewState.awaiting_review);
+      expect(initial.state, ContractReviewState.awaitingReview);
+      expect(initial.frozenSha256, isNull);
       final first = await bidderContracts.record(
         draft.id,
         version.id,
@@ -492,6 +689,10 @@ void main() {
         )).id,
         first.id,
       );
+      expect(
+        (await bidderContracts.reviews(draft.id, version.id)).frozenSha256,
+        isNull,
+      );
       await ownerContracts.record(
         draft.id,
         version.id,
@@ -500,17 +701,445 @@ void main() {
       );
       expect(
         (await ownerContracts.reviews(draft.id, version.id)).state,
-        ContractReviewState.both_approved,
+        ContractReviewState.bothApproved,
+      );
+      final frozen = (await ownerContracts.reviews(
+        draft.id,
+        version.id,
+      )).frozenSha256;
+      expect(frozen, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(
+        (await bidderContracts.reviews(draft.id, version.id)).frozenSha256,
+        frozen,
       );
       expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
+
+      final amman = DateTime.now().toUtc().add(const Duration(hours: 3));
+      final revisedTerms = RentalOfferTerms(
+        monthlyRent: '359.750',
+        startsOn: DateTime(amman.year, amman.month, amman.day),
+        endsOn: DateTime(amman.year, amman.month + 6, amman.day),
+      );
+      await expectLater(
+        outsiderContracts.propose(
+          draft.id,
+          version.id,
+          revisedTerms,
+          newConnectedCommandKey(),
+        ),
+        missing,
+      );
+      final firstKey = newConnectedCommandKey();
+      final secondKey = newConnectedCommandKey();
+      Future<ContractVersion?> attempt(
+        ContractReviewRepository repository,
+        String key,
+      ) async {
+        try {
+          return await repository.propose(
+            draft.id,
+            version.id,
+            revisedTerms,
+            key,
+          );
+        } on ConnectedApiException catch (error) {
+          expect(error.status, 409);
+          return null;
+        }
+      }
+
+      final contenders = await Future.wait([
+        attempt(ownerContracts, firstKey),
+        attempt(bidderContracts, secondKey),
+      ]);
+      final newVersion = contenders.whereType<ContractVersion>().single;
+      final ownerWon = contenders.first != null;
+      expect(newVersion.number, 2);
+      expect(newVersion.monthlyRent, '359.750');
+      expect(newVersion.sourceRevision, 2);
+      expect(
+        newVersion.agreementPreview!.sections.map((section) => section.ar.body),
+        preview.sections.map((section) => section.ar.body),
+      );
+      expect(
+        (await (ownerWon ? ownerContracts : bidderContracts).propose(
+          draft.id,
+          version.id,
+          revisedTerms,
+          ownerWon ? firstKey : secondKey,
+        )).id,
+        newVersion.id,
+      );
+      expect(
+        (await ownerContracts.get(
+          draft.id,
+        )).versions.map((item) => item.monthlyRent),
+        ['355.500', '359.750'],
+      );
+      expect(
+        (await ownerContracts.reviews(draft.id, version.id)).state,
+        ContractReviewState.bothApproved,
+      );
+      final nextReview = await bidderContracts.reviews(draft.id, newVersion.id);
+      expect(nextReview.state, ContractReviewState.awaitingReview);
+      expect(nextReview.frozenSha256, isNull);
+      await Future.wait([
+        ownerContracts.record(
+          draft.id,
+          newVersion.id,
+          ContractReviewDecision.approved,
+          null,
+        ),
+        bidderContracts.record(
+          draft.id,
+          newVersion.id,
+          ContractReviewDecision.approved,
+          null,
+        ),
+      ]);
+      final nextFrozen = (await bidderContracts.reviews(
+        draft.id,
+        newVersion.id,
+      )).frozenSha256;
+      expect(nextFrozen, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(nextFrozen, isNot(frozen));
+      expect(
+        (await ownerContracts.reviews(draft.id, version.id)).frozenSha256,
+        frozen,
+      );
+
+      final digest = nextFrozen!;
+      final signingVersion = newVersion.id;
+      final mail = ConnectedApi(
+        _localUrl('MAIL'),
+        apiClient,
+        allowDebugHttp: true,
+      );
+      Future<String> signingCode(String email, String challenge) async {
+        for (var i = 0; i < 12; i++) {
+          final reply = await mail.send(
+            'GET',
+            ['view', 'latest.txt'],
+            query: {
+              'query': 'to:$email subject:"Ajerni demo agreement signing code"',
+            },
+          );
+          if (reply.statusCode == 200 && reply.body.contains(challenge)) {
+            final value = RegExp(
+              r'Your demo signing code:\s*([0-9]{6})',
+            ).firstMatch(reply.body)?.group(1);
+            if (value != null) return value;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+        fail('Expected the synthetic signing code in the local inbox');
+      }
+
+      await expectLater(
+        outsiderContracts.demoSigningStatus(draft.id, signingVersion),
+        missing,
+      );
+      await expectLater(
+        outsiderContracts.requestDemoCode(draft.id, signingVersion, digest),
+        missing,
+      );
+      expect(await ownerContracts.demoSigningStatus(draft.id, signingVersion), (
+        yours: false,
+        other: false,
+      ));
+      final ownerChallenge = await ownerContracts.requestDemoCode(
+        draft.id,
+        signingVersion,
+        digest,
+      );
+      final ownerCode = await signingCode(
+        _fixture('OWNER_EMAIL'),
+        ownerChallenge,
+      );
+      final invalid = throwsA(
+        isA<ConnectedApiException>().having(
+          (error) => error.status,
+          'status',
+          400,
+        ),
+      );
+      await expectLater(
+        bidderContracts.confirmDemoSignature(
+          draft.id,
+          signingVersion,
+          digest,
+          ownerChallenge,
+          ownerCode,
+        ),
+        invalid,
+      );
+      final ownerReceipt = await ownerContracts.confirmDemoSignature(
+        draft.id,
+        signingVersion,
+        digest,
+        ownerChallenge,
+        ownerCode,
+      );
+      expect(ownerReceipt, (yours: true, other: false));
+      expect(
+        await ownerContracts.confirmDemoSignature(
+          draft.id,
+          signingVersion,
+          digest,
+          ownerChallenge,
+          ownerCode,
+        ),
+        ownerReceipt,
+      );
+      final bidderChallenge = await bidderContracts.requestDemoCode(
+        draft.id,
+        signingVersion,
+        digest,
+      );
+      final signingCooldown = Stopwatch()..start();
+      final bidderCode = await signingCode(
+        _fixture('SECOND_EMAIL'),
+        bidderChallenge,
+      );
+      expect(
+        await bidderContracts.confirmDemoSignature(
+          draft.id,
+          signingVersion,
+          digest,
+          bidderChallenge,
+          bidderCode,
+        ),
+        (yours: true, other: true),
+      );
+      expect(await ownerContracts.demoSigningStatus(draft.id, signingVersion), (
+        yours: true,
+        other: true,
+      ));
+      expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
+
+      await expectLater(
+        outsiderContracts.issueDemoPdf(draft.id, signingVersion, digest),
+        missing,
+      );
+      final issued = await Future.wait([
+        ownerContracts.issueDemoPdf(draft.id, signingVersion, digest),
+        bidderContracts.issueDemoPdf(draft.id, signingVersion, digest),
+      ]);
+      expect(issued.first, issued.last);
+      final bytes = await ownerContracts.downloadDemoPdf(
+        draft.id,
+        signingVersion,
+        expectedPdfSha256: issued.first.sha256,
+      );
+      expect(
+        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        bytes,
+      );
+      await expectLater(
+        outsiderContracts.downloadDemoPdf(draft.id, signingVersion),
+        missing,
+      );
+      await expectLater(
+        ownerContracts.downloadDemoPdf(
+          draft.id,
+          signingVersion,
+          expectedPdfSha256: '0' * 64,
+        ),
+        throwsFormatException,
+      );
+
+      final proof = await api.send('GET', [
+        'demo-agreement-verification',
+        issued.first.id,
+      ]);
+      expect(proof.statusCode, 200);
+      expect(proof.headers['cache-control'], 'no-store');
+      expect(proof.body, contains(issued.first.sha256));
+      expect(proof.body, isNot(contains(draft.tenantId)));
+      expect(proof.body, isNot(contains(draft.lessorId)));
+      expect(proof.body, isNot(contains('359.750')));
+      await expectLater(
+        outsiderContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+        missing,
+      );
+      await Future.wait([
+        ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+        ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+      ]);
+      expect(
+        (await ownerContracts.get(draft.id)).status,
+        ContractStatus.active,
+      );
+      expect(
+        (await bidderContracts.get(draft.id)).status,
+        ContractStatus.active,
+      );
+      expect(
+        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        bytes,
+      );
+
+      // Exercise the normal renewal entry point on the lease just signed,
+      // without changing the system clock.
+      final current = await ownerContracts.get(draft.id);
+      final end = current.endsOn!;
+      final renewalTerms = RentalOfferTerms(
+        monthlyRent: '٣٦١٫٢٥',
+        startsOn: DateTime(end.year, end.month, end.day + 1),
+        endsOn: DateTime(end.year, end.month + 6, end.day + 1),
+      );
+      expect((await bidderContracts.renewal(draft.id)).canPropose, isTrue);
+      await expectLater(outsiderContracts.renewal(draft.id), missing);
+      final renewalKey = newConnectedCommandKey();
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await bidderContracts.proposeRenewal(
+          draft.id,
+          end,
+          renewalTerms,
+          renewalKey,
+        );
+      }
+      final pending = await ownerContracts.renewal(draft.id);
+      expect(pending.canPropose, isFalse);
+      expect(pending.canRespond, isTrue);
+      final submitted = await bidderContracts.renewal(draft.id);
+      expect(submitted.canPropose, isFalse);
+      expect(submitted.canRespond, isFalse);
+      final proposal = pending.proposal!;
+      expect(proposal.monthlyRent, '361.25');
+      expect(proposal.startsOn, renewalTerms.startsOn);
+      expect(proposal.endsOn, renewalTerms.endsOn);
+      await expectLater(
+        outsiderContracts.respondToRenewal(draft.id, proposal.id, true),
+        missing,
+      );
+      await ownerContracts.respondToRenewal(draft.id, proposal.id, true);
+      await ownerContracts.respondToRenewal(draft.id, proposal.id, true);
+      await expectLater(
+        outsiderContracts.prepareDemoRenewal(draft.id, proposal.id),
+        missing,
+      );
+      final nextId = await ownerContracts.prepareDemoRenewal(
+        draft.id,
+        proposal.id,
+      );
+      expect(
+        await bidderContracts.prepareDemoRenewal(draft.id, proposal.id),
+        nextId,
+      );
+      expect(nextId, isNot(draft.id));
+      await expectLater(outsiderContracts.get(nextId), missing);
+      final successor = await bidderContracts.get(nextId);
+      expect(successor.status, ContractStatus.draft);
+      final termsVersion = successor.versions.single;
+      expect(termsVersion.monthlyRent, '361.250');
+      expect(
+        (await ownerContracts.reviews(nextId, termsVersion.id)).state,
+        ContractReviewState.awaitingReview,
+      );
+      for (final participant in [ownerContracts, bidderContracts]) {
+        await participant.record(
+          nextId,
+          termsVersion.id,
+          ContractReviewDecision.approved,
+          null,
+        );
+      }
+      final approved = await ownerContracts.reviews(nextId, termsVersion.id);
+      expect(approved.state, ContractReviewState.bothApproved);
+      expect(approved.frozenSha256, isNotNull);
+      expect(approved.frozenSha256, isNot(digest));
+      final renewalDigest = approved.frozenSha256!;
+      // Migration 042 limits each participant to one code per minute across
+      // agreements. Respect the real window before signing the successor.
+      if (signingCooldown.elapsed < const Duration(seconds: 45)) {
+        await expectLater(
+          bidderContracts.requestDemoCode(
+            nextId,
+            termsVersion.id,
+            renewalDigest,
+          ),
+          throwsA(
+            isA<ConnectedApiException>().having(
+              (error) => error.status,
+              'status',
+              429,
+            ),
+          ),
+        );
+      }
+      final remaining = const Duration(seconds: 61) - signingCooldown.elapsed;
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+      for (final (participant, mailbox) in [
+        (ownerContracts, 'OWNER_EMAIL'),
+        (bidderContracts, 'SECOND_EMAIL'),
+      ]) {
+        final challenge = await participant.requestDemoCode(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+        );
+        await participant.confirmDemoSignature(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+          challenge,
+          await signingCode(_fixture(mailbox), challenge),
+        );
+      }
+      final renewed = await ownerContracts.issueDemoPdf(
+        nextId,
+        termsVersion.id,
+        renewalDigest,
+      );
+      expect(
+        await bidderContracts.issueDemoPdf(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+        ),
+        renewed,
+      );
+      expect(renewed.id, isNot(issued.first.id));
+      expect(renewed.sha256, isNot(issued.first.sha256));
+      await bidderContracts.downloadDemoPdf(
+        nextId,
+        termsVersion.id,
+        expectedPdfSha256: renewed.sha256,
+      );
+      await expectLater(
+        outsiderContracts.downloadDemoPdf(nextId, termsVersion.id),
+        missing,
+      );
+      // Signing a future-period lease must not take over today's tenancy.
+      await expectLater(
+        ownerContracts.activateDemoTenancy(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+        ),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 409),
+        ),
+      );
+      expect((await ownerContracts.get(nextId)).status, ContractStatus.draft);
+      final unchanged = await ownerContracts.get(draft.id);
+      expect(unchanged.status, ContractStatus.active);
+      expect(unchanged.endsOn, end);
+      expect(unchanged.monthlyRent, current.monthlyRent);
+      expect(
+        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        bytes,
+      );
     },
+    timeout: const Timeout(Duration(minutes: 3)),
     skip: _skip,
   );
 
   test(
     'real listing threads deliver private messages with repeat-safe sends',
     () async {
-      final apiClient = http.Client();
+      final apiClient = _LoseFirstMessageReply();
       final authClient = http.Client();
       addTearDown(apiClient.close);
       addTearDown(authClient.close);
@@ -539,7 +1168,20 @@ void main() {
       }
 
       final tenantAccount = await signIn('VIEWING');
-      final contactAccount = await signIn('CONTACT');
+      // Use a separate HTTP transport for the counterparty. Failure of the
+      // sender's transport must not affect the recipient's ability to read.
+      final receiverClient = http.Client();
+      addTearDown(receiverClient.close);
+      final contactAccount = ConnectedAccountRepository(
+        ConnectedApi(_localUrl('API'), receiverClient, allowDebugHttp: true),
+        ConnectedApi(_localUrl('AUTH'), receiverClient, allowDebugHttp: true),
+        _fixture('PUBLIC_KEY'),
+      );
+      addTearDown(contactAccount.signOut);
+      await contactAccount.signIn(
+        _fixture('CONTACT_EMAIL'),
+        _fixture('CONTACT_PASSWORD'),
+      );
       final outsiderAccount = await signIn('FIRST');
       final tenant = ListingMessagesRepository(tenantAccount);
       final contact = ListingMessagesRepository(contactAccount);
@@ -558,7 +1200,14 @@ void main() {
       );
 
       final submission = MessageSubmission(' Synthetic message from a tenant ');
+      await expectLater(
+        tenant.send(thread, submission),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(apiClient.dropped, isTrue);
+      final delivered = (await contact.messages(thread)).items.single;
       final sent = await tenant.send(thread, submission);
+      expect(sent.id, delivered.id);
       expect((await tenant.send(thread, submission)).id, sent.id);
       expect(sent.body, 'Synthetic message from a tenant');
       final reply = await contact.send(
@@ -791,6 +1440,13 @@ void main() {
     );
     expect(reconciled.status, 'reconciled');
     expect(reconciled.events, hasLength(2));
+    final cliq = await tenant.get(TenancyArea.rent, _fixture('CLIQ_CHARGE'));
+    expect(cliq.status, 'reconciled');
+    expect(cliq.events.map((event) => event.paymentMethod), [
+      'cliq_demo',
+      null,
+    ]);
+    await expectLater(outsider.get(TenancyArea.rent, cliq.id), notFound);
 
     final inspection = TenancyCommand(
       TenancyArea.inspections,
@@ -882,10 +1538,17 @@ void main() {
       expect(await account.signIn(email, old), isNull);
       await account.signOut();
       await inbound.sendRecovery(email);
-      await inbound.resetPassword(
-        email,
-        await codeFor('Ajerni password recovery'),
-        replacement,
+      final recoveryCode = await codeFor('Ajerni password recovery');
+      await inbound.resetPassword(email, recoveryCode, replacement);
+      await expectLater(
+        inbound.resetPassword(email, recoveryCode, 'SecondSynthetic!83907'),
+        throwsA(
+          isA<ConnectedApiException>().having(
+            (e) => e.status,
+            'consumed recovery code',
+            anyOf(400, 403),
+          ),
+        ),
       );
       await expectLater(
         account.signIn(email, old),

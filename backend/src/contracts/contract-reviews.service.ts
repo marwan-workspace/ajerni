@@ -18,6 +18,11 @@ type ReviewRow = {
   created_at: string;
 };
 
+type VersionWithReviews = {
+  contract_version_reviews: ReviewRow[];
+  contract_demo_review_copies: { sha256: string; frozen_at: string } | null;
+};
+
 function review(row: ReviewRow): VersionReviewDto {
   return {
     id: row.id,
@@ -41,21 +46,21 @@ export class ContractReviewsService {
     const client = this.supabase.getUserClient(user.accessToken);
     const { data: version, error: versionError } = await client
       .from('contract_versions')
-      .select('id')
+      .select(
+        'contract_version_reviews(' +
+          fields +
+          '),contract_demo_review_copies(sha256,frozen_at)',
+      )
       .eq('contract_id', contractId)
       .eq('id', versionId)
-      .maybeSingle();
+      .order('created_at', { referencedTable: 'contract_version_reviews' })
+      .order('id', { referencedTable: 'contract_version_reviews' })
+      .maybeSingle()
+      .returns<VersionWithReviews | null>();
     if (versionError) throwDataApiError(versionError);
     if (!version) throw new NotFoundException('Contract version not found');
-    const { data, error } = await client
-      .from('contract_version_reviews')
-      .select(fields)
-      .eq('version_id', versionId)
-      .order('created_at')
-      .order('id')
-      .returns<ReviewRow[]>();
-    if (error || !data) throwDataApiError(error);
-    const reviews = data.map(review);
+    const reviews = version.contract_version_reviews.map(review);
+    const copy = version.contract_demo_review_copies;
     const state = reviews.some((row) => row.decision === 'changes_requested')
       ? 'changes_requested'
       : reviews.length === 2
@@ -63,7 +68,13 @@ export class ContractReviewsService {
         : reviews.length === 1
           ? 'one_approved'
           : 'awaiting_review';
-    return { state, reviews };
+    return {
+      state,
+      reviews,
+      frozenReviewCopy: copy
+        ? { sha256: copy.sha256, frozenAt: copy.frozen_at }
+        : null,
+    };
   }
 
   async record(

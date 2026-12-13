@@ -1,0 +1,11 @@
+flowchart TB
+    Lease[Active fixed-term lease] --> Offer[Propose new dates and monthly rent]
+    Offer --> Other{Counterpart response}
+    Other -->|Decline| Lease
+    Other -->|Agree| Intent[Record agreement to proposal]
+    Intent --> Draft[Prepare separate successor draft]
+    Draft --> Review[Review, sign and issue new PDF]
+    Review --> Check{Prior end unchanged and no overlap?}
+    Check -->|No| Stop[Reject transition]
+    Check -->|Yes| When[Activate within successor period]
+    When --> Done[Complete prior tenancy and retain history]

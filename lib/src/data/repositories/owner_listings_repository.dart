@@ -103,7 +103,7 @@ class OwnerListingsRepository {
       ['properties', 'mine'],
       query: {
         'limit': '20',
-        if (cursor != null) 'cursor': cursor,
+        'cursor': ?cursor,
         if (status != null) 'status': status.name,
       },
     );
@@ -140,10 +140,14 @@ class OwnerListingsRepository {
   Future<void> archive(String id) =>
       _transition(['properties', 'mine', id, 'archive']);
 
+  Future<void> markRented(String id) =>
+      _transition(['properties', 'mine', id, 'mark-rented']);
+
   Future<void> _transition(List<String> path) async {
     final response = await _account.sendAuthenticated('POST', path);
-    if (response.statusCode != 204)
+    if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);
+    }
   }
 }
 

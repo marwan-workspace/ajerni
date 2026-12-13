@@ -170,4 +170,75 @@ begin
   end if;
 end;
 $$;
+reset role;
+set local role service_role;
+do $$
+declare
+  report uuid := current_setting('fixture.evidence_report')::uuid;
+  upload uuid := current_setting('fixture.evidence_upload')::uuid;
+  actor uuid := 'b1100000-0000-4000-8000-000000000002';
+  fixture_result text := encode(decode('524946460400000057454250','hex'),'base64');
+begin
+  if public.finish_inspection_photo(actor,report,upload,fixture_result) <> 'processed'
+     or public.finish_inspection_photo(actor,report,upload,null) <> 'processed' then
+    raise exception 'Finalize was not idempotent';
+  end if;
+  if not exists (select 1 from public.close_stale_inspection_photo_uploads()
+    where object_path = current_setting('fixture.evidence_path')) then
+    raise exception 'Processed original was not selected for cleanup';
+  end if;
+end;
+$$;
+
+reset role;
+-- Model removal by the Storage API after the worker reads the cleanup batch.
+delete from storage.objects where bucket_id = 'inspection-evidence-quarantine'
+  and name = current_setting('fixture.evidence_path');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','b1100000-0000-4000-8000-000000000002',true);
+select set_config('fixture.storage_operation','object.upload',true);
+do $$
+begin
+  if has_function_privilege(current_user,'public.finish_inspection_photo(uuid,uuid,uuid,text)','execute') then
+    raise exception 'Mobile roles can directly finalize a photo';
+  end if;
+  if public.inspection_evidence_receipt(current_setting('fixture.evidence_report')::uuid,
+    current_setting('fixture.evidence_upload')::uuid)->>'status' <> 'processed' then
+    raise exception 'Result did not survive removal of the original';
+  end if;
+  begin
+    insert into storage.objects(bucket_id,name) values ('inspection-evidence-quarantine',current_setting('fixture.evidence_path'));
+    raise exception 'Closed upload accepted a second original' using errcode='XX000';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','b1100000-0000-4000-8000-000000000001',true);
+do $$
+declare
+  report uuid := current_setting('fixture.evidence_report')::uuid;
+  upload uuid := current_setting('fixture.evidence_upload')::uuid;
+  result jsonb := public.list_inspection_photos(report);
+begin
+  if result->>'canUpload' <> 'false' or result->'items'->0->>'id' is distinct from upload::text
+    or jsonb_array_length(result->'pending') <> 0 or public.read_inspection_photo(report,upload) is null then
+    raise exception 'Counterpart could not view processed media or could see private upload data';
+  end if;
+end;
+$$;
+select set_config('request.jwt.claim.sub','b1100000-0000-4000-8000-000000000003',true);
+do $$
+declare
+  report uuid := current_setting('fixture.evidence_report')::uuid;
+  upload uuid := current_setting('fixture.evidence_upload')::uuid;
+begin
+  if public.read_inspection_photo(report,upload) is not null then raise exception 'Outsider read processed media'; end if;
+  begin
+    perform public.list_inspection_photos(report);
+    raise exception 'Outsider saw photo list' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+end;
+$$;
 rollback;

@@ -1,0 +1,9 @@
+flowchart TB
+    Start[My listings] --> Draft[Create owned draft]
+    Draft --> Fields[Edit address, city, prices and description]
+    Fields --> Photos[Optional processed images and coarse pin]
+    Photos --> Publish{Verified owner and valid draft?}
+    Publish -->|No| Error[Return validation or access error]
+    Publish -->|Yes| Available[Publish as available]
+    Available --> List[Public listing projection]
+    List -->|Coarse pin set| Map[Map results]

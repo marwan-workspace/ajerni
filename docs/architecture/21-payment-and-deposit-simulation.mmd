@@ -1,0 +1,12 @@
+flowchart TB
+    Lease[Active rental] --> Rent[Owner creates monthly charge]
+    Rent --> Pay[Renter simulates payment or CliQ]
+    Pay --> Reconcile[Owner reconciles]
+    Reconcile --> Receipt[Private rent receipt]
+    Lease --> Hold[Owner proposes deposit]
+    Hold --> Confirm{Renter agrees?}
+    Confirm -->|No| Hold
+    Confirm -->|Yes| Return[Owner proposes return]
+    Return --> Final{Renter agrees?}
+    Final -->|Dispute| Return
+    Final -->|Yes| Settlement[Returned or deducted with receipt]

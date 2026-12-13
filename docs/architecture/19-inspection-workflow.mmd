@@ -1,0 +1,11 @@
+flowchart TB
+    Entry[Open eligible agreement] --> Findings[Record inspection and room findings]
+    Findings --> Upload[Author reserves optional upload]
+    Upload --> Quarantine[Quarantine JPEG or PNG]
+    Quarantine --> Validate{Valid image?}
+    Validate -->|Yes| Result[Store processed WebP]
+    Validate -->|No| Reject[Reject unsupported image]
+    Result & Reject --> Cleanup[Cleanup original with retry]
+    Findings --> Review{Other participant reviews}
+    Review -->|Dispute| Keep[Private disagreement]
+    Review -->|Acknowledge| History[Property History]

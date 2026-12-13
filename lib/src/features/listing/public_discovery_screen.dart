@@ -12,10 +12,20 @@ import '../auth/connected_account_screen.dart';
 import '../communication/connected_messages_screen.dart';
 import '../offer/connected_rental_offers_screen.dart';
 import 'connected_listing_reports.dart';
+import 'connected_listing_gallery.dart';
+import 'connected_saved_searches_screen.dart';
+import 'listing_comparison_screen.dart';
+import 'listing_area_map.dart';
 import 'listing_prices.dart';
+import 'listing_search_interpreter.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
-  const PublicDiscoveryScreen({super.key});
+  const PublicDiscoveryScreen({
+    super.key,
+    this.initialQuery = const PublicListingQuery(),
+  });
+
+  final PublicListingQuery initialQuery;
 
   @override
   ConsumerState<PublicDiscoveryScreen> createState() =>
@@ -23,9 +33,12 @@ class PublicDiscoveryScreen extends ConsumerStatefulWidget {
 }
 
 class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
+  final _phrase = TextEditingController();
   final _city = TextEditingController();
   final _min = TextEditingController();
   final _max = TextEditingController();
+  final _neighborhood = TextEditingController();
+  final _amenities = <String>{};
   DiscoveryPurpose _purpose = DiscoveryPurpose.all;
   PublicListingQuery _applied = const PublicListingQuery();
   List<PublicListing> _items = [];
@@ -35,18 +48,31 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   bool _invalid = false;
   bool _retryFirstPage = true;
   int _generation = 0;
+  ListingRadius? _radius;
+  bool _showMap = false;
+  List<String> _suggestionMessages = const [];
 
   @override
   void initState() {
     super.initState();
+    _applied = widget.initialQuery;
+    _purpose = _applied.purpose;
+    _city.text = _applied.city;
+    _min.text = _applied.min;
+    _max.text = _applied.max;
+    _neighborhood.text = _applied.neighborhood;
+    _amenities.addAll(_applied.amenities);
+    _radius = _applied.radius;
     _load(reset: true);
   }
 
   @override
   void dispose() {
+    _phrase.dispose();
     _city.dispose();
     _min.dispose();
     _max.dispose();
+    _neighborhood.dispose();
     super.dispose();
   }
 
@@ -81,19 +107,186 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     }
   }
 
+  PublicListingQuery _draft() => PublicListingQuery(
+    purpose: _purpose,
+    city: _city.text.trim(),
+    min: _min.text.trim(),
+    max: _max.text.trim(),
+    neighborhood: _neighborhood.text.trim(),
+    amenities: Set.unmodifiable(_amenities),
+    radius: _radius,
+  );
+
+  void _suggestFilters() {
+    final suggestion = interpretListingSearch(_phrase.text);
+    final current = _draft();
+    final filled = suggestion.fillEmpty(current);
+    setState(() {
+      _purpose = filled.purpose;
+      _city.text = filled.city;
+      _min.text = filled.min;
+      _max.text = filled.max;
+      _neighborhood.text = filled.neighborhood;
+      _amenities
+        ..clear()
+        ..addAll(filled.amenities);
+      _suggestionMessages = [
+        for (final issue in suggestion.issues)
+          switch (issue) {
+            ListingSearchIssue.purpose => 'listingQueryAmbiguousPurpose',
+            ListingSearchIssue.city => 'listingQueryAmbiguousCity',
+            ListingSearchIssue.neighborhood =>
+              'listingQueryAmbiguousNeighborhood',
+            ListingSearchIssue.budget => 'listingQueryAmbiguousBudget',
+          },
+        if (suggestion.hasBudget &&
+            filled.purpose == DiscoveryPurpose.all &&
+            !suggestion.issues.contains(ListingSearchIssue.purpose))
+          'listingQueryPurposeNeeded',
+        if ((suggestion.purpose != null &&
+                suggestion.purpose != filled.purpose) ||
+            (suggestion.city != null && suggestion.city != filled.city) ||
+            (suggestion.neighborhood != null &&
+                suggestion.neighborhood != filled.neighborhood) ||
+            ((current.min.isNotEmpty || current.max.isNotEmpty) &&
+                suggestion.hasBudget &&
+                (suggestion.min != filled.min ||
+                    suggestion.max != filled.max)) ||
+            !filled.amenities.containsAll(suggestion.amenities))
+          'listingQueryKeptFilters',
+      ];
+      if (_suggestionMessages.isEmpty) {
+        _suggestionMessages = [
+          suggestion.hasFilters || suggestion.hasBudget
+              ? 'listingQueryReady'
+              : 'listingQueryEmpty',
+        ];
+      }
+    });
+  }
+
+  Widget _naturalLanguageSearch() => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    title: Text(context.t('listingQueryTitle')),
+    children: [
+      TextField(
+        controller: _phrase,
+        maxLength: 240,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _suggestFilters(),
+        onChanged: (_) => setState(() => _suggestionMessages = const []),
+        decoration: InputDecoration(
+          labelText: context.t('listingQueryText'),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      OutlinedButton(
+        onPressed: _suggestFilters,
+        child: Text(context.t('listingQuerySuggest')),
+      ),
+      Semantics(
+        liveRegion: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final message in _suggestionMessages)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(context.t(message)),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+    ],
+  );
+
   void _apply() {
-    final query = PublicListingQuery(
-      purpose: _purpose,
-      city: _city.text.trim(),
-      min: _min.text.trim(),
-      max: _max.text.trim(),
-    );
+    final query = _draft();
     setState(() => _invalid = !query.isValid);
     if (_invalid) return;
     FocusScope.of(context).unfocus();
     _applied = query;
     _load(reset: true);
   }
+
+  Future<void> _pickRadius() async {
+    final center = await pickListingArea(
+      context,
+      initial: _radius?.center,
+      publicPin: false,
+    );
+    if (mounted && center != null) {
+      setState(() => _radius = ListingRadius(center, _radius?.km ?? 10));
+    }
+  }
+
+  Widget _advancedFilters() => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 10),
+    title: Text(context.t('mapFilters')),
+    children: [
+      _field(_neighborhood, 'mapNeighborhood'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final amenity in listingAmenities)
+            FilterChip(
+              selected: _amenities.contains(amenity),
+              label: Text(context.t('mapAmenity_$amenity')),
+              onSelected: (selected) => setState(() {
+                if (selected) {
+                  _amenities.add(amenity);
+                } else {
+                  _amenities.remove(amenity);
+                }
+              }),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton.icon(
+            onPressed: _pickRadius,
+            icon: const Icon(Icons.my_location),
+            label: Text(context.t('mapChooseRadiusCenter')),
+          ),
+          if (_radius case final ListingRadius radius) ...[
+            DropdownButton<int>(
+              value: radius.km,
+              items: [
+                for (final km in {
+                  5,
+                  10,
+                  25,
+                  50,
+                  100,
+                  radius.km,
+                }.toList()..sort())
+                  DropdownMenuItem(
+                    value: km,
+                    child: Text(context.t('mapRadiusDistance', {'km': km})),
+                  ),
+              ],
+              onChanged: (km) {
+                if (km != null) {
+                  setState(() => _radius = ListingRadius(radius.center, km));
+                }
+              },
+            ),
+            IconButton(
+              tooltip: context.t('mapClearRadius'),
+              onPressed: () => setState(() => _radius = null),
+              icon: const Icon(Icons.clear),
+            ),
+          ],
+        ],
+      ),
+    ],
+  );
 
   Widget _field(
     TextEditingController controller,
@@ -117,8 +310,10 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pins = _items.where((listing) => listing.mapPin != null).length;
     return Scaffold(
       backgroundColor: AppColors.sand,
+      bottomNavigationBar: const ListingComparisonAction(),
       appBar: AppBar(
         title: Text(context.t('publicDiscoveryTitle')),
         actions: [
@@ -146,10 +341,14 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _naturalLanguageSearch(),
                   _field(_city, 'publicCity'),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<DiscoveryPurpose>(
+                    key: ValueKey(_purpose),
                     initialValue: _purpose,
+                    isExpanded: true,
+                    itemHeight: null,
                     decoration: InputDecoration(
                       labelText: context.t('publicPurpose'),
                       border: const OutlineInputBorder(),
@@ -192,11 +391,12 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                       ),
                     ],
                   ),
+                  _advancedFilters(),
                   if (_invalid)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        context.t('publicInvalidFilters'),
+                        context.t('mapInvalidFilters'),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
@@ -207,28 +407,97 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                     onPressed: _apply,
                     child: Text(context.t('search')),
                   ),
+                  if (ref.watch(connectedAccountProvider)?.profile != null)
+                    TextButton.icon(
+                      onPressed: _loading || _failed || _applied.hasAreaFilters
+                          ? null
+                          : () async {
+                              final saved = await showSavedSearchForm(
+                                context,
+                                ref,
+                                _applied,
+                              );
+                              if (context.mounted && saved == true) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.t('savedSearchRecorded'),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(context.t('savedSearchSave')),
+                    ),
+                  if (_applied.hasAreaFilters &&
+                      ref.watch(connectedAccountProvider)?.profile != null)
+                    Text(context.t('mapSavedSearchHelp')),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            for (final listing in _items)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.home_work_outlined),
-                  title: Text(listing.title),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(listing.city),
-                      ListingPrices(listing: listing),
-                    ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(context.t('mapShowList')),
+                    icon: const Icon(Icons.view_list),
                   ),
-                  trailing: const DirectionalIcon(Icons.chevron_right),
-                  onTap: () => context.push(
-                    '/browse/${Uri.encodeComponent(listing.id)}',
+                  ButtonSegment(
+                    value: true,
+                    label: Text(context.t('mapShowMap')),
+                    icon: const Icon(Icons.map_outlined),
                   ),
+                ],
+                selected: {_showMap},
+                onSelectionChanged: (selection) =>
+                    setState(() => _showMap = selection.single),
+              ),
+            ),
+            if (_showMap) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 320,
+                child: ListingAreaMap(
+                  listings: _items,
+                  radius: _applied.radius,
                 ),
               ),
+              const SizedBox(height: 8),
+              Text(
+                context.t('mapPinCoverage', {
+                  'mapped': pins,
+                  'total': _items.length,
+                }),
+              ),
+            ],
+            if (!_showMap)
+              for (final listing in _items)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.home_work_outlined),
+                    title: Text(listing.title),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          listing.neighborhood == null
+                              ? listing.city
+                              : '${listing.city} · ${listing.neighborhood}',
+                        ),
+                        ListingPrices(listing: listing),
+                        ListingComparisonChip(listingId: listing.id),
+                      ],
+                    ),
+                    trailing: const DirectionalIcon(Icons.chevron_right),
+                    onTap: () => context.push(
+                      '/browse/${Uri.encodeComponent(listing.id)}',
+                    ),
+                  ),
+                ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(16),
@@ -265,6 +534,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
     final data = ref.watch(publicListingProvider(id));
     return Scaffold(
       backgroundColor: AppColors.sand,
+      bottomNavigationBar: const ListingComparisonAction(),
       appBar: AppBar(title: Text(context.t('publicListingDetails'))),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -284,6 +554,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
             : ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
+                  PublicListingGallery(listingId: id),
                   InfoCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,6 +565,8 @@ class PublicListingDetailScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(listing.city),
+                        if (listing.neighborhood case final String area)
+                          Text(area),
                         const SizedBox(height: 12),
                         ListingPrices(listing: listing),
                         if (listing.description case final String description
@@ -303,6 +576,18 @@ class PublicListingDetailScreen extends ConsumerWidget {
                         ],
                       ],
                     ),
+                  ),
+                  if (listing.amenities.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final amenity in listing.amenities)
+                          Chip(label: Text(context.t('mapAmenity_$amenity'))),
+                      ],
+                    ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ListingComparisonChip(listingId: id),
                   ),
                   if (ref.watch(connectedAccountProvider)?.profile != null) ...[
                     const SizedBox(height: 16),

@@ -9,17 +9,17 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
+import 'connected_deposit_ledger.dart';
+import 'connected_inspection_comparison.dart';
+import 'connected_inspection_photos.dart';
+import 'connected_inspection_review.dart';
+import 'connected_maintenance_assignment.dart';
+import 'connected_maintenance_photos.dart';
+import 'simulated_rent_receipt.dart';
 import 'tenancy_forms.dart';
 
 String tenancyPath(TenancyArea area, {String? contract, String? item}) => Uri(
-  pathSegments: [
-    '',
-    'browse',
-    'account',
-    'tenancy',
-    area.name,
-    if (item != null) item,
-  ],
+  pathSegments: ['', 'browse', 'account', 'tenancy', area.name, ?item],
   queryParameters: contract == null ? null : {'contract': contract},
 ).toString();
 
@@ -125,14 +125,15 @@ class _ItemsState extends ConsumerState<_Items> {
         () =>
             ref._tenancy.list(widget.area, widget.contractId, cursor: _cursor),
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _contract = contract;
           _items.addAll(page.items);
           _cursor = page.nextCursor;
         });
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = error;
           if (error is ConnectedApiException &&
@@ -142,6 +143,7 @@ class _ItemsState extends ConsumerState<_Items> {
             _cursor = null;
           }
         });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -186,10 +188,24 @@ class _ItemsState extends ConsumerState<_Items> {
         children: [
           if (widget.area == TenancyArea.rent)
             Text(context.t('tenancySimulation')),
+          if (widget.area == TenancyArea.rent &&
+              contract?.agreementType == 'rent' &&
+              contract?.includes(widget.actor) == true)
+            ConnectedDepositLedger(
+              contractId: widget.contractId,
+              actor: widget.actor,
+            ),
           if (create)
             FilledButton(
               onPressed: _busy ? null : _create,
               child: Text(context.t('tenancyCreate_${widget.area.name}')),
+            ),
+          if (widget.area == TenancyArea.inspections &&
+              contract?.includes(widget.actor) == true)
+            ConnectedInspectionComparison(
+              contractId: widget.contractId,
+              actor: widget.actor,
+              reports: _items,
             ),
           for (final item in _items)
             ListTile(
@@ -264,11 +280,13 @@ class _ItemState extends ConsumerState<_Item> {
   String? _next(TenancyItem item, RentalContract contract) {
     if (contract.status != ContractStatus.active) return null;
     if (widget.area == TenancyArea.rent) {
-      if (widget.actor == contract.tenantId && item.status == 'due')
+      if (widget.actor == contract.tenantId && item.status == 'due') {
         return 'simulate-payment';
+      }
       if (widget.actor == contract.lessorId &&
-          item.status == 'payment_simulated')
+          item.status == 'payment_simulated') {
         return 'reconcile';
+      }
     }
     if (widget.area == TenancyArea.maintenance &&
         widget.actor == contract.lessorId) {
@@ -294,7 +312,11 @@ class _ItemState extends ConsumerState<_Item> {
         ),
       ),
     );
-    if (mounted) setState(() => _data = _get());
+    if (mounted) {
+      setState(() {
+        _data = _get();
+      });
+    }
   }
 
   @override
@@ -307,7 +329,9 @@ class _ItemState extends ConsumerState<_Item> {
       if (snapshot.hasError) {
         return ErrorState(
           message: context.t(tenancyError(snapshot.error!)),
-          onRetry: () => setState(() => _data = _get()),
+          onRetry: () => setState(() {
+            _data = _get();
+          }),
         );
       }
       final data = snapshot.requireData;
@@ -326,6 +350,8 @@ class _ItemState extends ConsumerState<_Item> {
             Text(context.t('tenancySimulation')),
             Text(context.t('publicRentPrice', {'amount': ltr(amount)})),
           ],
+          if (widget.area == TenancyArea.rent)
+            SimulatedRentReceiptPanel(charge: item),
           if (item.due case final DateTime due)
             Text(
               context.t('tenancyDue', {
@@ -359,6 +385,28 @@ class _ItemState extends ConsumerState<_Item> {
                   if (finding.note case final String note) note,
                 ].join('\n'),
               ),
+            ),
+          if (widget.area == TenancyArea.inspections)
+            ConnectedInspectionReview(
+              inspectionId: item.id,
+              actor: widget.actor,
+            ),
+          if (widget.area == TenancyArea.inspections)
+            ConnectedInspectionPhotos(
+              inspectionId: item.id,
+              actor: widget.actor,
+            ),
+          if (widget.area == TenancyArea.maintenance) ...[
+            ConnectedMaintenanceAssignment(
+              requestId: item.id,
+              actor: widget.actor,
+            ),
+            ConnectedMaintenancePhotos(requestId: item.id, actor: widget.actor),
+          ],
+          if (next == 'simulate-payment')
+            OutlinedButton(
+              onPressed: () => _advance(item, 'simulate-cliq'),
+              child: Text(context.t('tenancyAction_simulate-cliq')),
             ),
           if (next != null)
             FilledButton(

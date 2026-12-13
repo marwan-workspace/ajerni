@@ -1,10 +1,13 @@
+import 'package:flutter/widgets.dart' show ObjectKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../providers/auth_controller.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/brand_reveal_screen.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/admin_login_screen.dart';
+import '../../data/mock/dev_admin_credentials.dart';
 import '../../data/models/app_user.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/listing/listing_details_screen.dart';
@@ -28,8 +31,11 @@ import '../../features/profile/settings_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_account_repository.dart';
+import '../../data/repositories/public_listings_repository.dart';
 import '../../features/auth/connected_account_screen.dart';
 import '../../features/listing/public_discovery_screen.dart';
+import '../../features/listing/listing_comparison_screen.dart';
+import '../../features/listing/connected_saved_searches_screen.dart';
 import '../../features/listing/connected_owner_listings_screen.dart';
 import '../../features/notifications/connected_inbox_screen.dart';
 import '../../features/offer/connected_rental_offers_screen.dart';
@@ -51,7 +57,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       routes: [
         GoRoute(
           path: '/browse',
-          builder: (context, state) => const PublicDiscoveryScreen(),
+          builder: (context, state) {
+            final selection = state.extra;
+            if (selection is! ({String owner, PublicListingQuery filters})) {
+              return const PublicDiscoveryScreen();
+            }
+            return Consumer(
+              builder: (context, ref, _) {
+                final owner = ref.watch(connectedAccountProvider)?.profile?.id;
+                return owner == selection.owner
+                    ? PublicDiscoveryScreen(
+                        key: ObjectKey(selection.filters),
+                        initialQuery: selection.filters,
+                      )
+                    : const PublicDiscoveryScreen();
+              },
+            );
+          },
           routes: [
             if (ref.watch(connectedAuthConfigProvider).isEnabled)
               GoRoute(
@@ -83,6 +105,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'saved',
                     builder: (context, state) => const ConnectedFavoritesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'searches',
+                    builder: (context, state) => const ConnectedSavedSearchesScreen(),
                   ),
                   GoRoute(
                     path: 'listings',
@@ -144,6 +170,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ],
               ),
             GoRoute(
+              path: 'compare',
+              builder: (context, state) => const ListingComparisonScreen(),
+            ),
+            GoRoute(
               path: ':id',
               builder: (context, state) =>
                   PublicListingDetailScreen(id: state.pathParameters['id']!),
@@ -163,7 +193,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/login',
         builder: (c, s) => LoginScreen(role: (s.extra as UserRole?) ?? UserRole.tenant),
       ),
-      GoRoute(path: '/admin-login', builder: (c, s) => const AdminLoginScreen()),
+      if (kDevAdminEnabled)
+        GoRoute(path: '/admin-login', builder: (c, s) => const AdminLoginScreen()),
       GoRoute(path: '/entering', builder: (c, s) => const BrandRevealScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(navigationShell: navigationShell),
@@ -198,7 +229,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/edit-profile', builder: (c, s) => const EditProfileScreen()),
       GoRoute(path: '/my-listings', builder: (c, s) => const MyListingsScreen()),
       GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
-      GoRoute(path: '/admin', builder: (c, s) => const AdminHomeScreen()),
+      if (kDevAdminEnabled)
+        GoRoute(
+          path: '/admin',
+          redirect: (_, _) => ref.read(authControllerProvider).role == UserRole.admin
+              ? null
+              : '/admin-login',
+          builder: (c, s) => const AdminHomeScreen(),
+        ),
     ],
   );
 });

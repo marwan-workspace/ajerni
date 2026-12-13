@@ -102,3 +102,8 @@ export class ListingReportQueuePageDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   nextCursor!: string | null;
 }
+
+export class ListingModerationAccessDto {
+  @ApiProperty()
+  allowed!: boolean;
+}

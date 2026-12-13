@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -39,8 +40,11 @@ class ConnectedApi {
     String? publicKey,
     String? commandKey,
     Map<String, Object?>? body,
+    ({List<int> data, String contentType})? upload,
   }) {
-    final request = http.Request(
+    assert(body == null || upload == null);
+    final abort = Completer<void>();
+    final request = http.AbortableRequest(
       method,
       _base.replace(
         pathSegments: [
@@ -49,6 +53,7 @@ class ConnectedApi {
         ],
         queryParameters: query,
       ),
+      abortTrigger: abort.future,
     )..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
@@ -58,10 +63,24 @@ class ConnectedApi {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
+    if (upload != null) {
+      request.headers['Content-Type'] = upload.contentType;
+      request.headers['x-upsert'] = 'false';
+      request.bodyBytes = upload.data;
+    }
+    // Keep one deadline through the last response byte. Timing out the future
+    // alone leaves the underlying transfer running alongside a manual retry.
+    const deadline = Duration(seconds: 10);
     return _client
         .send(request)
         .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 10));
+        .timeout(
+          deadline,
+          onTimeout: () {
+            abort.complete();
+            throw TimeoutException('Ajerni request timed out', deadline);
+          },
+        );
   }
 }
 
@@ -78,8 +97,9 @@ Map<String, dynamic> readApiObject(http.Response response) {
     throw ConnectedApiException(response.statusCode);
   }
   final value = jsonDecode(utf8.decode(response.bodyBytes));
-  if (value is! Map<String, dynamic>)
+  if (value is! Map<String, dynamic>) {
     throw const FormatException('Unexpected Ajerni service response');
+  }
   return value;
 }
 
