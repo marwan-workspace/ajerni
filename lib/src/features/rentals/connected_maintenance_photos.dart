@@ -24,7 +24,8 @@ class ConnectedMaintenancePhotos extends ConsumerStatefulWidget {
 }
 
 class _PhotosState extends ConsumerState<ConnectedMaintenancePhotos> {
-  Future<MaintenancePhotos>? _photos;
+  AsyncValue<MaintenancePhotos> _photos = const AsyncLoading();
+  int _loadGeneration = 0;
   ({Uint8List bytes, String type, String key})? _pending;
   bool _busy = false;
   String? _error;
@@ -36,11 +37,19 @@ class _PhotosState extends ConsumerState<ConnectedMaintenancePhotos> {
   Future<T> _request<T>(Future<T> Function() request) =>
       ref.read(connectedAccountProvider.notifier).runAuthenticated(request);
 
-  void _reload() {
+  Future<void> _reload() async {
     if (!_sameActor) return;
-    setState(
-      () => _photos = _request(() => _repository.list(widget.requestId)),
+    final generation = ++_loadGeneration;
+    setState(() {
+      _photos = const AsyncLoading();
+    });
+    final result = await AsyncValue.guard(
+      () => _request(() => _repository.list(widget.requestId)),
     );
+    if (!mounted || !_sameActor || generation != _loadGeneration) return;
+    setState(() {
+      _photos = result;
+    });
   }
 
   String? _format(Uint8List bytes) {
@@ -171,19 +180,11 @@ class _PhotosState extends ConsumerState<ConnectedMaintenancePhotos> {
         if (open) _reload();
       },
       children: [
-        FutureBuilder<MaintenancePhotos>(
-          future: _photos,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
-            if (snapshot.hasError) {
-              return TextButton(
-                onPressed: _reload,
-                child: Text(context.t('retry')),
-              );
-            }
-            final photos = snapshot.requireData;
+        _photos.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (error, stack) =>
+              TextButton(onPressed: _reload, child: Text(context.t('retry'))),
+          data: (photos) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
