@@ -53,3 +53,16 @@ On GitHub Actions, a Docker host-port collision on 54321, 54322 or 54324 during 
 Run `node tool/verify.mjs integration` with the disposable stack running. The test uploads synthetic inspection and maintenance photos, checks that unauthorized accounts cannot fetch the delivered content and checks that the finalized inspection upload leaves quarantine. For each processed WebP it uses PostgreSQL binary COPY to read just the new row into memory and restore it to a temporary table on a second connection. Both SHA-256 digests must match the corresponding authorized HTTP downloads. The transactions roll back. The test writes no backup files and never restores raw uploads.
 
 This checks the two media rows, their local validation constraints and the bytes delivered by the original API. It does not reproduce foreign keys, policies or a full backup. A staged recovery still needs an approved retention window, an isolated restore target, participant and outsider checks against the restored system, and measured recovery time and data loss.
+
+## Repeat the database recovery exercise
+
+On Windows with the local PostgreSQL tools, run this from the repository root.
+
+```powershell
+. ./tool/desktop.ps1
+powershell.exe -NoProfile -File supabase/tests/Test-LocalMigrations.ps1 -PostgresBin $env:AJERNI_POSTGRES_BIN -VerifyRestore
+```
+
+The switch applies only to the temporary local cluster created by this script. After replay and race tests it adds two synthetic profiles, archives the fixture database, restores to a second empty database and verifies that only the owner sees the private marker. Seven suites then retest inspection evidence, appeals, tenancy transitions, renewals, alerts, staff reassignment, tenant separation and listing signals. The existing cleanup removes the temporary archive and cluster after shutdown.
+
+Both databases share cluster roles. Storage in this exercise is metadata only. Test private photo byte recovery separately with `node tool/verify.mjs integration`. Neither exercise demonstrates recovery of hosted Auth, independent role recreation, object-store backups or production schedules.

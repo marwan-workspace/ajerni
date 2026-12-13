@@ -43,3 +43,19 @@ The account, discovery and AI changes passed local Flutter analysis, 123 Flutter
 - [Signal and search evaluation](gp1-intelligence-evaluation.md) separates synthetic matches from independent relevance work. The [Jordan rental source pilot](jordan-copilot.md) remains local. Fixture accuracy cannot establish legal correctness.
 - The [Amman pilot](amman-valuation.md) separates sale asking prices, area-level rent benchmarks and a rental training path. Use only authorized property-level observations for a new rental model.
 - Review [deployment and recovery](../deployment/README.md) before any promotion. Restore private objects and database state together on authorized staging and recheck ordinary participant access. Signing, civic checks and payments remain demonstrations.
+
+## Additional controlled checks · 13 December 2026
+
+The follow-up to #93 adds the following evidence to the earlier baseline. The remaining device, data and release gates above still apply.
+
+| Issue | Additional check | Result |
+| --- | --- | --- |
+| #75 | Reuse a consumed recovery code, then test both old and replacement passwords | Replay denied. Only the replacement worked. |
+| #76 | Subscribe to two overlapping searches before publishing a matching listing | No draft alert, one private match and repeat-safe read. Publisher denied access. |
+| #77 | Lose the sender response with the recipient on a separate HTTP client | The recipient observed the first send and the retry retained the message ID. |
+| #78 | Request the signed successor PDF again as the other participant | Issuance returned the original receipt. An eligible-date transition also passed in the restored SQL fixture. |
+| #79 and #80 | [Restore a database](local-ci.md#repeat-the-database-recovery-exercise) and exercise restricted reads, reviewer reassignment, appeals and successive leases | Restored owner marker and all seven suites passed. |
+| #81 | [Bilingual routing](jordan-copilot.md) | 22/22 after tuning. Independent evaluation is pending. |
+| #82 | [First-day conflicts](amman-valuation.md) | 12 valuation tests passed. Authorized real rental observations are still needed. |
+
+The earlier build also ran on a read-only Pixel 7 emulator with Android 17 (API 37). At 200% text size, Arabic and English discovery, sign-in, keyboard access and the password recovery entry point were exercised. The app log contained no overflow or uncaught exception in that run. Hosted email, screen-reader and physical phone checks remain open.

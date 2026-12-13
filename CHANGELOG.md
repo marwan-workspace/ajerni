@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The [acceptance follow-up](docs/engineering/gp1-acceptance-2026-12-13.md) adds local database restore checks, connected retry and alert coverage, stricter payment-date routing in the rental information pilot and deterministic rejection of conflicting rental observations. These changes require no new migration.
+
 Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). The [GP1 acceptance record](docs/engineering/gp1-acceptance-2026-12-13.md) covers the Amman valuation and Jordan rental source pilots, synthetic listings, private-media recovery, reviewer reassignment, map overlap, large text, search and connected renewal verification. Migrations 054–056 add private snapshots, provider quotas and a boolean permission fix. No production rollout or official release is implied.
 
 The [reliability update](docs/engineering/reliability-review.md) covers stale account responses, transport cancellation, parser errors, shared simulation and money handling, and private listing fingerprints in migration 053. Review the database lock and storage impact before rollout.
