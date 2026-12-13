@@ -8,12 +8,19 @@
 | Dependabot | Alerts enabled and verified on 12 December. | Marwan checks the default branch after reviewed releases. Grouped update PRs need a separate decision. |
 | Secret and vulnerability checks | Secret scanning and push protection enabled. | Check open findings privately. Require approval for workflow runs from all external contributors. Keep permissions read-only for pull requests. |
 | Database verification | Keep automatic replay and permission tests. | Every schema change includes ordered replay, restricted role checks, representative concurrency or retry evidence, and staging verification and recovery steps when needed. |
-| CODEOWNERS | Add review routing for the three confirmed collaborators. | Review cross-module changes with affected owners, and request an independent reviewer. CODEOWNERS is separate from enforced approval settings. |
+| CODEOWNERS | Keep review routing for the three collaborators. | Review requests can still appear on `dev`. Only `main` requires an approving review. |
 | Projects synchronization | Prepare seed and fields; activate after Projects access. | Connect the existing issues to the organization Project, verify views and statuses, then consider issue/PR-linked automations. [Project rollout](project.md) |
 
-## Branch enforcement verified on 12 December 2026
+## Branch enforcement verified on 13 December 2026
 
-Both **dev** and **main** require an up-to-date PR, a separate approving reviewer, approval of the latest push by someone other than the pusher, and resolved conversations. New commits invalidate stale approvals. The controls cover administrators. Force pushes and branch deletion are disabled.
+Both branches require an up-to-date PR and resolved conversations. The controls cover administrators. Force pushes and branch deletion are disabled.
+
+| Target | Approvals | Merge procedure |
+| --- | ---: | --- |
+| `dev` | 0 | The author can merge after all five checks pass. The latest push needs no separate sign-off. |
+| `main` | 1 | Promote from `dev` with an independent approving review on the latest push. Stale approvals are dismissed. |
+
+When several PRs target `dev`, update each branch after the preceding merge. Verify the new head and let CI finish again. For dependent PRs, merge the parent first and then retarget the child to `dev`. The solo workflow leaves staging, data rights and release decisions separate.
 
 Required GitHub Actions jobs are **backend**, **postgres-policies**, **mobile**, **local-backend** and **metadata**. The tag-only job is separate. Auto-merge can wait for review and checks. The temporary metadata exception for the merged identity PR has been retired. Release promotion requires a separate PR from the same repository's **dev** branch to **main**.
 

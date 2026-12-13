@@ -1,4 +1,4 @@
-# Owners are eligible reviewers. Request an independent reviewer.
+# Owners receive review requests. Approval is optional for dev and required for main.
 * @marwanshashtari
 /lib/ @awni-basil @marwanshashtari
 /android/ @awni-basil @marwanshashtari
