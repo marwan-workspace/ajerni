@@ -28,6 +28,12 @@ adb -s emulator-5560 shell am start -W -n com.ajerni.ajerni_app/.MainActivity
 
 The Android emulator uses 10.0.2.2 for host ports 3000 and 54321. The Android build generates its local settings from the disposable project. A physical phone needs separate networking configuration. Use [the verifier runbook](local-backend.md#optional-phone-qr-rehearsal-on-a-private-lan) for QR testing.
 
+## Rental search rehearsal
+
+The disposable seed adds 12 bilingual apartments in Jubeiha, Shmeisani, Khalda, Abdoun, Sweifieh and Jabal Amman. Titles start with [Demo]. These examples are fictional. Keep them out of all valuation training sets. Ten examples have approximate pins and two are list-only. Running seed again leaves edits and reservations intact.
+
+With the API running, use `node backend/scripts/check-demo-rentals.mjs` before using these listings for negotiations. The check expects all 12 to be available and walks several pages. Select furnished rentals in Amman up to 350 JOD to find four examples including one exactly at 350. Parking plus an elevator in Khalda up to 400 JOD returns one example at 375. Other existing listings may also match. The check considers the reserved fixture IDs only.
+
 ## Demonstrate with synthetic participants
 
 Use the connected account entry. Find generated logins in the ignored `.ajerni-local-supabase/gp1-fixture-users.json`. Rerunning seed reuses accounts. Start a fresh rental listing for each full run if the original is already reserved. Sign out between roles.

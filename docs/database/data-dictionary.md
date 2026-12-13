@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612120053** · catalogue fingerprint af5b167ca8a9.
+Local PostgreSQL metadata through migration **202612120055** · catalogue fingerprint ee422acbf9b4.
 
-362 columns in 50 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+369 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -199,6 +199,21 @@ Account and message reports with scoped evidence. See the [moderation model](mod
 - `conversation_reports_subject_id_fkey` — `FOREIGN KEY (subject_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
 - `CREATE INDEX conversation_reports_by_author ON ajerni_internal.conversation_reports USING btree (reporter_id, id)`
 - `CREATE INDEX conversation_reports_by_status ON ajerni_internal.conversation_reports USING btree (status, id)`
+
+## ajerni_internal.copilot_budgets
+
+Daily pseudonymous and overall Gemini request counts. No questions or responses. See the [authentication model](authentication-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `day_utc` | `date` | No | — | PK | Account / operational |
+| `scope` | `text` | No | — | PK | Account / operational |
+| `requests` | `integer` | No | — | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `copilot_budgets_pkey` — `PRIMARY KEY (day_utc, scope)`
+- `copilot_budgets_requests_check` — `CHECK (requests >= 1 AND requests <= 100)`
 
 ## ajerni_internal.demo_agreement_documents
 
@@ -894,6 +909,24 @@ Participant repair tickets and current schedule. See the [maintenance model](mai
 - `maintenance_requests_status_check` — `CHECK (status = ANY (ARRAY['submitted'::text, 'acknowledged'::text, 'scheduled'::text, 'completed'::text]))`
 - `maintenance_requests_title_check` — `CHECK (char_length(title) >= 1 AND char_length(title) <= 120)`
 - `CREATE INDEX maintenance_requests_contract_idx ON public.maintenance_requests USING btree (contract_id, id)`
+
+## ajerni_internal.market_snapshots
+
+Private aggregate market references and model coefficients. See the [listings model](listings-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `revision` | `text` | No | — | PK | Account / operational |
+| `document` | `jsonb` | No | — | — | Account / operational |
+| `active` | `boolean` | No | `false` | — | Account / operational |
+| `imported_at` | `timestamp with time zone` | No | `now()` | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `market_snapshots_document_check` — `CHECK (jsonb_typeof(document) = 'object'::text AND document @> '{"schema": 1}'::jsonb AND NOT jsonb_typeof(document -> 'models'::text) IS DISTINCT FROM 'object'::text AND octet_length(document::text) < 500000)`
+- `market_snapshots_pkey` — `PRIMARY KEY (revision)`
+- `market_snapshots_revision_check` — `CHECK (revision ~ '^[a-f0-9]{64}$'::text)`
+- `CREATE UNIQUE INDEX market_one_active ON ajerni_internal.market_snapshots USING btree (active) WHERE active`
 
 ## ajerni_internal.notification_preferences
 
