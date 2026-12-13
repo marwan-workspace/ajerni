@@ -46,3 +46,9 @@ Use a new output path. Without `--out` the importer only prints aggregate checks
 - Direct rental training repeats the same validation and first-observation rule as the importer. Training, calibration and test dates never overlap. Boundaries use the 65% and 82% targets where feasible and move to a valid date to preserve minimum counts. No test errors influence the split.
 - The trainer needs at least 150 unique eligible groups across at least three dates, at least 100 training rows, eight training examples per supported neighborhood and at least 20 supported rows in each of calibration and testing. These minima alone cannot guarantee an acceptable model. A later independent holdout is still required.
 - Pass `--rent .ajerni-tools/rent-ready.csv` alongside the existing sale and benchmark sources when preparing a combined snapshot. Do not import evaluation fixtures into the active database. A single rental feed must never overwrite the other modes by accident.
+
+### Conflicting first observations
+
+For each property the importer takes the earliest eligible date across the supplied exports. It excludes a property when two normalized rows disagree on that earliest day, including conflicting rent, features or permission identifiers. The quality report counts affected properties under `conflicting_groups`. Equivalent decimal spellings of the same price are accepted. A later observation cannot replace an ambiguous first day. Check rejected groups with the data owner before making a corrected export. The CLI and direct rental trainer use the same rule.
+
+Run `py -m unittest discover -s backend/scripts/valuation` on Windows with the pinned NumPy dependency. The tests exercise the importer on synthetic records. They provide no property-level rental accuracy measurement.

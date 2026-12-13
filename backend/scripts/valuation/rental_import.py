@@ -80,13 +80,14 @@ def normalize(record, *, generic_price=False):
                 permission_record_id=digest('permission_record_id'), city='Amman',
                 neighborhood=district, property_type='apartment', area_sqm=int(area[1]),
                 bedrooms=int(r['bedrooms']), furnished=furnishing,
-                rent_amount_jod=str(price), rent_period=period, price_type='asking',
+                rent_amount_jod=format(price.normalize(), 'f'), rent_period=period, price_type='asking',
                 lease_duration_months=int(duration))
 
 
 def collect(paths, limit=None):
     counts = Counter()
     groups = {}
+    conflicting = set()
     for path in paths:
         with path.open('r', encoding='utf-8-sig', newline='') as source:
             reader = csv.DictReader(source, strict=True)
@@ -115,10 +116,22 @@ def collect(paths, limit=None):
                 key = clean_row['property_group_id']
                 if key in groups:
                     counts['duplicates'] += 1
-                    if groups[key]['observed_on'] <= clean_row['observed_on']:
+                    first = groups[key]
+                    if first['observed_on'] < clean_row['observed_on']:
                         continue
+                    if first['observed_on'] == clean_row['observed_on']:
+                        # File order cannot decide the label, predictors or
+                        # permission record for the same apartment and date.
+                        if first != clean_row:
+                            conflicting.add(key)
+                        continue
+                    # A strictly earlier observation supersedes the entire
+                    # previous day, including any conflicting later records.
+                    conflicting.discard(key)
                 groups[key] = clean_row
-    rows = sorted(groups.values(), key=lambda x: (x['observed_on'], x['property_group_id']))
+    counts['conflicting_groups'] = len(conflicting)
+    rows = sorted((v for k, v in groups.items() if k not in conflicting),
+                  key=lambda x: (x['observed_on'], x['property_group_id']))
     counts['eligible'] = len(rows)
     return rows[:limit], counts
 
