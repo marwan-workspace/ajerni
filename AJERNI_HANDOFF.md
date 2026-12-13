@@ -1,12 +1,12 @@
 # Ajerni — current engineering and workspace handoff
 
-**Updated:** 12 December 2026 (Asia/Amman) · **Orchestrator:** Marwan
+**Updated:** 13 December 2026 (Asia/Amman) · **Orchestrator:** Marwan
 
 This handoff supersedes the historical Phase A instructions in the file's Git history. Transfer the repository deliberately to the separate Business workspace; do not merge ChatGPT personal and Business workspaces.
 
 ## Current repository state
 
-The development branch includes [#85](https://github.com/marwan-workspace/ajerni/pull/85) and [#86](https://github.com/marwan-workspace/ajerni/pull/86) at `6ebf9e3`. The [Amman market pilot](docs/engineering/amman-valuation.md) and [Jordan rental copilot](docs/engineering/jordan-copilot.md) are follow-up work on `feat/82-amman-valuation` and `feat/81-jordan-rental-copilot`. Check PR state before claiming integration. The latter builds on the former. Migrations 054 and 055 store a private model snapshot and daily provider counters respectively. The market data and optional backend-only Gemini key must be provisioned separately.
+Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). Read the [GP1 acceptance record](docs/engineering/gp1-acceptance-2026-12-13.md) first. [#87](https://github.com/marwan-workspace/ajerni/pull/87) and [#88](https://github.com/marwan-workspace/ajerni/pull/88) integrated the [Amman market pilot](docs/engineering/amman-valuation.md) and the [Jordan rental copilot](docs/engineering/jordan-copilot.md). The model snapshot and optional backend-only Gemini key are provisioned separately. Migration 056 fixes pending renewal permissions. The current demo still uses simulated signing, identity, ownership and payments. Follow local setup on a disposable database only.
 
 ### Earlier checkpoints
 
