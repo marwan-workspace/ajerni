@@ -87,7 +87,7 @@ const _amenities = {
   'furnished': r'furnished|مفروش[هة]?|مؤثث[هة]?',
   'parking':
       r'parking|garage|ب?موقف(?: سيارات)?|ب?مواقف(?: سيارات)?|كراج|جراج|باركنج',
-  'elevator': r'elevator|lift|مصعد|اصنصير',
+  'elevator': r'elevator|lift|ب?مصعد|ب?اصنصير',
   'balcony': r'balcony|شرف[هة]|بلكون(?:[هة])?',
   'air_conditioning': r'air[ -]condition(?:ing|ed)|a/c|ac|تكييف|مكيف[هة]?',
 };
@@ -102,7 +102,7 @@ RegExp _words(String alternatives) => _wordPatterns.putIfAbsent(
 
 final _clauseBoundary = RegExp(
   r'،\s*(?=(?:ايجار|للايجار|بيع|للبيع|شراء)(?:\s|$))'
-  r'|[,،]\s*(?=(?:under|below|up to|at most|over|above|between|budget|حتي|اقل من|تحت)(?:\s|[:=]))',
+  r'|[,،]\s*(?=(?:under|below|up to|at most|over|above|between|budget|بحد اقصي|حتي|اقل من|تحت)(?:\s|[:=]))',
 );
 
 bool _isNegated(String text, int start) {
@@ -127,6 +127,11 @@ final _scope = RegExp(
       r'|no more than|ما\s+بين|(?<negative>no|not|without|و?(?:غير|بدون|بلا|مش|لا|ما))|but|with|(?<!not )in|(?<!مش )(?<!لا )في|و?(?:لكن|مع))(?=$|[\s,،;.!?])|[;.!?]',
 );
 
+// A negated amenity ends before an explicit new price clause, as in
+// "مش مفروشة بحد أقصى ٣٧٥". A directly negated price stays uncertain.
+final _amenityBeforePrice = RegExp(
+  r'(?:^|\s)(?:' + _amenities.values.join('|') + r')\s+$',
+);
 const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
 const _unit = r'(?:jod|jd|دينار(?: اردني)?|د[.]ا)';
 final _range = RegExp(
@@ -139,7 +144,7 @@ final _range = RegExp(
       r')(?![0-9.,])',
 );
 final _upper = RegExp(
-  r'(?:under|below|up to|at most|no more than|maximum|max|budget|اقل من|تحت|لحد|حتي|حد اقصي|ميزانيتي|(?:^|[^' +
+  r'(?:under|below|up to|at most|no more than|maximum|max|budget|اقل من|تحت|لحد|حتي|ب?حد اقصي|ميزانيتي|(?:^|[^' +
       _letters +
       r'])' +
       _arabicMaximum +
@@ -187,9 +192,12 @@ ListingSearchSuggestion interpretListingSearch(String source) {
   if (text.isEmpty) return const ListingSearchSuggestion();
   final rent = _positiveMention(
     text,
-    r'rent|rental|monthly|للايجار|ايجار|شهري(?:ا)?|(?:بدي|بدنا|اريد(?: ان)?|نريد(?: ان)?)\s+(?:استاجر|نستاجر)',
+    r'rent|rental|monthly|للايجار|است[يئ]جار|ايجار|شهري(?:ا)?|(?:بدي|بدنا|اريد(?: ان)?|نريد(?: ان)?)\s+(?:استاجر|نستاجر)',
   );
-  final sale = _positiveMention(text, r'buy|sale|selling|للبيع|بيع|شراء');
+  final sale = _positiveMention(
+    text,
+    r'buy|sale|selling|للبيع|بيع|شراء|اشتري|نشتري',
+  );
   // "Jabal Amman" denotes one neighborhood, not an explicit city filter.
   final cityText = text.replaceAll(
     RegExp(r'\b(?:jabal amman)\b|جبل عمان'),
@@ -244,8 +252,13 @@ ListingSearchSuggestion interpretListingSearch(String source) {
     return unclear;
   }
   if ([_range, _upper, _lower].any(
-    (pattern) =>
-        pattern.allMatches(text).any((match) => _isNegated(text, match.start)),
+    (pattern) => pattern
+        .allMatches(text)
+        .any(
+          (match) =>
+              _isNegated(text, match.start) &&
+              !_amenityBeforePrice.hasMatch(text.substring(0, match.start)),
+        ),
   )) {
     return unclear;
   }
