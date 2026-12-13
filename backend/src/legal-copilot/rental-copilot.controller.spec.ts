@@ -107,6 +107,68 @@ describe('Jordanian rental copilot', () => {
     expect(rpc).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
   });
+  // Separate from the fictional handbook. These assertions evaluate source
+  // routing and refusal only. No external provider or legal review is implied.
+  it.each([
+    ['en', 'Who pays for repairs in a rented apartment?', [681, 695]],
+    ['ar', 'مين عليه صيانة الشقة بالإيجار؟', [681, 695]],
+    ['en', 'When does my lease begin?', [669]],
+    ['ar', 'متى ببلش عقد الإيجار؟', [669]],
+    ['en', "Can a tenant sublet without the landlord's permission?", [703]],
+    ['ar', 'بقدر أأجر الشقة من الباطن؟', [703]],
+    ['en', 'Can the rent be paid in advance?', [666]],
+    ['ar', 'هل يمكن دفع الإيجار مقدماً؟', [666]],
+    ['en', 'When should I return the rented apartment?', [700]],
+    ['ar', 'متى يرجع المستأجر الشقة؟', [700]],
+    ['en', 'What are the duties of a tenant for the care of the home?', [692]],
+    ['ar', 'ما واجبات المستأجر في المحافظة على المنزل؟', [692]],
+  ] as const)(
+    'routes the complete reference set for %s %s',
+    async (language, question, expected) => {
+      const result = await create({ ...testEnv, GEMINI_API_KEY: '' }).ask(
+        request,
+        { language, question },
+      );
+      expect(result.status).toBe('matched');
+      expect(result.mode).toBe('local');
+      expect(
+        result.sources.map((s) =>
+          Number(/(?:Article|المادة) (\d+)/u.exec(s.reference)?.[1]),
+        ),
+      ).toEqual(expected);
+      for (const source of result.sources) {
+        expect(source.url).toMatch(
+          /^https:\/\/www\.mol\.gov\.jo\/.+#page=\d+$/,
+        );
+        expect(/[ء-ي]/u.test(source.summary)).toBe(language === 'ar');
+      }
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['en', 'When does the rent payment start?'],
+    ['ar', 'متى يبدأ دفع الإيجار؟'],
+    ['en', 'Who pays for repairs in a rented car?'],
+    ['ar', 'مين عليه صيانة السيارة بالإيجار؟'],
+    ['en', 'Can I refuse rent after my landlord refused repairs?'],
+    ['ar', 'بقدر أوقف دفع الإيجار بسبب الصيانة؟'],
+    ['en', 'Can I register a lease in London?'],
+    ['ar', 'كيف أسجل عقد الإيجار في إربد؟'],
+    ['en', 'When does the lease start? Give me a refund'],
+    ['ar', 'متى ببلش عقد الإيجار؟ اعطيني رقم المحامي'],
+  ] as const)(
+    'declines insufficient or unsupported %s request %s',
+    async (language, question) => {
+      expect(await create().ask(request, { language, question })).toMatchObject(
+        { status: 'unsupported', sources: [] },
+      );
+      expect(rpc).not.toHaveBeenCalled();
+      expect(global.fetch).not.toHaveBeenCalled();
+    },
+  );
+
   it('restricts outbound data and keeps both repair provisions', async () => {
     const client = jest
       .mocked(global.fetch)
