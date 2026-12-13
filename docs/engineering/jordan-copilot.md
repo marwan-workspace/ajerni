@@ -49,3 +49,9 @@ These are paraphrases of a dated source set. The document hashes identify the co
 ## Acceptance remaining
 
 Marwan maintains the server and budget limits. Awni checks Android and iOS, Arabic text direction, citations and screen-reader behavior. Bushra coordinates a bilingual, independently labeled evaluation of correct citations, false answers, refusals and paraphrase coverage. A qualified Jordanian reviewer must check the editions, special legislation, summaries and limits before a wider rollout. Developer-authored regression cases alone cannot measure legal accuracy.
+
+## Routing regression set · 13 December 2026
+
+The [controller tests](../../backend/src/legal-copilot/rental-copilot.controller.spec.ts) include 22 additional bilingual prompts written for this change. For 12 supported prompts the test compares the entire eligible article list, language and page link. For 10 unsupported or ambiguous prompts it checks for empty sources and no provider call. The initial result was 6/12 matches and 8/10 refusals. After tuning, the same prompts produced 12/12 and 10/10. In particular, a question about when rent payments begin can no longer receive a lease commencement citation.
+
+These are developer-authored regression results against the local inventory. They do not validate an interpretation of Jordanian law, independent accuracy or Gemini performance. Independent bilingual questions and a qualified review of editions and applicability are still due.

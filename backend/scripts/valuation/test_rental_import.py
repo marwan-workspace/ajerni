@@ -79,6 +79,32 @@ class ImportTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]['observed_on'], '2024-12-30')
 
+    def test_conflicting_first_day_is_excluded_in_any_order(self):
+        original = self.write('a.csv', [SAMPLE])
+        conflict = self.write('b.csv', [
+            dict(SAMPLE, rent_amount_jod='٥٤٠٠'),
+            dict(SAMPLE, observed_on='2025-02-01'),
+            dict(SAMPLE, property_group_id='group-2'),
+        ])
+        for files in [[original, conflict], [conflict, original]]:
+            rows, counts = collect(files)
+            self.assertEqual([r['property_group_id'] for r in rows], [
+                normalize(dict(SAMPLE, property_group_id='group-2'))['property_group_id']
+            ])
+            self.assertEqual(counts['conflicting_groups'], 1)
+        combined = self.write('trainer.csv', [SAMPLE, dict(SAMPLE, bedrooms='4')])
+        self.assertEqual(read_rows(combined, 'rent')[0], [])
+
+    def test_equivalent_prices_and_later_conflicts_do_not_drop_first_day(self):
+        first = dict(SAMPLE, observed_on='2024-12-31')
+        f = self.write('equal.csv', [SAMPLE, dict(SAMPLE, bedrooms='4'), first,
+                                    dict(first, rent_amount_jod='4200.000')])
+        rows, counts = collect([f])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['observed_on'], '2024-12-31')
+        self.assertEqual(counts['conflicting_groups'], 0)
+        self.assertEqual(collect([self.write('reverse.csv', [dict(first, rent_amount_jod='4200.000'), first])])[0], rows)
+
     def test_one_day_and_sales_are_not_training_evidence(self):
         sales = self.write('sales.csv', [dict(property_type='Apartments for Sale', price='140,000')])
         with self.assertRaisesRegex(ValueError, 'Missing rental columns'):
