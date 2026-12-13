@@ -223,6 +223,28 @@ describe('G1 routing and validation', () => {
     },
   );
 
+  it('protects market endpoints and rejects unsupported parameters before querying', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/valuation/areas')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/valuation/estimate')
+      .send({})
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/valuation/estimate')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        mode: 'sale',
+        neighborhood: 'Test',
+        bedrooms: 1,
+        areaSqm: -1,
+        condition: 'new',
+        url: 'invalid',
+      })
+      .expect(400);
+  });
+
   afterAll(async () => {
     jest.restoreAllMocks();
     await app?.close();

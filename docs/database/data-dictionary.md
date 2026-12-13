@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612120053** · catalogue fingerprint af5b167ca8a9.
+Local PostgreSQL metadata through migration **202612120054** · catalogue fingerprint 3203732a746c.
 
-362 columns in 50 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+366 columns in 51 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -894,6 +894,24 @@ Participant repair tickets and current schedule. See the [maintenance model](mai
 - `maintenance_requests_status_check` — `CHECK (status = ANY (ARRAY['submitted'::text, 'acknowledged'::text, 'scheduled'::text, 'completed'::text]))`
 - `maintenance_requests_title_check` — `CHECK (char_length(title) >= 1 AND char_length(title) <= 120)`
 - `CREATE INDEX maintenance_requests_contract_idx ON public.maintenance_requests USING btree (contract_id, id)`
+
+## ajerni_internal.market_snapshots
+
+Private aggregate market references and model coefficients. See the [listings model](listings-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `revision` | `text` | No | — | PK | Account / operational |
+| `document` | `jsonb` | No | — | — | Account / operational |
+| `active` | `boolean` | No | `false` | — | Account / operational |
+| `imported_at` | `timestamp with time zone` | No | `now()` | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `market_snapshots_document_check` — `CHECK (jsonb_typeof(document) = 'object'::text AND document @> '{"schema": 1}'::jsonb AND NOT jsonb_typeof(document -> 'models'::text) IS DISTINCT FROM 'object'::text AND octet_length(document::text) < 500000)`
+- `market_snapshots_pkey` — `PRIMARY KEY (revision)`
+- `market_snapshots_revision_check` — `CHECK (revision ~ '^[a-f0-9]{64}$'::text)`
+- `CREATE UNIQUE INDEX market_one_active ON ajerni_internal.market_snapshots USING btree (active) WHERE active`
 
 ## ajerni_internal.notification_preferences
 

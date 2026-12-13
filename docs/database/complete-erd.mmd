@@ -179,6 +179,9 @@ erDiagram
         uuid contract_id FK
         uuid reported_by FK
     }
+    market_snapshots["ajerni_internal.market_snapshots"] {
+        text revision PK
+    }
     notification_preferences["ajerni_internal.notification_preferences"] {
         uuid profile_id PK, FK
     }
