@@ -396,7 +396,42 @@ void main() {
       );
       expect(await owned.save(edited, id: id), id);
       expect((await owned.get(id)).address, edited.address);
+      // Two overlapping, explicitly enabled searches must produce a single
+      // private inbox item only after the property becomes public.
+      final savedSearches = SavedSearchesRepository(outsider);
+      final subscriber = PrivateInboxRepository(outsider);
+      final publisher = PrivateInboxRepository(owner);
+      bool matches(InboxNotice n) =>
+          n.kind == 'saved_search_match' && n.resourceId == id;
+      for (final max in ['82000.000', '83000.000']) {
+        final searchId = newConnectedCommandKey();
+        await savedSearches.save(
+          searchId,
+          'Synthetic alert $max',
+          PublicListingQuery(
+            city: 'Amman',
+            purpose: DiscoveryPurpose.sale,
+            max: max,
+          ),
+        );
+        addTearDown(() => savedSearches.remove(searchId));
+        await savedSearches.setAlerts(searchId, enabled: true);
+      }
+      expect((await subscriber.list()).items.where(matches), isEmpty);
       await owned.publish(id);
+      final match = (await subscriber.list(
+        unreadOnly: true,
+      )).items.singleWhere(matches);
+      expect((await publisher.list()).items.where(matches), isEmpty);
+      await expectLater(
+        publisher.markRead(match.id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      final seen = await subscriber.markRead(match.id);
+      expect(await subscriber.markRead(match.id), seen);
+      expect((await subscriber.list()).items.where(matches), hasLength(1));
       final publicResponse = readApiObject(
         await api.send('GET', ['properties', id]),
       );
@@ -1057,6 +1092,14 @@ void main() {
         termsVersion.id,
         renewalDigest,
       );
+      expect(
+        await bidderContracts.issueDemoPdf(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+        ),
+        renewed,
+      );
       expect(renewed.id, isNot(issued.first.id));
       expect(renewed.sha256, isNot(issued.first.sha256));
       await bidderContracts.downloadDemoPdf(
@@ -1125,7 +1168,20 @@ void main() {
       }
 
       final tenantAccount = await signIn('VIEWING');
-      final contactAccount = await signIn('CONTACT');
+      // Use a separate HTTP transport for the counterparty. Failure of the
+      // sender's transport must not affect the recipient's ability to read.
+      final receiverClient = http.Client();
+      addTearDown(receiverClient.close);
+      final contactAccount = ConnectedAccountRepository(
+        ConnectedApi(_localUrl('API'), receiverClient, allowDebugHttp: true),
+        ConnectedApi(_localUrl('AUTH'), receiverClient, allowDebugHttp: true),
+        _fixture('PUBLIC_KEY'),
+      );
+      addTearDown(contactAccount.signOut);
+      await contactAccount.signIn(
+        _fixture('CONTACT_EMAIL'),
+        _fixture('CONTACT_PASSWORD'),
+      );
       final outsiderAccount = await signIn('FIRST');
       final tenant = ListingMessagesRepository(tenantAccount);
       final contact = ListingMessagesRepository(contactAccount);
@@ -1482,10 +1538,17 @@ void main() {
       expect(await account.signIn(email, old), isNull);
       await account.signOut();
       await inbound.sendRecovery(email);
-      await inbound.resetPassword(
-        email,
-        await codeFor('Ajerni password recovery'),
-        replacement,
+      final recoveryCode = await codeFor('Ajerni password recovery');
+      await inbound.resetPassword(email, recoveryCode, replacement);
+      await expectLater(
+        inbound.resetPassword(email, recoveryCode, 'SecondSynthetic!83907'),
+        throwsA(
+          isA<ConnectedApiException>().having(
+            (e) => e.status,
+            'consumed recovery code',
+            anyOf(400, 403),
+          ),
+        ),
       );
       await expectLater(
         account.signIn(email, old),
