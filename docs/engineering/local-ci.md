@@ -23,7 +23,7 @@ $env:AJERNI_POSTGRES_BIN = 'C:/Program Files/PostgreSQL/18/bin'
 node tool/verify.mjs
 ```
 
-The database checks create a temporary loopback-only cluster on port 55494 and remove it after shutdown. For a conflict on that port, run `supabase/tests/Test-LocalMigrations.ps1 -PostgresBin $env:AJERNI_POSTGRES_BIN -Port 55495` directly. On Linux, install PowerShell (`pwsh`) and point the variable at the folder containing `initdb`, `pg_ctl`, and `psql`. The GitHub workflow uses its own disposable PostgreSQL service container and the same fixture runner.
+The database checks create a temporary loopback-only cluster on an OS-selected port and remove it after shutdown. To specify a known free port, run `supabase/tests/Test-LocalMigrations.ps1 -PostgresBin $env:AJERNI_POSTGRES_BIN -Port 55495` directly. On Linux, install PowerShell (`pwsh`) and point the variable at the folder containing `initdb`, `pg_ctl`, and `psql`. The GitHub workflow uses its own disposable PostgreSQL service container and the same fixture runner.
 
 The mobile verification command disables desktop plugin generation for its Flutter subprocesses. This avoids rewriting desktop registrants and skips Windows desktop plugin symlinks while still generating Android and iOS plugin registrations. The Android group runs `flutter pub get --offline --enforce-lockfile` against the existing cache before compiling, or uses the refresh performed by `--install`. Dart's standalone package refresh cannot generate the native Android registrant.
 

@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)]
     [string]$PostgresBin,
     [ValidateRange(1024,65535)]
-    [int]$Port = 55494
+    [int]$Port
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,13 +15,24 @@ $psql = Join-Path $bin "psql$suffix"
 $scratch = Join-Path $repository ('.ajerni-local-postgres-' + [guid]::NewGuid())
 $dataPath = Join-Path $scratch 'data'
 $serverLog = Join-Path $scratch 'server.log'
-$fixture = "postgresql://fixture_admin@127.0.0.1:${Port}/postgres"
 $started = $false
 
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {
     & $initDb -D $dataPath --username=fixture_admin --auth=trust --encoding=UTF8 --no-locale
     if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL fixture initialization failed' }
+    # Windows and Docker can reserve whole port ranges. Ask the OS for a
+    # free loopback port just before startup unless a caller supplied one.
+    if (-not $PSBoundParameters.ContainsKey('Port')) {
+        $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        try {
+            $probe.Start()
+            $Port = $probe.LocalEndpoint.Port
+        } finally {
+            $probe.Stop()
+        }
+    }
+    $fixture = "postgresql://fixture_admin@127.0.0.1:${Port}/postgres"
     & $controller -D $dataPath -l $serverLog -o "-p $Port -h 127.0.0.1" -w -t 10 start
     if ($LASTEXITCODE -ne 0) {
         if (Test-Path -LiteralPath $serverLog) { Get-Content -LiteralPath $serverLog -Tail 20 }
