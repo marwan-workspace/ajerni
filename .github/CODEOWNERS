@@ -1,4 +1,4 @@
-# Owners receive review requests. Approval is optional for dev and required for main.
+# Owners receive review requests. Both protected branches allow solo merges.
 * @marwanshashtari
 /lib/ @awni-basil @marwanshashtari
 /android/ @awni-basil @marwanshashtari

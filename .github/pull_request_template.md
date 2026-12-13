@@ -18,4 +18,4 @@ Tracking issue #NNN
 - [ ] Linked acceptance criteria and evidence cover the scope.
 - [ ] API, data permissions and documentation reflect the change where applicable.
 - [ ] The branch is current, all five checks pass and review threads are resolved.
-- [ ] For a release to `main`, an independent reviewer approved the latest push.
+- [ ] A promotion to `main` comes from `dev` and records outstanding release gates.
