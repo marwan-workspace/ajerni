@@ -8,6 +8,14 @@ final connectedEmailCodesProvider = Provider<bool>(
   (ref) => const bool.fromEnvironment('AJERNI_EMAIL_CODES_ENABLED'),
 );
 
+/// The OTP has been exchanged. It cannot be submitted a second time, even
+/// when the subsequent password update failed or its response was lost.
+class RecoveryCodeConsumed implements Exception {
+  const RecoveryCodeConsumed({required this.passwordRejected});
+
+  final bool passwordRejected;
+}
+
 class EmailCodesRepository {
   EmailCodesRepository(this._auth, this._key) {
     if (!isSupabasePublicKey(_key)) {
@@ -50,6 +58,10 @@ class EmailCodesRepository {
         ),
       );
       changed = true;
+    } on ConnectedApiException catch (error) {
+      throw RecoveryCodeConsumed(passwordRejected: error.status == 422);
+    } on Exception {
+      throw const RecoveryCodeConsumed(passwordRejected: false);
     } finally {
       await _logout(token, changed ? 'global' : 'local');
     }

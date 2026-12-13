@@ -8,7 +8,7 @@
 | Dependabot | Alerts enabled and verified on 12 December. | Marwan checks the default branch after reviewed releases. Grouped update PRs need a separate decision. |
 | Secret and vulnerability checks | Secret scanning and push protection enabled. | Check open findings privately. Require approval for workflow runs from all external contributors. Keep permissions read-only for pull requests. |
 | Database verification | Keep automatic replay and permission tests. | Every schema change includes ordered replay, restricted role checks, representative concurrency or retry evidence, and staging verification and recovery steps when needed. |
-| CODEOWNERS | Keep review routing for the three collaborators. | Review requests can still appear on `dev`. Only `main` requires an approving review. |
+| CODEOWNERS | Keep review routing for the three collaborators. | Review requests can still appear on either branch. Both branches allow the author to merge once the checks pass and all threads are resolved. |
 | Projects synchronization | Prepare seed and fields; activate after Projects access. | Connect the existing issues to the organization Project, verify views and statuses, then consider issue/PR-linked automations. [Project rollout](project.md) |
 
 ## Branch enforcement verified on 13 December 2026
@@ -18,7 +18,7 @@ Both branches require an up-to-date PR and resolved conversations. The controls 
 | Target | Approvals | Merge procedure |
 | --- | ---: | --- |
 | `dev` | 0 | The author can merge after all five checks pass. The latest push needs no separate sign-off. |
-| `main` | 1 | Promote from `dev` with an independent approving review on the latest push. Stale approvals are dismissed. |
+| `main` | 0 | Open a separate promotion PR from `dev`. Verify the latest head, resolve conversations and wait for the same five checks. |
 
 When several PRs target `dev`, update each branch after the preceding merge. Verify the new head and let CI finish again. For dependent PRs, merge the parent first and then retarget the child to `dev`. The solo workflow leaves staging, data rights and release decisions separate.
 

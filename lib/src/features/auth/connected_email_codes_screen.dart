@@ -25,6 +25,9 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   final _password = TextEditingController();
   final _otp = TextEditingController();
   bool _verification = false;
+  bool _demoAcknowledged = false;
+
+  bool get _canContinue => !_busy && (widget.recovery || _demoAcknowledged);
   bool _busy = false;
   String? _message;
 
@@ -43,7 +46,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   }
 
   Future<void> _submit({bool resend = false}) async {
-    if (_busy) return;
+    if (!_canContinue) return;
     final email = _email.text.trim();
     final password = _password.text;
     final code = OwnerDraft.normalizePrice(_otp.text);
@@ -85,6 +88,15 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         }
         if (mounted) Navigator.of(context).pop(email);
       }
+    } on RecoveryCodeConsumed catch (error) {
+      if (mounted) {
+        _otp.clear();
+        _password.clear();
+        _verification = false;
+        _message = error.passwordRejected
+            ? 'emailCodesPasswordRejected'
+            : 'emailCodesPasswordUncertain';
+      }
     } on ConnectedApiException catch (error) {
       if (mounted) {
         _message = error.status == 429
@@ -103,6 +115,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
     _password.clear();
     setState(() {
       _verification = false;
+      _demoAcknowledged = false;
       _message = null;
     });
   }
@@ -118,6 +131,9 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
           TextField(
             controller: _email,
             enabled: !_busy && !_verification,
+            onChanged: (_) {
+              if (_demoAcknowledged) setState(() => _demoAcknowledged = false);
+            },
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             decoration: InputDecoration(labelText: context.t('connectedEmail')),
@@ -145,9 +161,21 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                 labelText: context.t('emailCodesPassword'),
               ),
             ),
+          if (!widget.recovery && !_verification)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _demoAcknowledged,
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      setState(() => _demoAcknowledged = value ?? false);
+                    },
+              title: Text(context.t('emailCodesDemoNotice')),
+            ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: _busy ? null : () => _submit(),
+            onPressed: _canContinue ? () => _submit() : null,
             child: Text(
               context.t(
                 _verification
@@ -171,7 +199,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
             ),
           ] else
             TextButton(
-              onPressed: _busy
+              onPressed: !_canContinue
                   ? null
                   : () {
                       final email = _email.text.trim();
@@ -185,7 +213,8 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
               child: Text(context.t('emailCodesAlready')),
             ),
           if (_busy) const Center(child: CircularProgressIndicator()),
-          if (_message case final String key) Text(context.t(key)),
+          if (_message case final String key)
+            Semantics(liveRegion: true, child: Text(context.t(key))),
         ],
       ),
     );
