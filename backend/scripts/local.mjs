@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const repository = fileURLToPath(new URL('../../', import.meta.url));
@@ -61,10 +62,20 @@ function supabase(args, { quiet = false, cwd = project } = {}) {
     );
   }
   if (!quiet && result.stderr) process.stderr.write(result.stderr);
-  if (result.status !== 0)
-    throw new Error(
+  if (result.status !== 0) {
+    const error = new Error(
       `Supabase ${args[0]} failed (${result.status ?? result.error?.code}).`,
     );
+    if (
+      args[0] === 'start' &&
+      /failed to bind host port 0\.0\.0\.0:5432[124]\/tcp: address already in use/.test(
+        result.stderr ?? '',
+      )
+    ) {
+      error.code = 'EADDRINUSE';
+    }
+    throw error;
+  }
   return result.stdout;
 }
 
@@ -203,7 +214,20 @@ try {
         throw new Error(`Use Supabase CLI ${cliVersion}.`);
       requireDocker();
       prepareProject();
-      supabase(['start']);
+      try {
+        supabase(['start']);
+      } catch (error) {
+        if (
+          process.env.GITHUB_ACTIONS !== 'true' ||
+          error.code !== 'EADDRINUSE'
+        )
+          throw error;
+        // A hosted runner's outgoing connection can occupy a disposable port.
+        // Allow one TCP timeout before retrying only the failed startup.
+        console.warn('Local stack port busy. Retrying startup once in 65s.');
+        await delay(65_000);
+        supabase(['start']);
+      }
       supabase(['migration', 'up']);
       configuration();
       console.log(`Ajerni local Supabase is running at ${origin}.`);
