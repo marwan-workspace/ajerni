@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'rental_law_screen.dart';
+import '../valuation/valuation_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -366,6 +368,26 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('chatMessages')),
                 onTap: () => context.push('/browse/account/messages'),
               ),
+              ListTile(
+                leading: const Icon(Icons.price_change_outlined),
+                title: Text(context.t('marketTitle')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ValuationScreen(actor: profile.id),
+                  ),
+                ),
+              ),
+              if (kDebugMode &&
+                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                ListTile(
+                  leading: const Icon(Icons.balance_outlined),
+                  title: Text(context.t('rentalLawTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RentalLawScreen(actor: profile.id),
+                    ),
+                  ),
+                ),
               if (profile.isLessor)
                 ListTile(
                   leading: const Icon(Icons.home_work_outlined),

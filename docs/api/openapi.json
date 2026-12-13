@@ -77,6 +77,236 @@
         ]
       }
     },
+    "/api/v1/valuation/areas": {
+      "get": {
+        "operationId": "ValuationController_areas",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MarketArea"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Amman apartment asking prices"
+        ]
+      }
+    },
+    "/api/v1/valuation/estimate": {
+      "post": {
+        "operationId": "ValuationController_estimate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estimate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Amman apartment asking prices"
+        ]
+      }
+    },
+    "/api/v1/legal-copilot/ask": {
+      "post": {
+        "operationId": "RentalCopilotController_ask",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RentalQuestion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RentalAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Jordan rental information pilot"
+        ]
+      }
+    },
     "/api/v1/conversation-reports": {
       "post": {
         "operationId": "ConversationReportsController_submit",
@@ -12137,6 +12367,219 @@
         "required": [
           "status",
           "synthetic"
+        ]
+      },
+      "MarketArea": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "rent",
+              "reference"
+            ]
+          },
+          "asOf": {
+            "type": "string"
+          },
+          "bedrooms": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "minArea": {
+            "type": "number"
+          },
+          "maxArea": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "mode",
+          "asOf",
+          "bedrooms",
+          "conditions"
+        ]
+      },
+      "MarketInput": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "rent",
+              "reference"
+            ]
+          },
+          "neighborhood": {
+            "type": "string",
+            "example": "Sweifieh"
+          },
+          "bedrooms": {
+            "type": "number"
+          },
+          "areaSqm": {
+            "type": "number"
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "new",
+              "1-5",
+              "6-9",
+              "10-19",
+              "20+",
+              "furnished",
+              "unfurnished"
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "neighborhood",
+          "bedrooms"
+        ]
+      },
+      "Estimate": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "benchmark",
+              "insufficient_data"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "rent",
+              "reference"
+            ]
+          },
+          "asOf": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "jod": {
+            "type": "number"
+          },
+          "lowerJod": {
+            "type": "number"
+          },
+          "upperJod": {
+            "type": "number"
+          },
+          "maeJod": {
+            "type": "number"
+          },
+          "tested": {
+            "type": "number"
+          },
+          "totalTestRows": {
+            "type": "number"
+          },
+          "coveragePercent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "mode"
+        ]
+      },
+      "RentalQuestion": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ar"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "language",
+          "question"
+        ]
+      },
+      "RentalCitation": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "reference",
+          "url"
+        ]
+      },
+      "RentalAnswer": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "unsupported"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "gemini-ranked"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RentalCitation"
+            }
+          },
+          "notice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "mode",
+          "sources",
+          "notice"
         ]
       },
       "SubmitConversationReportDto": {

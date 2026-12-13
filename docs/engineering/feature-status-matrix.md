@@ -14,7 +14,7 @@
 | FR-08 | Favorites and saved searches | Connected in prior history. | Device/release acceptance and push decision. |
 | FR-09 | Messaging and viewings | Private connected flows, reminders and reports in prior history. | Attachment/contact disclosure and device acceptance. |
 | FR-10 | Natural-language discovery | Deterministic extraction in prior dev history. | Representative held-out relevance/device evaluation. |
-| FR-11 | Valuation | Not selected for GP1 product; local synthetic fixture only. | No product work without scope decision and authorized data. |
+| FR-11 | Property valuation | [Experimental Amman apartment estimates](amman-valuation.md) and dated rent benchmarks. | Authorized property-level rent samples and later market evaluation. |
 | FR-12 | AI negotiation | Removed. | None. |
 | FR-13 | Offers/counteroffers | The owner countered and the renter accepted revision 2 on the Pixel. | Physical-device acceptance. |
 | FR-14 | Rental agreement from accepted offer | The renter and owner approved the same revised agreement at 363.250 JOD on the Pixel. | Review any template for real use separately. |
@@ -34,9 +34,9 @@
 | FR-28 | Arabic/English/JOD/accessibility | Bilingual UI and precision exist. | Physical RTL/LTR, screen reader, scaling, keyboard/media checks. |
 | FR-29 | Security/privacy | RLS/JWT/negative tests exist in prior evidence. | Release threat review, staging controls, retention/incident operation. |
 | AI-01 | False Listings Detection (formerly FraudShield) | Migration 050 and the staff-reviewed photo reuse rule are on dev through #84. The Pixel queue opened with no signals. | Evaluate positive flags and false positives with authorized data. |
-| AI-02 | Jordanian Legal Copilot | Connected debug UI and API for cited fictional material only. | Approved sources and bilingual expert review. |
+| AI-02 | Jordanian Legal Copilot | [Jordan rental pilot](jordan-copilot.md) on the feature branch. Signed-in local lookup with optional Gemini source ranking. | Expert review of dated texts, representative bilingual evaluation and device acceptance. |
 | AI-03 | AI Contract Studio | Removed. | None. |
-| AI-04 | AI Property Valuation | The offline research fixture is in #84. Four synthetic tests cover it. | Outside GP1 product scope. Require approval and authorized dated comparisons before expansion. |
+| AI-04 | AI Property Valuation | [Separate sale and rent estimators](amman-valuation.md). Real sale snapshot tested locally. Rental model tested on synthetic data only. | Representative rental observations and future holdout. |
 | AI-05 | Natural-language search | [Synthetic extraction evaluation](gp1-intelligence-evaluation.md) reached 100/100 after tuning. | Unseen relevance and device acceptance. |
 | AI-06 | YOLO damage detection | Removed. | None. |
 

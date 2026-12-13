@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,56 @@ function localFixtureSql(sql) {
   );
   assert.equal(result.status, 0, result.stderr || result.error?.message);
   return { error: null };
+}
+
+// Only the local smoke accounts' processed rows enter memory. Never restore raw
+// uploads or write the snapshot to disk. A second connection enforces the same
+// row constraints on an isolated copy and rolls back even on failure.
+function verifyPhotoRestore(kind, id, delivered) {
+  assert.match(id, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+  assert.ok(kind === 'inspection' || kind === 'maintenance');
+  const [table, key] =
+    kind === 'inspection'
+      ? ['ajerni_internal.inspection_photo_results', 'upload_id']
+      : ['ajerni_internal.maintenance_photos', 'id'];
+  function psql(commands, input) {
+    const result = spawnSync(
+      'docker',
+      [
+        'exec',
+        '-i',
+        'supabase_db_ajerni-local',
+        'psql',
+        '-XqAt',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        ...commands.flatMap((command) => ['-c', command]),
+      ],
+      { input, timeout: 15000, maxBuffer: 1024 * 1024 },
+    );
+    // Keep binary payloads and database row details out of console output.
+    assert.equal(result.status, 0, `${kind} photo recovery failed`);
+    return result.stdout;
+  }
+
+  const backup = psql([
+    `COPY (SELECT * FROM ${table} WHERE ${key} = '${id}') TO STDOUT (FORMAT binary)`,
+  ]);
+  const digest = psql(
+    [
+      `BEGIN; CREATE TEMP TABLE restored (LIKE ${table} INCLUDING ALL)`,
+      'COPY restored FROM STDIN (FORMAT binary)',
+      `SELECT encode(sha256(webp),'hex') FROM restored WHERE ${key} = '${id}'`,
+      'ROLLBACK',
+    ],
+    backup,
+  )
+    .toString('utf8')
+    .trim();
+  assert.equal(digest, createHash('sha256').update(delivered).digest('hex'));
+  console.log(`Verified ${kind} photo restore against participant download`);
 }
 
 async function verifyMobileRepositories(fixtures) {
@@ -1982,9 +2032,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('cache-control'), 'no-store');
       assert.equal(response.headers.get('content-type'), 'image/webp');
-      const metadata = await sharp(
-        Buffer.from(await response.arrayBuffer()),
-      ).metadata();
+      const bytes = Buffer.from(await response.arrayBuffer());
+      verifyPhotoRestore('maintenance', first.id, bytes);
+      const metadata = await sharp(bytes).metadata();
       assert.equal(metadata.format, 'webp');
       assert.equal(metadata.exif, undefined);
       assert.equal(metadata.width, 3);
@@ -2326,9 +2376,24 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     assert.equal(viewed.status, 200);
     assert.equal(viewed.headers.get('cache-control'), 'no-store');
-    const webp = await sharp(
-      Buffer.from(await viewed.arrayBuffer()),
-    ).metadata();
+    const processed = Buffer.from(await viewed.arrayBuffer());
+    verifyPhotoRestore('inspection', reserved.id, processed);
+    await request(photoContent, 404, reviewer.token);
+    const separator = reserved.objectPath.lastIndexOf('/');
+    const remaining = checked(
+      'Check that quarantine was cleaned',
+      await admin.storage
+        .from(reserved.bucket)
+        .list(reserved.objectPath.slice(0, separator), {
+          search: reserved.objectPath.slice(separator + 1),
+        }),
+    );
+    assert.equal(
+      remaining.length,
+      0,
+      'Raw inspection file survived finalization',
+    );
+    const webp = await sharp(processed).metadata();
     assert.equal(webp.format, 'webp');
     assert.equal(webp.exif, undefined);
     assert.deepEqual((await request(photos, 200, lessor.token)).items, [

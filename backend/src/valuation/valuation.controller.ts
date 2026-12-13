@@ -1,0 +1,56 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Post,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
+import { SupabaseService } from '../supabase/supabase.service';
+import {
+  availableAreas,
+  Estimate,
+  MarketArea,
+  MarketInput,
+  predict,
+  type Snapshot,
+} from './market';
+
+@ApiTags('Amman apartment asking prices')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse()
+@UseGuards(SupabaseAuthGuard)
+@Controller('valuation')
+export class ValuationController {
+  constructor(private readonly supabase: SupabaseService) {}
+  private async load(): Promise<Snapshot | null> {
+    // Only the server may read coefficients. No client-supplied filters reach this RPC.
+    const { data, error } = await this.supabase
+      .getAdminClient()
+      .rpc('ajerni_market_snapshot');
+    if (error) throw new ServiceUnavailableException();
+    return data as Snapshot | null;
+  }
+  @Get('areas')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: MarketArea, isArray: true })
+  async areas() {
+    return availableAreas(await this.load());
+  }
+  @Post('estimate')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: Estimate })
+  async estimate(@Body() input: MarketInput) {
+    return predict(await this.load(), input);
+  }
+}

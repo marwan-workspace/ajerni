@@ -65,9 +65,9 @@ const stamp =
   hash(raw.trim()) +
   ".";
 const domains = {
-  authentication: "profiles",
+  authentication: "profiles copilot_budgets",
   listings:
-    "properties listing_discovery listing_photo_uploads listing_photos property_favorites favorite_collections favorite_collection_items saved_searches",
+    "market_snapshots properties listing_discovery listing_photo_uploads listing_photos property_favorites favorite_collections favorite_collection_items saved_searches",
   communication: "listing_conversations listing_messages viewing_appointments",
   offers: "rental_offers offer_revisions offer_events",
   agreements:
@@ -85,11 +85,13 @@ const domains = {
     "demo_identity_cases demo_identity_reviewers demo_ownership_cases demo_ownership_reviewers",
 };
 const purposes = {
+  copilot_budgets: "Daily pseudonymous and overall Gemini request counts. No questions or responses.",
   profiles: "Identity, role and verification fields for one Auth user.",
   properties: "Listing details, private address, purpose and availability.",
   listing_discovery:
     "Optional coarse map pin and structured discovery filters.",
   listing_photo_uploads: "Owner upload reservations and quarantine expiry.",
+  market_snapshots: "Private aggregate market references and model coefficients.",
   listing_photos: "Ordered, processed gallery derivatives.",
   property_favorites: "Private saved listing membership.",
   favorite_collections: "Named folders for an account’s saved listings.",
