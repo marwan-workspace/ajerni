@@ -34,6 +34,30 @@ String _localUrl(String name) {
   return value;
 }
 
+// Forward the request to the real local service, then lose just the first
+// successful reply. The client cannot tell whether the send committed.
+class _LoseFirstMessageReply extends http.BaseClient {
+  final _inner = http.Client();
+  bool dropped = false;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _inner.send(request);
+    if (!dropped &&
+        request.method == 'POST' &&
+        request.url.path.endsWith('/messages') &&
+        response.statusCode >= 200 &&
+        response.statusCode < 300) {
+      dropped = true;
+      await response.stream.drain<void>();
+      throw http.ClientException('Synthetic response loss');
+    }
+    return response;
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
 void main() {
   test('Flutter guest reads the processed listing photo', () async {
     final client = http.Client();
@@ -837,6 +861,7 @@ void main() {
         signingVersion,
         digest,
       );
+      final signingCooldown = Stopwatch()..start();
       final bidderCode = await signingCode(
         _fixture('SECOND_EMAIL'),
         bidderChallenge,
@@ -906,20 +931,172 @@ void main() {
         ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
         ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
       ]);
-      expect((await ownerContracts.get(draft.id)).status, ContractStatus.active);
-      expect((await bidderContracts.get(draft.id)).status, ContractStatus.active);
+      expect(
+        (await ownerContracts.get(draft.id)).status,
+        ContractStatus.active,
+      );
+      expect(
+        (await bidderContracts.get(draft.id)).status,
+        ContractStatus.active,
+      );
+      expect(
+        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        bytes,
+      );
+
+      // Exercise the normal renewal entry point on the lease just signed,
+      // without changing the system clock.
+      final current = await ownerContracts.get(draft.id);
+      final end = current.endsOn!;
+      final renewalTerms = RentalOfferTerms(
+        monthlyRent: '٣٦١٫٢٥',
+        startsOn: DateTime(end.year, end.month, end.day + 1),
+        endsOn: DateTime(end.year, end.month + 6, end.day + 1),
+      );
+      expect((await bidderContracts.renewal(draft.id)).canPropose, isTrue);
+      await expectLater(outsiderContracts.renewal(draft.id), missing);
+      final renewalKey = newConnectedCommandKey();
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await bidderContracts.proposeRenewal(
+          draft.id,
+          end,
+          renewalTerms,
+          renewalKey,
+        );
+      }
+      final pending = await ownerContracts.renewal(draft.id);
+      expect(pending.canPropose, isFalse);
+      expect(pending.canRespond, isTrue);
+      final submitted = await bidderContracts.renewal(draft.id);
+      expect(submitted.canPropose, isFalse);
+      expect(submitted.canRespond, isFalse);
+      final proposal = pending.proposal!;
+      expect(proposal.monthlyRent, '361.25');
+      expect(proposal.startsOn, renewalTerms.startsOn);
+      expect(proposal.endsOn, renewalTerms.endsOn);
+      await expectLater(
+        outsiderContracts.respondToRenewal(draft.id, proposal.id, true),
+        missing,
+      );
+      await ownerContracts.respondToRenewal(draft.id, proposal.id, true);
+      await ownerContracts.respondToRenewal(draft.id, proposal.id, true);
+      await expectLater(
+        outsiderContracts.prepareDemoRenewal(draft.id, proposal.id),
+        missing,
+      );
+      final nextId = await ownerContracts.prepareDemoRenewal(
+        draft.id,
+        proposal.id,
+      );
+      expect(
+        await bidderContracts.prepareDemoRenewal(draft.id, proposal.id),
+        nextId,
+      );
+      expect(nextId, isNot(draft.id));
+      await expectLater(outsiderContracts.get(nextId), missing);
+      final successor = await bidderContracts.get(nextId);
+      expect(successor.status, ContractStatus.draft);
+      final termsVersion = successor.versions.single;
+      expect(termsVersion.monthlyRent, '361.250');
+      expect(
+        (await ownerContracts.reviews(nextId, termsVersion.id)).state,
+        ContractReviewState.awaitingReview,
+      );
+      for (final participant in [ownerContracts, bidderContracts]) {
+        await participant.record(
+          nextId,
+          termsVersion.id,
+          ContractReviewDecision.approved,
+          null,
+        );
+      }
+      final approved = await ownerContracts.reviews(nextId, termsVersion.id);
+      expect(approved.state, ContractReviewState.bothApproved);
+      expect(approved.frozenSha256, isNotNull);
+      expect(approved.frozenSha256, isNot(digest));
+      final renewalDigest = approved.frozenSha256!;
+      // Migration 042 limits each participant to one code per minute across
+      // agreements. Respect the real window before signing the successor.
+      if (signingCooldown.elapsed < const Duration(seconds: 45)) {
+        await expectLater(
+          bidderContracts.requestDemoCode(
+            nextId,
+            termsVersion.id,
+            renewalDigest,
+          ),
+          throwsA(
+            isA<ConnectedApiException>().having(
+              (error) => error.status,
+              'status',
+              429,
+            ),
+          ),
+        );
+      }
+      final remaining = const Duration(seconds: 61) - signingCooldown.elapsed;
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+      for (final (participant, mailbox) in [
+        (ownerContracts, 'OWNER_EMAIL'),
+        (bidderContracts, 'SECOND_EMAIL'),
+      ]) {
+        final challenge = await participant.requestDemoCode(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+        );
+        await participant.confirmDemoSignature(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+          challenge,
+          await signingCode(_fixture(mailbox), challenge),
+        );
+      }
+      final renewed = await ownerContracts.issueDemoPdf(
+        nextId,
+        termsVersion.id,
+        renewalDigest,
+      );
+      expect(renewed.id, isNot(issued.first.id));
+      expect(renewed.sha256, isNot(issued.first.sha256));
+      await bidderContracts.downloadDemoPdf(
+        nextId,
+        termsVersion.id,
+        expectedPdfSha256: renewed.sha256,
+      );
+      await expectLater(
+        outsiderContracts.downloadDemoPdf(nextId, termsVersion.id),
+        missing,
+      );
+      // Signing a future-period lease must not take over today's tenancy.
+      await expectLater(
+        ownerContracts.activateDemoTenancy(
+          nextId,
+          termsVersion.id,
+          renewalDigest,
+        ),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 409),
+        ),
+      );
+      expect((await ownerContracts.get(nextId)).status, ContractStatus.draft);
+      final unchanged = await ownerContracts.get(draft.id);
+      expect(unchanged.status, ContractStatus.active);
+      expect(unchanged.endsOn, end);
+      expect(unchanged.monthlyRent, current.monthlyRent);
       expect(
         await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
         bytes,
       );
     },
+    timeout: const Timeout(Duration(minutes: 3)),
     skip: _skip,
   );
 
   test(
     'real listing threads deliver private messages with repeat-safe sends',
     () async {
-      final apiClient = http.Client();
+      final apiClient = _LoseFirstMessageReply();
       final authClient = http.Client();
       addTearDown(apiClient.close);
       addTearDown(authClient.close);
@@ -967,7 +1144,14 @@ void main() {
       );
 
       final submission = MessageSubmission(' Synthetic message from a tenant ');
+      await expectLater(
+        tenant.send(thread, submission),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(apiClient.dropped, isTrue);
+      final delivered = (await contact.messages(thread)).items.single;
       final sent = await tenant.send(thread, submission);
+      expect(sent.id, delivered.id);
       expect((await tenant.send(thread, submission)).id, sent.id);
       expect(sent.body, 'Synthetic message from a tenant');
       final reply = await contact.send(
