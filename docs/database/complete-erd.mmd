@@ -39,6 +39,10 @@ erDiagram
         uuid message_id FK
         uuid reviewer_id FK
     }
+    copilot_budgets["ajerni_internal.copilot_budgets"] {
+        date day_utc PK
+        text scope PK
+    }
     demo_agreement_documents["ajerni_internal.demo_agreement_documents"] {
         uuid id PK
         uuid version_id FK, UK
@@ -178,6 +182,9 @@ erDiagram
         uuid id PK
         uuid contract_id FK
         uuid reported_by FK
+    }
+    market_snapshots["ajerni_internal.market_snapshots"] {
+        text revision PK
     }
     notification_preferences["ajerni_internal.notification_preferences"] {
         uuid profile_id PK, FK

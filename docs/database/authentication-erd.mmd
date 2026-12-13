@@ -3,6 +3,11 @@ erDiagram
     users["auth.users"] {
         uuid id PK
     }
+    copilot_budgets["ajerni_internal.copilot_budgets"] {
+        date day_utc PK
+        text scope PK
+        integer requests
+    }
     profiles["public.profiles"] {
         uuid id PK, FK
         varchar_150 full_name

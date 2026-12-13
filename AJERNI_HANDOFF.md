@@ -6,6 +6,10 @@ This handoff supersedes the historical Phase A instructions in the file's Git hi
 
 ## Current repository state
 
+The development branch includes [#85](https://github.com/marwan-workspace/ajerni/pull/85) and [#86](https://github.com/marwan-workspace/ajerni/pull/86) at `6ebf9e3`. The [Amman market pilot](docs/engineering/amman-valuation.md) and [Jordan rental copilot](docs/engineering/jordan-copilot.md) are follow-up work on `feat/82-amman-valuation` and `feat/81-jordan-rental-copilot`. Check PR state before claiming integration. The latter builds on the former. Migrations 054 and 055 store a private model snapshot and daily provider counters respectively. The market data and optional backend-only Gemini key must be provisioned separately.
+
+### Earlier checkpoints
+
 - Checkout: `C:\Users\user\Desktop\marwan-workplace (github)\ajerni`
 - [PR #84](https://github.com/marwan-workspace/ajerni/pull/84) merged into `dev` at [99b7fe4](https://github.com/marwan-workspace/ajerni/commit/99b7fe4401b0eff6c3b5262c8010a028afdf6955). The [post-merge checks](https://github.com/marwan-workspace/ajerni/actions/runs/48976053679) passed. PRs [#73](https://github.com/marwan-workspace/ajerni/pull/73) and [#83](https://github.com/marwan-workspace/ajerni/pull/83) are merged. Work on `fix/79-prototype-reliability` follows that baseline. Read the [Reliability review](docs/engineering/reliability-review.md) before resuming.
 - Verified integration commit `99b7fe4401b0eff6c3b5262c8010a028afdf6955` and release branch `main` at `92d1f5fed5edfaf406367cd4106c067a7d4efeda`. Fetch and check live state before any write.
@@ -57,7 +61,7 @@ Prior results on this feature code: backend lint/build/OpenAPI, 22 unit + 39 HTT
 - Manual inspections remain. YOLO, independent contracts, AI Contract Studio and AI negotiation assistant were removed.
 - Rename FraudShield to **False Listings Detection**. Current exact-photo rule is deterministic and staff-reviewed, not a model or automatic enforcement.
 - Rename Property Passport to **Property History**: a private participant timeline, not AI or cross-tenancy sharing. Sharing policy needs approval.
-- Natural-language search is deterministic. The connected Legal Copilot demo retrieves only fictional excerpts. Valuation tests are synthetic and valuation is not selected as a GP1 product feature.
+- Natural-language search is deterministic. The original fictional source demo remains isolated from the local Jordan rental information pilot. The experimental sale model and monthly area benchmarks are separate. A property-level rent model still needs authorized observations.
 - The resumed PDF was issued before the QR-origin fix and embeds `127.0.0.1`, which points to the scanning device. Host browser verification can use laptop loopback. For a phone, use adb reverse for an existing PDF or a trusted verifier-only HTTPS proxy before issuing a new PDF; repeat-safe issuance will not rewrite an already-issued PDF.
 
 ## Tracked source-of-truth docs
@@ -93,7 +97,7 @@ Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpi
 2. Awni + Bushra: physical Android/iOS sign-in/recovery, RTL/LTR, photo picker, PDF save/open, QR scan, large text and screen reader. Record device models and OS. No physical evidence exists yet.
 3. Review the fixes for [#79](https://github.com/marwan-workspace/ajerni/issues/79) against the current `dev` head. Require passing checks and independent review for each merge. Keep release promotion separate.
 4. Bushra and Marwan should confirm independent appeals and loss of reviewer access on a device. Keep Property History private to the current tenancy unless a sharing policy is approved.
-5. If Legal Copilot remains in GP1, obtain an approved/versioned Jordanian legal corpus and reviewed bilingual evaluation questions. Valuation requires separate scope approval and authorized rent comparables/holdout. Search needs representative labeled bilingual queries/listings.
+5. Before wider use, validate the cited legal editions and summaries with a Jordanian reviewer and obtain reviewed bilingual evaluation questions. Validate valuation permissions, later holdouts and monthly rent comparables. Search needs representative labeled bilingual queries/listings.
 6. Complete staging migration/backup/restore, retention, security, accessibility and performance gates. Keep evidence by environment.
 
 ## Fresh-session start
