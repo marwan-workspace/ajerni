@@ -1,18 +1,18 @@
 # Feature status and evidence matrix
 
-**12 December 2026** · [PR #84](https://github.com/marwan-workspace/ajerni/pull/84) merged into `dev` at [99b7fe4](https://github.com/marwan-workspace/ajerni/commit/99b7fe4401b0eff6c3b5262c8010a028afdf6955). The [post-merge checks](https://github.com/marwan-workspace/ajerni/actions/runs/48976053679) passed. See the [execution record](execution-state.md) and [follow-up review](reliability-review.md).
+Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). See the [GP1 acceptance record](gp1-acceptance-2026-12-13.md) for environments and limits.
 
 | ID | Feature | Status at dev / current local branch | Open acceptance |
 | --- | --- | --- | --- |
-| FR-01 | Accounts and roles | Connected baseline; owner/renter sign-in passed in resumed emulator. | Recovery, hosted email, roles and physical device. |
-| FR-02 | Simulated identity review | On dev through #84. The synthetic renter saw the assigned reviewer’s decision. The real verification flag stayed false. | Physical device and loss of access. |
-| FR-03 | Simulated ownership review | On dev through #84. The owner saw the assigned decision on the Pixel. The listing stayed reserved. | Physical device and reviewer reassignment. |
+| FR-01 | Accounts and roles | Connected sign-in and disposable inbox recovery passed. | Hosted delivery and secure physical-device recovery. |
+| FR-02 | Simulated identity review | Simulated applicant and assigned decision on Pixel. Revocation tested in PostgreSQL. | Independent device checks. |
+| FR-03 | Simulated ownership review | Simulated ownership decisions and reassignment verified in fixtures. | Independent device checks. |
 | FR-04 | Reporting and appeals | Connected in prior dev history. | Final privacy/role acceptance. |
 | FR-05 | Rental Listing Management | Draft/publish/archive/reservation/rented flows in prior history. | Device and moderation-transition acceptance. |
 | FR-06 | Listing media | Quarantine, processed gallery and owner controls in prior history. | Physical picker and cleanup/restore. |
-| FR-07 | Search, maps and filters | Connected baseline in prior history. | Device map and realistic-load checks. |
+| FR-07 | Search, maps and filters | Owner opt-in and map privacy checked. [#92](https://github.com/marwan-workspace/ajerni/pull/92) separates nearby pins. | Physical map and realistic-load checks. |
 | FR-08 | Favorites and saved searches | Connected in prior history. | Device/release acceptance and push decision. |
-| FR-09 | Messaging and viewings | Private connected flows, reminders and reports in prior history. | Attachment/contact disclosure and device acceptance. |
+| FR-09 | Messaging and viewings | Private messages survive a lost acknowledgement with one delivery and one notification. Viewings use participant access. | Physical reconnection, attachments and disclosure scope. |
 | FR-10 | Natural-language discovery | Deterministic extraction in prior dev history. | Representative held-out relevance/device evaluation. |
 | FR-11 | Property valuation | [Experimental Amman apartment estimates](amman-valuation.md) and dated rent benchmarks. | Authorized property-level rent samples and later market evaluation. |
 | FR-12 | AI negotiation | Removed. | None. |
@@ -23,21 +23,21 @@
 | FR-17 | My Contracts | Connected; both resumed participant sessions opened the same contract. | Physical-device flow and lifecycle links. |
 | FR-18 | Consent/demo signing | Each participant completed a separate simulated Mailpit challenge on the emulator. | Physical consent flow. No live signature claim. |
 | FR-19 | PDF and QR | Two identical Android saves. The local browser accepted the original and rejected a changed byte. | Physical camera scan with approved networking. |
-| FR-20 | Rental lifecycle | Explicit simulated activation after issuance, successor review and overlap guards in 051–052. | Verify full renewal on device and staging schedule. |
+| FR-20 | Rental lifecycle | Local activation, retry-safe renewal, exact successor approvals, demo signing and distinct PDFs passed. Early activation returned 409. | Eligible-date transition on device and staging schedule. |
 | FR-21 | Manual inspections | Findings, photos/review/comparison in prior history. | Physical picker and retention acceptance. |
 | FR-22 | YOLO damage detection | Removed. | None. |
 | FR-23 | Rent/deposit ledger | Simulated connected flows in prior history. | Device receipt presentation; real funds excluded. |
 | FR-24 | Maintenance | Connected participant workflow/media in prior history. | Physical media picker and retention recovery. |
 | FR-25 | Property History (formerly Property Passport) | On dev through #84. Participants can see acknowledged inspections and completed repairs in the same tenancy. | Device acceptance. Cross-tenancy sharing remains excluded. |
 | FR-26 | Notifications | Private in-app flows in prior history. | Staging schedule and native push. |
-| FR-27 | Staff moderation/audit | Reporting, appeals and assigned review on dev. Each synthetic queue dropped from one case to zero after the assigned decision. | Device staff queue, reassignment and escalation acceptance. |
-| FR-28 | Arabic/English/JOD/accessibility | Bilingual UI and precision exist. | Physical RTL/LTR, screen reader, scaling, keyboard/media checks. |
+| FR-27 | Staff moderation/audit | Staff access follows assignments. Revoked staff and cross-tenancy reads are denied in fixtures. | Device queue and escalation acceptance. |
+| FR-28 | Arabic/English/JOD/accessibility | English and Arabic account entry at 320 logical pixels and 2× text passed in widgets. | Physical RTL/LTR, screen reader, scaling, keyboard and media checks. |
 | FR-29 | Security/privacy | RLS/JWT/negative tests exist in prior evidence. | Release threat review, staging controls, retention/incident operation. |
-| AI-01 | False Listings Detection (formerly FraudShield) | Migration 050 and the staff-reviewed photo reuse rule are on dev through #84. The Pixel queue opened with no signals. | Evaluate positive flags and false positives with authorized data. |
-| AI-02 | Jordanian Legal Copilot | [Jordan rental pilot](jordan-copilot.md) on the feature branch. Signed-in local lookup with optional Gemini source ranking. | Expert review of dated texts, representative bilingual evaluation and device acceptance. |
+| AI-01 | False Listings Detection (formerly FraudShield) | Exact-photo staff signal evaluated on five labeled synthetic pairs. One false flag and one miss. No automatic visibility change. | Representative permitted data and independent labels. |
+| AI-02 | Jordanian Legal Copilot | [Jordan rental pilot](jordan-copilot.md) on dev. Local source selection with optional Gemini ranking. Bilingual fixture citations and abstention tested separately. | Expert review, approved versions, independent bilingual evaluation and devices. |
 | AI-03 | AI Contract Studio | Removed. | None. |
 | AI-04 | AI Property Valuation | [Separate sale and rent estimators](amman-valuation.md). Real sale snapshot tested locally. Rental model tested on synthetic data only. | Representative rental observations and future holdout. |
-| AI-05 | Natural-language search | [Synthetic extraction evaluation](gp1-intelligence-evaluation.md) reached 100/100 after tuning. | Unseen relevance and device acceptance. |
+| AI-05 | Natural-language search | [Extraction evidence](gp1-intelligence-evaluation.md) includes the next six cases. Four exact before fixes, six after tuning. | Fresh unseen phrasing and independent relevance judgments. |
 | AI-06 | YOLO damage detection | Removed. | None. |
 
 ## Evidence locations

@@ -1,6 +1,6 @@
 # Migration evidence index
 
-Local PostgreSQL metadata through migration **202612120055** · catalogue fingerprint ee422acbf9b4.
+Local PostgreSQL metadata through migration **202612130056** · catalogue fingerprint ad77b1df20be.
 
 The local Supabase ledger contains the baseline and every version below. Each migration depends on the previous cumulative schema. The object column identifies named DDL targets from source, which can include replacements. Review the linked SQL for grants, data changes and indirect dependencies. Fingerprints are the first 12 hex characters of SHA-256 over repository text with LF line endings, not server checksums.
 
@@ -68,3 +68,4 @@ Run `node tool/verify.mjs database` for independent migration, permission and co
 | 202612120053 | [202612120053_listing_photo_fingerprints.sql](../../supabase/migrations/202612120053_listing_photo_fingerprints.sql) | listing photo fingerprints | 202612120052 | ajerni_internal.listing_photos, public.list_false_listing_signals | `613293133d26` |
 | 202612120054 | [202612120054_market_snapshots.sql](../../supabase/migrations/202612120054_market_snapshots.sql) | market snapshots | 202612120053 | ajerni_internal.market_snapshots, market_one_active, public.ajerni_market_snapshot | `ec93d70ad7c4` |
 | 202612120055 | [202612120055_copilot_limits.sql](../../supabase/migrations/202612120055_copilot_limits.sql) | copilot limits | 202612120054 | ajerni_internal.copilot_budgets, public.ajerni_reserve_copilot_call | `d8b6842fae1f` |
+| 202612130056 | [202612130056_renewal_pending_permissions.sql](../../supabase/migrations/202612130056_renewal_pending_permissions.sql) | renewal pending permissions | 202612120055 | public.read_lease_renewal | `81a42f9b9a4b` |

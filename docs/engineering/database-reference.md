@@ -31,8 +31,12 @@
 | `202612110050_false_listing_signals.sql` | Scoped exact-photo review signal. | Migration, actor, negative and connected checks previously passed. |
 | `202612120051_demo_tenancy_activation.sql` | Explicit demo activation and successor agreement. | Connected and isolated checks. |
 | `202612120052_guard_renewal_revisions.sql` | Guard predecessor dates and stale terms. | Migration replay and renewal checks. |
+| `202612120053_listing_photo_fingerprints.sql` | Index photo fingerprints for staff signals. | Inspect write locks and storage before rollout. |
+| `202612120054_market_snapshots.sql` | Private versioned model snapshots. | Confirm data permission and scope before import. |
+| `202612120055_copilot_limits.sql` | Bound provider calls with a daily counter. | Verify local-only configuration. |
+| `202612130056_renewal_pending_permissions.sql` | Replace the participant read function. A pending decision returns a boolean denial. | Replay, both actors, outsider and connected renewal. |
 
-Confirm filenames/sequence before editing or applying. Replay reached 052. See the [migration index](../database/migration-index.md).
+Confirm filenames/sequence before editing or applying. Disposable replay reached 056. See the [migration index](../database/migration-index.md).
 
 ## Time, money, recovery
 
