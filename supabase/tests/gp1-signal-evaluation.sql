@@ -69,4 +69,17 @@ begin
   raise notice 'Synthetic pair evaluation TP %, FP %, TN %, FN %',tp,fp,tn,fn;
   if (tp,fp,tn,fn)<>(1,1,2,1) then raise exception 'Review changed signal behavior'; end if;
 end $$;
+
+reset role;
+-- The detector is a suggestion for human review. Even the true positive
+-- and the shared promotional image must retain their original visibility.
+do $$
+begin
+  if (select count(*) from public.properties
+      where id::text like 'aa901111-0000-4000-8001-%'
+        and status::text = case when id = 'aa901111-0000-4000-8001-000000000010'
+          then 'archived' else 'available' end) <> 14 then
+    raise exception 'Signal evaluation changed listing visibility';
+  end if;
+end $$;
 rollback;

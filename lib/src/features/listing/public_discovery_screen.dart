@@ -347,6 +347,8 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                   DropdownButtonFormField<DiscoveryPurpose>(
                     key: ValueKey(_purpose),
                     initialValue: _purpose,
+                    isExpanded: true,
+                    itemHeight: null,
                     decoration: InputDecoration(
                       labelText: context.t('publicPurpose'),
                       border: const OutlineInputBorder(),

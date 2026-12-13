@@ -95,7 +95,7 @@ Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpi
 
 1. Marwan and Awni should rehearse activation on the updated emulator build. Host match and mismatch have passed. Physical QR acceptance remains open.
 2. Awni + Bushra: physical Android/iOS sign-in/recovery, RTL/LTR, photo picker, PDF save/open, QR scan, large text and screen reader. Record device models and OS. No physical evidence exists yet.
-3. Review the fixes for [#79](https://github.com/marwan-workspace/ajerni/issues/79) against the current `dev` head. Require passing checks and independent review for each merge. Keep release promotion separate.
+3. Review the fixes for [#79](https://github.com/marwan-workspace/ajerni/issues/79) against the current `dev` head. Follow the [branch rules](docs/governance/automation.md). Solo merges to `dev` require an up-to-date PR, resolved threads and all five checks. Release promotion to `main` also requires independent approval of the latest push.
 4. Bushra and Marwan should confirm independent appeals and loss of reviewer access on a device. Keep Property History private to the current tenancy unless a sharing policy is approved.
 5. Before wider use, validate the cited legal editions and summaries with a Jordanian reviewer and obtain reviewed bilingual evaluation questions. Validate valuation permissions, later holdouts and monthly rent comparables. Search needs representative labeled bilingual queries/listings.
 6. Complete staging migration/backup/restore, retention, security, accessibility and performance gates. Keep evidence by environment.

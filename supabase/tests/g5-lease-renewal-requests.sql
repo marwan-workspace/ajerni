@@ -84,12 +84,17 @@ declare
   state jsonb;
 begin
   state := public.read_lease_renewal(contract);
-  if state->>'canRespond' <> 'true' or state#>>'{proposal,monthlyRentJod}' <> '355.12' then
+  if state->'canPropose' is distinct from 'false'::jsonb
+     or state->'canRespond' is distinct from 'true'::jsonb
+     or state#>>'{proposal,monthlyRentJod}' is distinct from '355.12' then
     raise exception 'Counterparty could not see exact terms';
   end if;
   perform public.respond_to_lease_renewal(contract,proposal,'agreed');
   perform public.respond_to_lease_renewal(contract,proposal,'agreed');
-  if public.read_lease_renewal(contract)#>>'{proposal,status}' <> 'agreed' then
+  state := public.read_lease_renewal(contract);
+  if state#>>'{proposal,status}' is distinct from 'agreed'
+     or state->'canPropose' is distinct from 'false'::jsonb
+     or state->'canRespond' is distinct from 'false'::jsonb then
     raise exception 'Response was not stored';
   end if;
   if not exists (select 1 from public.contracts where id=contract and end_date=current_date+3 and monthly_rent=350) then

@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException } from '@nestjs/common';
+import { demoPassages } from './demo-handbook';
 import { DemoCopilotController } from './demo-copilot.controller';
 
 const env = {
@@ -30,6 +31,48 @@ describe('fictional handbook', () => {
       await demo.lookup({ language: 'en', question: 'May I evict someone?' }),
     ).toEqual({ synthetic: true, status: 'insufficient_evidence' });
   });
+  it.each([
+    ['en', 'How do I get my rent receipt?', 'A'],
+    ['ar', 'أين إيصال الإيجار؟', 'A'],
+    ['en', 'Where is my maintenance request?', 'B'],
+    ['ar', 'ما رقم طلب الصيانة؟', 'B'],
+    ['en', 'Which agreement version?', 'C'],
+    ['ar', 'أين نسخة العقد؟', 'C'],
+  ] as const)(
+    'quotes the requested language and edition for %s %s',
+    async (language, question, section) => {
+      const passage = demoPassages.find(
+        (p) => p.section === section && p.language === language,
+      );
+      expect(passage).toBeDefined();
+      expect(await demo.lookup({ language, question })).toEqual({
+        synthetic: true,
+        status: 'matched',
+        source: {
+          sourceId: 'fictional-demo-handbook',
+          version: 'fixture-1',
+          section,
+          excerpt: passage!.excerpt,
+        },
+      });
+    },
+  );
+  it.each([
+    ['en', 'rent receipt maintenance request'],
+    ['ar', 'إيصال الإيجار طلب الصيانة'],
+    ['ar', 'agreement version'],
+    ['en', 'نسخة العقد'],
+    ['ar', 'من يدفع الضرائب؟'],
+    ['en', 'What is my tax rate?'],
+  ] as const)(
+    'withholds citations for tied, wrong-language or unsupported input %s %s',
+    async (language, question) => {
+      expect(await demo.lookup({ language, question })).toEqual({
+        synthetic: true,
+        status: 'insufficient_evidence',
+      });
+    },
+  );
   it.each([
     { NODE_ENV: 'production' },
     { AJERNI_LOCAL_SUPABASE: 'false' },

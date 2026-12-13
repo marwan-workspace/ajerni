@@ -15,6 +15,38 @@ Set<String> tokens(ListingSearchSuggestion value) => <String>{
 };
 
 void main() {
+  test(
+    'distinguishes negating a price from negating the amenity before it',
+    () {
+      expect(tokens(interpretListingSearch('مش بحد أقصى ٣٧٥')), {'?budget'});
+      expect(tokens(interpretListingSearch('without parking under 350 JOD')), {
+        'max350',
+      });
+    },
+  );
+
+  test('next six bilingual queries preserve ambiguity and supported prices', () {
+    final rows =
+        jsonDecode(
+              File('test/fixtures/gp1-search-next.json').readAsStringSync(),
+            )
+            as List<dynamic>;
+    expect(rows, hasLength(6));
+    final differences = <String>[];
+    for (final row in rows) {
+      final question = row['query'] as String;
+      final actual = tokens(interpretListingSearch(question));
+      final expected = (row['expected'] as List<dynamic>)
+          .cast<String>()
+          .toSet();
+      if (!actual.containsAll(expected) || !expected.containsAll(actual)) {
+        differences.add(
+          '$question | missing ${expected.difference(actual)} | extra ${actual.difference(expected)}',
+        );
+      }
+    }
+    expect(differences, isEmpty);
+  });
   test('six GP1 follow-up prompts fixed before evaluation', () {
     final rows =
         jsonDecode(

@@ -36,6 +36,69 @@ http.Response _session(String name) => http.Response(
 http.Response _verifiedProfile() => http.Response(jsonEncode(_profile), 200);
 
 void main() {
+  for (final ar in [false, true]) {
+    testWidgets(
+      'account controls work with large text in ${ar ? 'Arabic' : 'English'}',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        SharedPreferences.setMockInitialValues({
+          'ajerni_locale': ar ? 'ar' : 'en',
+        });
+        final api = ConnectedApi(
+          _api,
+          MockClient(
+            (_) async => http.Response(
+              jsonEncode({'items': [], 'nextCursor': null}),
+              200,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              connectedApiUrlProvider.overrideWithValue(_api),
+              connectedAuthConfigProvider.overrideWithValue(
+                const ConnectedAuthConfig(_auth, _key),
+              ),
+              connectedAccountRepositoryProvider.overrideWithValue(
+                ConnectedAccountRepository(api, api, _key),
+              ),
+              publicListingsRepositoryProvider.overrideWithValue(
+                PublicListingsRepository(api),
+              ),
+            ],
+            child: const AjerniApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(ar ? 'الحساب' : 'Account'));
+        await tester.pumpAndSettle();
+        final email = find.byType(TextField).first;
+        expect(
+          Directionality.of(tester.element(email)),
+          ar ? TextDirection.rtl : TextDirection.ltr,
+        );
+        expect(
+          tester.widget<TextField>(email).decoration?.labelText,
+          isNotEmpty,
+        );
+        final password = tester.widget<TextField>(find.byType(TextField).at(1));
+        expect(password.obscureText, isTrue);
+        expect(password.decoration?.labelText, isNotEmpty);
+        final submit = find.byType(FilledButton).first;
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   test('accepts Supabase publishable and legacy anon keys only', () {
     String legacy(String role) {
       final claims = base64Url.encode(utf8.encode(jsonEncode({'role': role})));
