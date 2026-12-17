@@ -33,7 +33,9 @@ export function runtimePolicy(env: NodeJS.ProcessEnv) {
   if (
     Object.entries(env).some(
       ([key, value]) =>
-        key.startsWith('AJERNI_LOCAL_') && value && value !== 'false',
+        key.toUpperCase().startsWith('AJERNI_LOCAL_') &&
+        value &&
+        value !== 'false',
     ) ||
     env.AJERNI_DEMO_VERIFICATION_BASE_URL
   ) {

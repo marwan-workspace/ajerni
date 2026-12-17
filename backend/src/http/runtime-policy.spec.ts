@@ -10,6 +10,9 @@ describe('runtime policy', () => {
   it('exposes interactive docs only in explicit development', () => {
     expect(runtimePolicy({ NODE_ENV: 'development' }).swagger).toBe(true);
     expect(runtimePolicy(production).swagger).toBe(false);
+    expect(
+      runtimePolicy({ ...production, AJERNI_LOCAL_SUPABASE: 'false' }).swagger,
+    ).toBe(false);
     expect(runtimePolicy({ ...production, NODE_ENV: 'staging' }).swagger).toBe(
       false,
     );
@@ -18,6 +21,8 @@ describe('runtime policy', () => {
   });
 
   it.each([
+    { Ajerni_Local_Demo_Signing: 'true' },
+    { AJERNI_DEMO_VERIFICATION_BASE_URL: 'https://test.invalid' },
     { AJERNI_LOCAL_SUPABASE: 'true' },
     { AJERNI_LOCAL_DEMO_SIGNING: 'true' },
     { AJERNI_LOCAL_DEMO_IDENTITY: 'true' },
