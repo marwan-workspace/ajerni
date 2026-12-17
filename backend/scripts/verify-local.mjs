@@ -1517,7 +1517,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       expectedEnd: originalLease.endsOn,
       startsOn: futureDay(4),
       endsOn: futureDay(32),
-      monthlyRentJod: '355.120',
+      monthlyRentJod: '355.129',
     };
     const renewalKey = randomUUID();
     const proposal = await request(
@@ -1541,7 +1541,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         counterpart.proposal.endsOn,
         counterpart.proposal.monthlyRentJod,
       ],
-      [proposal.id, terms.startsOn, terms.endsOn, '355.12'],
+      [proposal.id, terms.startsOn, terms.endsOn, '355.129'],
     );
     const responsePath = renewalPath + '/' + proposal.id;
     const agree = { decision: 'agreed' };
