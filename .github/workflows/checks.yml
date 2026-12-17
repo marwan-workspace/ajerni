@@ -23,6 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: node tool/verify.mjs backend --install
+      - run: node tool/verify.mjs ai
 
   postgres-policies:
     runs-on: ubuntu-latest

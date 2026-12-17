@@ -1,5 +1,7 @@
 # Ajerni — current engineering and workspace handoff
 
+See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
+
 **Updated:** 13 December 2026 (Asia/Amman) · **Orchestrator:** Marwan
 
 This handoff supersedes the historical Phase A instructions in the file's Git history. Transfer the repository deliberately to the separate Business workspace; do not merge ChatGPT personal and Business workspaces.
