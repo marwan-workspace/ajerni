@@ -80,7 +80,7 @@ const _neighborhoods = {
   'Khalda': r'khalda|خلدا',
   'Dabouq': r'dabouq|دابوق',
   'Shmeisani': r'shmeisani|الشميساني',
-  'Jubeiha': r'jubeiha|الجبيهه|الجبيهة',
+  'Jubeiha': r'jub(?:ei|ai|ay)ha|الجبيهه|الجبيهة',
 };
 
 const _amenities = {
@@ -130,7 +130,7 @@ final _scope = RegExp(
 // A negated amenity ends before an explicit new price clause, as in
 // "مش مفروشة بحد أقصى ٣٧٥". A directly negated price stays uncertain.
 final _amenityBeforePrice = RegExp(
-  r'(?:^|\s)(?:' + _amenities.values.join('|') + r')\s+$',
+  r'(?:^|\s)(?:' + _amenities.values.join('|') + r'|فرش)\s+(?:بسعر\s+)?$',
 );
 const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
 const _unit = r'(?:jod|jd|دينار(?: اردني)?|د[.]ا)';
@@ -160,7 +160,7 @@ final _lower = RegExp(
 final _quoted = RegExp('($_amount)\\s*$_unit');
 final _measurement = RegExp(
   '$_amount'
-  r'\s*[- ]?(?:bedrooms?|beds?|rooms?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|m²|m2|غرف(?:ة|تين)?|متر(?:ا)?|م²)'
+  r'\s*[- ]?(?:bedrooms?|beds?|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|m²|m2|غرف(?:ة|تين)?|حمام(?:ات|ين)?|متر(?:ا)?|م²|م2)'
   '(?![$_letters])',
 );
 final _spelledJod = RegExp(

@@ -32,7 +32,7 @@ def read_rows(path, kind):
             price = float(r['rent_amount_jod']) / (12 if r['rent_period'] == 'year' else 1)
             condition = 'furnished' if r['furnished'] == 'yes' else 'unfurnished'
             rows.append((r['neighborhood'], r['area_sqm'], r['bedrooms'], condition,
-                         price, r['observed_on'], None))
+                         price, r['observed_on'], r['property_group_id']))
         return rows, counts
     if kind != 'sale':
         raise ValueError('Expected sale or rent')
@@ -117,7 +117,25 @@ def split_rentals(rows):
     return rows[:first], rows[first:second], rows[second:]
 
 
-def train(path, kind):
+def summarize(errors, total, radius):
+    return dict(testRows=total, supported=len(errors), abstained=total - len(errors),
+                maeJod=round(stats.mean(r[0] for r in errors), 2),
+                medianAbsoluteErrorJod=round(stats.median(r[0] for r in errors), 2),
+                rmseJod=round(math.sqrt(stats.mean(r[0] ** 2 for r in errors)), 2),
+                baselineMaeJod=round(stats.mean(r[1] for r in errors), 2),
+                medianAbsolutePercent=round(100 * stats.median(r[3] for r in errors), 1),
+                coveragePercent=round(100 * stats.mean(r[2] <= radius for r in errors), 1))
+
+
+def rental_groups(rows):
+    # A prepared CSV has already hashed its identifiers once. Catch re-use
+    # even if one partition came from the original and one from the converter.
+    groups = {r[6] for r in rows}
+    return groups | {sha256(('property_group_id:' + key).encode()).hexdigest()
+                     for key in groups}
+
+
+def train(path, kind, *, later_path=None):
     rows, counts = read_rows(path, kind)
     if len(rows) < 150:
         raise ValueError('Too few eligible observations for separate training and evaluation')
@@ -139,6 +157,9 @@ def train(path, kind):
             segments[name] = dict(count=len(group), minArea=min(sizes), maxArea=max(sizes),
                                   rooms=sorted(set(r[2] for r in group)),
                                   conditions=sorted(set(r[3] for r in group)))
+    median_sqm = {name: stats.median(v[4] / v[1] for v in neighborhoods[name])
+                  for name in segments}
+
     def evaluate(sample):
         results = []
         for r in sample:
@@ -148,23 +169,45 @@ def train(path, kind):
                     or beds not in s['rooms'] or feature not in s['conditions']):
                 continue
             estimate = area * math.exp(sum(weights[k] * v for k, v in features(r).items()))
-            baseline = area * stats.median(v[4] / v[1] for v in neighborhoods[name])
+            baseline = area * median_sqm[name]
             results.append((abs(estimate - price), abs(baseline - price),
-                            abs(math.log(price / estimate)), abs(estimate - price) / price))
+                            abs(math.log(price / estimate)), abs(estimate - price) / price, name))
         if len(results) < 20:
             raise ValueError('Insufficient supported holdout examples')
         return results
     cal = evaluate(calibration)
     radius = sorted(r[2] for r in cal)[math.ceil(0.8 * (len(cal) + 1)) - 1]
-    holdout = evaluate(test)
-    metrics = dict(testRows=len(test), supported=len(holdout), calibrationUsed=len(cal),
-                   maeJod=round(stats.mean(r[0] for r in holdout), 2),
-                   baselineMaeJod=round(stats.mean(r[1] for r in holdout), 2),
-                   medianAbsolutePercent=round(100 * stats.median(r[3] for r in holdout), 1),
-                   coveragePercent=round(100 * stats.mean(r[2] <= radius for r in holdout), 1))
-    return dict(kind=kind, fromDate=min(r[5] for r in rows), asOf=max(r[5] for r in rows),
-                training=len(training), calibration=len(calibration), counts=dict(counts),
-                metrics=metrics, radius=radius, weights=weights, segments=segments)
+    def report(sample):
+        errors = evaluate(sample)
+        metrics = summarize(errors, len(sample), radius)
+        totals = Counter(row[0] for row in sample)
+        grouped = defaultdict(list)
+        for row in errors:
+            grouped[row[4]].append(row)
+        # Suppress small cells and unsupported district names.
+        metrics['byNeighborhood'] = {
+            name: summarize(group, totals[name], radius)
+            for name, group in grouped.items() if len(group) >= 8
+        }
+        return metrics
+
+    metrics = report(test)
+    metrics['calibrationUsed'] = len(cal)
+    model = dict(kind=kind, fromDate=min(r[5] for r in rows), asOf=max(r[5] for r in rows),
+                 observationDates=len({r[5] for r in rows}),
+                 training=len(training), calibration=len(calibration), counts=dict(counts),
+                 metrics=metrics, radius=radius, weights=weights, segments=segments)
+    if later_path is not None:
+        if kind != 'rent':
+            raise ValueError('Only a rental model accepts a later rental holdout')
+        later, _ = read_rows(later_path, 'rent')
+        if not later or min(r[5] for r in later) <= model['asOf']:
+            raise ValueError('Expected an independent later observation period')
+        if rental_groups(later) & rental_groups(rows):
+            raise ValueError('Property overlap between development and later holdout')
+        model['laterHoldout'] = dict(report(later), fromDate=min(r[5] for r in later),
+                                     asOf=max(r[5] for r in later))
+    return model
 
 
 def benchmarks(path):
@@ -184,17 +227,23 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--sale', type=Path, help='Amman apartment sale asking prices in JOD only')
     parser.add_argument('--rent', type=Path, help='Authorized long term apartment rental observations')
+    parser.add_argument('--rent-holdout', type=Path, help='Separate later rental CSV for acceptance')
     parser.add_argument('--index', type=Path, help='Dawarna attributed aggregate JSON')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    if bool(args.rent) != bool(args.rent_holdout):
+        parser.error('Supply --rent and --rent-holdout together for export')
     result = dict(schema=1, models={})
     for purpose in ('sale', 'rent'):
         if path := getattr(args, purpose):
-            model = train(path, purpose)
-            print(purpose, {k: v for k, v in model.items() if k not in ('weights', 'segments')},
-                  'districts', len(model['segments']))
-            if model['metrics']['maeJod'] >= model['metrics']['baselineMaeJod']:
-                raise ValueError('Holdout MAE did not beat the price per square metre baseline')
+            model = train(path, purpose, later_path=args.rent_holdout if purpose == 'rent' else None)
+            for key in ('metrics', 'laterHoldout'):
+                if key in model:
+                    scores = model[key]
+                    print(purpose, key, {k: v for k, v in scores.items() if k != 'byNeighborhood'},
+                          'districts', len(model['segments']))
+                    if scores['maeJod'] >= scores['baselineMaeJod']:
+                        raise ValueError('Holdout MAE did not beat the price per square metre baseline')
             result['models'][purpose] = model
     if args.index:
         result['index'] = benchmarks(args.index)

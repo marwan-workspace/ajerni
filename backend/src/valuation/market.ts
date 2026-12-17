@@ -64,16 +64,17 @@ export class Estimate {
   @ApiPropertyOptional() coveragePercent?: number;
 }
 
+interface Evaluation {
+  maeJod: number;
+  baselineMaeJod: number;
+  supported: number;
+  testRows: number;
+  coveragePercent: number;
+}
 interface Model {
   kind: 'sale' | 'rent';
   asOf: string;
-  metrics: {
-    maeJod: number;
-    baselineMaeJod: number;
-    supported: number;
-    testRows: number;
-    coveragePercent: number;
-  };
+  metrics: Evaluation;
   radius: number;
   weights: Record<string, number>;
   segments: Record<
@@ -101,19 +102,123 @@ export interface Snapshot {
   };
 }
 
-function eligible(model: Model | undefined, mode: string): model is Model {
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+function count(value: unknown, min: number): value is number {
   return (
-    !!model &&
-    model.kind === mode &&
-    model.metrics.supported >= 20 &&
-    model.metrics.maeJod < model.metrics.baselineMaeJod &&
-    model.radius > 0 &&
-    Number.isFinite(model.radius)
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= min
   );
 }
-export function availableAreas(s: Snapshot | null): MarketArea[] {
+function day(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().startsWith(value)
+  );
+}
+function evaluated(value: unknown): value is Evaluation {
+  return (
+    record(value) &&
+    count(value.supported, 20) &&
+    count(value.testRows, value.supported) &&
+    typeof value.maeJod === 'number' &&
+    value.maeJod >= 0 &&
+    typeof value.baselineMaeJod === 'number' &&
+    Number.isFinite(value.baselineMaeJod) &&
+    value.maeJod < value.baselineMaeJod &&
+    typeof value.coveragePercent === 'number' &&
+    value.coveragePercent >= 0 &&
+    value.coveragePercent <= 100
+  );
+}
+function eligible(model: unknown, mode: string): model is Model {
+  if (
+    !record(model) ||
+    model.kind !== mode ||
+    !day(model.asOf) ||
+    !record(model.metrics) ||
+    !evaluated(model.metrics) ||
+    typeof model.radius !== 'number' ||
+    model.radius <= 0 ||
+    !Number.isFinite(Math.exp(model.radius)) ||
+    !record(model.weights) ||
+    !record(model.segments)
+  )
+    return false;
+  if (mode === 'rent') {
+    const later = model.laterHoldout;
+    if (
+      !count(model.training, 100) ||
+      !count(model.calibration, 20) ||
+      !count(model.observationDates, 3) ||
+      !count(model.metrics.calibrationUsed, 20) ||
+      model.calibration < model.metrics.calibrationUsed ||
+      model.training + model.calibration + model.metrics.testRows < 150 ||
+      !record(later) ||
+      !evaluated(later) ||
+      !day(later.fromDate) ||
+      !day(later.asOf) ||
+      later.fromDate <= model.asOf ||
+      later.fromDate > later.asOf
+    )
+      return false;
+  }
+  const w = model.weights;
+  const conditions = mode === 'rent' ? furnishings : ages;
+  if (!Number.isFinite(w.bias) || !Number.isFinite(w.area)) return false;
+  return Object.entries(model.segments).every(
+    ([name, g]) =>
+      record(g) &&
+      count(g.count, 8) &&
+      count(g.minArea, 40) &&
+      count(g.maxArea, g.minArea) &&
+      g.maxArea <= 500 &&
+      Number.isFinite(w['district:' + name]) &&
+      Array.isArray(g.rooms) &&
+      g.rooms.length > 0 &&
+      g.rooms.every(
+        (n: unknown) =>
+          count(n, 1) && n <= 5 && Number.isFinite(w['rooms:' + n]),
+      ) &&
+      Array.isArray(g.conditions) &&
+      g.conditions.length > 0 &&
+      g.conditions.every(
+        (c: unknown) =>
+          typeof c === 'string' &&
+          conditions.includes(c) &&
+          Number.isFinite(w['condition:' + c]),
+      ),
+  );
+}
+function snapshot(
+  s: unknown,
+): s is { revision: string; models: Record<string, unknown>; index?: unknown } {
+  return record(s) && typeof s.revision === 'string' && record(s.models);
+}
+function referenceIndex(
+  index: unknown,
+): index is NonNullable<Snapshot['index']> {
+  return (
+    record(index) &&
+    day(index.asOf) &&
+    Array.isArray(index.entries) &&
+    index.entries.every(
+      (e: unknown) =>
+        record(e) &&
+        typeof e.area === 'string' &&
+        count(e.bedrooms, 1) &&
+        e.bedrooms <= 5 &&
+        count(e.count, 0) &&
+        typeof e.median === 'number' &&
+        Number.isFinite(e.median),
+    )
+  );
+}
+export function availableAreas(s: unknown): MarketArea[] {
   const list: MarketArea[] = [];
-  if (!s) return list;
+  if (!snapshot(s)) return list;
   for (const mode of ['sale', 'rent'] as const) {
     const m = s.models[mode];
     if (!eligible(m, mode)) continue;
@@ -131,7 +236,7 @@ export function availableAreas(s: Snapshot | null): MarketArea[] {
     }
   }
   const index = s.index;
-  if (index) {
+  if (referenceIndex(index)) {
     const byName = new Map<string, number[]>();
     for (const item of index.entries) {
       if (item.count < 8 || !(item.median > 0)) continue;
@@ -149,13 +254,17 @@ export function availableAreas(s: Snapshot | null): MarketArea[] {
   return list.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function predict(s: Snapshot | null, input: MarketInput): Estimate {
+export function predict(s: unknown, input: MarketInput): Estimate {
   const { neighborhood, bedrooms, areaSqm, mode, condition } = input;
   const empty: Estimate = { status: 'insufficient_data', mode };
-  if (!s) return empty;
+  if (!snapshot(s)) return empty;
   const revision = s.revision;
   if (mode === 'reference') {
-    if (!s.index || condition !== undefined || areaSqm !== undefined)
+    if (
+      !referenceIndex(s.index) ||
+      condition !== undefined ||
+      areaSqm !== undefined
+    )
       return empty;
     const row = s.index.entries.find(
       (x) => x.area === neighborhood && x.bedrooms === bedrooms,

@@ -22,7 +22,6 @@ import {
   MarketArea,
   MarketInput,
   predict,
-  type Snapshot,
 } from './market';
 
 @ApiTags('Amman apartment asking prices')
@@ -32,13 +31,13 @@ import {
 @Controller('valuation')
 export class ValuationController {
   constructor(private readonly supabase: SupabaseService) {}
-  private async load(): Promise<Snapshot | null> {
+  private async load(): Promise<unknown> {
     // Only the server may read coefficients. No client-supplied filters reach this RPC.
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('ajerni_market_snapshot');
     if (error) throw new ServiceUnavailableException();
-    return data as Snapshot | null;
+    return data;
   }
   @Get('areas')
   @Header('Cache-Control', 'no-store')
