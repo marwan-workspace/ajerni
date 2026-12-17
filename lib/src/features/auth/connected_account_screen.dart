@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show TextInput;
+import '../../core/widgets/ajerni_logo.dart';
 import 'rental_law_screen.dart';
 import 'demo_source_screen.dart' show isLocalSourceDemo;
 import '../valuation/valuation_screen.dart';
@@ -114,8 +116,10 @@ class ConnectedAccountScreen extends ConsumerStatefulWidget {
       _ConnectedAccountScreenState();
 }
 
-class _ConnectedAccountScreenState
-    extends ConsumerState<ConnectedAccountScreen> {
+class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
+    with WidgetsBindingObserver {
+  final _passwordFocus = FocusNode();
+  bool _revealPassword = false;
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
@@ -123,7 +127,27 @@ class _ConnectedAccountScreenState
   String? _errorKey;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _passwordFocus.addListener(() {
+      if (!_passwordFocus.hasFocus) _maskPassword();
+    });
+  }
+
+  void _maskPassword() {
+    if (_revealPassword && mounted) setState(() => _revealPassword = false);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _maskPassword();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _passwordFocus.dispose();
     _email.dispose();
     _password.dispose();
     _name.dispose();
@@ -141,6 +165,9 @@ class _ConnectedAccountScreenState
     });
     try {
       await operation();
+      if (signingIn && mounted && ref.read(connectedAccountProvider) != null) {
+        TextInput.finishAutofillContext();
+      }
     } on ConnectedApiException catch (error) {
       if (mounted) {
         _errorKey = signingIn && (error.status == 400 || error.status == 401)
@@ -157,6 +184,167 @@ class _ConnectedAccountScreenState
         setState(() => _busy = false);
       }
     }
+  }
+
+  void _submit() {
+    if (_busy) return;
+    _maskPassword();
+    FocusScope.of(context).unfocus();
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => _errorKey = 'connectedCredentialsRequired');
+      return;
+    }
+    _run(
+      () => ref.read(connectedAccountProvider.notifier).signIn(email, password),
+      signingIn: true,
+    );
+  }
+
+  Widget _signInForm(bool restoreFailed, bool emailCodes) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final compact = MediaQuery.sizeOf(context).height < 680;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: AutofillGroup(
+          onDisposeAction: AutofillContextAction.cancel,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: compact ? 0 : 18),
+              Center(
+                child: AjerniLogo(
+                  width: compact ? 94 : 134,
+                  color: colors.primary,
+                ),
+              ),
+              SizedBox(height: compact ? 8 : 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  context.t('accountWelcome'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              SizedBox(height: compact ? 16 : 30),
+              if (restoreFailed)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => ref.invalidate(connectedSessionRestoreProvider),
+                  child: Text(context.t('connectedRetryRestore')),
+                ),
+              TextField(
+                controller: _email,
+                enabled: !_busy,
+                autofillHints: const [
+                  AutofillHints.username,
+                  AutofillHints.email,
+                ],
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autocorrect: false,
+                onTap: _maskPassword,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.mail_outline),
+                  labelText: context.t('connectedEmail'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _password,
+                focusNode: _passwordFocus,
+                enabled: !_busy,
+                obscureText: !_revealPassword,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                enableSuggestions: false,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.password],
+                decoration: InputDecoration(
+                  labelText: context.t('connectedPassword'),
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    tooltip: context.t(
+                      _revealPassword
+                          ? 'accountMaskPassword'
+                          : 'accountRevealPassword',
+                    ),
+                    icon: Icon(
+                      _revealPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(
+                            () => _revealPassword = !_revealPassword,
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
+                onPressed: _busy ? null : _submit,
+                child: Text(context.t('connectedSignIn')),
+              ),
+              if (emailCodes) const SizedBox(height: 8),
+              if (emailCodes)
+                for (final recovery in [false, true])
+                  TextButton(
+                    style: recovery
+                        ? null
+                        : TextButton.styleFrom(
+                            side: BorderSide(color: colors.outlineVariant),
+                            minimumSize: const Size(0, 48),
+                          ),
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            _password.clear();
+                            _maskPassword();
+                            TextInput.finishAutofillContext(shouldSave: false);
+                            final email = await Navigator.of(context)
+                                .push<String>(
+                                  MaterialPageRoute(
+                                    builder: (_) => ConnectedEmailCodesScreen(
+                                      recovery: recovery,
+                                      initialEmail: _email.text.trim(),
+                                    ),
+                                  ),
+                                );
+                            if (mounted && email != null) {
+                              _email.text = email;
+                              _password.clear();
+                              setState(() => _errorKey = null);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    context.t('emailCodesSignInReady'),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                    child: Text(
+                      context.t(
+                        recovery ? 'emailCodesRecover' : 'emailCodesRegister',
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _heading(String key) => Semantics(
@@ -181,6 +369,7 @@ class _ConnectedAccountScreenState
         _email.clear();
         _password.clear();
         _name.clear();
+        _revealPassword = false;
       }
     });
     final account = ref.watch(connectedAccountProvider);
@@ -201,91 +390,7 @@ class _ConnectedAccountScreenState
           if (account == null && restore.isLoading)
             const Center(child: CircularProgressIndicator())
           else if (account == null) ...[
-            Text(
-              context.t('accountWelcome'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 20),
-            if (restore.hasError)
-              OutlinedButton(
-                onPressed: _busy
-                    ? null
-                    : () => ref.invalidate(connectedSessionRestoreProvider),
-                child: Text(context.t('connectedRetryRestore')),
-              ),
-            TextField(
-              controller: _email,
-              autofillHints: const [AutofillHints.email],
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: context.t('connectedEmail'),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _password,
-              obscureText: true,
-              textInputAction: TextInputAction.done,
-              enableSuggestions: false,
-              autocorrect: false,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: context.t('connectedPassword'),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () {
-                      if (_email.text.trim().isEmpty ||
-                          _password.text.isEmpty) {
-                        setState(
-                          () => _errorKey = 'connectedCredentialsRequired',
-                        );
-                        return;
-                      }
-                      _run(
-                        () => actions.signIn(_email.text, _password.text),
-                        signingIn: true,
-                      );
-                    },
-              child: Text(context.t('connectedSignIn')),
-            ),
-            if (emailCodes)
-              for (final recovery in [false, true])
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final email = await Navigator.of(context)
-                              .push<String>(
-                                MaterialPageRoute(
-                                  builder: (_) => ConnectedEmailCodesScreen(
-                                    recovery: recovery,
-                                    initialEmail: _email.text.trim(),
-                                  ),
-                                ),
-                              );
-                          if (context.mounted && email != null) {
-                            _email.text = email;
-                            _password.clear();
-                            setState(() => _errorKey = null);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.t('emailCodesSignInReady'),
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  child: Text(
-                    context.t(
-                      recovery ? 'emailCodesRecover' : 'emailCodesRegister',
-                    ),
-                  ),
-                ),
+            _signInForm(restore.hasError, emailCodes),
           ] else ...[
             if (profile == null) ...[
               TextField(

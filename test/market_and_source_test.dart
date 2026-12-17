@@ -154,6 +154,7 @@ void main() {
         'jod': 375,
       });
     });
+    expect(find.textContaining('individual apartment'), findsOneWidget);
     for (final pair in [('Neighborhood', 'Sample'), ('Bedrooms', '2')]) {
       await tester.tap(find.text(pair.$1));
       await tester.pumpAndSettle();
