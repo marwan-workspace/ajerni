@@ -8,7 +8,7 @@ flutter run --dart-define=AJERNI_API_BASE_URL=http://10.0.2.2:3000/api/v1
 
 Use `127.0.0.1` for local desktop or the iOS simulator. The Android emulator targets the host through `10.0.2.2`. Plain HTTP is limited to local debug hosts. Release configuration uses HTTPS. Start the local API from the development runbook before launching the app.
 
-An unconfigured app retains the existing prototype flow for fixture tests and design review. Connected guest browse uses a separate public projection. Widget and transport tests cover listing selection, private fields, exact JOD values and development URL restrictions.
+An unconfigured app shows a localized configuration notice. For historical fixture review only, run a debug build with --dart-define=AJERNI_FIXTURES=true and no API URL. A configured API always selects connected routes. Connected guest browse uses a separate public projection. Widget and transport tests cover listing selection, private fields, exact JOD values and development URL restrictions.
 
 ## Connect an account
 
