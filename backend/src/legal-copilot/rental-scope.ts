@@ -69,7 +69,7 @@ export function matchTopic(question: string): Query | undefined {
   if (/[\p{Cc}\p{Cf}]/u.test(question)) return;
   // Preserve the distinction between عُمان and عمّان before removing vowels.
   if (
-    /ع\p{M}*\u064f\p{M}*مان/u.test(
+    /ع\p{M}*\u064f\p{M}*م\p{M}*ا\p{M}*ن/u.test(
       question.normalize('NFKC').replace(/\u0640/gu, ''),
     )
   )

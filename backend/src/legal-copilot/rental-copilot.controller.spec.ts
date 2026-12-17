@@ -86,6 +86,7 @@ describe('Jordanian rental copilot', () => {
     'When does tenant care start?',
     'When does a tenant start?',
     'كيف أسجل عقد إيجار في عُمان؟',
+    'كيف أسجل عقد إيجار في عُمَان؟',
     'Can a tenant register a lease without repairs in Amman?',
     'Who won the match?',
     'Where can I register a lease?',
