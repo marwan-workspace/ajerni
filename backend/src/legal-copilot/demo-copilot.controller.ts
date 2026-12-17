@@ -9,11 +9,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   ApiBearerAuth,
+  ApiUnauthorizedResponse,
   ApiOkResponse,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { IsIn, IsString, Length, Matches } from 'class-validator';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { requireLocalDemo } from '../supabase/local-demo';
@@ -53,6 +55,7 @@ class LookupDto {
 
 @ApiTags('Fictional source lookup')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('demo-copilot')
 export class DemoCopilotController {

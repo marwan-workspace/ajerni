@@ -12,10 +12,12 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiUnauthorizedResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { DemoIdentityService } from './demo-identity.service';
@@ -29,6 +31,7 @@ import {
 
 @ApiTags('Local identity simulation')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('demo-identity')
 export class DemoIdentityController {
