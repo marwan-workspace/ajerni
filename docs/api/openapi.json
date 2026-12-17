@@ -12996,6 +12996,11 @@
               ]
             }
           },
+          "coverPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "First processed public gallery photo, when available"
+          },
           "mapPin": {
             "$ref": "#/components/schemas/PublicListingPin"
           }
@@ -13088,6 +13093,11 @@
                 "air_conditioning"
               ]
             }
+          },
+          "coverPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "First processed public gallery photo, when available"
           },
           "mapPin": {
             "$ref": "#/components/schemas/PublicListingPin"
@@ -13290,6 +13300,11 @@
                 "air_conditioning"
               ]
             }
+          },
+          "coverPhotoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "First processed public gallery photo, when available"
           },
           "mapPin": {
             "$ref": "#/components/schemas/PublicListingPin"

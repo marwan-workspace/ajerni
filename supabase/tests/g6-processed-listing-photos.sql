@@ -81,6 +81,9 @@ declare
   first_id uuid := current_setting('fixture.gallery_first')::uuid;
   second_id uuid := current_setting('fixture.gallery_second')::uuid;
 begin
+  if exists (select 1 from public.search_listing_cards(listing,null,1,null,null,null,null,null,null,null,null,null)) then
+    raise exception 'Search disclosed a private draft cover';
+  end if;
   if public.read_listing_photo(listing, first_id, true) is null
      or (select count(*) from public.list_listing_photos(listing, false)) <> 0 then
     raise exception 'Private draft preview or public denial failed';
@@ -107,6 +110,9 @@ declare
   listing uuid := 'e7200000-0000-4000-8000-000000000001';
   photo uuid := current_setting('fixture.gallery_second')::uuid;
 begin
+  if (select cover_photo_id from public.search_listing_cards(listing,null,1,null,null,null,null,null,null,null,null,null)) is distinct from photo then
+    raise exception 'Public cover did not match the owner-selected photo';
+  end if;
   if public.read_listing_photo(listing, photo, false) is null
      or public.read_listing_photo(listing, photo, true) is not null then
     raise exception 'Published image visibility failed';
@@ -128,7 +134,13 @@ begin
      or not exists (select 1 from public.list_listing_photos(listing, true) where id = first_id and "position" = 1) then
     raise exception 'Deleting the cover did not remove it and promote the next photo';
   end if;
+  if (select cover_photo_id from public.search_listing_cards(listing,null,1,null,null,null,null,null,null,null,null,null)) is distinct from first_id then
+    raise exception 'Search retained the deleted cover';
+  end if;
   perform public.archive_owned_property(listing);
+  if exists (select 1 from public.search_listing_cards(listing,null,1,null,null,null,null,null,null,null,null,null)) then
+    raise exception 'Archived cover still visible';
+  end if;
   if public.read_listing_photo(listing, first_id, false) is not null
      or public.read_listing_photo(listing, first_id, true) is null then
     raise exception 'Archiving did not revoke public bytes while preserving owner access';

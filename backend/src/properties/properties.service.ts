@@ -35,6 +35,7 @@ type PropertyRow = {
   listing_purpose: PublicProperty['listingPurpose'];
   rental_price_monthly: number | null;
   sale_price: number | null;
+  cover_photo_id?: string | null;
   neighborhood?: string | null;
   amenities?: string[];
   latitude_e2?: number | null;
@@ -59,6 +60,7 @@ function toPublicProperty(row: PropertyRow) {
     listingPurpose: row.listing_purpose,
     monthlyRent: jod(row.rental_price_monthly),
     salePrice: jod(row.sale_price),
+    ...(row.cover_photo_id ? { coverPhotoId: row.cover_photo_id } : {}),
     ...(row.neighborhood ? { neighborhood: row.neighborhood } : {}),
     ...(row.amenities?.length ? { amenities: row.amenities } : {}),
     ...(row.latitude_e2 != null && row.longitude_e2 != null
@@ -276,7 +278,7 @@ export class PropertiesService {
   ): Promise<PropertyRow[]> {
     const { data, error } = await this.supabase
       .getPublicClient()
-      .rpc('search_available_properties', {
+      .rpc('search_listing_cards', {
         p_id: id ?? null,
         p_cursor: query.cursor ?? null,
         p_limit: limit,
