@@ -1,5 +1,7 @@
 # Ajerni repository working rules
 
+See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
+
 - Read [the current handoff](AJERNI_HANDOFF.md) before work. `Ajerni_Handoff.md` is historical Phase A material; its FastAPI/mock-only directions are superseded.
 - Current architecture: Flutter mobile, NestJS/Fastify `/api/v1`, Supabase Auth/PostgreSQL/RLS/Storage. No web frontend or FastAPI service.
 - Agreement flow starts from accepted rental offers and a structured bilingual template. Independent contracts, AI Contract Studio, YOLO and AI negotiation assistance were removed.

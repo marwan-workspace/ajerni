@@ -1,5 +1,7 @@
 # Ajerni (أجرني)
 
+See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
+
 Ajerni is a Jordan-focused Android and iOS marketplace for property listings, rental negotiation, and digital agreements. Flutter provides Arabic and English interfaces. NestJS and Fastify provide the business API. Supabase provides Auth, PostgreSQL, and Storage.
 
 ## Start here
