@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612170058** · catalogue fingerprint a89dedbae201.
+Local PostgreSQL metadata through migration **202612170059** · catalogue fingerprint bf8d6477be3d.
 
 ## Actor boundaries
 
