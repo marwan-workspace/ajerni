@@ -53,3 +53,7 @@ node tool/benchmark-local.mjs
 node tool/verify.mjs android demo-android
 adb devices
 ```
+
+## V3.4 · JOD precision
+
+Work on `fix/79-jod-precision` follows 28bc95c in #101. [Rollout and recovery](jod-fils.md) covers the forward migration and compatibility limits. Migration 057 passed PostgreSQL 18 fixture replay with a populated 056 upgrade and the existing permission and concurrency cases. The running local stack received a private pre-upgrade backup and a forward migration. Catalogue regeneration found 52 tables, 369 fields, 101 foreign keys and 35 policies. Ten formatter, 46 HTTP and three Flutter precision cases passed locally. The AI agent separately reviewed the amount boundaries. Hosted upgrade and mobile acceptance remain pending.

@@ -11,13 +11,16 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { positiveRentPattern } from '../../http/jod';
 
 export class OfferTermsDto {
   @ApiProperty({
     example: '350.250',
-    description: 'Positive monthly rent in JOD',
+    description:
+      'Positive monthly rent in JOD with up to three fractional digits',
+    pattern: positiveRentPattern.source,
   })
-  @Matches(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0?)?$/)
+  @Matches(positiveRentPattern)
   monthlyRentJod!: string;
 
   @ApiProperty({ format: 'date' })

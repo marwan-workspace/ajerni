@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_account_repository.dart';
 import 'connected_api.dart';
+import 'jod.dart';
 import 'public_listings_repository.dart';
 
 enum OwnerListingStatus { draft, available, reserved, rented, sold, archived }
@@ -48,9 +49,6 @@ class OwnerDraft {
   final String rent;
   final String sale;
 
-  static final _rent = RegExp(r'^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0?)?$');
-  static final _sale = RegExp(r'^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$');
-
   static String normalizePrice(String value) =>
       value.trim().replaceAllMapped(RegExp(r'[٠-٩۰-۹٫]'), (match) {
         final character = match[0]!;
@@ -74,8 +72,8 @@ class OwnerDraft {
         address.isEmpty ||
         address.runes.length > 500 ||
         description.runes.length > 4000 ||
-        (needsRent && !_rent.hasMatch(rent)) ||
-        (needsSale && !_sale.hasMatch(sale))) {
+        (needsRent && parseJodFils(rent) == null) ||
+        (needsSale && parseJodFils(sale, allowSalePrice: true) == null)) {
       throw const FormatException('Invalid listing draft');
     }
     return {

@@ -15,7 +15,7 @@ erDiagram
         uuid offer_id PK, FK
         integer revision PK
         uuid proposer_id FK
-        numeric_12_2 monthly_rent
+        numeric monthly_rent
         date starts_on
         date ends_on
         text notes
@@ -39,9 +39,9 @@ erDiagram
         text description
         public_listing_type listing_purpose
         public_property_status status
-        numeric_12_2 rental_price_monthly
-        numeric_14_2 sale_price
-        numeric_12_2 security_deposit
+        numeric rental_price_monthly
+        numeric sale_price
+        numeric security_deposit
         varchar_100 city
         text address_line
         double_precision latitude
@@ -54,7 +54,7 @@ erDiagram
         uuid id PK, FK
         uuid property_id FK
         uuid bidder_id FK
-        numeric_12_2 offered_price
+        numeric offered_price
         date proposed_start_date
         date proposed_end_date
         public_offer_status status
