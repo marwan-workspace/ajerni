@@ -152,7 +152,7 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
-        for (final thread in _items)
+        for (final (index, thread) in _items.indexed)
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
             title: Text(
@@ -163,10 +163,17 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
               ),
             ),
             subtitle: Text(
-              context.t('chatListingReference', {
-                'listing': ltr(thread.propertyId.split('-').first),
-                'thread': ltr(thread.id.split('-').first),
-              }),
+              [
+                context.t('chatConversationNumber', {
+                  'number': MaterialLocalizations.of(
+                    context,
+                  ).formatDecimal(index + 1),
+                }),
+                if (thread.createdAt case final DateTime started)
+                  context.t('chatStarted', {
+                    'when': formatConnectedLocalTime(context, started),
+                  }),
+              ].join(' · '),
             ),
             trailing: const DirectionalIcon(Icons.chevron_right),
             onTap: () => context.push(_threadPath(thread.id)),
@@ -345,12 +352,14 @@ class _ThreadState extends ConsumerState<_Thread> {
         border: const OutlineInputBorder(),
       ),
     );
-    if (!compact) return input;
+    // Keep the field at the same element path while keyboard insets animate.
     return Row(
       children: [
         Expanded(child: input),
-        const SizedBox(width: 8),
-        _sendAction(context, compact: true),
+        if (compact) ...[
+          const SizedBox(width: 8),
+          _sendAction(context, compact: true),
+        ],
       ],
     );
   }

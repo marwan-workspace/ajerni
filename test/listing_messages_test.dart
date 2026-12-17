@@ -60,8 +60,16 @@ void main() {
             'items': [
               {
                 'id': _thread,
+                'createdAt': '2026-12-07T09:00:00Z',
                 'propertyId': _property,
                 'ownerId': 'fixture-owner',
+                'inquirerId': 'fixture-tenant',
+              },
+              {
+                'id': 'other-chat',
+                'createdAt': '2026-12-07T09:00:00Z',
+                'propertyId': 'other-property',
+                'ownerId': 'other-owner',
                 'inquirerId': 'fixture-tenant',
               },
             ],
@@ -136,11 +144,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Conversation with the owner'));
+    final entries = find.text('Conversation with the owner');
+    expect(entries, findsNWidgets(2));
+    final started = formatConnectedLocalTime(
+      tester.element(entries.first),
+      DateTime.parse('2026-12-07T09:00:00Z'),
+    );
+    expect(find.text('Conversation 1 · Started $started'), findsOneWidget);
+    expect(find.text('Conversation 2 · Started $started'), findsOneWidget);
+    expect(find.textContaining(_thread.split('-').first), findsNothing);
+    expect(find.textContaining(_property.split('-').first), findsNothing);
+    await tester.tap(entries.first);
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     void resetScreen() {
       tester.view.resetPhysicalSize();
@@ -151,6 +168,31 @@ void main() {
 
     addTearDown(resetScreen);
     await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final activeInput = tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(TextField),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .focusNode;
+    expect(activeInput.hasFocus, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(activeInput.hasFocus, isTrue);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byType(TextField),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode,
+      same(activeInput),
+    );
     await tester.enterText(find.byType(TextField), _content);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
