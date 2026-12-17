@@ -281,6 +281,13 @@ void main() {
     expect(
       const PublicListingQuery(
         purpose: DiscoveryPurpose.rent,
+        min: '0.001',
+      ).isValid,
+      true,
+    );
+    expect(
+      const PublicListingQuery(
+        purpose: DiscoveryPurpose.rent,
         min: '0.0001',
       ).isValid,
       false,
