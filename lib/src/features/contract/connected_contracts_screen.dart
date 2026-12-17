@@ -154,17 +154,12 @@ class _ContractsState extends ConsumerState<_Contracts> {
       padding: const EdgeInsets.all(20),
       children: [
         for (final contract in _items)
-          ListTile(
-            title: Text(
-              context.t('contractReference', {
-                'id': ltr(contract.id.split('-').first),
-              }),
-            ),
-            subtitle: Text(
-              context.t('contractStatus_${contract.status.wireName}'),
-            ),
-            trailing: const DirectionalIcon(Icons.chevron_right),
-            onTap: () => context.push(_path(contract.id)),
+          _AgreementSummary(
+            contract: contract,
+            onOpen: () async {
+              await context.push(_path(contract.id));
+              if (mounted) await _load(reset: true);
+            },
           ),
         if (_loading) const Center(child: CircularProgressIndicator()),
         if (_error case final Object error)
@@ -185,6 +180,91 @@ class _ContractsState extends ConsumerState<_Contracts> {
       ],
     ),
   );
+}
+
+class _AgreementSummary extends StatelessWidget {
+  const _AgreementSummary({required this.contract, this.version, this.onOpen});
+  final RentalContract contract;
+  final ContractVersion? version;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final dates = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final status = contract.status;
+    final start = version?.startsOn ?? contract.startsOn;
+    final end = version == null ? contract.endsOn : version!.endsOn;
+    final rent = version?.monthlyRent ?? contract.monthlyRent;
+    final accent = switch (status) {
+      ContractStatus.active => colors.primary,
+      ContractStatus.disputed => colors.error,
+      _ => colors.onSurfaceVariant,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      status == ContractStatus.active
+                          ? Icons.key_outlined
+                          : Icons.description_outlined,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.t('contractStatus_${status.wireName}'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                    if (onOpen != null)
+                      Icon(Icons.arrow_forward, color: colors.primary),
+                  ],
+                ),
+                if (rent != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    context.t('publicRentPrice', {'amount': ltr(rent)}),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  context.t('startsOn', {'date': dates.formatShortDate(start)}),
+                ),
+                if (end != null)
+                  Text(
+                    context.t('offerEndsOn', {
+                      'date': dates.formatShortDate(end),
+                    }),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Contract extends ConsumerStatefulWidget {
@@ -256,10 +336,7 @@ class _ContractState extends ConsumerState<_Contract> {
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(
-            context.t('contractStatus_${contract.status.wireName}'),
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          _AgreementSummary(contract: contract, version: chosen),
           if (contract.status == ContractStatus.draft)
             Text(context.t('contractDraftNotice')),
           if (chosen != null) ...[
@@ -284,21 +361,6 @@ class _ContractState extends ConsumerState<_Contract> {
             ),
           ] else
             Text(context.t('contractNoVersions')),
-          if ((chosen?.monthlyRent ?? contract.monthlyRent)
-              case final String rent)
-            Text(context.t('publicRentPrice', {'amount': ltr(rent)})),
-          Text(
-            context.t('startsOn', {
-              'date': dates.formatShortDate(
-                chosen?.startsOn ?? contract.startsOn,
-              ),
-            }),
-          ),
-          if ((chosen == null ? contract.endsOn : chosen.endsOn)
-              case final DateTime end)
-            Text(
-              context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
-            ),
           if (previous != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -499,13 +561,19 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
         children: [
           Text(context.t('contractReviewState_${reviews.state.wireName}')),
           if (reviews.frozenSha256 case final String digest)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
               title: Text(context.t('agreementReviewCopyFrozen')),
-              subtitle: SelectableText(
-                digest,
-                textDirection: TextDirection.ltr,
-              ),
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(context.t('contractFingerprint')),
+                  subtitle: SelectableText(
+                    digest,
+                    textDirection: TextDirection.ltr,
+                  ),
+                ),
+              ],
             ),
           if (reviews.frozenSha256 case final String digest
               when demoSigningEnabled)
