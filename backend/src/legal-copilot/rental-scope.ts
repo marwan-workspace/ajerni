@@ -22,7 +22,7 @@ function words(text: string) {
 // words must belong to a bounded vocabulary. Unknown content fails closed.
 const rental = words(
   'landlord lessor renter tenant rent rental rented renting lease sublet subletting sublease subleasing subleases ' +
-    'للمستأجر المستأجر المؤجر للمؤجر المأجور إيجار الإيجار إيجاري للإيجار بالإيجار الأجرة الباطن بالباطن',
+    'للمستأجر المستأجر المستأجرة المؤجر للمؤجر المأجور إيجار الإيجار إيجاري للإيجار بالإيجار الأجرة الباطن بالباطن',
 );
 const context = words(
   'a an at as is in on of the to for and by who what when which does do how must may can should are be has have i my it we about need required without with from permission consent rules rule terms obligations duties responsible responsibility responsibilities under allowed needs get his her their us behalf jordanian jordan law civil code owner agreement contract apartment property home house flat during after before end state condition part whole all ' +
@@ -38,7 +38,7 @@ const anchors: Record<Topic, Set<string>> = {
     'advance deferred instalments installments instalment installment schedule timing مقدما مقدم تقسيط اقساط الاقساط بالتقسيط دفعات مواعيد تأجيل',
   ),
   start: words(
-    'starts start begins begin commencement بداية بدء يبدأ تبدأ يسري سريان ببلش',
+    'starts start begins begin commence commences commencement بداية بدء يبدأ تبدأ يسري سريان ببلش',
   ),
   handover: words(
     'handover delivery delivered deliver تسليم يسلم تسلم استلام التسليم',
@@ -67,6 +67,13 @@ export type Query = {
 
 export function matchTopic(question: string): Query | undefined {
   if (/[\p{Cc}\p{Cf}]/u.test(question)) return;
+  // Preserve the distinction between عُمان and عمّان before removing vowels.
+  if (
+    /ع\p{M}*\u064f\p{M}*مان/u.test(
+      question.normalize('NFKC').replace(/\u0640/gu, ''),
+    )
+  )
+    return;
   const tokens = [...words(question)];
   if (!tokens.some((w) => rental.has(w)) || tokens.some((w) => !allowed.has(w)))
     return;
@@ -98,7 +105,8 @@ export function matchTopic(question: string): Query | undefined {
   // date. The cited commencement passage only addresses the lease term.
   if (
     topic === 'start' &&
-    includes(/^(pay|paid|payments?|دفع|ادفع|يدفع|تدفع|تسديد|تسدد)$/)
+    (!includes(/^(lease|term|contract|agreement|عقد|العقد|مده)$/) ||
+      includes(/^(pay|paid|payments?|دفع|ادفع|يدفع|تدفع|تسديد|تسدد|الاجره)$/))
   )
     return;
   if (topic === 'payment' && !includes(/^(rent|الاجره|الايجار|ايجار)$/)) return;

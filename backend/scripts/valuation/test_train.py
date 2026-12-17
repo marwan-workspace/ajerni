@@ -57,3 +57,24 @@ class TrainingTests(unittest.TestCase):
         self.assertLess(model['metrics']['maeJod'], model['metrics']['baselineMaeJod'])
         self.assertEqual(model['metrics']['testRows'], 90)
         self.assertEqual(model['training'], 210)
+
+        self.assertEqual(model['metrics']['abstained'], 0)
+        self.assertGreaterEqual(model['metrics']['rmseJod'], model['metrics']['maeJod'])
+        self.assertGreaterEqual(model['metrics']['medianAbsoluteErrorJod'], 0)
+        self.assertEqual(model['metrics']['byNeighborhood']['Sample']['supported'], 90)
+        self.assertEqual(model['observationDates'], 12)
+        self.assertNotIn('laterHoldout', model)
+        self.path = self.path.with_name("later.csv")
+        later = [dict(r, observed_on='2026-01-01',
+                      property_group_id=f'new-{i}') for i, r in enumerate(data[:30])]
+        self.write(later)
+        original = self.path.with_name("observations.csv")
+        evaluated = train(original, 'rent', later_path=self.path)
+        self.assertEqual(evaluated['laterHoldout']['supported'], 30)
+        self.assertEqual(evaluated['weights'], model['weights'])
+        self.assertEqual(evaluated['radius'], model['radius'])
+        self.assertNotIn("new-1", str(evaluated))
+        for change in [dict(observed_on='2025-12-01'),dict(property_group_id='1')]:
+            self.write([dict(later[0], **change), *later[1:]])
+            with self.assertRaisesRegex(ValueError, 'later|overlap'):
+                train(original, 'rent', later_path=self.path)

@@ -37,6 +37,10 @@ describe('Jordanian rental copilot', () => {
     jest.restoreAllMocks();
   });
   it.each([
+    ['When does the lease commence?', 669],
+    ['متى يبدأ سريان عقد الإيجار؟', 669],
+    ['Who is responsible for routine rental upkeep?', 681],
+    ['مين مسؤول عن تصليح الشقة المستأجرة؟', 681],
     ['When does the lease start?', 669],
     ['مين يتحمل الصيانة في عقد الإيجار؟', 681],
     ['من يتحمل الصيانة المعتادة في عقد الإيجار؟', 681],
@@ -77,6 +81,12 @@ describe('Jordanian rental copilot', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
   it.each([
+    'When does rent start?',
+    'متى تبدأ الأجرة؟',
+    'When does tenant care start?',
+    'When does a tenant start?',
+    'كيف أسجل عقد إيجار في عُمان؟',
+    'Can a tenant register a lease without repairs in Amman?',
     'Who won the match?',
     'Where can I register a lease?',
     'What property identifiers appear on the Amman registration form?',

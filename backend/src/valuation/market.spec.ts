@@ -81,3 +81,102 @@ test('fail closed on missing, sparse or unsupported evidence', () => {
   weak.models.sale!.metrics.maeJod = 5500;
   expect(predict(weak, input).status).toBe('insufficient_data');
 });
+
+test('a relabeled sale snapshot cannot become a rental estimate without rental evidence', () => {
+  const sale = s.models.sale!;
+  const rent = {
+    ...sale,
+    kind: 'rent' as const,
+    weights: { ...sale.weights, 'condition:furnished': 0 },
+    segments: { Test: { ...sale.segments.Test, conditions: ['furnished'] } },
+  };
+  const snapshot = { ...s, models: { rent } };
+  expect(
+    predict(snapshot, { ...input, mode: 'rent', condition: 'furnished' })
+      .status,
+  ).toBe('insufficient_data');
+  expect(availableAreas(snapshot).map((a) => a.mode)).toEqual(['reference']);
+});
+
+test.each([
+  { coveragePercent: 101 },
+  { maeJod: -1 },
+  { supported: 41 },
+  { supported: 21.5 },
+])('inconsistent evaluation metadata %j cannot support a price', (override) => {
+  const broken = structuredClone(s);
+  Object.assign(broken.models.sale!.metrics, override);
+  expect(predict(broken, input).status).toBe('insufficient_data');
+  expect(availableAreas(broken).map((a) => a.mode)).toEqual(['reference']);
+});
+
+test('rental evidence must include a strictly later, supported evaluation', () => {
+  const sale = s.models.sale!;
+  const rent = {
+    ...sale,
+    kind: 'rent' as const,
+    training: 100,
+    calibration: 25,
+    observationDates: 3,
+    metrics: { ...sale.metrics, calibrationUsed: 23 },
+    laterHoldout: {
+      ...sale.metrics,
+      fromDate: '2026-11-02',
+      asOf: '2026-11-05',
+    },
+    weights: {
+      bias: Math.log(4),
+      area: 0,
+      'district:Test': 0,
+      'rooms:2': 0,
+      'condition:furnished': 0,
+    },
+    segments: { Test: { ...sale.segments.Test, conditions: ['furnished'] } },
+  };
+  const rentalInput = {
+    ...input,
+    mode: 'rent' as const,
+    condition: 'furnished',
+  };
+  const snapshot = { ...s, models: { rent } };
+  expect(predict(snapshot, rentalInput)).toMatchObject({
+    status: 'estimate',
+    jod: 400,
+  });
+  for (const override of [
+    { training: 99 },
+    { calibration: 9 },
+    { observationDates: 2 },
+    { metrics: { ...rent.metrics, calibrationUsed: 19 } },
+    { laterHoldout: { ...rent.laterHoldout, fromDate: rent.asOf } },
+    { laterHoldout: { ...rent.laterHoldout, supported: 19 } },
+    { laterHoldout: { ...rent.laterHoldout, maeJod: 6000 } },
+  ]) {
+    const rejected = { ...s, models: { rent: { ...rent, ...override } } };
+    expect(predict(rejected, rentalInput).status).toBe('insufficient_data');
+    expect(availableAreas(rejected).map((a) => a.mode)).toEqual(['reference']);
+  }
+});
+
+test('corrupt snapshot payloads cannot issue a price or trigger an exception', () => {
+  for (const malformed of [
+    {},
+    { models: { sale: { kind: 'sale' } } },
+    { models: {}, index: {} },
+    { models: { sale: { ...s.models.sale, weights: { bias: '0' } } } },
+    {
+      models: { sale: { ...s.models.sale, segments: { Test: { count: 8 } } } },
+    },
+  ]) {
+    const snapshot = { revision: 'demo', ...malformed };
+    expect(availableAreas(snapshot)).toEqual([]);
+    expect(predict(snapshot, input).status).toBe('insufficient_data');
+    expect(
+      predict(snapshot, {
+        mode: 'reference',
+        neighborhood: 'Test',
+        bedrooms: 2,
+      }).status,
+    ).toBe('insufficient_data');
+  }
+});

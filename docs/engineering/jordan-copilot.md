@@ -55,3 +55,7 @@ Marwan maintains the server and budget limits. Awni checks Android and iOS, Arab
 The [controller tests](../../backend/src/legal-copilot/rental-copilot.controller.spec.ts) include 22 additional bilingual prompts written for this change. For 12 supported prompts the test compares the entire eligible article list, language and page link. For 10 unsupported or ambiguous prompts it checks for empty sources and no provider call. The initial result was 6/12 matches and 8/10 refusals. After tuning, the same prompts produced 12/12 and 10/10. In particular, a question about when rent payments begin can no longer receive a lease commencement citation.
 
 These are developer-authored regression results against the local inventory. They do not validate an interpretation of Jordanian law, independent accuracy or Gemini performance. Independent bilingual questions and a qualified review of editions and applicability are still due.
+
+## V3 routing checks
+
+The server requires an explicit lease, agreement, contract or term for commencement questions. Ambiguous rent-start wording and explicitly vocalized عُمان are declined before provider access. Unvocalized عمان still follows the existing Greater Amman context. Bilingual controller tests check these boundaries and additional repair and commencement phrasing. They exercise the existing source edition only. Independent legal review and unseen evaluation remain open.
