@@ -35,12 +35,56 @@ final _photoBytes = FutureProvider.autoDispose
           );
     });
 
+class ListingCover extends ConsumerWidget {
+  const ListingCover({
+    super.key,
+    required this.listingId,
+    required this.photoId,
+  });
+  final String listingId;
+  final String photoId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final image = _photoBytes((
+      listingId: listingId,
+      photoId: photoId,
+      actorId: null,
+    ));
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: ref
+          .watch(image)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Center(
+              child: IconButton(
+                tooltip: context.t('listingPhotosRetry'),
+                onPressed: () => ref.invalidate(image),
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
+            data: (bytes) => Image.memory(
+              bytes,
+              fit: BoxFit.cover,
+              cacheWidth: 960,
+              semanticLabel: context.t('listingPhotosTitle'),
+              errorBuilder: (_, _, _) =>
+                  const Center(child: Icon(Icons.apartment_outlined, size: 44)),
+            ),
+          ),
+    );
+  }
+}
+
 class _PhotoImage extends ConsumerWidget {
   const _PhotoImage({
     required this.listingId,
     required this.photo,
     this.actorId,
+    this.fit = BoxFit.cover,
   });
+  final BoxFit fit;
   final String listingId;
   final ListingPhoto photo;
   final String? actorId;
@@ -68,7 +112,7 @@ class _PhotoImage extends ConsumerWidget {
             bytes,
             width: double.infinity,
             height: double.infinity,
-            fit: BoxFit.cover,
+            fit: fit,
             semanticLabel: photo.caption.isEmpty
                 ? context.t('listingPhotosTitle')
                 : photo.caption,
@@ -108,9 +152,37 @@ class PublicListingGallery extends ConsumerWidget {
                           Expanded(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(14),
-                              child: _PhotoImage(
-                                listingId: listingId,
-                                photo: photo,
+                              child: Semantics(
+                                button: true,
+                                label: context.t('marketplacePhoto'),
+                                child: GestureDetector(
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (context) => Scaffold(
+                                        appBar: AppBar(
+                                          title: Text(
+                                            context.t('listingPhotosCounter', {
+                                              'current': index + 1,
+                                              'total': photos.length,
+                                            }),
+                                          ),
+                                        ),
+                                        body: InteractiveViewer(
+                                          maxScale: 5,
+                                          child: _PhotoImage(
+                                            listingId: listingId,
+                                            photo: photo,
+                                            fit: BoxFit.contain,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  child: _PhotoImage(
+                                    listingId: listingId,
+                                    photo: photo,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
