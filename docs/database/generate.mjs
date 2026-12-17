@@ -409,7 +409,15 @@ const sets = {
     " ",
   ),
 };
-for (const [family, s] of Object.entries(domains)) {
+const crossDomainViews = {
+  administration:
+    "listing_report_reviewers conversation_report_reviewers demo_identity_reviewers demo_ownership_reviewers listing_report_decisions listing_report_appeal_decisions",
+  "rental-management":
+    "contracts demo_tenancy_activations inspections maintenance_requests rent_charges simulated_deposit_events lease_expiry_deliveries lease_renewal_requests",
+  intelligence:
+    "copilot_budgets market_snapshots listing_discovery listing_photos listing_report_reviewers",
+};
+for (const [family, s] of Object.entries({ ...domains, ...crossDomainViews })) {
   const selected = s.split(" ").filter((x) => tables.some((t) => t.name === x));
   sets[family] = [
     ...new Set([

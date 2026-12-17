@@ -1,0 +1,75 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    conversation_report_reviewers["ajerni_internal.conversation_report_reviewers"] {
+        uuid profile_id PK, FK
+        timestamptz granted_at
+        timestamptz revoked_at
+    }
+    demo_identity_reviewers["ajerni_internal.demo_identity_reviewers"] {
+        uuid profile_id PK, FK
+    }
+    demo_ownership_reviewers["ajerni_internal.demo_ownership_reviewers"] {
+        uuid profile_id PK, FK
+    }
+    listing_report_appeal_decisions["ajerni_internal.listing_report_appeal_decisions"] {
+        uuid report_id PK, FK
+        uuid reviewer_id FK
+        text decision
+        text rationale
+        timestamptz decided_at
+    }
+    listing_report_appeals["public.listing_report_appeals"] {
+        uuid report_id PK, FK
+        text grounds
+        text status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    listing_report_decisions["ajerni_internal.listing_report_decisions"] {
+        uuid report_id PK, FK
+        uuid reviewer_id FK
+        text decision
+        text rationale
+        timestamptz decided_at
+    }
+    listing_report_reviewers["ajerni_internal.listing_report_reviewers"] {
+        uuid profile_id PK, FK
+        timestamptz granted_at
+        timestamptz revoked_at
+    }
+    listing_reports["public.listing_reports"] {
+        uuid id PK
+        uuid property_id FK
+        uuid reporter_id FK
+        uuid request_id
+        text reason
+        text details
+        text status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    profiles ||--o| conversation_report_reviewers : "profile_id"
+    profiles ||--o| demo_identity_reviewers : "profile_id"
+    profiles ||--o| demo_ownership_reviewers : "profile_id"
+    listing_report_appeals ||--o| listing_report_appeal_decisions : "report_id"
+    listing_report_reviewers ||..o{ listing_report_appeal_decisions : "reviewer_id"
+    listing_reports ||--o| listing_report_appeals : "report_id"
+    listing_reports ||--o| listing_report_decisions : "report_id"
+    listing_report_reviewers ||..o{ listing_report_decisions : "reviewer_id"
+    profiles ||--o| listing_report_reviewers : "profile_id"
+    profiles ||..o{ listing_reports : "reporter_id"
+    users ||--o| profiles : "id"
