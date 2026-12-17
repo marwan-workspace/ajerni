@@ -993,4 +993,10 @@ const Map<String, String> enStrings = {
   // Shared states
   'retry': 'Retry',
   'somethingWentWrong': 'Something went wrong.',
+  'mapShowJordan': 'Show Jordan',
+  'mapFocusAmman': 'Zoom to Amman',
+  'mapZoomIn': 'Zoom in',
+  'mapZoomOut': 'Zoom out',
+  'mapRentAmount': '{amount} JOD / mo',
+  'mapSaleAmount': '{amount} JOD · sale',
 };

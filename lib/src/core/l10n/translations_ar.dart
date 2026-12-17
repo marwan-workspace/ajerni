@@ -991,4 +991,10 @@ const Map<String, String> arStrings = {
   // Shared states
   'retry': 'إعادة المحاولة',
   'somethingWentWrong': 'حدث خطأ ما.',
+  'mapShowJordan': 'عرض الأردن',
+  'mapFocusAmman': 'تكبير خريطة عمّان',
+  'mapZoomIn': 'تكبير',
+  'mapZoomOut': 'تصغير',
+  'mapRentAmount': '{amount} د.أ شهرياً',
+  'mapSaleAmount': '{amount} د.أ للبيع',
 };
