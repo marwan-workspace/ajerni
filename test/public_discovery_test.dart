@@ -283,6 +283,13 @@ void main() {
         purpose: DiscoveryPurpose.rent,
         min: '0.0001',
       ).isValid,
+      true,
+    );
+    expect(
+      const PublicListingQuery(
+        purpose: DiscoveryPurpose.rent,
+        min: '0.0001',
+      ).isValid,
       false,
     );
   });
