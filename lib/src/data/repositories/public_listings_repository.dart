@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_api.dart';
+import 'jod.dart';
 
 enum PublicListingPurpose { rent, sale, both }
 
@@ -54,6 +55,7 @@ class PublicListing {
     this.neighborhood,
     this.amenities = const [],
     this.mapPin,
+    this.coverPhotoId,
   });
 
   factory PublicListing.fromJson(Map<String, dynamic> json) => PublicListing(
@@ -64,6 +66,7 @@ class PublicListing {
       json['listingPurpose'] as String,
     ),
     description: json['description'] as String?,
+    coverPhotoId: json['coverPhotoId'] as String?,
     monthlyRentJod: _jod(json['monthlyRent']),
     salePriceJod: _jod(json['salePrice']),
     neighborhood: json['neighborhood'] as String?,
@@ -87,6 +90,7 @@ class PublicListing {
   final String? neighborhood;
   final List<String> amenities;
   final ListingMapPoint? mapPin;
+  final String? coverPhotoId;
 
   static String? _jod(Object? value) {
     if (value == null) return null;
@@ -111,7 +115,6 @@ class PublicListingQuery {
     this.amenities = const {},
     this.radius,
   });
-  static final _price = RegExp(r'^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$');
 
   final DiscoveryPurpose purpose;
   final String city;
@@ -134,10 +137,9 @@ class PublicListingQuery {
             (min.isNotEmpty || max.isNotEmpty))) {
       return false;
     }
-    if ([min, max].any((p) => p.isNotEmpty && !_price.hasMatch(p))) {
-      return false;
-    }
-    return min.isEmpty || max.isEmpty || double.parse(min) <= double.parse(max);
+    final lower = min.isEmpty ? 0 : parseJodFils(min, allowSalePrice: true);
+    final upper = max.isEmpty ? null : parseJodFils(max, allowSalePrice: true);
+    return lower != null && (max.isEmpty || (upper != null && lower <= upper));
   }
 
   Map<String, String> get filterParameters => {

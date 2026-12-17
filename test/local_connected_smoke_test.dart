@@ -1006,7 +1006,7 @@ void main() {
       expect(submitted.canPropose, isFalse);
       expect(submitted.canRespond, isFalse);
       final proposal = pending.proposal!;
-      expect(proposal.monthlyRent, '361.25');
+      expect(proposal.monthlyRent, '361.250');
       expect(proposal.startsOn, renewalTerms.startsOn);
       expect(proposal.endsOn, renewalTerms.endsOn);
       await expectLater(

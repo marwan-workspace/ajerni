@@ -5,14 +5,13 @@ import {
   IntersectionType,
 } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { jodFils, salePattern as pricePattern } from '../../http/jod';
 import { UuidPageDto } from '../../http/paging.dto';
 import {
   ListingAreaFilterDto,
   PublicListingPin,
   listingAmenities,
 } from './listing-discovery.dto';
-
-const pricePattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$/;
 
 export class PropertySearchFiltersDto {
   @ApiPropertyOptional({ maxLength: 100 })
@@ -61,7 +60,7 @@ export function validatePropertySearchBounds(query: PropertySearchFiltersDto) {
   if (!query.purpose && (min !== undefined || max !== undefined)) {
     throw new BadRequestException('A price range requires a listing purpose');
   }
-  if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
+  if (min !== undefined && max !== undefined && jodFils(min) > jodFils(max)) {
     throw new BadRequestException('The price range is inverted');
   }
 }

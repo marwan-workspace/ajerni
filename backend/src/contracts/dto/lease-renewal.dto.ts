@@ -35,7 +35,7 @@ export class LeaseRenewalProposalDto extends LeaseRenewalReceiptDto {
   proposedBy!: string;
   @ApiProperty({ enum: ['pending', ...decisions] })
   status!: 'pending' | (typeof decisions)[number];
-  @ApiProperty({ example: '350.25' })
+  @ApiProperty({ example: '350.251' })
   monthlyRentJod!: string;
   @ApiProperty({ format: 'date' })
   startsOn!: string;

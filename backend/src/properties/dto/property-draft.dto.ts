@@ -7,11 +7,10 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+import { rentPattern, salePattern } from '../../http/jod';
 import { PublicProperty } from './public-property.dto';
 
 const purposes = ['rent', 'sale', 'both'] as const;
-const rentPattern = /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0?)?$/;
-const salePattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$/;
 
 export class SavePropertyDraft {
   @ApiProperty({ minLength: 1, maxLength: 200 })
@@ -48,7 +47,7 @@ export class SavePropertyDraft {
     example: '350.250',
     pattern: rentPattern.source,
     description:
-      'Monthly JOD. Required for rent and both. Two fractional digits plus optional trailing zero.',
+      'Monthly JOD. Required for rent and both. Up to three fractional digits.',
   })
   @IsOptional()
   @IsString()
@@ -61,7 +60,7 @@ export class SavePropertyDraft {
     example: '85000.000',
     pattern: salePattern.source,
     description:
-      'Sale price in JOD. Required for sale and both. Two fractional digits plus optional trailing zero.',
+      'Sale price in JOD. Required for sale and both. Up to three fractional digits.',
   })
   @IsOptional()
   @IsString()

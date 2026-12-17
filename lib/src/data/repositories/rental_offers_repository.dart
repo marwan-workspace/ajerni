@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_account_repository.dart';
 import 'connected_api.dart';
+import 'jod.dart';
 import 'owner_listings_repository.dart' show OwnerDraft;
 
 enum RentalOfferStatus { pending, countered, accepted, rejected, cancelled }
@@ -73,8 +74,6 @@ class RentalOfferTerms {
   final DateTime? endsOn;
   final String notes;
 
-  static final _price = RegExp(r'^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0?)?$');
-
   static String calendarDate(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
@@ -83,8 +82,7 @@ class RentalOfferTerms {
     final start = calendarDate(startsOn);
     final end = endsOn == null ? null : calendarDate(endsOn!);
     final message = notes.trim();
-    if (!_price.hasMatch(price) ||
-        double.parse(price) <= 0 ||
+    if ((parseJodFils(price) ?? 0) <= 0 ||
         (end != null && end.compareTo(start) <= 0) ||
         message.runes.length > 2000) {
       throw const FormatException('Invalid rental offer terms');

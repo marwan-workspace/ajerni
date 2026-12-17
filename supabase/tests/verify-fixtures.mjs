@@ -60,7 +60,15 @@ try {
     join(tests, 'fixture-auth.sql'),
     join(tests, 'fixture-storage.sql'),
     join(tests, '../schema.sql'),
-    ...sqlFiles(migrations, /\.sql$/),
+    ...sqlFiles(migrations, /\.sql$/).flatMap((file) =>
+      basename(file) === '202612170057_jod_fils_precision.sql'
+        ? [
+            join(tests, 'upgrade-057-seed.sql'),
+            file,
+            join(tests, 'upgrade-057-verify.sql'),
+          ]
+        : [file],
+    ),
     ...sqlFiles(tests, /^g.*-.*\.sql$/),
   ];
   for (const file of files) {
