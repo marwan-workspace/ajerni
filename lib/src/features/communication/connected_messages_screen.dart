@@ -385,36 +385,64 @@ class _ThreadState extends ConsumerState<_Thread> {
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              if (_accessible)
-                TextButton.icon(
-                  onPressed: () =>
-                      context.push('${_threadPath(widget.id)}/viewings'),
-                  icon: const Icon(Icons.event_outlined),
-                  label: Text(context.t('viewingsTitle')),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final largeText = MediaQuery.textScalerOf(context).scale(14) > 16;
+            final wide = constraints.maxWidth >= 680 && !largeText;
+            final showViewingLabel = constraints.maxWidth >= 320 && !largeText;
+            Widget action(
+              IconData icon,
+              String key,
+              VoidCallback? onPressed, {
+              bool keepLabel = false,
+            }) {
+              final label = context.t(key);
+              if (wide || keepLabel) {
+                return TextButton.icon(
+                  onPressed: onPressed,
+                  icon: Icon(icon),
+                  label: Text(label),
+                );
+              }
+              return IconButton(
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
                 ),
-              if (_accessible)
-                TextButton.icon(
-                  onPressed: () => openConversationReport(
-                    context,
-                    thread: widget.id,
-                    actor: widget.actor,
+                tooltip: label,
+                onPressed: onPressed,
+                icon: Icon(icon),
+              );
+            }
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                if (_accessible) ...[
+                  action(
+                    Icons.event_outlined,
+                    'viewingsTitle',
+                    () => context.push('${_threadPath(widget.id)}/viewings'),
+                    keepLabel: showViewingLabel,
                   ),
-                  icon: const Icon(Icons.flag_outlined),
-                  label: Text(context.t('conversationReportAccount')),
+                  action(
+                    Icons.flag_outlined,
+                    'conversationReportAccount',
+                    () => openConversationReport(
+                      context,
+                      thread: widget.id,
+                      actor: widget.actor,
+                    ),
+                  ),
+                ],
+                action(
+                  Icons.refresh,
+                  'chatRefresh',
+                  _loading || _sending ? null : () => _load(reset: true),
                 ),
-              TextButton.icon(
-                onPressed: _loading || _sending
-                    ? null
-                    : () => _load(reset: true),
-                icon: const Icon(Icons.refresh),
-                label: Text(context.t('chatRefresh')),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
         const Divider(height: 1),
         Expanded(
