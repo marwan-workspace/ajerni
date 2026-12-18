@@ -756,6 +756,14 @@ void main() {
       final ownerWon = contenders.first != null;
       expect(newVersion.number, 2);
       expect(newVersion.monthlyRent, '359.750');
+      for (final participant in [ownerContracts, bidderContracts]) {
+        final summary = (await participant.list()).items.singleWhere(
+          (item) => item.id == draft.id,
+        );
+        expect(summary.monthlyRent, newVersion.monthlyRent);
+        expect(summary.startsOn, newVersion.startsOn);
+        expect(summary.endsOn, newVersion.endsOn);
+      }
       expect(newVersion.sourceRevision, 2);
       expect(
         newVersion.agreementPreview!.sections.map((section) => section.ar.body),
