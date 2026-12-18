@@ -67,6 +67,51 @@ describe('Health probes', () => {
     expect(probe).toHaveBeenCalledTimes(1);
   });
 
+  it('shares one unresolved probe between simultaneous callers', async () => {
+    const health = app.get(HealthController);
+    let finish!: () => void;
+    probe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ error: null, status: 206 });
+        }),
+    );
+    const first = health.ready();
+    const second = health.ready();
+    finish();
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { status: 'ready' },
+      { status: 'ready' },
+    ]);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  it('expires both outage and success results without masking recovery', async () => {
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(100);
+    try {
+      probe
+        .mockResolvedValueOnce({ error: {}, status: 503 })
+        .mockResolvedValueOnce({ error: null, status: 200 })
+        .mockRejectedValueOnce(new Error('offline'));
+      const check = (status: number) =>
+        request(app.getHttpServer()).get(endpoint).expect(status);
+      await check(503);
+      clock.mockReturnValue(2099);
+      await check(503);
+      expect(probe).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(2100);
+      await check(200);
+      clock.mockReturnValue(4099);
+      await check(200);
+      expect(probe).toHaveBeenCalledTimes(2);
+      clock.mockReturnValue(4100);
+      await check(503);
+      expect(probe).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it.each(['query', 'transport', 'timeout'])(
     'returns a private 503 on %s failure',
     async (mode) => {
