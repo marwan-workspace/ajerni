@@ -1,6 +1,6 @@
 # Ajerni V3 engineering scorecard
 
-18 December 2026 · Desktop baseline `86780e2` through development checkpoint `5519f74`. The coordinator also recorded a successful demo APK build, 163 passing standard Flutter tests with 12 environment-gated cases, and the merges of #103 and #104. The integration suites ran separately. These observations span several builds. A fresh run on a single release candidate remains open.
+18 December 2026 · Desktop baseline `86780e2` through development checkpoint `5e34227`. The coordinator recorded 179 passing standard Flutter tests with 12 environment-gated cases. The emulator covered native PDF saves and a local software QR check. Physical camera and presentation-device acceptance remain open. The integration suites ran separately. These observations span several builds. A fresh run on a single release candidate remains open.
 
 ## Scoring method
 
@@ -43,7 +43,7 @@ Each category has five checks worth two points each. The target is 10/10. Scores
 - **Performance.** On the Windows loopback stack with a small synthetic seed, five warmups preceded 100 sequential requests per route. Listing p95 moved from 10.24 to 6.66 ms and filtered search from 9.38 to 9.26 ms. Both already met the local targets. Inventory and host workload varied. A single eight-row database scan at 13.874 ms provides no comparative speedup evidence. The earlier emulator launch timed out. A later Pixel 7 debug launch took 9,356 ms. The three-second reference-device goal still needs a profile or release build on hardware.
 - **Mobile.** The bilingual offer tests exercise 320 logical pixels and 200% text. The visual review includes selected Pixel 7 captures from different builds. The emulator review includes sign-in, offers, owner drafts, map labels and dark Home at 200% in both languages. No blanket accessibility, native media or iOS acceptance follows from those samples.
 - **Intelligence.** The [photo rule](g3-false-listings-detection.md) scored 50% precision, recall and F1 on ten additional synthetic scenarios. The earlier five scored pairs also produced 50% precision and recall. The samples differ and neither supports a general accuracy claim. [Copilot routing](jordan-copilot.md) still needs qualified review. Individual rent estimation abstained. The [valuation evidence](amman-valuation.md) keeps sale predictions, area references and individual rents separate.
-- **Verification.** Local records cover 182 backend unit tests, 54 HTTP tests, 11 connected cases, one seeded retrieval test, eight AI fixtures and 12 Python tests. One HTTP case makes 124 anonymous requests. Do not add request counts or focused subsets to suite totals. Hosted acceptance and independent human review remain open.
+- **Verification.** Local records cover 183 backend unit tests, 54 HTTP tests, 11 connected cases, one seeded retrieval test, eight AI fixtures and 12 Python tests. One HTTP case makes 124 anonymous requests. Do not add request counts or focused subsets to suite totals. Hosted acceptance and independent human review remain open.
 
 ## Area completion gates
 
