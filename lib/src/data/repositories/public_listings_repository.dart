@@ -13,6 +13,17 @@ const listingAmenities = <String>[
   'air_conditioning',
 ];
 
+const listingPropertyTypes = <String>[
+  'apartment',
+  'studio',
+  'villa',
+  'house',
+  'duplex',
+  'penthouse',
+  'office',
+  'commercial',
+];
+
 class ListingMapPoint {
   const ListingMapPoint(this.latitudeE2, this.longitudeE2);
 
@@ -56,6 +67,10 @@ class PublicListing {
     this.amenities = const [],
     this.mapPin,
     this.coverPhotoId,
+    this.bedrooms,
+    this.bathrooms,
+    this.areaSqm,
+    this.propertyType,
   });
 
   factory PublicListing.fromJson(Map<String, dynamic> json) => PublicListing(
@@ -78,6 +93,10 @@ class PublicListing {
             (json['mapPin'] as Map<String, dynamic>)['longitudeE2'] as int,
           )
         : null,
+    bedrooms: json['bedrooms'] as int?,
+    bathrooms: json['bathrooms'] as int?,
+    areaSqm: json['areaSqm'] as int?,
+    propertyType: json['propertyType'] as String?,
   );
 
   final String id;
@@ -90,6 +109,10 @@ class PublicListing {
   final String? neighborhood;
   final List<String> amenities;
   final ListingMapPoint? mapPin;
+  final int? bedrooms;
+  final int? bathrooms;
+  final int? areaSqm;
+  final String? propertyType;
 
   bool get hasPublicPin {
     final point = mapPin;
@@ -123,6 +146,11 @@ class PublicListingQuery {
     this.neighborhood = '',
     this.amenities = const {},
     this.radius,
+    this.minBedrooms,
+    this.minBathrooms,
+    this.minAreaSqm,
+    this.maxAreaSqm,
+    this.propertyType,
   });
 
   final DiscoveryPurpose purpose;
@@ -132,9 +160,21 @@ class PublicListingQuery {
   final String neighborhood;
   final Set<String> amenities;
   final ListingRadius? radius;
+  final int? minBedrooms;
+  final int? minBathrooms;
+  final int? minAreaSqm;
+  final int? maxAreaSqm;
+  final String? propertyType;
 
   bool get hasAreaFilters =>
-      neighborhood.isNotEmpty || amenities.isNotEmpty || radius != null;
+      neighborhood.isNotEmpty ||
+      amenities.isNotEmpty ||
+      radius != null ||
+      minBedrooms != null ||
+      minBathrooms != null ||
+      minAreaSqm != null ||
+      maxAreaSqm != null ||
+      propertyType != null;
 
   bool get isValid {
     if (city.length > 100 ||
@@ -142,6 +182,14 @@ class PublicListingQuery {
         !amenities.every(listingAmenities.contains) ||
         (radius != null &&
             (!radius!.center.isInArea || radius!.km < 1 || radius!.km > 100)) ||
+        (minBedrooms != null && (minBedrooms! < 0 || minBedrooms! > 20)) ||
+        (minBathrooms != null && (minBathrooms! < 0 || minBathrooms! > 20)) ||
+        (minAreaSqm != null && (minAreaSqm! < 10 || minAreaSqm! > 10000)) ||
+        (maxAreaSqm != null && (maxAreaSqm! < 10 || maxAreaSqm! > 10000)) ||
+        (minAreaSqm != null &&
+            maxAreaSqm != null &&
+            minAreaSqm! > maxAreaSqm!) ||
+        (propertyType != null && !listingPropertyTypes.contains(propertyType)) ||
         (purpose == DiscoveryPurpose.all &&
             (min.isNotEmpty || max.isNotEmpty))) {
       return false;
@@ -169,6 +217,11 @@ class PublicListingQuery {
       'centerLongitudeE2': '${value.center.longitudeE2}',
       'radiusKm': '${value.km}',
     },
+    if (minBedrooms != null) 'minBedrooms': '$minBedrooms',
+    if (minBathrooms != null) 'minBathrooms': '$minBathrooms',
+    if (minAreaSqm != null) 'minAreaSqm': '$minAreaSqm',
+    if (maxAreaSqm != null) 'maxAreaSqm': '$maxAreaSqm',
+    'propertyType': ?propertyType,
   };
 }
 

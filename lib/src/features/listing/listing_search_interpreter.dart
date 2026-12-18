@@ -10,6 +10,11 @@ class ListingSearchSuggestion {
     this.min = '',
     this.max = '',
     this.amenities = const {},
+    this.minBedrooms,
+    this.minBathrooms,
+    this.minAreaSqm,
+    this.maxAreaSqm,
+    this.propertyType,
     this.issues = const {},
   });
 
@@ -19,6 +24,11 @@ class ListingSearchSuggestion {
   final String min;
   final String max;
   final Set<String> amenities;
+  final int? minBedrooms;
+  final int? minBathrooms;
+  final int? minAreaSqm;
+  final int? maxAreaSqm;
+  final String? propertyType;
   final Set<ListingSearchIssue> issues;
 
   bool get hasBudget => min.isNotEmpty || max.isNotEmpty;
@@ -26,7 +36,12 @@ class ListingSearchSuggestion {
       purpose != null ||
       city != null ||
       neighborhood != null ||
-      amenities.isNotEmpty;
+      amenities.isNotEmpty ||
+      minBedrooms != null ||
+      minBathrooms != null ||
+      minAreaSqm != null ||
+      maxAreaSqm != null ||
+      propertyType != null;
 
   PublicListingQuery fillEmpty(PublicListingQuery manual) {
     final effectivePurpose = manual.purpose == DiscoveryPurpose.all
@@ -42,6 +57,7 @@ class ListingSearchSuggestion {
         manual.city.isEmpty ||
         city == null ||
         manual.city.toLowerCase() == city!.toLowerCase();
+    final applyArea = manual.minAreaSqm == null && manual.maxAreaSqm == null;
     return PublicListingQuery(
       purpose: effectivePurpose,
       city: manual.city.isEmpty ? city ?? '' : manual.city,
@@ -52,6 +68,11 @@ class ListingSearchSuggestion {
       max: applyBudget ? max : manual.max,
       amenities: manual.amenities.isEmpty ? amenities : manual.amenities,
       radius: manual.radius,
+      minBedrooms: manual.minBedrooms ?? minBedrooms,
+      minBathrooms: manual.minBathrooms ?? minBathrooms,
+      minAreaSqm: applyArea ? minAreaSqm : manual.minAreaSqm,
+      maxAreaSqm: applyArea ? maxAreaSqm : manual.maxAreaSqm,
+      propertyType: manual.propertyType ?? propertyType,
     );
   }
 }
@@ -91,6 +112,63 @@ const _amenities = {
   'balcony': r'balcony|شرف[هة]|بلكون(?:[هة])?',
   'air_conditioning': r'air[ -]condition(?:ing|ed)|a/c|ac|تكييف|مكيف[هة]?',
 };
+
+const _propertyTypes = {
+  'apartment': r'apartments?|flats?|شقق|شق[هة]',
+  'studio': r'studios?|استوديو|ستوديو',
+  'villa': r'villas?|فيل[اآ]|فلل',
+  'house': r'houses?|homes?|بيت|بيوت|منزل|منازل|دار',
+  'duplex': r'duplex(?:es)?|دوبلكس|دوبليكس',
+  'penthouse': r'penthouses?|بنتهاوس|روف',
+  'office': r'offices?|مكتب|مكاتب',
+  'commercial': r'commercial|shops?|stores?|تجاري[هة]?|محل(?:ات)?',
+};
+
+final _bedroomNumeric = RegExp(
+  r'(?:^|[^' +
+      _letters +
+      r'])([0-9]{1,2})\s*[- ]?(?:bedrooms?|beds?|br|rooms?|غرف(?:ة|ه)?(?:\s+نوم)?)(?![a-z0-9\u0621-\u064a])',
+);
+final _bedroomDualAr = RegExp(
+  r'(?:^|[^' + _letters + r'])و?(?:غرفتين(?:\s+نوم)?)(?![a-z0-9\u0621-\u064a])',
+);
+final _bedroomSingleAr = RegExp(
+  r'(?:^|[^' + _letters + r'])و?(?:غرف[هة]\s+(?:نوم|واحد[هة]))(?![a-z0-9\u0621-\u064a])',
+);
+
+final _bathroomNumeric = RegExp(
+  r'(?:^|[^' +
+      _letters +
+      r'])([0-9]{1,2})\s*[- ]?(?:bathrooms?|baths?|حمام(?:ات)?)(?![a-z0-9\u0621-\u064a])',
+);
+final _bathroomDualAr = RegExp(
+  r'(?:^|[^' + _letters + r'])و?(?:حمامين)(?![a-z0-9\u0621-\u064a])',
+);
+final _bathroomSingleAr = RegExp(
+  r'(?:^|[^' + _letters + r'])و?(?:حمام\s+واحد)(?![a-z0-9\u0621-\u064a])',
+);
+
+const _areaUnit = r'(?:square\s*(?:meters?|metres?)|sq\.?\s*m|sqm|m²|m2|متر(?:ا)?(?:\s+مربع)?|م²|م2)';
+final _areaRange = RegExp(
+  r'(?:between|from|(?:ما\s+)?بين|من)\s+([0-9]{2,5})\s*(?:' +
+      _areaUnit +
+      r')?\s*(?:and|to|الى|الي|و)\s*([0-9]{2,5})\s*' +
+      _areaUnit +
+      r'(?![a-z0-9\u0621-\u064a])',
+);
+final _areaMin = RegExp(
+  r'(?:over|above|at least|minimum|min|اكثر من|فوق|حد ادني|علي الاقل)\s+([0-9]{2,5})\s*' +
+      _areaUnit +
+      r'(?![a-z0-9\u0621-\u064a])',
+);
+final _areaMax = RegExp(
+  r'(?:under|below|up to|at most|maximum|max|اقل من|تحت|ب?حد اقصي)\s+([0-9]{2,5})\s*' +
+      _areaUnit +
+      r'(?![a-z0-9\u0621-\u064a])',
+);
+final _areaStandalone = RegExp(
+  r'(?:^|[^' + _letters + r'])([0-9]{2,5})\s*' + _areaUnit + r'(?![a-z0-9\u0621-\u064a])',
+);
 
 const _letters = r'a-z0-9\u0621-\u064a';
 // Keys come exclusively from the fixed dictionaries and patterns below.
@@ -159,9 +237,17 @@ final _lower = RegExp(
 );
 final _quoted = RegExp('($_amount)\\s*$_unit');
 final _measurement = RegExp(
-  '$_amount'
-  r'\s*[- ]?(?:bedrooms?|beds?|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|m²|m2|غرف(?:ة|تين)?|حمام(?:ات|ين)?|متر(?:ا)?|م²|م2)'
-  '(?![$_letters])',
+  r'(?:(?:between|from|(?:ما\s+)?بين|من)\s+' +
+      _amount +
+      r'\s*(?:' +
+      _areaUnit +
+      r')?\s*(?:and|to|الى|الي|و)\s+)?' +
+      r'(?:(?:over|above|at least|minimum|min|under|below|up to|at most|maximum|max|اكثر من|فوق|حد ادني|علي الاقل|اقل من|تحت|ب?حد اقصي)\s+)?' +
+      _amount +
+      r'\s*[- ]?(?:bedrooms?|beds?|br|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|sqm|m²|m2|غرف(?:ة|ه|تين)?|حمام(?:ات|ين)?|متر(?:ا)?(?:\s+مربع)?|م²|م2)' +
+      r'(?![' +
+      _letters +
+      r'])',
 );
 final _spelledJod = RegExp(
   r'(?:^|\s)(?:مية|مئة|مائه|الف|مليون|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين)(?:\s+و?(?:عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين))?\s+دينار(?:\s|$)',
@@ -215,6 +301,23 @@ ListingSearchSuggestion interpretListingSearch(String source) {
       .where((entry) => _positiveMention(text, 'و?(?:${entry.value})'))
       .map((entry) => entry.key)
       .toSet();
+  final propertyTypes = _propertyTypes.entries
+      .where((entry) => _positiveMention(text, 'و?(?:${entry.value})'))
+      .map((entry) => entry.key)
+      .toList();
+  final minBedrooms = _extractCount(
+    text,
+    _bedroomNumeric,
+    _bedroomDualAr,
+    _bedroomSingleAr,
+  );
+  final minBathrooms = _extractCount(
+    text,
+    _bathroomNumeric,
+    _bathroomDualAr,
+    _bathroomSingleAr,
+  );
+  final area = _extractArea(text);
   final budget = _budget(text);
   return ListingSearchSuggestion(
     purpose: rent == sale
@@ -225,6 +328,11 @@ ListingSearchSuggestion interpretListingSearch(String source) {
     amenities: Set.unmodifiable(amenities),
     min: budget.min,
     max: budget.max,
+    minBedrooms: minBedrooms,
+    minBathrooms: minBathrooms,
+    minAreaSqm: area.min,
+    maxAreaSqm: area.max,
+    propertyType: propertyTypes.length == 1 ? propertyTypes.single : null,
     issues: Set.unmodifiable({
       if (rent && sale) ListingSearchIssue.purpose,
       if (city.length > 1) ListingSearchIssue.city,
@@ -232,6 +340,85 @@ ListingSearchSuggestion interpretListingSearch(String source) {
       if (budget.uncertain) ListingSearchIssue.budget,
     }),
   );
+}
+
+final _propertyTypeWord = RegExp(
+  r'(?:^|[^' +
+      _letters +
+      r'])(?:' +
+      _propertyTypes.values.join('|') +
+      r')(?=$|[^' +
+      _letters +
+      r'])',
+);
+
+bool _isSpecNegated(String text, int start) {
+  final boundary = _clauseBoundary
+      .allMatches(text)
+      .takeWhile((match) => match.start <= start)
+      .lastOrNull;
+  final clause = text.substring(boundary?.end ?? 0, start + 1);
+  final lastScope = _scope.allMatches(clause).lastOrNull;
+  if (lastScope?.namedGroup('negative') == null) return false;
+  final afterNeg = clause.substring(lastScope!.end);
+  return !_propertyTypeWord.hasMatch(afterNeg);
+}
+
+int? _extractCount(
+  String text,
+  RegExp numeric,
+  RegExp dualAr,
+  RegExp singleAr,
+) {
+  for (final match in numeric.allMatches(text)) {
+    if (_isSpecNegated(text, match.start)) continue;
+    final value = int.tryParse(match[1]!);
+    if (value != null && value >= 0 && value <= 20) return value;
+  }
+  for (final match in dualAr.allMatches(text)) {
+    if (!_isSpecNegated(text, match.start)) return 2;
+  }
+  for (final match in singleAr.allMatches(text)) {
+    if (!_isSpecNegated(text, match.start)) return 1;
+  }
+  return null;
+}
+
+({int? min, int? max}) _extractArea(String text) {
+  int? clamp(String? raw) {
+    final value = raw == null ? null : int.tryParse(raw);
+    if (value == null || value < 10 || value > 10000) return null;
+    return value;
+  }
+
+  for (final match in _areaRange.allMatches(text)) {
+    if (_isSpecNegated(text, match.start)) continue;
+    final lo = clamp(match[1]);
+    final hi = clamp(match[2]);
+    if (lo != null && hi != null && lo <= hi) return (min: lo, max: hi);
+  }
+  int? minArea;
+  int? maxArea;
+  for (final match in _areaMin.allMatches(text)) {
+    if (_isSpecNegated(text, match.start)) continue;
+    minArea ??= clamp(match[1]);
+  }
+  for (final match in _areaMax.allMatches(text)) {
+    if (_isSpecNegated(text, match.start)) continue;
+    maxArea ??= clamp(match[1]);
+  }
+  if (minArea != null || maxArea != null) {
+    if (minArea != null && maxArea != null && minArea > maxArea) {
+      return (min: null, max: null);
+    }
+    return (min: minArea, max: maxArea);
+  }
+  for (final match in _areaStandalone.allMatches(text)) {
+    if (_isSpecNegated(text, match.start)) continue;
+    final value = clamp(match[1]);
+    if (value != null) return (min: value, max: null);
+  }
+  return (min: null, max: null);
 }
 
 ({String min, String max, bool uncertain}) _budget(String text) {

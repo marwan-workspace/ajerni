@@ -46,7 +46,12 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   final _min = TextEditingController();
   final _max = TextEditingController();
   final _neighborhood = TextEditingController();
+  final _minArea = TextEditingController();
+  final _maxArea = TextEditingController();
   final _amenities = <String>{};
+  int? _minBedrooms;
+  int? _minBathrooms;
+  String? _propertyType;
   DiscoveryPurpose _purpose = DiscoveryPurpose.all;
   PublicListingQuery _applied = const PublicListingQuery();
   List<PublicListing> _items = [];
@@ -72,6 +77,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     _min.text = _applied.min;
     _max.text = _applied.max;
     _neighborhood.text = _applied.neighborhood;
+    _minArea.text = _applied.minAreaSqm?.toString() ?? '';
+    _maxArea.text = _applied.maxAreaSqm?.toString() ?? '';
+    _minBedrooms = _applied.minBedrooms;
+    _minBathrooms = _applied.minBathrooms;
+    _propertyType = _applied.propertyType;
     _amenities.addAll(_applied.amenities);
     _radius = _applied.radius;
     _load(reset: true);
@@ -84,6 +94,8 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     _min.dispose();
     _max.dispose();
     _neighborhood.dispose();
+    _minArea.dispose();
+    _maxArea.dispose();
     super.dispose();
   }
 
@@ -118,6 +130,12 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     }
   }
 
+  int? _parseOptionalInt(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    return int.tryParse(trimmed) ?? -1;
+  }
+
   PublicListingQuery _draft() => PublicListingQuery(
     purpose: _purpose,
     city: _city.text.trim(),
@@ -126,6 +144,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     neighborhood: _neighborhood.text.trim(),
     amenities: Set.unmodifiable(_amenities),
     radius: _radius,
+    minBedrooms: _minBedrooms,
+    minBathrooms: _minBathrooms,
+    minAreaSqm: _parseOptionalInt(_minArea.text),
+    maxAreaSqm: _parseOptionalInt(_maxArea.text),
+    propertyType: _propertyType,
   );
 
   void _suggestFilters() {
@@ -139,6 +162,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
       _min.text = filled.min;
       _max.text = filled.max;
       _neighborhood.text = filled.neighborhood;
+      _minBedrooms = filled.minBedrooms;
+      _minBathrooms = filled.minBathrooms;
+      _minArea.text = filled.minAreaSqm?.toString() ?? '';
+      _maxArea.text = filled.maxAreaSqm?.toString() ?? '';
+      _propertyType = filled.propertyType;
       _amenities
         ..clear()
         ..addAll(filled.amenities);
@@ -245,6 +273,87 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     title: Text(context.t('mapFilters')),
     children: [
       _field(_neighborhood, 'mapNeighborhood'),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          DropdownButton<String?>(
+            value: _propertyType,
+            hint: Text(context.t('mapPropertyType')),
+            items: [
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text(context.t('mapPropertyType_any')),
+              ),
+              for (final type in listingPropertyTypes)
+                DropdownMenuItem<String?>(
+                  value: type,
+                  child: Text(context.t('mapPropertyType_$type')),
+                ),
+            ],
+            onChanged: (value) => setState(() => _propertyType = value),
+          ),
+          DropdownButton<int?>(
+            value: _minBedrooms,
+            hint: Text(context.t('mapMinBedrooms')),
+            items: [
+              DropdownMenuItem<int?>(
+                value: null,
+                child: Text(context.t('mapMinBedrooms')),
+              ),
+              for (final count in [0, 1, 2, 3, 4, 5])
+                DropdownMenuItem<int?>(
+                  value: count,
+                  child: Text(count == 0 ? '0+' : '$count+'),
+                ),
+            ],
+            onChanged: (value) => setState(() => _minBedrooms = value),
+          ),
+          DropdownButton<int?>(
+            value: _minBathrooms,
+            hint: Text(context.t('mapMinBathrooms')),
+            items: [
+              DropdownMenuItem<int?>(
+                value: null,
+                child: Text(context.t('mapMinBathrooms')),
+              ),
+              for (final count in [1, 2, 3, 4])
+                DropdownMenuItem<int?>(value: count, child: Text('$count+')),
+            ],
+            onChanged: (value) => setState(() => _minBathrooms = value),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _minArea,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _apply(),
+              decoration: InputDecoration(
+                labelText: context.t('mapMinAreaSqm'),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _maxArea,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _apply(),
+              decoration: InputDecoration(
+                labelText: context.t('mapMaxAreaSqm'),
+              ),
+            ),
+          ),
+        ],
+      ),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -529,6 +638,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
       _applied.neighborhood.isNotEmpty,
       _applied.amenities.isNotEmpty,
       _applied.radius != null,
+      _applied.minBedrooms != null,
+      _applied.minBathrooms != null,
+      _applied.minAreaSqm != null,
+      _applied.maxAreaSqm != null,
+      _applied.propertyType != null,
     ].where((active) => active).length;
     final rows = _showMap
         ? 0
@@ -873,6 +987,10 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                             child: ListingAreaMap(
                               listings: _items,
                               radius: _applied.radius,
+                              onSearchViewport: (area) {
+                                setState(() => _radius = area);
+                                _apply();
+                              },
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1016,10 +1134,21 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   }
 
   void _clear() {
-    for (final field in [_city, _min, _max, _phrase, _neighborhood]) {
+    for (final field in [
+      _city,
+      _min,
+      _max,
+      _phrase,
+      _neighborhood,
+      _minArea,
+      _maxArea,
+    ]) {
       field.clear();
     }
     _radius = null;
+    _minBedrooms = null;
+    _minBathrooms = null;
+    _propertyType = null;
     _purpose = DiscoveryPurpose.all;
     _amenities.clear();
     _suggestionMessages = const [];
