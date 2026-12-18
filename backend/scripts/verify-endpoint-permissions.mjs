@@ -3,8 +3,10 @@
 // Records deduplicated canonical OpenAPI operation keys ('METHOD /api/v1/...')
 // separately for authorized success, real outsider/role denial (403/404 or RLS
 // survival), invalid-input rejection (400), and unauthenticated/invalid-JWT (401).
-// All disposable records created for round-trip checks are cleaned up in finally
-// blocks. Never prints tokens or passwords.
+// Round-trip checks (Checks 2-5) clean up temporary rows in finally blocks;
+// isolated full-lifecycle checks (Checks 13-15) use a fresh disposable user and
+// disposable listing (archived/marked rented in finally so public discovery stays
+// clean) against the disposable local stack. Never prints tokens or passwords.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -17,6 +19,19 @@ const apiBase = (
 const authBase = (
   process.env.AJERNI_AUTH_URL ?? 'http://127.0.0.1:54321'
 ).replace(/\/+$/, '');
+
+function isLoopbackUrl(urlStr) {
+  const host = new URL(urlStr).hostname.toLowerCase();
+  return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+}
+if (
+  (!isLoopbackUrl(apiBase) || !isLoopbackUrl(authBase)) &&
+  process.env.AJERNI_ALLOW_REMOTE_MUTATION !== '1'
+) {
+  throw new Error(
+    `Refusing to run mutating permission matrix against non-loopback target (${apiBase} / ${authBase}) without AJERNI_ALLOW_REMOTE_MUTATION=1`,
+  );
+}
 const androidCfg = JSON.parse(
   readFileSync(
     resolve(repoRoot, '.ajerni-local-supabase/android-demo.json'),
@@ -440,6 +455,28 @@ await check('Favorites & Collections: renter round-trip CRUD; outsider denied pr
       'outsider PUT /favorites/collections/:id/listings/:propertyId',
     );
     recordDenied('PUT /api/v1/favorites/collections/{id}/listings/{propertyId}');
+    assertDenied(
+      await call(
+        'DELETE',
+        `/favorites/collections/${collectionId}/listings/${publicPropertyId}`,
+        tokens.outsider,
+      ),
+      'outsider DELETE /favorites/collections/:id/listings/:propertyId',
+    );
+    recordDenied('DELETE /api/v1/favorites/collections/{id}/listings/{propertyId}');
+    // Composite-key (profile_id, id) isolation: outsider PUT with same UUID must not mutate renter's row
+    const outPutCol = await call('PUT', `/favorites/collections/${collectionId}`, tokens.outsider, {
+      name: 'Outsider Isolated Collection',
+    });
+    assert.equal(outPutCol.status, 204, 'outsider PUT own namespace collection');
+    try {
+      const renterColsAfter = await (await call('GET', '/favorites/collections', tokens.renter)).json();
+      const renterCol = (renterColsAfter.items ?? []).find((c) => c.id === collectionId);
+      assert.equal(renterCol?.name, 'Permission Matrix Temp', 'Renter collection name must remain untouched');
+      recordDenied('PUT /api/v1/favorites/collections/{id}');
+    } finally {
+      await call('DELETE', `/favorites/collections/${collectionId}`, tokens.outsider);
+    }
     const outDelCol = await call('DELETE', `/favorites/collections/${collectionId}`, tokens.outsider);
     assert.ok(outDelCol.status === 204 || outDelCol.status === 403 || outDelCol.status === 404);
     const stillThere = await call('GET', `/favorites/collections/${collectionId}/listings`, tokens.renter);
@@ -488,6 +525,27 @@ await check('Saved Searches: renter round-trip save/alerts/delete; outsider deni
       204,
     );
     recordSuccess('PUT /api/v1/saved-searches/{id}/alerts');
+
+    // Composite-key (profile_id, id) isolation: outsider PUT with same UUID must not mutate renter's saved search
+    const outPutSearch = await call('PUT', `/saved-searches/${searchId}`, tokens.outsider, {
+      name: 'Outsider Isolated Search',
+      city: 'Irbid',
+      purpose: 'rent',
+      maxPriceJod: '250.000',
+    });
+    assert.equal(outPutSearch.status, 204, 'outsider PUT own namespace saved search');
+    try {
+      const renterSearchesAfter = await (await call('GET', '/saved-searches', tokens.renter)).json();
+      const renterSearch = (renterSearchesAfter.items ?? []).find((s) => s.id === searchId);
+      assert.equal(
+        renterSearch?.name,
+        'Permission Matrix Temp Search',
+        'Renter saved search must remain untouched',
+      );
+      recordDenied('PUT /api/v1/saved-searches/{id}');
+    } finally {
+      await call('DELETE', `/saved-searches/${searchId}`, tokens.outsider);
+    }
 
     assertDenied(
       await call('PUT', `/saved-searches/${searchId}/alerts`, tokens.outsider, { enabled: true }),
@@ -953,6 +1011,1069 @@ await check('AI Routes (Valuation & Legal Copilot): authenticated access with no
   assertNoStore(demoCopilotRes, 'POST /demo-copilot/lookup');
   recordSuccess('POST /api/v1/demo-copilot/lookup');
 });
+
+// Shared helpers for isolated disposable full-lifecycle coverage (never mutates
+// any seeded listing, seeded user profile, or seeded contract).
+const mailpitBase = (
+  process.env.AJERNI_MAILPIT_URL ?? 'http://127.0.0.1:54324'
+).replace(/\/+$/, '');
+// Valid 1x1 RGB PNG (67 bytes) for live media upload/finalization/WebP checks.
+const tinyPngBase64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+const tinyPngBytes = Buffer.from(tinyPngBase64, 'base64');
+
+async function uploadToQuarantine(bucket, objectPath, token) {
+  const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+  const res = await fetch(
+    `${authBase}/storage/v1/object/${encodeURIComponent(bucket)}/${encodedPath}`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        authorization: `Bearer ${token}`,
+        'content-type': 'image/png',
+      },
+      body: tinyPngBytes,
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    },
+  );
+  assert.equal(res.status, 200, `Quarantine upload failed for ${bucket}/${objectPath}: ${res.status}`);
+}
+
+async function snapshotMailpitIds() {
+  const listRes = await fetch(`${mailpitBase}/api/v1/messages?limit=50`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(listRes.status, 200, 'Mailpit snapshot failed');
+  const { messages } = await listRes.json();
+  return new Set((messages ?? []).map((m) => m.ID));
+}
+
+function extractOtp(detail) {
+  const candidates = [];
+  if (detail.Text) candidates.push(detail.Text);
+  if (detail.HTML) {
+    candidates.push(
+      detail.HTML.replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<[^>]+>/g, ' '),
+    );
+  }
+  for (const text of candidates) {
+    const labeled = text.match(/(?:code|otp|token|رمز)[^\d]{0,24}\b([0-9]{6})\b/i);
+    if (labeled) return labeled[1];
+    const standalone = text.match(/(?:^|[\s:])([0-9]{6})(?:[\s.,]|$)/m);
+    if (standalone) return standalone[1];
+  }
+  return null;
+}
+
+async function fetchLatestMailpitDetail(recipientEmail, subjectMatch, excludeIds = new Set()) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const listRes = await fetch(`${mailpitBase}/api/v1/messages?limit=50`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(listRes.status, 200, 'Mailpit list failed');
+    const { messages } = await listRes.json();
+    const hit = (messages ?? []).find(
+      (m) =>
+        !excludeIds.has(m.ID) &&
+        (m.To ?? []).some(
+          (t) => t.Address?.toLowerCase() === recipientEmail.toLowerCase(),
+        ) && (!subjectMatch || (m.Subject ?? '').toLowerCase().includes(subjectMatch)),
+    );
+    if (hit) {
+      const msgRes = await fetch(`${mailpitBase}/api/v1/message/${hit.ID}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      assert.equal(msgRes.status, 200, 'Mailpit detail failed');
+      return await msgRes.json();
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`No new Mailpit message found for ${recipientEmail} (${subjectMatch})`);
+}
+
+// 13. Disposable Fresh User: Profile Provisioning & Simulated Identity Review
+await check('Disposable Fresh User: PUT /profiles/me & POST /demo-identity/me (+ reviewer approval)', async () => {
+  const freshEmail = `matrix-${randomUUID().slice(0, 8)}@example.test`;
+  const freshPassword = `Synthetic-${randomUUID().slice(0, 12)}!1`;
+  const beforeSignupMailIds = await snapshotMailpitIds();
+
+  const signup = await fetch(`${authBase}/auth/v1/signup`, {
+    method: 'POST',
+    headers: { apikey: anonKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ email: freshEmail, password: freshPassword }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
+  });
+  assert.ok(signup.status === 200 || signup.status === 201, `Disposable signup failed: ${signup.status}`);
+  const signupBody = await signup.json();
+  let freshToken = signupBody.access_token;
+
+  if (!freshToken) {
+    const detail = await fetchLatestMailpitDetail(freshEmail, 'confirm', beforeSignupMailIds);
+    const rawBody = `${detail.Text ?? ''}\n${detail.HTML ?? ''}`;
+    const linkMatch = rawBody.match(/https?:\/\/[^\s"'<>]+verify[^\s"'<>]+/);
+    const otpCode = extractOtp(detail);
+    if (linkMatch) {
+      const verifyLinkRes = await fetch(linkMatch[0].replace(/&amp;/g, '&'), {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(8000),
+      });
+      assert.ok(
+        verifyLinkRes.status >= 200 && verifyLinkRes.status < 400,
+        `Signup confirmation link returned ${verifyLinkRes.status}`,
+      );
+    } else if (otpCode) {
+      const verifyOtpRes = await fetch(`${authBase}/auth/v1/verify`, {
+        method: 'POST',
+        headers: { apikey: anonKey, 'content-type': 'application/json' },
+        body: JSON.stringify({ email: freshEmail, token: otpCode, type: 'signup' }),
+        signal: AbortSignal.timeout(8000),
+      });
+      assert.equal(verifyOtpRes.status, 200, `Signup OTP verify returned ${verifyOtpRes.status}`);
+    } else {
+      throw new Error('Neither confirmation link nor 6-digit OTP found in Mailpit signup email');
+    }
+    const login = await fetch(`${authBase}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: anonKey, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: freshEmail, password: freshPassword }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+    assert.equal(login.status, 200, 'Fresh disposable sign-in failed');
+    freshToken = (await login.json()).access_token;
+  }
+
+  // PUT /profiles/me (self-provision)
+  const prov = await call('PUT', '/profiles/me', freshToken, {
+    fullName: 'Disposable Matrix Tenant',
+  });
+  assert.equal(prov.status, 200, 'PUT /profiles/me');
+  assertNoStore(prov, 'PUT /profiles/me');
+  recordSuccess('PUT /api/v1/profiles/me');
+
+  // POST /demo-identity/me + invalid scenario 400 + real-ID outsider denial + reviewer approval
+  const badId = await call('POST', '/demo-identity/me', freshToken, {
+    scenario: 'invalid_scenario',
+  });
+  assert.equal(badId.status, 400, 'Invalid identity scenario must return 400');
+  recordInvalid('POST /api/v1/demo-identity/me');
+
+  const idSub = await call('POST', '/demo-identity/me', freshToken, {
+    scenario: 'sample_match',
+  });
+  assert.equal(idSub.status, 201, 'POST /demo-identity/me');
+  assertNoStore(idSub, 'POST /demo-identity/me');
+  const idCase = await idSub.json();
+  recordSuccess('POST /api/v1/demo-identity/me');
+
+  assertDenied(
+    await call('PUT', `/demo-identity/reviews/${idCase.id}`, tokens.outsider, {
+      decision: 'demo_approved',
+    }),
+    'outsider PUT /demo-identity/reviews/:realId',
+  );
+  recordDenied('PUT /api/v1/demo-identity/reviews/{id}');
+
+  const idDecide = await call('PUT', `/demo-identity/reviews/${idCase.id}`, tokens.reviewer, {
+    decision: 'demo_approved',
+  });
+  assert.equal(idDecide.status, 200, 'reviewer PUT /demo-identity/reviews/:id');
+  assertNoStore(idDecide, 'PUT /demo-identity/reviews/:id');
+  recordSuccess('PUT /api/v1/demo-identity/reviews/{id}');
+});
+
+// 14. Disposable Listing Media Pipeline, Ownership Simulation, Listing Reports & Independent Appeal
+let disposableListingId;
+let disposableListingRemovedFromPublic = false;
+try {
+await check('Disposable Listing: media upload/finalize/public WebP/caption/order/delete, publish, ownership, report & appeal', async () => {
+  const createRes = await call('POST', '/properties', tokens.owner, {
+    title: 'Disposable Matrix Full-Lifecycle Listing',
+    city: 'Amman',
+    addressLine: 'Private Disposable Lane 101',
+    description: 'Isolated verification fixture',
+    listingPurpose: 'rent',
+    monthlyRentJod: '375.500',
+    salePriceJod: null,
+  });
+  assert.equal(createRes.status, 201);
+  disposableListingId = (await createRes.json()).id;
+
+  // PUT /properties/mine/:id/discovery
+  const discRes = await call('PUT', `/properties/mine/${disposableListingId}/discovery`, tokens.owner, {
+    neighborhood: 'Khalda',
+    amenities: ['parking', 'elevator'],
+    latitudeE2: 3198,
+    longitudeE2: 3586,
+  });
+  assert.equal(discRes.status, 204, 'owner PUT /properties/mine/:id/discovery');
+  recordSuccess('PUT /api/v1/properties/mine/{id}/discovery');
+
+  // Reserve, read receipt, upload PNG, finalize, read owner WebP, caption, order
+  const resUpload = await call(
+    'POST',
+    `/properties/mine/${disposableListingId}/photo-uploads`,
+    tokens.owner,
+    { contentType: 'image/png' },
+    { 'Idempotency-Key': randomUUID() },
+  );
+  assert.equal(resUpload.status, 201, 'POST photo-uploads');
+  assertNoStore(resUpload, 'POST photo-uploads');
+  const uploadReceipt = await resUpload.json();
+  recordSuccess('POST /api/v1/properties/mine/{propertyId}/photo-uploads');
+
+  const getReceipt = await call(
+    'GET',
+    `/properties/mine/${disposableListingId}/photo-uploads/${uploadReceipt.id}`,
+    tokens.owner,
+  );
+  assert.equal(getReceipt.status, 200, 'GET photo-uploads/:uploadId');
+  assertNoStore(getReceipt, 'GET photo-uploads/:uploadId');
+  recordSuccess('GET /api/v1/properties/mine/{propertyId}/photo-uploads/{uploadId}');
+  assertDenied(
+    await call(
+      'GET',
+      `/properties/mine/${disposableListingId}/photo-uploads/${uploadReceipt.id}`,
+      tokens.outsider,
+    ),
+    'outsider GET photo-uploads/:uploadId',
+  );
+  recordDenied('GET /api/v1/properties/mine/{propertyId}/photo-uploads/{uploadId}');
+
+  await uploadToQuarantine(uploadReceipt.bucket, uploadReceipt.objectPath, tokens.owner);
+
+  assertDenied(
+    await call('PUT', `/properties/mine/${disposableListingId}/photos/${uploadReceipt.id}/finalize`, tokens.outsider),
+    'outsider PUT listing photo finalize',
+  );
+  recordDenied('PUT /api/v1/properties/mine/{propertyId}/photos/{uploadId}/finalize');
+
+  const finRes = await call(
+    'PUT',
+    `/properties/mine/${disposableListingId}/photos/${uploadReceipt.id}/finalize`,
+    tokens.owner,
+  );
+  assert.equal(finRes.status, 200, 'PUT listing photo finalize');
+  assertNoStore(finRes, 'PUT listing photo finalize');
+  const photo = await finRes.json();
+  recordSuccess('PUT /api/v1/properties/mine/{propertyId}/photos/{uploadId}/finalize');
+
+  const ownerImg = await call(
+    'GET',
+    `/properties/mine/${disposableListingId}/photos/${photo.id}/content`,
+    tokens.owner,
+  );
+  assert.equal(ownerImg.status, 200, 'owner GET photo content');
+  assertNoStore(ownerImg, 'owner GET photo content');
+  assert.ok((ownerImg.headers.get('content-type') ?? '').includes('image/webp'));
+  recordSuccess('GET /api/v1/properties/mine/{propertyId}/photos/{photoId}/content');
+  assertDenied(
+    await call('GET', `/properties/mine/${disposableListingId}/photos/${photo.id}/content`, tokens.outsider),
+    'outsider GET owner photo content',
+  );
+  recordDenied('GET /api/v1/properties/mine/{propertyId}/photos/{photoId}/content');
+
+  assertDenied(
+    await call('PUT', `/properties/mine/${disposableListingId}/photos/${photo.id}/caption`, tokens.outsider, {
+      caption: 'Outsider tamper caption',
+    }),
+    'outsider PUT photo caption on real photoId',
+  );
+  recordDenied('PUT /api/v1/properties/mine/{propertyId}/photos/{photoId}/caption');
+  assert.equal(
+    (await call('PUT', `/properties/mine/${disposableListingId}/photos/${photo.id}/caption`, tokens.owner, {
+      caption: 'Disposable living room',
+    })).status,
+    204,
+  );
+  recordSuccess('PUT /api/v1/properties/mine/{propertyId}/photos/{photoId}/caption');
+
+  assertDenied(
+    await call('PUT', `/properties/mine/${disposableListingId}/photos/order`, tokens.outsider, { ids: [photo.id] }),
+    'outsider PUT photo order',
+  );
+  recordDenied('PUT /api/v1/properties/mine/{propertyId}/photos/order');
+  assert.equal(
+    (await call('PUT', `/properties/mine/${disposableListingId}/photos/order`, tokens.owner, { ids: [photo.id] })).status,
+    204,
+  );
+  recordSuccess('PUT /api/v1/properties/mine/{propertyId}/photos/order');
+
+  // Publish draft -> verify public processed WebP content (public route, role denial N/A)
+  assert.equal(
+    (await call('POST', `/properties/drafts/${disposableListingId}/publish`, tokens.owner)).status,
+    204,
+  );
+  recordSuccess('POST /api/v1/properties/drafts/{id}/publish');
+
+  const pubImg = await call('GET', `/properties/${disposableListingId}/photos/${photo.id}/content`, null);
+  assert.equal(pubImg.status, 200, 'public GET photo content');
+  assertNoStore(pubImg, 'public GET photo content');
+  assert.ok((pubImg.headers.get('content-type') ?? '').includes('image/webp'));
+  recordSuccess('GET /api/v1/properties/{propertyId}/photos/{photoId}/content');
+
+  // Real-ID outsider delete denial before owner deletes photo
+  assertDenied(
+    await call('DELETE', `/properties/mine/${disposableListingId}/photos/${photo.id}`, tokens.outsider),
+    'outsider DELETE photo on real photoId',
+  );
+  recordDenied('DELETE /api/v1/properties/mine/{propertyId}/photos/{photoId}');
+  assert.equal(
+    (await call('DELETE', `/properties/mine/${disposableListingId}/photos/${photo.id}`, tokens.owner)).status,
+    204,
+  );
+  recordSuccess('DELETE /api/v1/properties/mine/{propertyId}/photos/{photoId}');
+  // Verify deleted photo is no longer served publicly
+  assert.equal(
+    (await call('GET', `/properties/${disposableListingId}/photos/${photo.id}/content`, null)).status,
+    404,
+    'Deleted listing photo must return 404 publicly',
+  );
+
+  // Simulated ownership submission & reviewer decision (with real-ID outsider denial)
+  assertDenied(
+    await call('POST', `/demo-ownership/listings/${disposableListingId}`, tokens.outsider, { scenario: 'sample_match' }),
+    'outsider POST demo-ownership',
+  );
+  recordDenied('POST /api/v1/demo-ownership/listings/{id}');
+  const ownSub = await call('POST', `/demo-ownership/listings/${disposableListingId}`, tokens.owner, {
+    scenario: 'sample_match',
+  });
+  assert.equal(ownSub.status, 201, 'owner POST demo-ownership');
+  assertNoStore(ownSub, 'POST demo-ownership');
+  const ownCase = await ownSub.json();
+  recordSuccess('POST /api/v1/demo-ownership/listings/{id}');
+  assertDenied(
+    await call('PUT', `/demo-ownership/reviews/${ownCase.id}`, tokens.outsider, {
+      decision: 'demo_approved',
+    }),
+    'outsider PUT demo-ownership review on real case id',
+  );
+  recordDenied('PUT /api/v1/demo-ownership/reviews/{id}');
+  const ownDec = await call('PUT', `/demo-ownership/reviews/${ownCase.id}`, tokens.reviewer, {
+    decision: 'demo_approved',
+  });
+  assert.equal(ownDec.status, 200, 'reviewer PUT demo-ownership decision');
+  recordSuccess('PUT /api/v1/demo-ownership/reviews/{id}');
+
+  // Listing report -> real-ID outsider denial -> reviewer dismiss -> reporter appeal -> conflict/outsider denial -> independent appeal reviewer decision
+  assertDenied(
+    await call('POST', '/listing-reports', tokens.owner, {
+      propertyId: disposableListingId,
+      reason: 'other',
+      details: 'owner self-report must be denied',
+    }, { 'Idempotency-Key': randomUUID() }),
+    'owner self POST /listing-reports',
+  );
+  recordDenied('POST /api/v1/listing-reports');
+
+  const repRes = await call('POST', '/listing-reports', tokens.renter, {
+    propertyId: disposableListingId,
+    reason: 'misleading_information',
+    details: 'Disposable report for permission matrix',
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(repRes.status, 201, 'renter POST /listing-reports');
+  assertNoStore(repRes, 'POST /listing-reports');
+  const report = await repRes.json();
+  recordSuccess('POST /api/v1/listing-reports');
+
+  assertDenied(
+    await call('POST', `/moderation/listing-reports/${report.id}/decision`, tokens.outsider, {
+      decision: 'dismissed',
+      rationale: 'outsider cannot decide real report',
+    }),
+    'outsider POST moderation decision on real report.id',
+  );
+  recordDenied('POST /api/v1/moderation/listing-reports/{id}/decision');
+
+  assert.equal(
+    (await call('POST', `/moderation/listing-reports/${report.id}/decision`, tokens.reviewer, {
+      decision: 'dismissed',
+      rationale: 'Disposable check dismissal',
+    })).status,
+    204,
+  );
+  recordSuccess('POST /api/v1/moderation/listing-reports/{id}/decision');
+
+  assertDenied(
+    await call('PUT', `/listing-reports/${report.id}/appeal`, tokens.outsider, { grounds: 'unauthorized appeal' }),
+    'outsider PUT listing-report appeal',
+  );
+  recordDenied('PUT /api/v1/listing-reports/{reportId}/appeal');
+
+  const appSub = await call('PUT', `/listing-reports/${report.id}/appeal`, tokens.renter, {
+    grounds: 'Disposable appeal grounds for matrix verification',
+  });
+  assert.equal(appSub.status, 200, 'renter PUT appeal');
+  assertNoStore(appSub, 'PUT appeal');
+  recordSuccess('PUT /api/v1/listing-reports/{reportId}/appeal');
+
+  const appRead = await call('GET', `/listing-reports/${report.id}/appeal`, tokens.renter);
+  assert.equal(appRead.status, 200, 'renter GET appeal');
+  assertNoStore(appRead, 'GET appeal');
+  recordSuccess('GET /api/v1/listing-reports/{reportId}/appeal');
+  assertDenied(
+    await call('GET', `/listing-reports/${report.id}/appeal`, tokens.outsider),
+    'outsider GET appeal',
+  );
+  recordDenied('GET /api/v1/listing-reports/{reportId}/appeal');
+
+  // Original reviewer (conflict of interest) AND outsider must both be denied on real appeal decision
+  assertDenied(
+    await call('POST', `/moderation/listing-report-appeals/${report.id}/decision`, tokens.reviewer, {
+      decision: 'dismissal_confirmed',
+      rationale: 'original reviewer conflict check',
+    }),
+    'original reviewer conflict POST appeal decision on real report.id',
+  );
+  assertDenied(
+    await call('POST', `/moderation/listing-report-appeals/${report.id}/decision`, tokens.outsider, {
+      decision: 'dismissal_confirmed',
+      rationale: 'outsider cannot decide real appeal',
+    }),
+    'outsider POST appeal decision on real report.id',
+  );
+  recordDenied('POST /api/v1/moderation/listing-report-appeals/{reportId}/decision');
+
+  assert.equal(
+    (await call('POST', `/moderation/listing-report-appeals/${report.id}/decision`, tokens.appeal, {
+      decision: 'dismissal_confirmed',
+      rationale: 'Independent appeal reviewer decision',
+    })).status,
+    204,
+  );
+  recordSuccess('POST /api/v1/moderation/listing-report-appeals/{reportId}/decision');
+});
+
+// 15. Disposable Conversation, Message, Conversation Report, Viewing, Offer & Notification Ack
+let dispContractId;
+await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR Verifier, Activation, Renewal & Tenancy Operations', async () => {
+  // Owner cannot open conversation with self
+  assertDenied(
+    await call('POST', '/conversations', tokens.owner, { propertyId: disposableListingId }),
+    'owner self POST /conversations',
+  );
+  recordDenied('POST /api/v1/conversations');
+
+  const convRes = await call('POST', '/conversations', tokens.renter, {
+    propertyId: disposableListingId,
+  });
+  assert.equal(convRes.status, 201, 'renter POST /conversations');
+  const conv = await convRes.json();
+  recordSuccess('POST /api/v1/conversations');
+
+  const msgRes = await call(
+    'POST',
+    `/conversations/${conv.id}/messages`,
+    tokens.renter,
+    { body: 'Disposable verification message' },
+    { 'Idempotency-Key': randomUUID() },
+  );
+  assert.equal(msgRes.status, 201, 'renter POST message');
+  const msg = await msgRes.json();
+  recordSuccess('POST /api/v1/conversations/{id}/messages');
+
+  // Conversation report + outsider denial + reviewer decision
+  assertDenied(
+    await call('POST', '/conversation-reports', tokens.outsider, {
+      conversationId: conv.id,
+      kind: 'message',
+      messageId: msg.id,
+      reason: 'other',
+      details: 'outsider cannot report private conversation',
+    }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST /conversation-reports',
+  );
+  recordDenied('POST /api/v1/conversation-reports');
+
+  const cRep = await call('POST', '/conversation-reports', tokens.owner, {
+    conversationId: conv.id,
+    kind: 'message',
+    messageId: msg.id,
+    reason: 'other',
+    details: 'Disposable conversation report',
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(cRep.status, 201, 'owner POST /conversation-reports');
+  const cRepBody = await cRep.json();
+  recordSuccess('POST /api/v1/conversation-reports');
+
+  assertDenied(
+    await call('PUT', `/conversation-reports/queue/${cRepBody.id}`, tokens.outsider, {
+      decision: 'dismissed',
+      rationale: 'outsider cannot decide real conversation report',
+    }),
+    'outsider PUT /conversation-reports/queue/:realId',
+  );
+  recordDenied('PUT /api/v1/conversation-reports/queue/{id}');
+
+  assert.equal(
+    (await call('PUT', `/conversation-reports/queue/${cRepBody.id}`, tokens.reviewer, {
+      decision: 'dismissed',
+      rationale: 'Disposable dismissal',
+    })).status,
+    204,
+  );
+  recordSuccess('PUT /api/v1/conversation-reports/queue/{id}');
+
+  // Viewing request, read, outsider denial & confirm (unique future timestamp for repeatability across runs)
+  const uniqueViewingAt = new Date(
+    Date.now() + (45 + Math.floor(Math.random() * 300)) * 86400000 + Math.floor(Math.random() * 3600000),
+  ).toISOString();
+  const vReq = await call('POST', '/viewings', tokens.renter, {
+    conversationId: conv.id,
+    startsAt: uniqueViewingAt,
+    durationMinutes: 30,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(vReq.status, 201, 'renter POST /viewings');
+  const viewing = await vReq.json();
+  recordSuccess('POST /api/v1/viewings');
+
+  const vRead = await call('GET', `/viewings/${viewing.id}`, tokens.renter);
+  assert.equal(vRead.status, 200, 'renter GET /viewings/:id');
+  assertNoStore(vRead, 'GET /viewings/:id');
+  recordSuccess('GET /api/v1/viewings/{id}');
+  assertDenied(
+    await call('GET', `/viewings/${viewing.id}`, tokens.outsider),
+    'outsider GET /viewings/:realId',
+  );
+  recordDenied('GET /api/v1/viewings/{id}');
+
+  assert.equal(
+    (await call('POST', `/viewings/${viewing.id}/confirm`, tokens.owner)).status,
+    200,
+  );
+  recordSuccess('POST /api/v1/viewings/{id}/{action}');
+
+  // Offer create -> counter -> accept (listing becomes reserved!)
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const sixMonthsLater = new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10);
+  const nextYearEnd = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+
+  assertDenied(
+    await call('POST', '/offers', tokens.owner, {
+      propertyId: disposableListingId,
+      monthlyRentJod: '375.500',
+      startsOn: todayIso,
+      endsOn: sixMonthsLater,
+    }, { 'Idempotency-Key': randomUUID() }),
+    'owner self POST /offers',
+  );
+  recordDenied('POST /api/v1/offers');
+
+  const offRes = await call('POST', '/offers', tokens.renter, {
+    propertyId: disposableListingId,
+    monthlyRentJod: '370.000',
+    startsOn: todayIso,
+    endsOn: sixMonthsLater,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(offRes.status, 201, 'renter POST /offers');
+  const offBody = await offRes.json();
+  const dispOfferId = offBody.offer?.id ?? offBody.id;
+  recordSuccess('POST /api/v1/offers');
+
+  const cntRes = await call('POST', `/offers/${dispOfferId}/counter`, tokens.owner, {
+    expectedRevision: 1,
+    monthlyRentJod: '375.500',
+    startsOn: todayIso,
+    endsOn: sixMonthsLater,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(cntRes.status, 200, 'owner POST /offers/:id/counter');
+  recordSuccess('POST /api/v1/offers/{id}/counter');
+
+  const accRes = await call('POST', `/offers/${dispOfferId}/accept`, tokens.renter, {
+    expectedRevision: 2,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(accRes.status, 200, 'renter POST /offers/:id/accept');
+  disposableListingRemovedFromPublic = true;
+  recordSuccess('POST /api/v1/offers/{id}/{action}');
+
+  // Notification read acknowledgement + outsider denial (asserts real notification exists)
+  const ownerNotifs = await (await call('GET', '/notifications?limit=10', tokens.owner)).json();
+  const sampleNotif = ownerNotifs.items?.[0];
+  assert.ok(sampleNotif?.id, 'Expected at least one owner notification after disposable message/offer');
+  assertDenied(
+    await call('POST', `/notifications/${sampleNotif.id}/read`, tokens.outsider),
+    'outsider POST /notifications/:id/read',
+  );
+  recordDenied('POST /api/v1/notifications/{id}/read');
+  const ackRes = await call('POST', `/notifications/${sampleNotif.id}/read`, tokens.owner);
+  assert.equal(ackRes.status, 200, 'owner POST /notifications/:id/read');
+  recordSuccess('POST /api/v1/notifications/{id}/read');
+
+  assertDenied(
+    await call('POST', '/notifications/read-all', tokens.outsider, { throughId: sampleNotif.id }),
+    'outsider POST /notifications/read-all with owner notification id',
+  );
+  recordDenied('POST /api/v1/notifications/read-all');
+  const readAllRes = await call('POST', '/notifications/read-all', tokens.owner, { throughId: sampleNotif.id });
+  assert.equal(readAllRes.status, 204, 'owner POST /notifications/read-all');
+  recordSuccess('POST /api/v1/notifications/read-all');
+
+  // Contract draft from offer + revision + reviews + simulated signing + PDF + HTML verifier + activation
+  assertDenied(
+    await call('POST', '/contracts/from-offer', tokens.outsider, { offerId: dispOfferId }),
+    'outsider POST /contracts/from-offer',
+  );
+  recordDenied('POST /api/v1/contracts/from-offer');
+
+  const cDraftRes = await call('POST', '/contracts/from-offer', tokens.owner, {
+    offerId: dispOfferId,
+  });
+  assert.equal(cDraftRes.status, 201, 'owner POST /contracts/from-offer');
+  const cDraft = await cDraftRes.json();
+  dispContractId = cDraft.id;
+  const v1Id = cDraft.currentVersion?.id ?? cDraft.versions?.at(-1)?.id;
+  recordSuccess('POST /api/v1/contracts/from-offer');
+
+  const v2Res = await call('POST', `/contracts/${dispContractId}/versions`, tokens.owner, {
+    expectedVersionId: v1Id,
+    monthlyRentJod: '375.250',
+    startsOn: todayIso,
+    endsOn: sixMonthsLater,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(v2Res.status, 201, 'owner POST /contracts/:id/versions');
+  const v2 = await v2Res.json();
+  const dispVersionId = v2.id;
+  recordSuccess('POST /api/v1/contracts/{id}/versions');
+
+  assert.equal(
+    (await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/reviews`, tokens.owner, {
+      decision: 'approved',
+    })).status,
+    201,
+  );
+  assert.equal(
+    (await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/reviews`, tokens.renter, {
+      decision: 'approved',
+    })).status,
+    201,
+  );
+  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/reviews');
+
+  const reviewsState = await (
+    await call('GET', `/contracts/${dispContractId}/versions/${dispVersionId}/reviews`, tokens.owner)
+  ).json();
+  const frozenSha = reviewsState.frozenReviewCopy?.sha256;
+  assert.ok(frozenSha, `Missing frozenReviewCopy.sha256 in reviews: ${JSON.stringify(reviewsState)}`);
+
+  for (const [role, tok] of [
+    ['owner', tokens.owner],
+    ['renter', tokens.renter],
+  ]) {
+    const beforeSigningMailIds = await snapshotMailpitIds();
+    const chRes = await call(
+      'POST',
+      `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/challenges`,
+      tok,
+      { expectedSha256: frozenSha },
+    );
+    assert.equal(chRes.status, 201, `${role} POST demo-signing/challenges`);
+    const ch = await chRes.json();
+    recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/challenges');
+
+    const mailDetail = await fetchLatestMailpitDetail(
+      users[role].email,
+      'signing',
+      beforeSigningMailIds,
+    );
+    const signingCode = extractOtp(mailDetail);
+    assert.ok(signingCode, `Signing code not found in new Mailpit email for ${role}`);
+
+    if (role === 'owner') {
+      assertDenied(
+        await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/confirm`, tokens.outsider, {
+          expectedSha256: frozenSha,
+          challengeId: ch.challengeId ?? ch.id,
+          code: signingCode,
+          consent: true,
+        }),
+        'outsider POST demo-signing/confirm',
+      );
+      recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/confirm');
+    }
+
+    const cfRes = await call(
+      'POST',
+      `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/confirm`,
+      tok,
+      {
+        expectedSha256: frozenSha,
+        challengeId: ch.challengeId ?? ch.id,
+        code: signingCode,
+        consent: true,
+      },
+    );
+    assert.equal(cfRes.status, 200, `${role} POST demo-signing/confirm`);
+    recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/confirm');
+  }
+
+  // Issue protected PDF + public HTML verification page (public route, role denial N/A)
+  assertDenied(
+    await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-document`, tokens.outsider, {
+      expectedSha256: frozenSha,
+    }),
+    'outsider POST demo-document',
+  );
+  recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-document');
+
+  const docRes = await call(
+    'POST',
+    `/contracts/${dispContractId}/versions/${dispVersionId}/demo-document`,
+    tokens.owner,
+    { expectedSha256: frozenSha },
+  );
+  assert.equal(docRes.status, 201, 'owner POST demo-document');
+  const docBody = await docRes.json();
+  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-document');
+
+  const verifyHtml = await call('GET', `/demo-agreement-verification/${docBody.id}`, null);
+  assert.equal(verifyHtml.status, 200, 'public GET demo-agreement-verification/:id');
+  assertNoStore(verifyHtml, 'GET demo-agreement-verification/:id');
+  assert.ok((verifyHtml.headers.get('content-type') ?? '').includes('text/html'));
+  recordSuccess('GET /api/v1/demo-agreement-verification/{id}');
+
+  // Activate tenancy on eligible today start date
+  assertDenied(
+    await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/activate`, tokens.outsider, {
+      expectedSha256: frozenSha,
+    }),
+    'outsider POST demo-signing/activate',
+  );
+  recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate');
+
+  assert.equal(
+    (await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/activate`, tokens.owner, {
+      expectedSha256: frozenSha,
+    })).status,
+    204,
+  );
+  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate');
+
+  // Inspections + Review + Private Inspection Photo Upload/Finalize/Download
+  assertDenied(
+    await call('POST', '/inspections', tokens.outsider, {
+      contractId: dispContractId,
+      type: 'check_in',
+      summaryNotes: 'unauthorized',
+      findings: [{ room: 'Living', item: 'Walls', condition: 'good', note: 'ok' }],
+    }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST /inspections',
+  );
+  recordDenied('POST /api/v1/inspections');
+
+  const inspRes = await call('POST', '/inspections', tokens.renter, {
+    contractId: dispContractId,
+    type: 'check_in',
+    summaryNotes: 'Disposable check-in inspection',
+    findings: [{ room: 'Living', item: 'Walls', condition: 'good', note: 'Clean walls' }],
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(inspRes.status, 201, 'renter POST /inspections');
+  const insp = await inspRes.json();
+  recordSuccess('POST /api/v1/inspections');
+
+  for (const [p, op] of [
+    [`/inspections/${insp.id}`, 'GET /api/v1/inspections/{id}'],
+    [`/inspections/${insp.id}/review`, 'GET /api/v1/inspections/{id}/review'],
+    [`/inspections/${insp.id}/photos`, 'GET /api/v1/inspections/{id}/photos'],
+  ]) {
+    const ok = await call('GET', p, tokens.renter);
+    assert.equal(ok.status, 200, `renter ${p}`);
+    assertNoStore(ok, p);
+    recordSuccess(op);
+    assertDenied(await call('GET', p, tokens.outsider), `outsider ${p}`);
+    recordDenied(op);
+  }
+
+  assertDenied(
+    await call('PUT', `/inspections/${insp.id}/review`, tokens.outsider, { decision: 'acknowledged' }),
+    'outsider PUT /inspections/:id/review',
+  );
+  recordDenied('PUT /api/v1/inspections/{id}/review');
+  assert.equal(
+    (await call('PUT', `/inspections/${insp.id}/review`, tokens.owner, { decision: 'acknowledged' })).status,
+    200,
+  );
+  recordSuccess('PUT /api/v1/inspections/{id}/review');
+
+  assertDenied(
+    await call('POST', `/inspections/${insp.id}/evidence-uploads`, tokens.outsider, { contentType: 'image/png' }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST evidence-uploads',
+  );
+  recordDenied('POST /api/v1/inspections/{id}/evidence-uploads');
+
+  const evUpRes = await call(
+    'POST',
+    `/inspections/${insp.id}/evidence-uploads`,
+    tokens.renter,
+    { contentType: 'image/png' },
+    { 'Idempotency-Key': randomUUID() },
+  );
+  assert.equal(evUpRes.status, 201, 'renter POST evidence-uploads');
+  const evUp = await evUpRes.json();
+  recordSuccess('POST /api/v1/inspections/{id}/evidence-uploads');
+
+  assertDenied(
+    await call('GET', `/inspections/${insp.id}/evidence-uploads/${evUp.id}`, tokens.outsider),
+    'outsider GET evidence-uploads/:uploadId',
+  );
+  recordDenied('GET /api/v1/inspections/{id}/evidence-uploads/{uploadId}');
+  const evGet = await call('GET', `/inspections/${insp.id}/evidence-uploads/${evUp.id}`, tokens.renter);
+  assert.equal(evGet.status, 200);
+  assertNoStore(evGet, 'GET evidence-uploads/:uploadId');
+  recordSuccess('GET /api/v1/inspections/{id}/evidence-uploads/{uploadId}');
+
+  await uploadToQuarantine(evUp.bucket, evUp.objectPath, tokens.renter);
+
+  assertDenied(
+    await call('PUT', `/inspections/${insp.id}/photos/${evUp.id}/finalize`, tokens.outsider),
+    'outsider PUT inspection photo finalize',
+  );
+  recordDenied('PUT /api/v1/inspections/{id}/photos/{photoId}/finalize');
+  const evFin = await call('PUT', `/inspections/${insp.id}/photos/${evUp.id}/finalize`, tokens.renter);
+  assert.equal(evFin.status, 200, 'renter PUT inspection photo finalize');
+  recordSuccess('PUT /api/v1/inspections/{id}/photos/{photoId}/finalize');
+
+  assertDenied(
+    await call('GET', `/inspections/${insp.id}/photos/${evUp.id}/content`, tokens.outsider),
+    'outsider GET inspection photo content',
+  );
+  recordDenied('GET /api/v1/inspections/{id}/photos/{photoId}/content');
+  const evImg = await call('GET', `/inspections/${insp.id}/photos/${evUp.id}/content`, tokens.owner);
+  assert.equal(evImg.status, 200, 'owner GET inspection photo content');
+  assertNoStore(evImg, 'GET inspection photo content');
+  assert.ok((evImg.headers.get('content-type') ?? '').includes('image/webp'));
+  recordSuccess('GET /api/v1/inspections/{id}/photos/{photoId}/content');
+
+  // Maintenance + Assignment + Private Photo Upload/Read + Status Advance
+  assertDenied(
+    await call('POST', '/maintenance', tokens.outsider, {
+      contractId: dispContractId,
+      title: 'Unauthorized leak',
+      description: 'Blocked',
+      priority: 'routine',
+    }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST /maintenance',
+  );
+  recordDenied('POST /api/v1/maintenance');
+
+  const mRes = await call('POST', '/maintenance', tokens.renter, {
+    contractId: dispContractId,
+    title: 'Disposable kitchen tap',
+    description: 'Verification maintenance item',
+    priority: 'routine',
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(mRes.status, 201, 'renter POST /maintenance');
+  const maint = await mRes.json();
+  recordSuccess('POST /api/v1/maintenance');
+
+  for (const [p, op] of [
+    [`/maintenance/${maint.id}`, 'GET /api/v1/maintenance/{id}'],
+    [`/maintenance/${maint.id}/assignment`, 'GET /api/v1/maintenance/{id}/assignment'],
+    [`/maintenance/${maint.id}/photos`, 'GET /api/v1/maintenance/{id}/photos'],
+  ]) {
+    const ok = await call('GET', p, tokens.renter);
+    assert.equal(ok.status, 200, `renter ${p}`);
+    assertNoStore(ok, p);
+    recordSuccess(op);
+    assertDenied(await call('GET', p, tokens.outsider), `outsider ${p}`);
+    recordDenied(op);
+  }
+
+  assertDenied(
+    await call('PUT', `/maintenance/${maint.id}/assignment`, tokens.outsider, { coordinator: 'lessor' }, { 'Idempotency-Key': randomUUID() }),
+    'outsider PUT maintenance assignment',
+  );
+  recordDenied('PUT /api/v1/maintenance/{id}/assignment');
+  assert.equal(
+    (await call('PUT', `/maintenance/${maint.id}/assignment`, tokens.owner, { coordinator: 'lessor' }, { 'Idempotency-Key': randomUUID() })).status,
+    200,
+  );
+  recordSuccess('PUT /api/v1/maintenance/{id}/assignment');
+
+  assertDenied(
+    await call('POST', `/maintenance/${maint.id}/photos`, tokens.outsider, {
+      contentType: 'image/png',
+      image: tinyPngBase64,
+    }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST maintenance photo',
+  );
+  recordDenied('POST /api/v1/maintenance/{id}/photos');
+
+  const mpRes = await call('POST', `/maintenance/${maint.id}/photos`, tokens.renter, {
+    contentType: 'image/png',
+    image: tinyPngBase64,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(mpRes.status, 201, 'renter POST maintenance photo');
+  const mPhoto = await mpRes.json();
+  recordSuccess('POST /api/v1/maintenance/{id}/photos');
+
+  assertDenied(
+    await call('GET', `/maintenance/${maint.id}/photos/${mPhoto.id}/content`, tokens.outsider),
+    'outsider GET maintenance photo content',
+  );
+  recordDenied('GET /api/v1/maintenance/{id}/photos/{photoId}/content');
+  const mpImg = await call('GET', `/maintenance/${maint.id}/photos/${mPhoto.id}/content`, tokens.owner);
+  assert.equal(mpImg.status, 200, 'owner GET maintenance photo content');
+  assertNoStore(mpImg, 'GET maintenance photo content');
+  assert.ok((mpImg.headers.get('content-type') ?? '').includes('image/webp'));
+  recordSuccess('GET /api/v1/maintenance/{id}/photos/{photoId}/content');
+
+  assertDenied(
+    await call('POST', `/maintenance/${maint.id}/status`, tokens.outsider, { status: 'acknowledged' }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST maintenance status',
+  );
+  recordDenied('POST /api/v1/maintenance/{id}/status');
+  assert.equal(
+    (await call('POST', `/maintenance/${maint.id}/status`, tokens.owner, { status: 'acknowledged' }, { 'Idempotency-Key': randomUUID() })).status,
+    200,
+  );
+  recordSuccess('POST /api/v1/maintenance/{id}/status');
+
+  // Simulated Rent Ledger (create, simulate-payment, simulate-cliq, reconcile) & Deposit Ledger
+  assertDenied(
+    await call('POST', '/rent-ledger', tokens.outsider, { contractId: dispContractId, dueOn: todayIso }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST /rent-ledger',
+  );
+  recordDenied('POST /api/v1/rent-ledger');
+
+  const rc1Res = await call('POST', '/rent-ledger', tokens.owner, {
+    contractId: dispContractId,
+    dueOn: todayIso,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(rc1Res.status, 201, 'owner POST /rent-ledger #1');
+  const rc1 = await rc1Res.json();
+  recordSuccess('POST /api/v1/rent-ledger');
+
+  const rc1Get = await call('GET', `/rent-ledger/${rc1.id}`, tokens.renter);
+  assert.equal(rc1Get.status, 200, 'renter GET /rent-ledger/:id');
+  assertNoStore(rc1Get, 'GET /rent-ledger/:id');
+  recordSuccess('GET /api/v1/rent-ledger/{id}');
+  assertDenied(await call('GET', `/rent-ledger/${rc1.id}`, tokens.outsider), 'outsider GET /rent-ledger/:id');
+  recordDenied('GET /api/v1/rent-ledger/{id}');
+
+  assertDenied(
+    await call('POST', `/rent-ledger/${rc1.id}/simulate-payment`, tokens.outsider, undefined, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST simulate-payment',
+  );
+  recordDenied('POST /api/v1/rent-ledger/{id}/simulate-payment');
+  assert.equal(
+    (await call('POST', `/rent-ledger/${rc1.id}/simulate-payment`, tokens.renter, undefined, { 'Idempotency-Key': randomUUID() })).status,
+    200,
+  );
+  recordSuccess('POST /api/v1/rent-ledger/{id}/simulate-payment');
+
+  const nextMonthIso = new Date(Date.now() + 31 * 86400000).toISOString().slice(0, 10);
+  const rc2Res = await call('POST', '/rent-ledger', tokens.owner, {
+    contractId: dispContractId,
+    dueOn: nextMonthIso,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(rc2Res.status, 201, 'owner POST /rent-ledger #2');
+  const rc2 = await rc2Res.json();
+
+  assertDenied(
+    await call('POST', `/rent-ledger/${rc2.id}/simulate-cliq`, tokens.outsider, undefined, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST simulate-cliq',
+  );
+  recordDenied('POST /api/v1/rent-ledger/{id}/simulate-cliq');
+  assert.equal(
+    (await call('POST', `/rent-ledger/${rc2.id}/simulate-cliq`, tokens.renter, undefined, { 'Idempotency-Key': randomUUID() })).status,
+    200,
+  );
+  recordSuccess('POST /api/v1/rent-ledger/{id}/simulate-cliq');
+
+  assertDenied(
+    await call('POST', `/rent-ledger/${rc2.id}/reconcile`, tokens.outsider, undefined, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST /rent-ledger/:id/reconcile',
+  );
+  recordDenied('POST /api/v1/rent-ledger/{id}/reconcile');
+  assert.equal(
+    (await call('POST', `/rent-ledger/${rc2.id}/reconcile`, tokens.owner, undefined, { 'Idempotency-Key': randomUUID() })).status,
+    200,
+  );
+  recordSuccess('POST /api/v1/rent-ledger/{id}/reconcile');
+
+  assert.equal(
+    (await call('POST', `/deposit-ledger/${dispContractId}/events`, tokens.owner, {
+      action: 'propose_hold',
+      amountJod: '250.000',
+    }, { 'Idempotency-Key': randomUUID() })).status,
+    200,
+  );
+  recordSuccess('POST /api/v1/deposit-ledger/{contractId}/events');
+
+  // Lease Renewal Proposal -> Respond -> Prepare Successor Demo Draft
+  const renewalStart = new Date(new Date(`${sixMonthsLater}T00:00:00Z`).getTime() + 86400000)
+    .toISOString()
+    .slice(0, 10);
+  assertDenied(
+    await call('POST', `/contracts/${dispContractId}/renewal`, tokens.outsider, {
+      monthlyRentJod: '380.000',
+      startsOn: renewalStart,
+      expectedEnd: sixMonthsLater,
+      endsOn: nextYearEnd,
+    }, { 'Idempotency-Key': randomUUID() }),
+    'outsider POST /contracts/:id/renewal',
+  );
+  recordDenied('POST /api/v1/contracts/{id}/renewal');
+
+  const renPropRes = await call('POST', `/contracts/${dispContractId}/renewal`, tokens.owner, {
+    monthlyRentJod: '380.000',
+    startsOn: renewalStart,
+    expectedEnd: sixMonthsLater,
+    endsOn: nextYearEnd,
+  }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(renPropRes.status, 201, 'owner POST /contracts/:id/renewal');
+  const renProp = await renPropRes.json();
+  const proposalId = renProp.proposalId ?? renProp.id;
+  recordSuccess('POST /api/v1/contracts/{id}/renewal');
+
+  assertDenied(
+    await call('PUT', `/contracts/${dispContractId}/renewal/${proposalId}`, tokens.outsider, { decision: 'agreed' }),
+    'outsider PUT renewal response',
+  );
+  recordDenied('PUT /api/v1/contracts/{id}/renewal/{proposal}');
+  assert.equal(
+    (await call('PUT', `/contracts/${dispContractId}/renewal/${proposalId}`, tokens.renter, { decision: 'agreed' })).status,
+    204,
+  );
+  recordSuccess('PUT /api/v1/contracts/{id}/renewal/{proposal}');
+
+  assertDenied(
+    await call('POST', `/contracts/${dispContractId}/renewal/${proposalId}/demo-draft`, tokens.outsider),
+    'outsider POST renewal demo-draft',
+  );
+  recordDenied('POST /api/v1/contracts/{id}/renewal/{proposal}/demo-draft');
+  assert.equal(
+    (await call('POST', `/contracts/${dispContractId}/renewal/${proposalId}/demo-draft`, tokens.owner)).status,
+    201,
+  );
+  recordSuccess('POST /api/v1/contracts/{id}/renewal/{proposal}/demo-draft');
+
+  // Mark disposable reserved listing as rented now that its matching active rental contract exists
+  assert.equal(
+    (await call('POST', `/properties/mine/${disposableListingId}/mark-rented`, tokens.owner)).status,
+    204,
+    'owner POST /properties/mine/:id/mark-rented',
+  );
+  recordSuccess('POST /api/v1/properties/mine/{id}/mark-rented');
+  // Verify rented listing is no longer visible in public discovery
+  assert.equal(
+    (await call('GET', `/properties/${disposableListingId}`, null)).status,
+    404,
+    'Rented listing must return 404 on public GET /properties/:id',
+  );
+  disposableListingRemovedFromPublic = true;
+});
+} finally {
+  if (disposableListingId && !disposableListingRemovedFromPublic) {
+    await call('POST', `/properties/mine/${disposableListingId}/archive`, tokens.owner).catch(() => {});
+  }
+}
 
 const allExercised = new Set([...successOps, ...deniedOps, ...invalidOps, ...unauthOps]);
 const summary = {

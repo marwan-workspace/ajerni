@@ -8,15 +8,18 @@ Prepared for Marwan to execute remaining external, physical-device, hosted-stagi
 
 ## 1. Hosted Supabase Staging Recovery & Verification Runbook (`#75`, `#79`)
 
-Read-only MCP inspection of hosted Supabase project `afyuwvxtygaxjrcopxyh` (`ap-southeast-1`, PostgreSQL `17.11`) reported:
-- `get_advisors`: `Project 62474494 is currently hibernated`
+Read-only MCP inspection of hosted Supabase project `afyuwvxtygaxjrcopxyh` (`ap-southeast-1`, PostgreSQL `17.11.0.003`, `list_edge_functions: []`) on 19 December 2026 reported:
+- `get_advisors` (`security` & `performance`): `Project 62474494 is currently hibernated and will wake on next supported request`
 - `list_migrations`: `FATAL 28P01: password authentication failed for user "postgres"`
+- `list_tables` / `list_extensions`: `FATAL 28P01: password authentication failed for user "supabase_read_only_user"`
+- **Engine note:** Hosted project runs **PostgreSQL 17.11** while local/CI replay runs **PostgreSQL 18** — confirm migration compatibility on staging once un-hibernated.
+- **Warning before running verification scripts against staging:** `verify-endpoint-permissions.mjs` and `benchmark-sustained-load.mjs` target the local disposable stack by default (reading `.ajerni-local-supabase/android-demo.json`, `.ajerni-local-supabase/gp1-fixture-users.json`, and local Mailpit `127.0.0.1:54324`, and requiring local `--with-demo-signing`/`--with-demo-identity`/`--with-demo-ownership` flags). `verify-endpoint-permissions.mjs` also refuses non-loopback targets unless `AJERNI_ALLOW_REMOTE_MUTATION=1` is set. Never point mutating fixture scripts at production; use read-only health/public checks or an isolated disposable staging environment provisioned with dedicated synthetic accounts and matching config.
 
 ### Exact Administrative Actions for Marwan
 1. **Un-hibernate project** `afyuwvxtygaxjrcopxyh` in the Supabase Dashboard (Project Settings → Restore / Unpause).
 2. **Verify/reset database password** in Supabase Dashboard → Database Settings and update your local non-committed staging env file (never commit `.env`).
 3. **Run read-only drift & security advisor checks:**
-   - Verify applied migrations match `001` through `060` (`supabase/migrations/202612190060_discovery_search_predicates.sql`).
+   - Verify applied migrations match `001` through `061` (`supabase/migrations/202612190061_read_owned_listing_specs.sql`).
    - Run Supabase Security & Performance Advisors and confirm zero high-severity RLS warnings.
 4. **Run disposable backup/restore drill** into an isolated disposable target (never overwrite staging in-place):
    ```powershell
@@ -24,13 +27,10 @@ Read-only MCP inspection of hosted Supabase project `afyuwvxtygaxjrcopxyh` (`ap-
    # Verify disposable PostgreSQL restore & actor isolation locally first:
    powershell -NoProfile -File supabase/tests/Test-LocalMigrations.ps1 -PostgresBin $env:AJERNI_POSTGRES_BIN -VerifyRestore
    ```
-5. **Run hosted staging smoke & sustained-load test** (against non-production staging URL only, never production):
-   ```powershell
-   $env:AJERNI_API_URL = "<staging-api-url>/api/v1"
-   $env:AJERNI_AUTH_URL = "<staging-supabase-url>"
-   node backend/scripts/verify-endpoint-permissions.mjs
-   node tool/benchmark-sustained-load.mjs --duration=60 --concurrency=20 --warmup=5 --sample-interval=10
-   ```
+5. **Run hosted staging read-only health & sustained-load checks** (against non-production staging URL only, never production):
+   - Confirm `GET <staging-api-url>/api/v1/health` and `GET <staging-api-url>/api/v1/health/ready` return HTTP `200`, and verify public `GET <staging-api-url>/api/v1/properties` returns no private owner/address fields.
+   - Do **not** run `verify-endpoint-permissions.mjs` directly against hosted Supabase staging without an isolated disposable staging stack + synthetic accounts + local Mailpit/demo-signing support (it requires local Mailpit and demo flags and intentionally blocks non-loopback targets unless `AJERNI_ALLOW_REMOTE_MUTATION=1` is explicitly passed).
+   - For staging sustained-load measurement against an isolated staging environment with dedicated staging fixture accounts configured, run `tool/benchmark-sustained-load.mjs --duration=60 --concurrency=20 --warmup=5 --sample-interval=10` pointed only at the isolated staging API/Auth URLs.
 6. **Verify hosted email delivery & scheduled jobs:**
    - Trigger one synthetic signup + password recovery email on staging and verify single-use code expiry/replay rejection (`#75`).
    - Verify `supabase/operations/schedule-lease-expiry-reminders.sql` runs cleanly without duplicate notices (`#79`).
