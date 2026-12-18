@@ -132,31 +132,27 @@ class ListingCardCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final photoId = listing.coverPhotoId;
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: photoId != null
-          ? ListingCover(listingId: listing.id, photoId: photoId)
-          : ExcludeSemantics(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.primaryContainer,
-                      colors.surfaceContainerHigh,
-                    ],
-                  ),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.apartment_outlined,
-                    size: 48,
-                    color: colors.onPrimaryContainer.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
+    if (photoId != null) {
+      return AspectRatio(
+        aspectRatio: 16 / 9,
+        child: ListingCover(listingId: listing.id, photoId: photoId),
+      );
+    }
+    // No cover: a slim neutral strip so price and title stay above the fold.
+    return ExcludeSemantics(
+      child: ColoredBox(
+        color: colors.surfaceContainerHigh,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: Icon(
+              Icons.apartment_outlined,
+              size: 24,
+              color: colors.onSurfaceVariant,
             ),
+          ),
+        ),
+      ),
     );
   }
 }

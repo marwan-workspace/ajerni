@@ -455,4 +455,56 @@ void main() {
       expect(paths, ['/api/v1/properties', '/api/v1/properties/$_id']);
     },
   );
+
+  testWidgets('filters stay collapsed until requested at 320px and 200% text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    final repository = PublicListingsRepository(
+      ConnectedApi(
+        _base,
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'items': [_listing],
+              'nextCursor': null,
+            }),
+            200,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_base),
+          publicListingsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Listing purpose'), findsNothing);
+    expect(find.text('Clear filters'), findsNothing);
+    final toggle = find.text('Filters').hitTestable();
+    await tester.scrollUntilVisible(
+      toggle,
+      120,
+      scrollable: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Listing purpose'), findsOneWidget);
+    expect(find.text('Clear filters'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
