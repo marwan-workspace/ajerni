@@ -1,6 +1,6 @@
 # Ajerni Frontend Review Handoff & Functional Acceptance Record
 
-**Updated:** 19 December 2026 (Asia/Amman) · **Target Reviewer:** Codex / Marwan  
+**Updated:** 19 December 2026 (Asia/Amman) · **Target Reviewer:** Codex / Marwan
 **Scope:** Reconciled, evidence-based handoff of `feat/75-connected-app-overhaul` vs. `origin/dev` (`c97bc54`). No credentials, private keys, or private PDFs included.
 
 ---
@@ -52,7 +52,11 @@
 | **Full standard Flutter suite** | `node tool/verify.mjs mobile` (`flutter test --no-pub`) | `e1f3c14` | **PASS** | **200 passed**, 0 failed, 12 service-gated skipped | `task-415.log` |
 | **Connected integration suite (skips 1–11)** | `node tool/verify.mjs integration` | `5f710c3` | **PASS** (161.9s) | **11/11** connected Flutter tests (`local_connected_smoke_test.dart`) + **2/2** private maintenance/inspection photo restore checks | `task-473.log` |
 | **Seeded bilingual retrieval (skip 12)** | `AJERNI_SEARCH_DEMO=1 flutter test --no-pub test/demo_rental_retrieval_test.dart` | `5f710c3` | **PASS** | **1/1** passed — **all 12/12 service-gated skips verified** | Terminal |
-| **Backend suite (lint, unit, HTTP e2e, OpenAPI)** | `node tool/verify.mjs backend` | `5f710c3` | **PASS** (95.1s) | `oxlint` 0 errors; **201/201** unit (12 suites); **61/61** HTTP e2e (4 suites, incl. PR #115); `openapi:check` 131 ops / 105 paths | `task-473.log` |
+| **Backend suite (lint, unit, HTTP e2e, OpenAPI)** | `node tool/verify.mjs backend` | `80efb38` + invalid-Bearer matrix | **PASS** (28.3s) | `oxlint` 0 errors; **201/201** unit (12 suites); **62/62** HTTP e2e (4 suites, incl. PR #115 + invalid-Bearer 401 across all 124 private ops); `openapi:check` 131 ops / 105 paths | `task-578.log` |
+| **Database replay, RLS & concurrency** | `node tool/verify.mjs database` | `80efb38` | **PASS** (33.8s) | PG 18 replay through 059, populated 057 upgrade, 41 SQL suites, 8 concurrency race checks (incl. `contract_revision`) | `task-567.log` |
+| **Offline AI & Python valuation** | `node tool/verify.mjs ai` + `py -B -m unittest discover -s backend/scripts/valuation` | `80efb38` | **PASS** | **8/8** JS AI fixtures + **13/13** Python valuation unit tests | `task-567.log`, Terminal |
+| **Local loopback benchmark** | `node tool/benchmark-local.mjs` | `80efb38` | **PASS** | 0 errors / 300 reqs (`health` p95 2.35ms; `properties?limit=20` p95 35.18ms; filtered rent p95 21.91ms) | `task-567.log` |
+| **Deep interactive emulator rehearsal** | Pixel 7 AVD (`emulator-5554`), live API HTTP 200 | `e1f3c14` APK | **PASS** | Verified Property History (`01`), Maintenance (`02`, `Demo tap issue`), Owner `My listings` (`05`, `+ New listing draft`), Staff `Listing moderation` (`06`, `Reports`/`Appeals`/`False Listings Detection`/full-width dropdown) | `scratch/rehearsal_deep/01..06` |
 | **Demo rental checker + unit regressions** | `node --test backend/scripts/check-demo-rentals.test.mjs; node backend/scripts/check-demo-rentals.mjs` | `5f710c3` | **PASS** | **6/6** unit tests + **12** synthetic rentals across 6 Amman areas, **10** approximate pins verified live | Terminal |
 | **Android demo APK build** | `node tool/verify.mjs demo-android` | `e1f3c14` | **PASS** | `build/app/outputs/flutter-apk/app-debug.apk` built (`assembleDebug` 92.1s) | `task-415.log` |
 

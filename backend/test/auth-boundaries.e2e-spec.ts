@@ -94,3 +94,52 @@ it('documents JSON errors and challenges all private operations', async () => {
     await app.close();
   }
 });
+
+it('rejects malformed or invalid bearer tokens across all private operations', async () => {
+  const fixture = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ConfigService)
+    .useValue(
+      new ConfigService({ SUPABASE_URL: 'https://fixture.supabase.invalid/' }),
+    )
+    .overrideProvider(SupabaseService)
+    .useValue(Object.freeze({}))
+    .compile();
+  const app = fixture.createNestApplication<NestFastifyApplication>(
+    new FastifyAdapter(),
+  );
+  try {
+    configureApp(app);
+    const { paths } = createOpenApi(app);
+    await app.init();
+    let checked = 0;
+    for (const [path, operations] of Object.entries(paths)) {
+      for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+        const operation = operations[method];
+        if (!operation || publicHandlers.has(operation.operationId ?? '')) {
+          continue;
+        }
+        const response = await app.inject({
+          method,
+          url: path.replace(
+            /\{[^}]+\}/g,
+            '12345678-1234-4234-8234-123456789abc',
+          ),
+          headers: { authorization: 'Bearer invalid.jwt.token' },
+        });
+        expect({
+          id: operation.operationId,
+          status: response.statusCode,
+          challenge: response.headers['www-authenticate'],
+        }).toEqual({
+          id: operation.operationId,
+          status: 401,
+          challenge: 'Bearer',
+        });
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(124);
+  } finally {
+    await app.close();
+  }
+});
