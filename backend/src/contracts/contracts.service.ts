@@ -17,7 +17,11 @@ import type {
 } from './dto/contract-draft.dto';
 
 import type { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
-import type { PropertyHistoryDto } from './dto/property-history.dto';
+import {
+  propertyHistoryKinds,
+  type PropertyHistoryDto,
+  type PropertyHistoryEventDto,
+} from './dto/property-history.dto';
 
 const versionColumns =
   'id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at,agreement_preview';
@@ -88,6 +92,29 @@ function toVersion(version: VersionRow): ContractVersionDto {
     createdAt: version.created_at,
     agreementPreview: version.agreement_preview,
   };
+}
+
+function parsePropertyHistory(value: unknown): PropertyHistoryDto | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const rawItems = (value as { items?: unknown }).items;
+  if (!Array.isArray(rawItems) || rawItems.length > 20) return null;
+  const items: PropertyHistoryEventDto[] = [];
+  for (const entry of rawItems) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return null;
+    }
+    const candidate = entry as { kind?: unknown; recordedAt?: unknown };
+    const kind = propertyHistoryKinds.find((k) => k === candidate.kind);
+    if (
+      !kind ||
+      typeof candidate.recordedAt !== 'string' ||
+      candidate.recordedAt.trim().length === 0
+    ) {
+      return null;
+    }
+    items.push({ kind, recordedAt: candidate.recordedAt });
+  }
+  return { items };
 }
 
 @Injectable()
@@ -179,8 +206,10 @@ export class ContractsService {
       .getUserClient(user.accessToken)
       .rpc('read_tenancy_property_history', { p_contract: contract })
       .overrideTypes<unknown, { merge: false }>();
-    if (error || !data) throwDataApiError(error);
-    return data as PropertyHistoryDto;
+    if (error) throwDataApiError(error);
+    const history = parsePropertyHistory(data);
+    if (!history) throwDataApiError(null);
+    return history;
   }
 
   async renewal(

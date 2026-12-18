@@ -1,3 +1,7 @@
+import {
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ContractsService } from './contracts.service';
@@ -87,4 +91,119 @@ it('lists the latest draft rent and dates in one participant-scoped page', async
   } finally {
     fetch.mockRestore();
   }
+});
+
+describe('ContractsService.propertyHistory', () => {
+  function createSupabase() {
+    const supabase = new SupabaseService(
+      new ConfigService({
+        SUPABASE_URL: 'https://fixture.supabase.invalid',
+        SUPABASE_ANON_KEY: 'public-fixture',
+      }),
+    );
+    supabase.onModuleInit();
+    return supabase;
+  }
+
+  it('redacts unexpected fields and forwards caller token for property history', async () => {
+    const supabase = createSupabase();
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        propertyId: 'property-private',
+        tenantId: 'tenant-private',
+        items: [
+          {
+            kind: 'check_out',
+            recordedAt: '2026-12-10T10:00:00.000Z',
+            note: 'Private inspection note',
+            inspectorId: 'owner-private',
+            findings: [{ room: 'Hall', condition: 'wear' }],
+          },
+          {
+            kind: 'repair_completed',
+            recordedAt: '2026-12-09T09:00:00.000Z',
+            actorId: 'owner-private',
+          },
+        ],
+      }),
+    );
+    try {
+      const history = await new ContractsService(supabase).propertyHistory(
+        { id: 'tenant', accessToken: 'participant-fixture' },
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(history).toEqual({
+        items: [
+          { kind: 'check_out', recordedAt: '2026-12-10T10:00:00.000Z' },
+          { kind: 'repair_completed', recordedAt: '2026-12-09T09:00:00.000Z' },
+        ],
+      });
+      expect(Object.keys(history)).toEqual(['items']);
+      expect(Object.keys(history.items[0])).toEqual(['kind', 'recordedAt']);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const [[url, init]] = fetch.mock.calls;
+      const parsed = new URL(url instanceof Request ? url.url : String(url));
+      expect(parsed.pathname).toBe('/rest/v1/rpc/read_tenancy_property_history');
+      expect(new Headers(init?.headers).get('authorization')).toBe(
+        'Bearer participant-fixture',
+      );
+      expect(
+        JSON.parse(typeof init?.body === 'string' ? init.body : '{}'),
+      ).toEqual({
+        p_contract: '11111111-1111-4111-8111-111111111111',
+      });
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it.each([
+    ['unallowlisted kind', { items: [{ kind: 'disagreed', recordedAt: '2026-12-10T10:00:00.000Z' }] }],
+    ['blank timestamp', { items: [{ kind: 'check_in', recordedAt: '   ' }] }],
+    ['missing items array', { events: [] }],
+    [
+      'more than 20 items',
+      {
+        items: Array.from({ length: 21 }, (_, idx) => ({
+          kind: 'routine',
+          recordedAt: `2026-12-10T10:${String(idx).padStart(2, '0')}:00.000Z`,
+        })),
+      },
+    ],
+  ])('fails closed when RPC payload has %s', async (_label, payload) => {
+    const supabase = createSupabase();
+    const fetch = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(Response.json(payload));
+    try {
+      await expect(
+        new ContractsService(supabase).propertyHistory(
+          { id: 'tenant', accessToken: 'participant-fixture' },
+          '11111111-1111-4111-8111-111111111111',
+        ),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  it('maps P0002 to NotFoundException for unauthorized property history reads', async () => {
+    const supabase = createSupabase();
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValueOnce(
+      Response.json(
+        { code: 'P0002', message: 'Tenancy not found' },
+        { status: 400 },
+      ),
+    );
+    try {
+      await expect(
+        new ContractsService(supabase).propertyHistory(
+          { id: 'outsider', accessToken: 'outsider-fixture' },
+          '11111111-1111-4111-8111-111111111111',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
 });
