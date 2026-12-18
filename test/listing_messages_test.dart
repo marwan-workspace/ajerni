@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/core/l10n/connected_time.dart';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
@@ -35,6 +36,7 @@ void main() {
         }),
       ),
     );
+    var revoked = false;
     final keys = <String?>[];
     final reports = <Map<String, dynamic>>[];
     final api = ConnectedApi(
@@ -58,8 +60,16 @@ void main() {
             'items': [
               {
                 'id': _thread,
+                'createdAt': '2026-12-07T09:00:00Z',
                 'propertyId': _property,
                 'ownerId': 'fixture-owner',
+                'inquirerId': 'fixture-tenant',
+              },
+              {
+                'id': 'other-chat',
+                'createdAt': '2026-12-07T09:00:00Z',
+                'propertyId': 'other-property',
+                'ownerId': 'other-owner',
                 'inquirerId': 'fixture-tenant',
               },
             ],
@@ -76,6 +86,7 @@ void main() {
           return _json({'id': 'synthetic-report'}, 201);
         }
         expect(path, '/api/v1/conversations/$_thread/messages');
+        if (revoked) return _json({}, 403);
         if (request.method == 'GET') {
           return _json({
             'items': [
@@ -97,6 +108,8 @@ void main() {
             'error': {'code': 'RATE_LIMITED'},
           }, 429);
         }
+        // The server accepted the write but the client lost part of the reply.
+        if (keys.length == 2) return http.Response('{"id":', 201);
         return _json({
           'id': 'fixture-message',
           'senderId': 'fixture-tenant',
@@ -131,9 +144,61 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Conversation with the owner'));
+    final entries = find.text('Conversation with the owner');
+    expect(entries, findsNWidgets(2));
+    final started = formatConnectedLocalTime(
+      tester.element(entries.first),
+      DateTime.parse('2026-12-07T09:00:00Z'),
+    );
+    expect(find.text('Conversation 1 · Started $started'), findsOneWidget);
+    expect(find.text('Conversation 2 · Started $started'), findsOneWidget);
+    expect(find.textContaining(_thread.split('-').first), findsNothing);
+    expect(find.textContaining(_property.split('-').first), findsNothing);
+    await tester.tap(entries.first);
     await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    void resetScreen() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    }
+
+    addTearDown(resetScreen);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final activeInput = tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(TextField),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .focusNode;
+    expect(activeInput.hasFocus, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(activeInput.hasFocus, isTrue);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byType(TextField),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode,
+      same(activeInput),
+    );
     await tester.enterText(find.byType(TextField), _content);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Send message').hitTestable(), findsOneWidget);
+    resetScreen();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Send message'));
     await tester.pumpAndSettle();
     expect(find.text('Too many attempts. Try again later.'), findsOneWidget);
@@ -143,6 +208,25 @@ void main() {
     expect(keys.length, 2);
     expect(keys.first, matches(RegExp(r'^[0-9a-f-]{36}$')));
     expect(keys.last, keys.first);
+    expect(
+      find.textContaining('The message could not be confirmed'),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    await tester.tap(find.text('Retry same message'));
+    await tester.pumpAndSettle();
+    expect(keys, hasLength(3));
+    expect(keys.last, keys.first);
+    final context = tester.element(find.byType(TextField));
+    expect(
+      find.text(
+        formatConnectedLocalTime(
+          context,
+          DateTime.parse('2026-12-07T10:30:00Z'),
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(SelectableText, _content), findsOneWidget);
     expect(find.text('Report message'), findsOneWidget);
     await tester.tap(find.text('Report message'));
@@ -169,5 +253,15 @@ void main() {
         'details': '',
       },
     ]);
+    revoked = true;
+    await tester.tap(find.text('Refresh messages'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This listing conversation is unavailable.'),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
+    expect(find.widgetWithText(SelectableText, _content), findsNothing);
+    expect(find.text('A synthetic reply'), findsNothing);
   });
 }

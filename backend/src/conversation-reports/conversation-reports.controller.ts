@@ -14,12 +14,14 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiUnauthorizedResponse,
   ApiCreatedResponse,
   ApiHeader,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import {
@@ -38,6 +40,7 @@ import { ConversationReportsService } from './conversation-reports.service';
 
 @ApiTags('Conversation reports')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('conversation-reports')
 export class ConversationReportsController {

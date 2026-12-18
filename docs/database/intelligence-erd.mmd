@@ -1,0 +1,84 @@
+erDiagram
+    direction TB
+    users["auth.users"] {
+        uuid id PK
+    }
+    copilot_budgets["ajerni_internal.copilot_budgets"] {
+        date day_utc PK
+        text scope PK
+        integer requests
+    }
+    listing_discovery["ajerni_internal.listing_discovery"] {
+        uuid property_id PK, FK
+        text neighborhood
+        text_array amenities
+        integer latitude_e2
+        integer longitude_e2
+    }
+    listing_photo_uploads["public.listing_photo_uploads"] {
+        uuid id PK
+        uuid property_id FK
+        uuid owner_id FK
+        uuid request_id
+        smallint slot
+        text content_type
+        text object_path UK
+        timestamptz expires_at
+        timestamptz closed_at
+    }
+    listing_photos["ajerni_internal.listing_photos"] {
+        uuid id PK, FK
+        uuid property_id FK
+        smallint position
+        text caption
+        bytea image_bytes
+        bytea content_sha256
+    }
+    listing_report_reviewers["ajerni_internal.listing_report_reviewers"] {
+        uuid profile_id PK, FK
+        timestamptz granted_at
+        timestamptz revoked_at
+    }
+    market_snapshots["ajerni_internal.market_snapshots"] {
+        text revision PK
+        jsonb document
+        boolean active
+        timestamptz imported_at
+    }
+    profiles["public.profiles"] {
+        uuid id PK, FK
+        varchar_150 full_name
+        varchar_20 phone_number UK
+        varchar_50 national_id UK
+        public_user_role role
+        text avatar_url
+        boolean is_verified
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties["public.properties"] {
+        uuid id PK
+        uuid owner_id FK
+        varchar_200 title
+        text description
+        public_listing_type listing_purpose
+        public_property_status status
+        numeric rental_price_monthly
+        numeric sale_price
+        numeric security_deposit
+        varchar_100 city
+        text address_line
+        double_precision latitude
+        double_precision longitude
+        jsonb amenities
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    properties ||--o| listing_discovery : "property_id"
+    profiles ||..o{ listing_photo_uploads : "owner_id"
+    properties ||..o{ listing_photo_uploads : "property_id"
+    listing_photo_uploads ||--o| listing_photos : "id"
+    properties ||..o{ listing_photos : "property_id"
+    profiles ||--o| listing_report_reviewers : "profile_id"
+    users ||--o| profiles : "id"
+    profiles ||..o{ properties : "owner_id"

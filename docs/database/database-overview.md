@@ -23,3 +23,6 @@ Crow’s feet mark repeatable references. A circle at the parent allows a missin
 | [moderation](moderation-erd.mmd) | 12 | 21 |
 | [notifications](notifications-erd.mmd) | 6 | 6 |
 | [verification](verification-erd.mmd) | 7 | 9 |
+| [administration](administration-erd.mmd) | 10 | 11 |
+| [rental-management](rental-management-erd.mmd) | 14 | 34 |
+| [intelligence](intelligence-erd.mmd) | 9 | 8 |

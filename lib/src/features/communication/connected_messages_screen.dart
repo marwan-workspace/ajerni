@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/connected_time.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_messages_repository.dart';
@@ -86,7 +87,14 @@ class ConnectedMessagesScreen extends ConsumerWidget {
             )
           : id == null
           ? _ConversationList(key: ObjectKey(account), actor: actor)
-          : _Thread(key: ValueKey((account, id)), id: id!, actor: actor),
+          : LayoutBuilder(
+              builder: (context, constraints) => _Thread(
+                key: ValueKey((account, id)),
+                id: id!,
+                actor: actor,
+                maxComposerHeight: constraints.maxHeight * .48,
+              ),
+            ),
     );
   }
 }
@@ -144,8 +152,9 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
-        for (final thread in _items)
+        for (final (index, thread) in _items.indexed)
           ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
             title: Text(
               context.t(
                 thread.ownerId == widget.actor
@@ -154,10 +163,17 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
               ),
             ),
             subtitle: Text(
-              context.t('chatListingReference', {
-                'listing': ltr(thread.propertyId.split('-').first),
-                'thread': ltr(thread.id.split('-').first),
-              }),
+              [
+                context.t('chatConversationNumber', {
+                  'number': MaterialLocalizations.of(
+                    context,
+                  ).formatDecimal(index + 1),
+                }),
+                if (thread.createdAt case final DateTime started)
+                  context.t('chatStarted', {
+                    'when': formatConnectedLocalTime(context, started),
+                  }),
+              ].join(' · '),
             ),
             trailing: const DirectionalIcon(Icons.chevron_right),
             onTap: () => context.push(_threadPath(thread.id)),
@@ -184,7 +200,13 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
 }
 
 class _Thread extends ConsumerStatefulWidget {
-  const _Thread({super.key, required this.id, required this.actor});
+  const _Thread({
+    super.key,
+    required this.id,
+    required this.actor,
+    required this.maxComposerHeight,
+  });
+  final double maxComposerHeight;
   final String id;
   final String actor;
 
@@ -259,12 +281,20 @@ class _ThreadState extends ConsumerState<_Thread> {
 
   Future<void> _send() async {
     if (_sending || _loading || !_accessible) return;
+    // A malformed acknowledgement is an uncertain delivery. Only a local
+    // validation failure or an explicit rejection can release the retry key.
+    final MessageSubmission pending;
+    try {
+      pending = _pending ??= MessageSubmission(_composer.text);
+    } on FormatException {
+      setState(() => _sendError = 'chatInvalidMessage');
+      return;
+    }
     setState(() {
       _sending = true;
       _sendError = null;
     });
     try {
-      final pending = _pending ??= MessageSubmission(_composer.text);
       final message = await ref._messages(
         (repo) => repo.send(widget.id, pending),
       );
@@ -283,14 +313,14 @@ class _ThreadState extends ConsumerState<_Thread> {
           _forgetThread();
           _loadError = 'chatUnavailable';
         }
-        if (error is FormatException ||
-            (error is ConnectedApiException &&
-                error.status < 500 &&
-                error.status != 429)) {
+        if (error is ConnectedApiException &&
+            error.status >= 400 &&
+            error.status < 500 &&
+            error.status != 408 &&
+            error.status != 429) {
           _pending = null;
         }
         _sendError = switch (error) {
-          FormatException() ||
           ConnectedApiException(status: 400) => 'chatInvalidMessage',
           ConnectedApiException(status: 403) ||
           ConnectedApiException(status: 404) => 'chatUnavailable',
@@ -303,83 +333,104 @@ class _ThreadState extends ConsumerState<_Thread> {
     }
   }
 
+  Widget _messageInput(BuildContext context) {
+    final compact = widget.maxComposerHeight < 180;
+    final input = TextField(
+      controller: _composer,
+      enabled: !_sending && _pending == null,
+      onChanged: (_) {
+        if (_sendError != null && _pending == null) {
+          setState(() => _sendError = null);
+        }
+      },
+      maxLength: 4000,
+      maxLines: compact ? 1 : 3,
+      minLines: 1,
+      decoration: InputDecoration(
+        counterText: compact ? '' : null,
+        labelText: context.t('chatWrite'),
+        border: const OutlineInputBorder(),
+      ),
+    );
+    // Keep the field at the same element path while keyboard insets animate.
+    return Row(
+      children: [
+        Expanded(child: input),
+        if (compact) ...[
+          const SizedBox(width: 8),
+          _sendAction(context, compact: true),
+        ],
+      ],
+    );
+  }
+
+  Widget _sendAction(BuildContext context, {required bool compact}) {
+    final send = _loading || _sending ? null : _send;
+    final label = context.t(
+      _pending == null || _sending ? 'chatSend' : 'chatRetry',
+    );
+    final icon = _sending
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : Icon(_pending == null ? Icons.send_outlined : Icons.refresh);
+    if (compact) {
+      return IconButton.filled(tooltip: label, onPressed: send, icon: icon);
+    }
+    return FilledButton.icon(onPressed: send, icon: icon, label: Text(label));
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        Wrap(
-          alignment: WrapAlignment.end,
-          children: [
-            if (_accessible)
-              TextButton.icon(
-                onPressed: () =>
-                    context.push('${_threadPath(widget.id)}/viewings'),
-                icon: const Icon(Icons.event_outlined),
-                label: Text(context.t('viewingsTitle')),
-              ),
-            if (_accessible)
-              TextButton.icon(
-                onPressed: () => openConversationReport(
-                  context,
-                  thread: widget.id,
-                  actor: widget.actor,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              if (_accessible)
+                TextButton.icon(
+                  onPressed: () =>
+                      context.push('${_threadPath(widget.id)}/viewings'),
+                  icon: const Icon(Icons.event_outlined),
+                  label: Text(context.t('viewingsTitle')),
                 ),
-                icon: const Icon(Icons.flag_outlined),
-                label: Text(context.t('conversationReportAccount')),
+              if (_accessible)
+                TextButton.icon(
+                  onPressed: () => openConversationReport(
+                    context,
+                    thread: widget.id,
+                    actor: widget.actor,
+                  ),
+                  icon: const Icon(Icons.flag_outlined),
+                  label: Text(context.t('conversationReportAccount')),
+                ),
+              TextButton.icon(
+                onPressed: _loading || _sending
+                    ? null
+                    : () => _load(reset: true),
+                icon: const Icon(Icons.refresh),
+                label: Text(context.t('chatRefresh')),
               ),
-            TextButton.icon(
-              onPressed: _loading || _sending ? null : () => _load(reset: true),
-              icon: const Icon(Icons.refresh),
-              label: Text(context.t('chatRefresh')),
-            ),
-          ],
+            ],
+          ),
         ),
+        const Divider(height: 1),
         Expanded(
           child: ListView(
             reverse: true,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               for (final message in _items)
-                Align(
-                  alignment: message.senderId == widget.actor
-                      ? AlignmentDirectional.centerEnd
-                      : AlignmentDirectional.centerStart,
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.t(
-                              message.senderId == widget.actor
-                                  ? 'chatYou'
-                                  : 'chatOtherParty',
-                            ),
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                          SelectableText(message.body),
-                          if (_accessible && message.senderId != widget.actor)
-                            TextButton(
-                              onPressed: () => openConversationReport(
-                                context,
-                                thread: widget.id,
-                                actor: widget.actor,
-                                message: message.id,
-                              ),
-                              child: Text(
-                                context.t('conversationReportMessage'),
-                              ),
-                            ),
-                          Text(
-                            MaterialLocalizations.of(
-                              context,
-                            ).formatShortDate(message.createdAt.toLocal()),
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        ],
-                      ),
-                    ),
+                _MessageBubble(
+                  message: message,
+                  mine: message.senderId == widget.actor,
+                  report: () => openConversationReport(
+                    context,
+                    thread: widget.id,
+                    actor: widget.actor,
+                    message: message.id,
                   ),
                 ),
               if (_loading) const Center(child: CircularProgressIndicator()),
@@ -402,33 +453,100 @@ class _ThreadState extends ConsumerState<_Thread> {
           ),
         ),
         if (_accessible)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _composer,
-                  enabled: !_sending && _pending == null,
-                  maxLength: 4000,
-                  maxLines: 3,
-                  minLines: 1,
-                  decoration: InputDecoration(
-                    labelText: context.t('chatWrite'),
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-                if (_sendError case final String key) Text(context.t(key)),
-                FilledButton(
-                  onPressed: _loading || _sending ? null : _send,
-                  child: Text(
-                    context.t(_pending == null ? 'chatSend' : 'chatRetry'),
-                  ),
-                ),
-              ],
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: widget.maxComposerHeight),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _messageInput(context),
+                  if (_sendError case final String key)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          context.t(key),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (widget.maxComposerHeight >= 180)
+                    _sendAction(context, compact: false),
+                ],
+              ),
             ),
           ),
       ],
     ),
   );
+}
+
+class _MessageBubble extends StatelessWidget {
+  const _MessageBubble({
+    required this.message,
+    required this.mine,
+    required this.report,
+  });
+  final ListingMessage message;
+  final bool mine;
+  final VoidCallback report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = mine ? scheme.onPrimary : scheme.onSurface;
+    return Align(
+      alignment: mine
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78,
+        ),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: BoxDecoration(
+          color: mine ? scheme.primary : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: const Radius.circular(18),
+            topEnd: const Radius.circular(18),
+            bottomStart: Radius.circular(mine ? 18 : 4),
+            bottomEnd: Radius.circular(mine ? 4 : 18),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.t(mine ? 'chatYou' : 'chatOtherParty'),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            SelectableText(
+              message.body,
+              style: theme.textTheme.bodyLarge?.copyWith(color: foreground),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              formatConnectedLocalTime(context, message.createdAt),
+              style: theme.textTheme.labelSmall?.copyWith(color: foreground),
+            ),
+            if (!mine)
+              TextButton(
+                onPressed: report,
+                child: Text(context.t('conversationReportMessage')),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

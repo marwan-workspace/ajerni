@@ -141,6 +141,7 @@ class _MarketState extends ConsumerState<ValuationScreen> {
         key: ValueKey((title, _mode, _district, selected)),
         initialValue: selected,
         isExpanded: true,
+        itemHeight: null,
         decoration: InputDecoration(
           labelText: context.t(title),
           border: const OutlineInputBorder(),
@@ -184,6 +185,35 @@ class _MarketState extends ConsumerState<ValuationScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(context.t('marketIntro')),
+          if (!_busy &&
+              !_error &&
+              _areas.isNotEmpty &&
+              !_areas.any((item) => item['mode'] == 'rent')) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              container: true,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(context.t('marketRentUnavailable'))),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (_areas.isNotEmpty) ...[
             _choice<String>(
               'marketType',
@@ -259,9 +289,13 @@ class _MarketState extends ConsumerState<ValuationScreen> {
           if (_busy) const LinearProgressIndicator(),
           if (_error) ...[
             Text(context.t('marketError')),
-            if (_areas.isEmpty)
+            if (_areas.isEmpty || valid)
               TextButton(
-                onPressed: _load,
+                onPressed: _busy
+                    ? null
+                    : _areas.isEmpty
+                    ? _load
+                    : _estimate,
                 child: Text(context.t('marketRetry')),
               ),
           ],

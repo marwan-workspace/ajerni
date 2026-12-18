@@ -404,6 +404,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
   try {
     await app.listen(0, '127.0.0.1');
     assert.equal((await request('/health', 200)).status, 'ok');
+    assert.deepEqual(await request('/health/ready', 200), { status: 'ready' });
     const lessor = await createAccount('lessor');
     const tenant = await createAccount('tenant');
     for (const account of [lessor, tenant]) {
@@ -764,6 +765,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     assert.deepEqual(gallery.items, [
       { id: galleryPhoto, position: 1, caption: 'Synthetic gallery photo' },
     ]);
+    const publicCard = await request(`/properties/${alertListing}`, 200);
+    assert.equal(publicCard.coverPhotoId, galleryPhoto);
+    for (const field of ['addressLine', 'ownerId', 'objectPath', 'imageBytes']) {
+      assert.equal(field in publicCard, false);
+    }
     const matches = await matchingNotices(tenant.token, alertListing);
     assert.equal(matches.length, 1);
     assert.deepEqual(await matchingNotices(lessor.token, alertListing), []);

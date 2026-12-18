@@ -12,10 +12,12 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiUnauthorizedResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { DemoOwnershipService } from './demo-ownership.service';
@@ -29,6 +31,7 @@ import {
 
 @ApiTags('Local ownership simulation')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('demo-ownership')
 export class DemoOwnershipController {

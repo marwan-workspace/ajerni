@@ -1,6 +1,6 @@
 # GP1 rehearsal on the disposable stack
 
-Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). Use a matching disposable migration directory when switching between 052 and 053. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
+Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). For V3 use the forward migration history through 059. Confirm the API readiness endpoint before launching. Keep an existing disposable project and its backup separate from other histories. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
 
 ## Prepare the host
 
@@ -20,6 +20,7 @@ Keep that API terminal open. In a second terminal run the following. Substitute 
 ```powershell
 . ./tool/desktop.ps1
 Invoke-RestMethod http://127.0.0.1:3000/api/v1/health
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/ready
 node tool/verify.mjs demo-android
 adb devices
 adb -s emulator-5560 install -r build/app/outputs/flutter-apk/app-debug.apk
@@ -36,7 +37,7 @@ With the API running, use `node backend/scripts/check-demo-rentals.mjs` before u
 
 ## Demonstrate with synthetic participants
 
-Use the connected account entry. Find generated logins in the ignored `.ajerni-local-supabase/gp1-fixture-users.json`. Rerunning seed reuses accounts. Start a fresh rental listing for each full run if the original is already reserved. Sign out between roles.
+Use Profile to sign in. Home shares search state with Explore. Use Messages for private conversations and My Rentals for contract terms, activation and tenancy actions. Owner management is available from Home after signing in as the synthetic lessor. Find generated logins in the ignored `.ajerni-local-supabase/gp1-fixture-users.json`. Rerunning seed reuses accounts. Start a fresh rental listing for each full run if the original is already reserved. Sign out between roles.
 
 1. As owner, publish an available rental in Amman. As renter, browse, open it, send a message and offer rent. As owner, counter. As renter, accept that exact offer.
 2. Open My Contracts. Propose a revision and compare the rent and dates on both accounts. Approve the same current version. Old approvals cannot carry over.

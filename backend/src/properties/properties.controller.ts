@@ -88,6 +88,7 @@ export class PropertiesController {
   @Header('Cache-Control', 'no-store')
   @UseGuards(SupabaseAuthGuard)
   @ApiBearerAuth()
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
   @ApiOkResponse({ type: OwnedListingDiscovery })
   ownedDiscovery(
     @Req() req: AuthenticatedRequest,
@@ -100,6 +101,7 @@ export class PropertiesController {
   @HttpCode(204)
   @UseGuards(SupabaseAuthGuard)
   @ApiBearerAuth()
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
   @ApiNoContentResponse()
   updateDiscovery(
     @Req() req: AuthenticatedRequest,
