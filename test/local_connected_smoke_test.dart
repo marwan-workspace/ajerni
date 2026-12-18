@@ -974,14 +974,18 @@ void main() {
         ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
         ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
       ]);
-      expect(
-        (await ownerContracts.get(draft.id)).status,
-        ContractStatus.active,
-      );
-      expect(
-        (await bidderContracts.get(draft.id)).status,
-        ContractStatus.active,
-      );
+      for (final participant in [ownerContracts, bidderContracts]) {
+        final detail = await participant.get(draft.id);
+        final summary = (await participant.list()).items.singleWhere(
+          (item) => item.id == draft.id,
+        );
+        for (final contract in [detail, summary]) {
+          expect(contract.status, ContractStatus.active);
+          expect(contract.monthlyRent, newVersion.monthlyRent);
+          expect(contract.startsOn, newVersion.startsOn);
+          expect(contract.endsOn, newVersion.endsOn);
+        }
+      }
       expect(
         await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
         bytes,
