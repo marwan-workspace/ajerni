@@ -145,20 +145,12 @@ class _OfferListState extends ConsumerState<_OfferList> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(20),
       children: [
-        for (final offer in _items)
-          ListTile(
-            title: Text(
-              context.t(
-                offer.bidderId == widget.actor
-                    ? 'offerSentLabel'
-                    : 'offerReceivedLabel',
-              ),
-            ),
-            subtitle: Text(
-              '${context.t('offer_${offer.status.name}')} · ${ltr(offer.id.split('-').first)}',
-            ),
-            trailing: const DirectionalIcon(Icons.chevron_right),
-            onTap: () async {
+        for (final (index, offer) in _items.indexed)
+          _OfferSummary(
+            offer: offer,
+            order: index + 1,
+            sent: offer.bidderId == widget.actor,
+            onOpen: () async {
               await context.push(
                 '/browse/account/offers/${Uri.encodeComponent(offer.id)}',
               );
@@ -184,6 +176,120 @@ class _OfferListState extends ConsumerState<_OfferList> {
       ],
     ),
   );
+}
+
+class _OfferSummary extends StatelessWidget {
+  const _OfferSummary({
+    required this.offer,
+    required this.order,
+    required this.sent,
+    required this.onOpen,
+  });
+
+  final RentalOffer offer;
+  final int order;
+  final bool sent;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final numbers = MaterialLocalizations.of(context);
+    final revision = offer.acceptedRevision ?? offer.revision;
+    final accent = switch (offer.status) {
+      RentalOfferStatus.accepted => colors.primary,
+      RentalOfferStatus.pending ||
+      RentalOfferStatus.countered => colors.tertiary,
+      _ => colors.onSurfaceVariant,
+    };
+    // Summaries omit terms. Keep identifiers in navigation and fetch
+    // the complete revision history only when the participant opens an offer.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      sent ? Icons.north_east : Icons.south_west,
+                      size: 20,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        children: [
+                          Text(
+                            context.t(
+                              sent ? 'offerSentLabel' : 'offerReceivedLabel',
+                            ),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          Text(
+                            numbers.formatDecimal(order),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const DirectionalIcon(Icons.chevron_right),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        child: Text(
+                          context.t('offer_${offer.status.name}'),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      context.t('contractVersion', {
+                        'version': numbers.formatDecimal(revision),
+                      }),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _OfferDetail extends ConsumerStatefulWidget {
@@ -307,6 +413,7 @@ class _OfferDetailState extends ConsumerState<_OfferDetail> {
             _RevisionCard(
               revision: revision,
               own: revision.proposerId == widget.actor,
+              current: revision.number == offer.revision,
             ),
           const SizedBox(height: 12),
           if (offer.status == RentalOfferStatus.accepted)
@@ -355,28 +462,54 @@ class _OfferDetailState extends ConsumerState<_OfferDetail> {
 }
 
 class _RevisionCard extends StatelessWidget {
-  const _RevisionCard({required this.revision, required this.own});
+  const _RevisionCard({
+    required this.revision,
+    required this.own,
+    required this.current,
+  });
   final RentalOfferRevision revision;
   final bool own;
+  final bool current;
 
   @override
   Widget build(BuildContext context) {
     final terms = revision.terms;
     final dates = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 12),
+      color: current ? colors.surfaceContainerLow : colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: current ? colors.primary : colors.outlineVariant,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               context.t(own ? 'offerOwnRevision' : 'offerOtherRevision', {
-                'revision': revision.number,
+                'revision': dates.formatDecimal(revision.number),
               }),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: current ? colors.primary : colors.onSurfaceVariant,
+              ),
             ),
+            const SizedBox(height: 8),
             Text(
               context.t('publicRentPrice', {'amount': ltr(terms.monthlyRent)}),
+              style:
+                  (current
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.titleMedium)
+                      ?.copyWith(fontWeight: FontWeight.w700),
             ),
+            const SizedBox(height: 8),
             Text(
               context.t('startsOn', {
                 'date': dates.formatShortDate(terms.startsOn),
@@ -386,7 +519,10 @@ class _RevisionCard extends StatelessWidget {
               Text(
                 context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
               ),
-            if (terms.notes.isNotEmpty) Text(terms.notes),
+            if (terms.notes.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(terms.notes),
+            ],
           ],
         ),
       ),
