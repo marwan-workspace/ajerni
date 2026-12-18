@@ -38,7 +38,88 @@ class _Contracts extends Fake implements ContractReviewRepository {
   );
 }
 
+class _Revisions extends _Contracts {
+  @override
+  Future<RentalContract> get(String id) async => RentalContract.fromJson({
+    'id': id,
+    'tenantId': 'tenant',
+    'lessorId': 'owner',
+    'status': 'draft',
+    'agreementType': 'rent',
+    'startsOn': '2027-01-01',
+    'versions': [
+      for (final version in [1, 2])
+        {
+          'id': 'version-$version',
+          'version': version,
+          'sourceOfferRevision': 3,
+          'startsOn': '2027-01-01',
+          'monthlyRentJod': version == 1 ? '315.250' : '315.251',
+        },
+    ],
+  });
+
+  @override
+  Future<ContractReviews> reviews(String id, String version) async =>
+      ContractReviews.fromJson({
+        'state': 'one_approved',
+        'reviews': [
+          {'id': 'r1', 'reviewerId': 'tenant', 'decision': 'approved'},
+        ],
+      });
+}
+
 void main() {
+  for (final ar in [false, true]) {
+    testWidgets(
+      'an earlier version cannot offer edits to a different draft, Arabic $ar',
+      (tester) async {
+        final locale = Locale(ar ? 'ar' : 'en');
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              connectedAccountProvider.overrideWith(_Participant.new),
+              contractReviewRepositoryProvider.overrideWithValue(_Revisions()),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.build(locale),
+              locale: locale,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const ConnectedContractsScreen(id: 'draft'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final context = tester.element(find.byType(ConnectedContractsScreen));
+        final propose = find.text(context.t('contractProposeRevision'));
+        expect(propose, findsOneWidget);
+        await tester.tap(find.byType(DropdownButton<String>));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(context.t('contractVersion', {'version': 1})).last,
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('315.250'), findsOneWidget);
+        expect(find.textContaining('315.251'), findsNothing);
+        expect(propose, findsNothing);
+        expect(find.text(context.t('contractDecision_approved')), findsNothing);
+        expect(
+          find.text(ar ? 'تمت الموافقة على الشروط' : 'Terms approved'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(context.t('contractSourceOfferRevision', {'revision': 3})),
+          findsOneWidget,
+        );
+        expect(find.text(context.t('contractHistoryNotice')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   for (final ar in [false, true]) {
     testWidgets(
       'contract summary shows the terms, hides IDs and clears on expiry, Arabic $ar',

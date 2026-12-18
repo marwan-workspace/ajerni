@@ -640,11 +640,13 @@ class _OfferEditorState extends ConsumerState<_OfferEditor> {
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                if (widget.listing case final PublicListing listing)
+                if (widget.listing case final PublicListing listing) ...[
                   Text(
                     listing.title,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
+                  const SizedBox(height: 20),
+                ],
                 TextField(
                   controller: _rent,
                   enabled: !locked,
@@ -684,13 +686,21 @@ class _OfferEditorState extends ConsumerState<_OfferEditor> {
                         ),
                   onTap: locked ? null : () => _pick(start: false),
                 ),
-                TextField(
-                  controller: _notes,
-                  enabled: !locked,
-                  maxLength: 2000,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: context.t('offerNotesOptional'),
+                const SizedBox(height: 12),
+                ExcludeSemantics(
+                  child: Text(
+                    context.t('offerNotesOptional'),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  label: context.t('offerNotesOptional'),
+                  child: TextField(
+                    controller: _notes,
+                    enabled: !locked,
+                    maxLength: 2000,
+                    maxLines: 3,
                   ),
                 ),
                 const SizedBox(height: 16),

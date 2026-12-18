@@ -145,13 +145,15 @@ class _ContractRevisionEditorState
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                if (widget.version case final ContractVersion version)
+                if (widget.version case final ContractVersion version) ...[
+                  Text(context.t('contractNewVersionNotice')),
+                  const SizedBox(height: 12),
                   Text(
                     context.t('contractRevisionFrom', {
                       'version': version.number,
                     }),
-                  )
-                else
+                  ),
+                ] else
                   Text(context.t('leaseRenewalNotice')),
                 const SizedBox(height: 12),
                 TextField(
