@@ -11,12 +11,12 @@
 | --- | --- |
 | **Absolute checkout path** | `C:\Users\user\Desktop\marwan-workplace (github)\ajerni` |
 | **Current branch** | `feat/75-connected-app-overhaul` |
-| **Full `HEAD` SHA** | `e1f3c1451a345e95ab3870a416219d1d7399fa63` |
+| **Full `HEAD` SHA** | `5f710c3bdf4cda1df17de769809a947b20dd4bf6` (plus this recovery update) |
+| **Remote tracking** | `origin/feat/75-connected-app-overhaul` (pushed cleanly) |
 | **Latest fetched `origin/dev` SHA** | `c97bc54c259fbc038b594fd3388f565947753578` (fetched 2026-12-18 ~23:40 Asia/Amman) |
 | **Merge base (`origin/dev`, `HEAD`)** | `c97bc54c259fbc038b594fd3388f565947753578` |
 | **Is PR #115 (`c97bc54`) an ancestor of `HEAD`?** | **Yes** (`git merge-base --is-ancestor c97bc54 HEAD` exited `0`) |
-| **Staged / unstaged / untracked** | Clean before writing this file (`git diff --check` exited `0`; only `docs/engineering/frontend-review-handoff.md` added by this task) |
-| **GitHub CLI (`gh pr list`)** | Inaccessible in this environment (`open C:\Users\user\AppData\Roaming\GitHub CLI\config.yml: Access is denied`). No PR has been opened or pushed for `feat/75-connected-app-overhaul` yet. |
+| **GitHub CLI (`gh pr list` / `gh pr create`)** | Inaccessible in this environment (`open C:\Users\user\AppData\Roaming\GitHub CLI\config.yml: Access is denied`). Branch is pushed; PR against `dev` and hosted CI check inspection remain to be opened from a session with GitHub CLI/web access. |
 
 ### Frontend Commits Awaiting Integration (`origin/dev..HEAD`, `--no-merges`)
 
@@ -86,8 +86,11 @@
 | **Focused discovery, card, a11y & polish tests** | `flutter test --no-pub test/flagship_polish_test.dart test/public_discovery_test.dart test/public_listing_card_test.dart test/connected_shell_test.dart test/listing_area_map_test.dart test/connected_acceptance_a11y_test.dart` | `e8f5333` (pre-merge, identical Flutter tree to `e1f3c14`) | **PASS** | **30 passed**, 0 failed | `task-407.log` |
 | **Android demo APK build** | `node tool/verify.mjs demo-android` | `e1f3c14` (clean tree) | **PASS** | APK built (`assembleDebug` 92.1s) | `build/app/outputs/flutter-apk/app-debug.apk`, `task-415.log` |
 | **Emulator install & launch** | `adb install -r build/app/outputs/flutter-apk/app-debug.apk` + `am start` on `Pixel_7` AVD | `e1f3c14` | **PASS** (first cold start hit 21.4s timeout while AVD settled; subsequent render verified) | Live API HTTP 200 | `task-426.log`, `scratch/final/03-home-live.png` |
-| **Connected integration suite** | `node tool/verify.mjs integration` | **Not run on `e1f3c14`** | **Unverified on this branch** | Prior baseline on `dev`: 11 passed (`v3-execution-state.md`) | Historical only |
-| **Demo rental seed checker** | `node backend/scripts/check-demo-rentals.mjs` | Local disposable DB (pre-existing seed) | **FAIL** (pre-existing) | Expects `^\[Demo\].*[ء-ي]` prefix not present on current local seed titles | `task-105.log` |
+| **Connected integration suite** | `node tool/verify.mjs integration` | `e1f3c14` + `check-demo-rentals` fix (`5f710c3`) | **PASS** (161.9s) | **11/11 connected Flutter tests passed** + 2 private photo restore checks | `task-473.log` |
+| **Seeded bilingual search retrieval (12th skip)** | `AJERNI_SEARCH_DEMO=1 flutter test --no-pub test/demo_rental_retrieval_test.dart` | `5f710c3` | **PASS** | **1/1 passed** (all 12/12 service-gated Flutter tests now verified) | Terminal output |
+| **Backend suite (lint, unit, HTTP e2e, OpenAPI)** | `node tool/verify.mjs backend` | `e1f3c14` + `check-demo-rentals` fix (`5f710c3`) | **PASS** (95.1s) | `oxlint` 0 errors; **201/201 unit**; **61/61 HTTP e2e** (incl. PR #115); `openapi:check` 131 ops / 105 paths | `task-473.log` |
+| **Demo rental seed checker & regression tests** | `node --test backend/scripts/check-demo-rentals.test.mjs; node backend/scripts/check-demo-rentals.mjs` | `5f710c3` | **PASS** | **6/6 unit tests passed** + **12 synthetic rentals across 6 areas, 10 pins verified** | Terminal output |
+| **Signed-in Renter emulator rehearsal** | Pixel 7 AVD (`emulator-5554`), live API HTTP 200 | `e1f3c14` APK | **PASS** | Verified Home carousel + neighborhood chips, keyboard-open sign-in & invalid-credential banner, Renter Profile (`Sami`), Messages (2 threads), My Rentals (4 contracts incl. `315.251` & `349.750` Active) | `scratch/rehearsal/01..06` |
 
 ### Status of Previous `connected_acceptance_a11y_test.dart` Failures
 All three defects reported by the earlier Codex run are **resolved and passing** in `b3b46c1` through `e1f3c14`:
