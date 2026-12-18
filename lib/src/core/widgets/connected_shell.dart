@@ -95,23 +95,30 @@ class _ConnectedShellState extends ConsumerState<ConnectedShell> {
           destinations: [
             NavigationDestination(
               icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home),
               label: context.t('navHome'),
             ),
             NavigationDestination(
               icon: const Icon(Icons.explore_outlined),
+              selectedIcon: const Icon(Icons.explore),
               label: context.t('navExplore'),
             ),
             if (accounts) ...[
               NavigationDestination(
                 icon: const Icon(Icons.chat_bubble_outline),
+                selectedIcon: const Icon(Icons.chat_bubble),
+                tooltip: context.t('navMessages'),
                 label: context.t('navMessages'),
               ),
               NavigationDestination(
                 icon: const Icon(Icons.key_outlined),
+                selectedIcon: const Icon(Icons.key),
+                tooltip: context.t('navRentals'),
                 label: context.t('navRentals'),
               ),
               NavigationDestination(
                 icon: const Icon(Icons.person_outline),
+                selectedIcon: const Icon(Icons.person),
                 label: context.t('navProfile'),
                 tooltip: context.t('connectedAccountTitle'),
               ),

@@ -201,7 +201,7 @@ const Map<String, String> enStrings = {
   'connectedRetryRestore': 'Retry restoring session',
   'emailCodesRecover': 'Forgot password',
   'emailCodesDemoNotice':
-      'I understand this prototype uses test data. I will use a test email and a unique password, and keep real IDs and payment details out of the app.',
+      'I understand this is a test environment. I will use a test email and a unique password, and keep real IDs and payment details out of the app.',
   'emailCodesPasswordRejected':
       'That password was rejected. Request a new code and choose a different password.',
   'emailCodesPasswordUncertain':
