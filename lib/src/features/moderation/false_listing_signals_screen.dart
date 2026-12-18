@@ -78,35 +78,97 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
             );
           }
           final signals = snapshot.requireData;
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text(context.t('falseListingsExplanation')),
-              if (signals.isEmpty) Text(context.t('falseListingsEmpty')),
-              for (final signal in signals)
-                Card(
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.flag_outlined),
-                        title: Text(context.t('falseListingsSamePhoto')),
-                      ),
-                      for (final item in [signal.first, signal.second])
-                        ListTile(
-                          title: Text(item.title),
-                          subtitle: Text(item.city),
-                          trailing: const DirectionalIcon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  PublicListingDetailScreen(id: item.id),
+          final theme = Theme.of(context);
+          final colors = theme.colorScheme;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.rule_outlined,
+                            size: 20,
+                            color: colors.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              context.t('falseListingsExplanation'),
+                              style: theme.textTheme.bodyMedium,
                             ),
                           ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-            ],
+                  const SizedBox(height: 16),
+                  if (signals.isEmpty)
+                    EmptyState(
+                      icon: Icons.verified_outlined,
+                      title: context.t('falseListingsEmpty'),
+                    ),
+                  for (final signal in signals)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Material(
+                        color: colors.surface,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          side: BorderSide(color: colors.outlineVariant),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            ListTile(
+                              leading: Icon(
+                                Icons.flag_outlined,
+                                color: colors.error,
+                              ),
+                              title: Text(
+                                context.t('falseListingsSamePhoto'),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                            for (final item in [signal.first, signal.second])
+                              ListTile(
+                                title: Text(
+                                  item.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(item.city),
+                                trailing: const DirectionalIcon(
+                                  Icons.chevron_right,
+                                ),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        PublicListingDetailScreen(id: item.id),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           );
         },
       ),

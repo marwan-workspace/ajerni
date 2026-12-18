@@ -9,6 +9,15 @@ const Map<String, String> enStrings = {
   'marketplaceFilters': 'Filters',
   'marketplaceArea': 'Approximate location',
   'marketplacePhoto': 'View photo',
+  'marketplaceQuickUnder400': 'Under 400 JOD',
+  'marketplaceResultsCount': '{count} listings',
+  'marketplaceAvailableHeading': 'Available listings',
+  'marketplaceFeaturedHeading': 'Featured in Jordan',
+  'marketplaceExploreDistricts': 'Browse by neighborhood',
+  'marketplaceAllDistricts': 'All areas',
+  'marketplaceDemoDisclosure':
+      'Simulation environment: signing, identity, ownership, and payment flows use synthetic data.',
+  'marketplaceNoPhotos': 'No listing photos yet',
   'accountWelcome': 'Welcome to Ajerni',
   'accountShortcuts': 'Your activity',
   'accountSafety': 'Trust and safety',
@@ -201,7 +210,7 @@ const Map<String, String> enStrings = {
   'connectedRetryRestore': 'Retry restoring session',
   'emailCodesRecover': 'Forgot password',
   'emailCodesDemoNotice':
-      'I understand this prototype uses test data. I will use a test email and a unique password, and keep real IDs and payment details out of the app.',
+      'I understand this is a test environment. I will use a test email and a unique password, and keep real IDs and payment details out of the app.',
   'emailCodesPasswordRejected':
       'That password was rejected. Request a new code and choose a different password.',
   'emailCodesPasswordUncertain':

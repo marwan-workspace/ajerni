@@ -168,43 +168,94 @@ class _ViewingsState extends ConsumerState<_Viewings> {
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: () => _load(reset: true),
-    child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
-      children: [
-        if (_thread?.inquirerId == widget.actor)
-          FilledButton(
-            onPressed: _loading ? null : _request,
-            child: Text(context.t('viewingRequest')),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              if (_thread?.inquirerId == widget.actor) ...[
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _loading ? null : _request,
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: Text(context.t('viewingRequest')),
+                ),
+                const SizedBox(height: 16),
+              ],
+              for (final item in _items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: colors.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        8,
+                        12,
+                        8,
+                      ),
+                      leading: Icon(
+                        Icons.event_outlined,
+                        color: colors.primary,
+                      ),
+                      title: Text(
+                        context.t('inbox_viewing_${item.status.name}'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(_when(context, item.startsAt)),
+                      ),
+                      trailing: const DirectionalIcon(Icons.chevron_right),
+                      onTap: () => _open(item.id),
+                    ),
+                  ),
+                ),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_message case final String key)
+                ErrorState(
+                  message: context.t(key),
+                  onRetry: () => _load(reset: false),
+                ),
+              if (!_loading && _message == null && _items.isEmpty)
+                EmptyState(
+                  icon: Icons.event_available,
+                  title: context.t('viewingEmpty'),
+                ),
+              if (!_loading && _message == null && _cursor != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _load(reset: false),
+                  child: Text(context.t('publicLoadMore')),
+                ),
+            ],
           ),
-        for (final item in _items)
-          ListTile(
-            title: Text(context.t('inbox_viewing_${item.status.name}')),
-            subtitle: Text(_when(context, item.startsAt)),
-            trailing: const DirectionalIcon(Icons.chevron_right),
-            onTap: () => _open(item.id),
-          ),
-        if (_loading) const Center(child: CircularProgressIndicator()),
-        if (_message case final String key)
-          ErrorState(
-            message: context.t(key),
-            onRetry: () => _load(reset: false),
-          ),
-        if (!_loading && _message == null && _items.isEmpty)
-          EmptyState(
-            icon: Icons.event_available,
-            title: context.t('viewingEmpty'),
-          ),
-        if (!_loading && _message == null && _cursor != null)
-          OutlinedButton(
-            onPressed: () => _load(reset: false),
-            child: Text(context.t('publicLoadMore')),
-          ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }
 
 class _ViewingDetail extends ConsumerStatefulWidget {

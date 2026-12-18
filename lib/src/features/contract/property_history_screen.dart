@@ -74,19 +74,74 @@ class _PropertyHistoryScreenState extends ConsumerState<_HistoryEvents> {
         }
         final events = snapshot.requireData;
         final dates = MaterialLocalizations.of(context);
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(context.t('propertyHistoryPrivate')),
-            if (events.isEmpty) Text(context.t('propertyHistoryEmpty')),
-            for (final event in events)
-              ListTile(
-                title: Text(context.t('propertyHistory_${event.kind}')),
-                subtitle: Text(
-                  dates.formatMediumDate(event.recordedAt.toLocal()),
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lock_outline,
+                          size: 20,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            context.t('propertyHistoryPrivate'),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-          ],
+                const SizedBox(height: 16),
+                if (events.isEmpty)
+                  EmptyState(
+                    icon: Icons.history,
+                    title: context.t('propertyHistoryEmpty'),
+                  ),
+                for (final event in events)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: colors.surface,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(color: colors.outlineVariant),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: ListTile(
+                        leading: Icon(Icons.history, color: colors.primary),
+                        title: Text(
+                          context.t('propertyHistory_${event.kind}'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          dates.formatMediumDate(event.recordedAt.toLocal()),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
       },
     );

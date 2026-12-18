@@ -145,69 +145,119 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.t('myListings'))),
-    body: RefreshIndicator(
-      onRefresh: () => _load(reset: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          FilledButton.icon(
-            onPressed: () => _open(null),
-            icon: const Icon(Icons.add),
-            label: Text(context.t('ownerNewDraft')),
-          ),
-          DropdownButton<OwnerListingStatus?>(
-            value: _statusFilter,
-            isExpanded: true,
-            hint: Text(context.t('ownerAllStatuses')),
-            items: [
-              DropdownMenuItem(
-                value: null,
-                child: Text(context.t('ownerAllStatuses')),
-              ),
-              for (final status in OwnerListingStatus.values)
-                DropdownMenuItem(
-                  value: status,
-                  child: Text(_status(context, status)),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('myListings'))),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: RefreshIndicator(
+            onRefresh: () => _load(reset: true),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _open(null),
+                  icon: const Icon(Icons.add),
+                  label: Text(context.t('ownerNewDraft')),
                 ),
-            ],
-            onChanged: (status) {
-              setState(() => _statusFilter = status);
-              _load(reset: true);
-            },
+                const SizedBox(height: 12),
+                DropdownButtonFormField<OwnerListingStatus?>(
+                  initialValue: _statusFilter,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.filter_list),
+                    hintText: context.t('ownerAllStatuses'),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text(context.t('ownerAllStatuses')),
+                    ),
+                    for (final status in OwnerListingStatus.values)
+                      DropdownMenuItem(
+                        value: status,
+                        child: Text(_status(context, status)),
+                      ),
+                  ],
+                  onChanged: (status) {
+                    setState(() => _statusFilter = status);
+                    _load(reset: true);
+                  },
+                ),
+                const SizedBox(height: 16),
+                for (final item in _listings)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Material(
+                      color: colors.surface,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(color: colors.outlineVariant),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          8,
+                          12,
+                          8,
+                        ),
+                        title: Text(
+                          item.listing.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '${item.listing.city} · ${_status(context, item.status)}',
+                          ),
+                        ),
+                        trailing: const DirectionalIcon(Icons.chevron_right),
+                        onTap: () => _open(item.listing.id),
+                      ),
+                    ),
+                  ),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                if (_failed)
+                  ErrorState(
+                    message: context.t('publicLoadError'),
+                    onRetry: () => _load(reset: false),
+                  ),
+                if (!_loading && !_failed && _listings.isEmpty)
+                  EmptyState(
+                    icon: Icons.home_work_outlined,
+                    title: context.t('ownerNoListings'),
+                  ),
+                if (!_loading && !_failed && _cursor != null)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () => _load(reset: false),
+                    child: Text(context.t('publicLoadMore')),
+                  ),
+              ],
+            ),
           ),
-          for (final item in _listings)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(item.listing.title),
-              subtitle: Text(
-                '${item.listing.city} · ${_status(context, item.status)}',
-              ),
-              trailing: const DirectionalIcon(Icons.chevron_right),
-              onTap: () => _open(item.listing.id),
-            ),
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_failed)
-            ErrorState(
-              message: context.t('publicLoadError'),
-              onRetry: () => _load(reset: false),
-            ),
-          if (!_loading && !_failed && _listings.isEmpty)
-            EmptyState(
-              icon: Icons.home_work_outlined,
-              title: context.t('ownerNoListings'),
-            ),
-          if (!_loading && !_failed && _cursor != null)
-            OutlinedButton(
-              onPressed: () => _load(reset: false),
-              child: Text(context.t('publicLoadMore')),
-            ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 Widget _detail(String id, String owner) => _LessorPage(

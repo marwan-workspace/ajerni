@@ -126,7 +126,7 @@ class _ReportPagesState extends ConsumerState<_ReportPages> {
               '${context.t('reportStatus_${row.status.name}')} · '
               '${MaterialLocalizations.of(context).formatMediumDate(row.createdAt.toLocal())}',
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const DirectionalIcon(Icons.chevron_right),
             onTap: () async {
               final updated = await _openForm(
                 context,

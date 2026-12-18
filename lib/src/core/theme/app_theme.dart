@@ -19,6 +19,103 @@ class AppTypography extends ThemeExtension<AppTypography> {
 
 extension AppTypographyContext on BuildContext {
   AppTextStyles get type => Theme.of(this).extension<AppTypography>()!.styles;
+  AppSurfaceTokens get surfaces =>
+      Theme.of(this).extension<AppSurfaceTokens>() ??
+      (Theme.of(this).brightness == Brightness.dark
+          ? AppSurfaceTokens.dark
+          : AppSurfaceTokens.light);
+}
+
+/// Semantic surface tiers, warm Amman-stone accents, and motion timings.
+class AppSurfaceTokens extends ThemeExtension<AppSurfaceTokens> {
+  const AppSurfaceTokens({
+    required this.page,
+    required this.card,
+    required this.raised,
+    required this.sandTint,
+    required this.sandOnTint,
+    required this.borderSubtle,
+    required this.coverStart,
+    required this.coverEnd,
+    this.fastMotion = const Duration(milliseconds: 160),
+    this.normalMotion = const Duration(milliseconds: 220),
+  });
+
+  final Color page;
+  final Color card;
+  final Color raised;
+  final Color sandTint;
+  final Color sandOnTint;
+  final Color borderSubtle;
+  final Color coverStart;
+  final Color coverEnd;
+  final Duration fastMotion;
+  final Duration normalMotion;
+
+  static const light = AppSurfaceTokens(
+    page: Color(0xFFF7F6F2),
+    card: Color(0xFFFFFFFF),
+    raised: Color(0xFFEFEDE7),
+    sandTint: Color(0xFFF3ECE0),
+    sandOnTint: Color(0xFF4D3E2B),
+    borderSubtle: Color(0xFFE3E0D8),
+    coverStart: Color(0xFFECEAE1),
+    coverEnd: Color(0xFFDFE6DF),
+  );
+
+  static const dark = AppSurfaceTokens(
+    page: Color(0xFF0F1713),
+    card: Color(0xFF17221D),
+    raised: Color(0xFF1F2E27),
+    sandTint: Color(0xFF2C251C),
+    sandOnTint: Color(0xFFEAD9BF),
+    borderSubtle: Color(0xFF2B3A32),
+    coverStart: Color(0xFF1B2822),
+    coverEnd: Color(0xFF23362C),
+  );
+
+  @override
+  AppSurfaceTokens copyWith({
+    Color? page,
+    Color? card,
+    Color? raised,
+    Color? sandTint,
+    Color? sandOnTint,
+    Color? borderSubtle,
+    Color? coverStart,
+    Color? coverEnd,
+    Duration? fastMotion,
+    Duration? normalMotion,
+  }) => AppSurfaceTokens(
+    page: page ?? this.page,
+    card: card ?? this.card,
+    raised: raised ?? this.raised,
+    sandTint: sandTint ?? this.sandTint,
+    sandOnTint: sandOnTint ?? this.sandOnTint,
+    borderSubtle: borderSubtle ?? this.borderSubtle,
+    coverStart: coverStart ?? this.coverStart,
+    coverEnd: coverEnd ?? this.coverEnd,
+    fastMotion: fastMotion ?? this.fastMotion,
+    normalMotion: normalMotion ?? this.normalMotion,
+  );
+
+  @override
+  AppSurfaceTokens lerp(ThemeExtension<AppSurfaceTokens>? other, double t) {
+    if (other is! AppSurfaceTokens) return this;
+    return AppSurfaceTokens(
+      page: Color.lerp(page, other.page, t) ?? page,
+      card: Color.lerp(card, other.card, t) ?? card,
+      raised: Color.lerp(raised, other.raised, t) ?? raised,
+      sandTint: Color.lerp(sandTint, other.sandTint, t) ?? sandTint,
+      sandOnTint: Color.lerp(sandOnTint, other.sandOnTint, t) ?? sandOnTint,
+      borderSubtle:
+          Color.lerp(borderSubtle, other.borderSubtle, t) ?? borderSubtle,
+      coverStart: Color.lerp(coverStart, other.coverStart, t) ?? coverStart,
+      coverEnd: Color.lerp(coverEnd, other.coverEnd, t) ?? coverEnd,
+      fastMotion: fastMotion,
+      normalMotion: normalMotion,
+    );
+  }
 }
 
 class AppTheme {
@@ -33,17 +130,48 @@ class AppTheme {
       surface: const Color(0xff17221d),
     );
     return ThemeData(
+      useMaterial3: true,
       fontFamily: family,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xff101814),
-      extensions: [AppTypography(AppTextStyles(family))],
+      scaffoldBackgroundColor: AppSurfaceTokens.dark.page,
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppSurfaceTokens.dark.page,
+        foregroundColor: scheme.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontFamily: family,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
+      ),
+      extensions: [AppTypography(AppTextStyles(family)), AppSurfaceTokens.dark],
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainer,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        fillColor: AppSurfaceTokens.dark.card,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: AppSurfaceTokens.dark.borderSubtle),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: AppSurfaceTokens.dark.borderSubtle),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: scheme.surface,
+        backgroundColor: AppSurfaceTokens.dark.card,
+        indicatorColor: scheme.primary.withValues(alpha: 0.2),
         elevation: 0,
       ),
     );
@@ -56,7 +184,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
-      scaffoldBackgroundColor: AppColors.sand,
+      scaffoldBackgroundColor: AppSurfaceTokens.light.page,
       navigationBarTheme: const NavigationBarThemeData(
         backgroundColor: AppColors.card,
         elevation: 0,
@@ -70,9 +198,10 @@ class AppTheme {
         error: AppColors.error,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.card,
+        backgroundColor: AppSurfaceTokens.light.page,
         foregroundColor: AppColors.textMain,
         elevation: 0,
+        scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: TextStyle(
@@ -134,7 +263,7 @@ class AppTheme {
         titleTextStyle: typography.cardTitle,
         contentTextStyle: typography.body,
       ),
-      extensions: [AppTypography(typography)],
+      extensions: [AppTypography(typography), AppSurfaceTokens.light],
     );
   }
 }

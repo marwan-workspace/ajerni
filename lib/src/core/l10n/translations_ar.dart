@@ -8,6 +8,15 @@ const Map<String, String> arStrings = {
   'marketplaceFilters': 'تصفية',
   'marketplaceArea': 'الموقع التقريبي',
   'marketplacePhoto': 'عرض الصورة',
+  'marketplaceQuickUnder400': 'أقل من 400 د.أ',
+  'marketplaceResultsCount': '{count} عقارات',
+  'marketplaceAvailableHeading': 'العقارات المتاحة',
+  'marketplaceFeaturedHeading': 'عقارات مختارة في الأردن',
+  'marketplaceExploreDistricts': 'تصفح حسب الحي',
+  'marketplaceAllDistricts': 'كل المناطق',
+  'marketplaceDemoDisclosure':
+      'بيئة محاكاة: التوقيع والتحقق من الهوية والملكية والمدفوعات تستخدم بيانات افتراضية.',
+  'marketplaceNoPhotos': 'لا توجد صور للعقار بعد',
   'accountWelcome': 'أهلاً بك في أجرني',
   'accountShortcuts': 'نشاطك',
   'accountSafety': 'الثقة والأمان',
@@ -200,7 +209,7 @@ const Map<String, String> arStrings = {
   'connectedRetryRestore': 'إعادة محاولة استعادة الجلسة',
   'emailCodesRecover': 'نسيت كلمة المرور',
   'emailCodesDemoNotice':
-      'أفهم أن هذا النموذج مخصص للتجربة. سأستخدم بريداً تجريبياً وكلمة مرور خاصة بالتجربة، ولن أدخل بيانات هوية أو دفع حقيقية.',
+      'أفهم أن هذه بيئة تجريبية. سأستخدم بريداً تجريبياً وكلمة مرور خاصة بالتجربة، ولن أدخل بيانات هوية أو دفع حقيقية.',
   'emailCodesPasswordRejected':
       'لم تُقبل كلمة المرور. اطلب رمزاً جديداً واختر كلمة مرور مختلفة.',
   'emailCodesPasswordUncertain':

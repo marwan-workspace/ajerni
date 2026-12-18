@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/widgets/common_widgets.dart' show DirectionalIcon, ltr;
 import '../../data/repositories/public_listings_repository.dart';
 import 'listing_prices.dart';
 
@@ -344,7 +345,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                     ListingPrices(listing: listing),
                   ],
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const DirectionalIcon(Icons.chevron_right),
                 onTap: () => Navigator.pop(sheet, listing.id),
               );
             },
@@ -376,7 +377,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
         ? null
         : context.t(
             listing.monthlyRentJod == null ? 'mapSaleAmount' : 'mapRentAmount',
-            {'amount': amount.replaceFirst(RegExp(r'\.000$'), '')},
+            {'amount': ltr(amount)},
           );
     return Tooltip(
       message: tooltip,
@@ -405,7 +406,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
   ) sync* {
     final size = projection.size;
     final bounds = Offset.zero & size;
-    final width = math.min(108.0, size.width - 8);
+    final width = math.min(132.0, size.width - 8);
     final groups = <Offset, List<PublicListing>>{};
     for (final listing in _publicPins) {
       final point = projection.point(listing.mapPin!);

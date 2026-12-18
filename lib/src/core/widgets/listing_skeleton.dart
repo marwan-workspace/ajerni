@@ -32,6 +32,16 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion) {
+      return widget.child;
+    }
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final base = colors.surfaceContainerHigh;
+    final highlight = dark
+        ? colors.surfaceContainerHighest
+        : Colors.white.withValues(alpha: 0.85);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -42,11 +52,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
             return LinearGradient(
               begin: Alignment(-1 + dx, 0),
               end: Alignment(0 + dx, 0),
-              colors: [
-                AppColors.border.withValues(alpha: 0.55),
-                Colors.white.withValues(alpha: 0.9),
-                AppColors.border.withValues(alpha: 0.55),
-              ],
+              colors: [base, highlight, base],
               stops: const [0.35, 0.5, 0.65],
             ).createShader(bounds);
           },
@@ -68,10 +74,14 @@ class SkeletonBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(color: AppColors.border.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(radius)),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(radius),
+      ),
     );
   }
 }
@@ -261,6 +271,165 @@ class AdminListSkeleton extends StatelessWidget {
           child: const AdminCardSkeleton(),
         );
       }),
+    );
+  }
+}
+
+/// Theme-aware skeleton card matching [PublicListingCard] for connected
+/// discovery loading states in light and dark modes.
+class ConnectedListingCardSkeleton extends StatelessWidget {
+  const ConnectedListingCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Shimmer(
+        child: Material(
+          color: colors.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: colors.outlineVariant),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBlock(height: 124, radius: 0),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBlock(width: 140, height: 20),
+                    SizedBox(height: 10),
+                    SkeletonBlock(width: double.infinity, height: 16),
+                    SizedBox(height: 6),
+                    SkeletonBlock(width: 160, height: 14),
+                    SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        SkeletonBlock(width: 72, height: 24, radius: 999),
+                        SkeletonBlock(width: 84, height: 24, radius: 999),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Skeleton list standing in for connected public listing feeds.
+class ConnectedListingListSkeleton extends StatelessWidget {
+  const ConnectedListingListSkeleton({super.key, this.count = 3});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < count; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: i == count - 1 ? 0 : 14),
+            child: const ConnectedListingCardSkeleton(),
+          ),
+      ],
+    );
+  }
+}
+
+/// Skeleton matching [PublicListingDetailScreen] while a listing loads.
+class ConnectedListingDetailSkeleton extends StatelessWidget {
+  const ConnectedListingDetailSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Shimmer(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: const [
+            SkeletonBlock(height: 210, radius: 20),
+            SizedBox(height: 18),
+            SkeletonBlock(width: 240, height: 24),
+            SizedBox(height: 10),
+            SkeletonBlock(width: 160, height: 16),
+            SizedBox(height: 16),
+            SkeletonBlock(height: 64, radius: 16),
+            SizedBox(height: 18),
+            SkeletonBlock(width: double.infinity, height: 14),
+            SizedBox(height: 8),
+            SkeletonBlock(width: 220, height: 14),
+            SizedBox(height: 20),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                SkeletonBlock(width: 86, height: 32, radius: 999),
+                SkeletonBlock(width: 96, height: 32, radius: 999),
+                SkeletonBlock(width: 76, height: 32, radius: 999),
+              ],
+            ),
+            SizedBox(height: 22),
+            SkeletonBlock(height: 200, radius: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact theme-aware skeleton list for connected summary screens
+/// (Messages, My Rentals / Contracts, and Offers).
+class ConnectedCardListSkeleton extends StatelessWidget {
+  const ConnectedCardListSkeleton({super.key, this.count = 3});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Shimmer(
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++)
+              Padding(
+                padding: EdgeInsets.only(bottom: i == count - 1 ? 0 : 12),
+                child: Material(
+                  color: colors.surface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            SkeletonBlock(width: 150, height: 16),
+                            SkeletonBlock(width: 68, height: 22, radius: 999),
+                          ],
+                        ),
+                        SizedBox(height: 10),
+                        SkeletonBlock(width: 210, height: 14),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
