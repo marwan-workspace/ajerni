@@ -19,7 +19,7 @@ const publicHandlers = new Set([
   'DemoDocumentVerificationController_verify',
 ]);
 
-it('challenges unauthenticated requests on every private operation', async () => {
+it('documents JSON errors and challenges all private operations', async () => {
   const fixture = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ConfigService)
     .useValue(
@@ -44,6 +44,20 @@ it('challenges unauthenticated requests on every private operation', async () =>
         if (!id || seen.has(id))
           throw new Error('Missing or duplicate operation ID at ' + path);
         seen.add(id);
+        for (const [status, response] of Object.entries(operation.responses)) {
+          if (!/^[45]/.test(status)) continue;
+          expect({ id, status, response }).toMatchObject({
+            id,
+            status,
+            response: {
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ApiErrorResponse' },
+                },
+              },
+            },
+          });
+        }
         if (publicHandlers.has(id)) {
           expect(operation.security ?? []).toEqual([]);
           continue;

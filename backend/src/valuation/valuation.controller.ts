@@ -15,6 +15,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   availableAreas,
@@ -26,7 +27,7 @@ import {
 
 @ApiTags('Amman apartment asking prices')
 @ApiBearerAuth()
-@ApiUnauthorizedResponse()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('valuation')
 export class ValuationController {
