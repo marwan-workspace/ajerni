@@ -41,6 +41,10 @@ class _Contracts extends Fake implements ContractReviewRepository {
 
 class _Revisions extends _Contracts {
   _Revisions(this.active);
+
+  static const earlierNote = 'Please update the monthly rent.';
+  static const currentNote = 'The revised monthly rent works for me.';
+
   final bool active;
   @override
   Future<LeaseRenewalState> renewal(String id) async =>
@@ -68,20 +72,32 @@ class _Revisions extends _Contracts {
   });
 
   @override
-  Future<ContractReviews> reviews(String id, String version) async =>
-      ContractReviews.fromJson({
-        'state': 'one_approved',
-        'reviews': [
-          {'id': 'r1', 'reviewerId': 'owner', 'decision': 'approved'},
-        ],
-      });
+  Future<ContractReviews> reviews(String id, String version) async {
+    final (state, decision, note) = switch (version) {
+      'version-1' => ('changes_requested', 'changes_requested', earlierNote),
+      'version-2' => ('one_approved', 'approved', currentNote),
+      _ => throw ArgumentError.value(version, 'version'),
+    };
+    return ContractReviews.fromJson({
+      'state': state,
+      'reviews': [
+        {
+          'id': 'review-$version',
+          'reviewerId': 'owner',
+          'decision': decision,
+          'note': note,
+        },
+      ],
+    });
+  }
 }
 
 void main() {
   for (final active in [false, true]) {
     for (final ar in [false, true]) {
       testWidgets(
-        'only current terms allow review or renewal, active $active, Arabic $ar',
+        'shows version-specific reviews and only allows actions on current terms, '
+        'active $active, Arabic $ar',
         (tester) async {
           final locale = Locale(ar ? 'ar' : 'en');
           await tester.pumpWidget(
@@ -106,16 +122,50 @@ void main() {
           );
           await tester.pumpAndSettle();
           final context = tester.element(find.byType(ConnectedContractsScreen));
-          final propose = find.text(context.t('contractProposeRevision'));
-          final approve = find.text(context.t('contractDecision_approved'));
-          final renewal = find.byType(LeaseRenewalPanel);
-          void expectCurrentActions() {
-            expect(propose, active ? findsNothing : findsOneWidget);
-            expect(approve, active ? findsNothing : findsOneWidget);
-            expect(renewal, active ? findsOneWidget : findsNothing);
+          final draftActions = [
+            for (final label in [
+              'contractProposeRevision',
+              'contractDecision_approved',
+              'contractDecision_changes_requested',
+            ])
+              find.widgetWithText(OutlinedButton, context.t(label)),
+          ];
+          final renewalAction = find.widgetWithText(
+            OutlinedButton,
+            context.t('leaseRenewalPropose'),
+          );
+          final renewalPanel = find.byType(LeaseRenewalPanel);
+          final historyNotice = find.text(context.t('contractHistoryNotice'));
+
+          void expectCurrentVersion() {
+            expect(historyNotice, findsNothing);
+            expect(
+              find.text(
+                '${context.t('contractTermsApproved')}\n${_Revisions.currentNote}',
+              ),
+              findsOneWidget,
+            );
+            expect(find.textContaining(_Revisions.earlierNote), findsNothing);
+            for (final action in draftActions) {
+              expect(action, active ? findsNothing : findsOneWidget);
+              if (!active) {
+                expect(
+                  tester.widget<OutlinedButton>(action).onPressed,
+                  isNotNull,
+                );
+              }
+            }
+            expect(renewalPanel, active ? findsOneWidget : findsNothing);
+            expect(renewalAction, active ? findsOneWidget : findsNothing);
+            if (active) {
+              expect(
+                tester.widget<OutlinedButton>(renewalAction).onPressed,
+                isNotNull,
+              );
+            }
           }
 
-          expectCurrentActions();
+          expectCurrentVersion();
           await tester.tap(find.byType(DropdownButton<String>));
           await tester.pumpAndSettle();
           await tester.tap(
@@ -124,27 +174,31 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.textContaining('315.250'), findsOneWidget);
           expect(find.textContaining('315.251'), findsNothing);
-          expect(propose, findsNothing);
-          expect(approve, findsNothing);
-          expect(renewal, findsNothing);
+          for (final action in draftActions) {
+            expect(action, findsNothing);
+          }
+          expect(renewalPanel, findsNothing);
           expect(
-            find.text(ar ? 'تمت الموافقة على الشروط' : 'Terms approved'),
+            find.text(
+              '${context.t('contractReviewState_changes_requested')}\n${_Revisions.earlierNote}',
+            ),
             findsOneWidget,
           );
+          expect(find.textContaining(_Revisions.currentNote), findsNothing);
           expect(
             find.text(
               context.t('contractSourceOfferRevision', {'revision': 3}),
             ),
             findsOneWidget,
           );
-          expect(find.text(context.t('contractHistoryNotice')), findsOneWidget);
+          expect(historyNotice, findsOneWidget);
           await tester.tap(find.byType(DropdownButton<String>));
           await tester.pumpAndSettle();
           await tester.tap(
             find.text(context.t('contractVersion', {'version': 2})).last,
           );
           await tester.pumpAndSettle();
-          expectCurrentActions();
+          expectCurrentVersion();
           expect(tester.takeException(), isNull);
         },
       );
