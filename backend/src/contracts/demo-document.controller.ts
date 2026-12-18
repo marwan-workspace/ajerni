@@ -92,7 +92,6 @@ export class DemoDocumentVerificationController {
   @Header('Referrer-Policy', 'no-referrer')
   @ApiProduces('text/html')
   @ApiOkResponse({ schema: { type: 'string' } })
-  @ApiNotFoundResponse({ type: ApiErrorResponse })
   async verify(
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) reply: FastifyReply,

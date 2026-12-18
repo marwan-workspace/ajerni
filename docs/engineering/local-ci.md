@@ -2,6 +2,16 @@
 
 For the connected emulator build use [the demo guide](gp1-demo.md). Run `node tool/verify.mjs ai` for offline fixtures.
 
+The backend CI job also runs the Python valuation suite on temporary synthetic files. Use a separate virtual environment with the pinned NumPy dependency. From the Desktop checkout on Windows, run the following once for a new environment and repeat the last command after code changes.
+
+```powershell
+py -m venv .ajerni-tools/valuation-tests
+.ajerni-tools/valuation-tests/Scripts/python.exe -m pip install --only-binary=:all: -r backend/scripts/valuation/requirements.txt
+.ajerni-tools/valuation-tests/Scripts/python.exe -B -m unittest discover -s backend/scripts/valuation
+```
+
+On Linux use `python3 -m venv .ajerni-tools/valuation-tests` and the interpreter under `bin/python`. Only installation needs package access. No model download, private observations or hosted connection is required.
+
 From the repository root, run `node tool/verify.mjs`. It runs the backend, Flutter, and isolated PostgreSQL groups, prints a result for each, and exits with an error if any selected group fails. The output includes the starting Git revision and working tree status. Select one or more groups to run a smaller set.
 
 | Command | Checks | Prerequisites |

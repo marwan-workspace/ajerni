@@ -1,6 +1,6 @@
 # Ajerni V3 execution record
 
-17 December 2026 · engineering checkpoints, independent of published versions.
+17–18 December 2026 · engineering checkpoints, independent of published versions.
 
 ## Recovery
 
@@ -74,3 +74,16 @@ The active Desktop branch is `feat/76-connected-discovery`. Use `git log --oneli
 ### Remaining approval and verification gates
 
 All eight issues #75–82 stay open. Repeat the full actor journey with a fresh synthetic property, eligible dates, real pickers on Android and iOS, keyboard and assistive technology, recovery, QR comparison, loss of network, renewal activation and independent staff revocation. Monitor each PR after pushing. Resolve any failing job on its own branch and verify the exact head. Collect staging email, backups, private-media recovery, retention, load and release evidence. Retain all simulation disclosures. The localhost session and restored test data cannot establish commercial readiness.
+
+## V3.7–3.10 · 18 December integration and rehearsal
+
+[Acceptance by requirement](v3-acceptance.md) · [19-category scorecard](v3-scorecard.md) · [Visual evidence](v3-design-system.md) · [Threat model](../security/v3-threat-model.md) · [Recovery](../deployment/v3-recovery.md)
+
+Codex coordinated three parallel agents. Mobile owned the visual QA and map corrections, backend owned the threat model, disposable restore and OpenAPI corrections, and intelligence checked evidence and produced the acceptance register and rubric. The coordinator integrated, reviewed, exercised the Pixel emulator and added readiness regressions and the Python CI step. No project contributor or external reviewer is credited with these checks.
+
+- #103 merged at 0579050 and #104 at c5f86b8. #105 contains the customer workflow changes through 618e557. The follow-up on `fix/79-api-assurance` contains e080d42, 163c45f and 5519f74. Fetch dev and check PR status before resuming. Preserve the separate worktrees. Do not redeploy, promote main or repeat a migration based only on this document.
+- The map regression reproduced the invalid-pin count and Amman label overlap. 4eee363 aligned the detail, caption and marker checks and placed the city text clear of the cluster on the tested viewport. All 18 focused cases passed. Standard Flutter finished with 163 passes and 12 gated cases. The 11 connected and one seeded cases passed separately on the local 059 history. The emulator demo build passed and was installed locally. The ordinary Android group was also exercised earlier.
+- The local readiness check initially received a connection refusal during API startup. After HTTP 200 the inventory verified 12 synthetic rentals, six areas and ten pins. The emulator recovered the listing read and restored the renter session using separate retry actions. Codex inspected messages and offers without technical IDs, bilingual dark Home at 200% text, the rebuilt Arabic and English map, Amman groups of three, four and three, renter logout and owner sign-in. The owner saved a synthetic Amman draft and the detail view returned the exact 312.125 JOD monthly rent. Device settings were restored. A measured cold debug launch took 8,457 ms. Neither observation meets the target.
+- Four OpenAPI errors failed the response shape assertion before the corrections. All 709 documented error responses now match the JSON envelope in the exported spec. The success response for document verification remains HTML. The backend group passed with 182 unit and 54 HTTP cases, lint, build and both contract checks. The readiness regressions now hold an upstream call unresolved and check expiry on failure, recovery and a later failure. Also smoke test discovery after deployment because readiness alone cannot attest the listing RPC.
+- The database agent repeated the disposable PostgreSQL 18 archive restore through 059, including actor isolation and seven restored suites. The Python tests require NumPy 2.5.4. With site packages disabled the import failed as expected. With the pinned dependency all 12 passed. CI now runs these alongside the eight JS fixtures. Private evidence includes an engineering PDF, the 17-page database and 30-page architecture atlases, APK with checksum, logs and local screenshots.
+- Codex posted evidence to GitHub issues #75–82. All eight remain open. No main release, hosted schema update, real payment, identity integration or binding signature was performed. See the scorecard for the nine gate counts. The next priority is a presentation-device rehearsal across all five roles, followed by the independent and hosted checks above.

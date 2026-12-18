@@ -2,6 +2,8 @@
 
 ## Resume V3 before earlier milestones
 
+18 December 2026 · Start at the latest merged dev checkpoint after checking #105 and the follow-up branch `fix/79-api-assurance`. Use [the acceptance table](docs/engineering/v3-acceptance.md), [scorecard](docs/engineering/v3-scorecard.md), [design review](docs/engineering/v3-design-system.md) and [recovery guide](docs/deployment/v3-recovery.md). The private APK, checksum, screen captures and engineering review live under `ajerni documents/V3 Overhaul/` in the Desktop checkout. Rehearse remaining roles and presentation hardware before claiming demonstration acceptance. The release decision remains open.
+
 Start with the [active execution record](docs/engineering/v3-execution-state.md). The authoritative checkout is the consolidated Desktop folder. Keep the Documents copy for recovery. Fetch origin and compare the named branches and PR heads before editing. The December 13 release and earlier setup below describe past work. Do not restore a previous snapshot over newer local data.
 
 Use the connected Android build and migrations through 059 together. Local synthetic records were preserved during forward upgrade. Check the [rollout notes](docs/engineering/jod-fils.md) before running older code. The standard app no longer falls back to the fixture router. Keep the credential-bearing development APK private. [Local demonstration](docs/engineering/gp1-demo.md) · [Release gates](docs/deployment/runtime.md) · [Current API](docs/api/endpoint-inventory.md)

@@ -24,6 +24,11 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: node tool/verify.mjs backend --install
       - run: node tool/verify.mjs ai
+      - name: Verify valuation importer and training on synthetic data
+        run: |
+          python3 -m venv "$RUNNER_TEMP/valuation"
+          "$RUNNER_TEMP/valuation/bin/python" -m pip install --only-binary=:all: -r backend/scripts/valuation/requirements.txt
+          "$RUNNER_TEMP/valuation/bin/python" -B -m unittest discover -s backend/scripts/valuation
 
   postgres-policies:
     runs-on: ubuntu-latest

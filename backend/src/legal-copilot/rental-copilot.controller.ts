@@ -20,6 +20,7 @@ import {
   SupabaseAuthGuard,
   type AuthenticatedRequest,
 } from '../auth/supabase-auth.guard';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { requireLocalDemo } from '../supabase/local-demo';
 import { SupabaseService } from '../supabase/supabase.service';
 import { matchTopic } from './rental-scope';
@@ -52,7 +53,7 @@ class RentalAnswer {
 }
 @ApiTags('Jordan rental information pilot')
 @ApiBearerAuth()
-@ApiUnauthorizedResponse()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('legal-copilot')
 export class RentalCopilotController {
