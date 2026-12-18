@@ -16,7 +16,7 @@ import 'connected_listing_gallery.dart';
 import 'connected_saved_searches_screen.dart';
 import 'listing_comparison_screen.dart';
 import 'listing_area_map.dart';
-import 'listing_prices.dart';
+import 'listing_detail_summary.dart';
 import 'listing_search_interpreter.dart';
 import 'public_listing_card.dart';
 
@@ -331,7 +331,15 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     final narrow =
         MediaQuery.sizeOf(context).width < 380 ||
         MediaQuery.textScalerOf(context).scale(16) > 20;
-    final expanded = widget.explore || _filters;
+    final expanded = _filters;
+    final activeFilters = [
+      _applied.purpose != DiscoveryPurpose.all,
+      _applied.min.isNotEmpty,
+      _applied.max.isNotEmpty,
+      _applied.neighborhood.isNotEmpty,
+      _applied.amenities.isNotEmpty,
+      _applied.radius != null,
+    ].where((active) => active).length;
     final rows = _showMap
         ? 0
         : wide
@@ -472,24 +480,36 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                             context.t('mapInvalidFilters'),
                             style: TextStyle(color: theme.colorScheme.error),
                           ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            onPressed: _apply,
+                            icon: const Icon(Icons.search),
+                            label: Text(context.t('search')),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         Wrap(
-                          spacing: 10,
+                          spacing: 8,
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            FilledButton.icon(
-                              onPressed: _apply,
-                              icon: const Icon(Icons.search),
-                              label: Text(context.t('search')),
-                            ),
-                            if (!widget.explore)
-                              TextButton.icon(
-                                onPressed: () =>
-                                    setState(() => _filters = !_filters),
-                                icon: const Icon(Icons.tune),
-                                label: Text(context.t('marketplaceFilters')),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _filters = !_filters),
+                              icon: Badge(
+                                isLabelVisible: activeFilters > 0,
+                                label: Text('$activeFilters'),
+                                child: Icon(
+                                  expanded ? Icons.expand_less : Icons.tune,
+                                ),
                               ),
-                            if (expanded)
+                              label: Text(context.t('marketplaceFilters')),
+                            ),
+                            if (expanded || activeFilters > 0)
                               TextButton(
                                 onPressed: _clear,
                                 child: Text(context.t('marketplaceClear')),
@@ -714,7 +734,6 @@ class PublicListingDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final account = ref.watch(connectedAccountProvider);
     final canSignIn = ref.watch(connectedAuthConfigProvider).isEnabled;
     final data = ref.watch(publicListingProvider(id));
@@ -740,71 +759,27 @@ class PublicListingDetailScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(20),
                 children: [
                   PublicListingGallery(listingId: id),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 20,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                [
-                                  listing.neighborhood,
-                                  listing.city,
-                                ].nonNulls.join(' · '),
-                                style: theme.textTheme.labelLarge,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            listing.title,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        DefaultTextStyle(
-                          style: theme.textTheme.titleMedium!.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          child: ListingPrices(listing: listing),
-                        ),
-                        if (listing.description case final String description
-                            when description.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Text(description),
-                        ],
-                      ],
+                  const SizedBox(height: 16),
+                  ListingDetailSummary(listing: listing),
+                  const SizedBox(height: 16),
+                  if (canSignIn && account == null)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: () => context.push('/browse/account'),
+                      icon: const Icon(Icons.login),
+                      label: Text(context.t('connectedSignIn')),
                     ),
-                  ),
-                  if (listing.amenities.isNotEmpty) ...[
-                    const Divider(height: 24),
-                    Text(
-                      context.t('amenities'),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final amenity in listing.amenities)
-                          Chip(label: Text(context.t('mapAmenity_$amenity'))),
-                      ],
-                    ),
+                  if (account?.profile != null) ...[
+                    ConnectedOfferButton(listing: listing),
+                    ConnectedContactButton(listingId: id),
+                    ConnectedSaveListingButton(listingId: id),
                   ],
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ListingComparisonChip(listingId: id),
+                  ),
                   if (listing.hasPublicPin) ...[
                     const SizedBox(height: 18),
                     Text(
@@ -817,21 +792,8 @@ class PublicListingDetailScreen extends ConsumerWidget {
                       child: ListingAreaMap(listings: [listing]),
                     ),
                   ],
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: ListingComparisonChip(listingId: id),
-                  ),
-                  if (canSignIn && account == null)
-                    FilledButton.icon(
-                      onPressed: () => context.push('/browse/account'),
-                      icon: const Icon(Icons.login),
-                      label: Text(context.t('connectedSignIn')),
-                    ),
                   if (account?.profile != null) ...[
-                    const SizedBox(height: 16),
-                    ConnectedSaveListingButton(listingId: id),
-                    ConnectedOfferButton(listing: listing),
-                    ConnectedContactButton(listingId: id),
+                    const SizedBox(height: 8),
                     ConnectedReportListingButton(propertyId: id),
                   ],
                 ],

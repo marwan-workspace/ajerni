@@ -133,6 +133,12 @@ describe('Jordanian rental copilot', () => {
     ['ar', 'متى يرجع المستأجر الشقة؟', [700]],
     ['en', 'What are the duties of a tenant for the care of the home?', [692]],
     ['ar', 'ما واجبات المستأجر في المحافظة على المنزل؟', [692]],
+    [
+      'en',
+      'What condition must the landlord deliver the rented property in?',
+      [677],
+    ],
+    ['ar', 'بأي حالة يجب على المؤجر تسليم العقار المستأجر؟', [677]],
   ] as const)(
     'routes the complete reference set for %s %s',
     async (language, question, expected) => {
@@ -169,12 +175,24 @@ describe('Jordanian rental copilot', () => {
     ['ar', 'كيف أسجل عقد الإيجار في إربد؟'],
     ['en', 'When does the lease start? Give me a refund'],
     ['ar', 'متى ببلش عقد الإيجار؟ اعطيني رقم المحامي'],
+    ['en', 'When does the tenant return it?'],
+    ['ar', 'متى يرجع المستأجر؟'],
+    ['en', 'Can I pay in advance?'],
+    ['ar', 'هل يجوز الدفع مقدماً؟'],
+    ['en', 'Can the landlord keep my security deposit for painting?'],
+    ['ar', 'هل يحق للمؤجر خصم مبلغ التأمين للدهان؟'],
+    ['en', 'How do I file a rent dispute in court?'],
+    ['ar', 'كيف أرفع دعوى إيجار في المحكمة؟'],
   ] as const)(
     'declines insufficient or unsupported %s request %s',
     async (language, question) => {
-      expect(await create().ask(request, { language, question })).toMatchObject(
-        { status: 'unsupported', sources: [] },
-      );
+      const result = await create().ask(request, { language, question });
+      expect(result).toMatchObject({
+        status: 'unsupported',
+        mode: 'local',
+        sources: [],
+      });
+      expect(/[ء-ي]/u.test(result.notice)).toBe(language === 'ar');
       expect(rpc).not.toHaveBeenCalled();
       expect(global.fetch).not.toHaveBeenCalled();
     },
@@ -200,6 +218,47 @@ describe('Jordanian rental copilot', () => {
     expect(opts?.redirect).toBe('error');
     expect(opts?.body).not.toMatch(/fixture-only|Who handles|synthetic-actor/);
   });
+  it.each([
+    [
+      'من يتحمل الخلل في العقار المستأجر؟',
+      'defects',
+      'defects affecting use',
+      ['681', '695'],
+    ],
+    [
+      'مين مسؤول عن الصيانة المعتادة في الشقة المستأجرة؟',
+      'ordinary',
+      'ordinary upkeep',
+      ['695', '681'],
+    ],
+  ] as const)(
+    'ranks Arabic repair sources for %s without leaking the prompt',
+    async (arabicQuestion, id, focus, expectedArticles) => {
+      const client = jest
+        .mocked(global.fetch)
+        .mockResolvedValueOnce(answer(JSON.stringify({ id })));
+      const result = await create().ask(request, {
+        language: 'ar',
+        question: arabicQuestion,
+      });
+      expect(result.status).toBe('matched');
+      expect(result.mode).toBe('gemini-ranked');
+      expect(result.sources.map((s) => s.reference)).toEqual(
+        expectedArticles.map((art) => expect.stringContaining(art)),
+      );
+      expect(/[ء-ي]/u.test(result.notice)).toBe(true);
+      for (const source of result.sources) {
+        expect(/[ء-ي]/u.test(source.summary)).toBe(true);
+      }
+      const [, opts] = client.mock.calls[0];
+      expect(typeof opts?.body).toBe('string');
+      const payload = JSON.parse(opts?.body as string);
+      const promptText = payload.contents[0].parts[0].text as string;
+      expect(promptText).toContain(`"focus":"${focus}"`);
+      expect(promptText).not.toContain(arabicQuestion);
+      expect(promptText).not.toContain('synthetic-actor');
+    },
+  );
   it.each([
     '{"id":"sublease"}',
     '{"id":"bogus"}',
