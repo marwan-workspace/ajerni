@@ -63,8 +63,14 @@ The private screenshot directory is `ajerni documents/V3 Overhaul/11 Screenshots
 | `before`, `06-home`, `07-rtl` | The initial filter panel recedes behind explicit controls. Both directions show the five destinations and a listing in the first viewport. Verify a real processed cover and long bilingual titles separately. |
 | `09-map`, `15-amman`, `22-cluster` | The country cluster splits into three groups around Amman. The chooser exposes titles, locations and prices. The earlier national marker partially covers the city label. The subsequent fix positions labels around marker bounds. Recheck on device. |
 | `11-renter`, `12-rentals`, `16-active`, `17-services` | Grouped profile actions, agreement summaries, version review and service links are visible. Two agreements with the same rent and dates still need property context. |
-| `10-account`, `13-messages`, `20-offers` | Earlier captures predate sign-in branding and the replacements for technical identifiers. Recheck the newer screens on the final build. |
+| `10-account`, `13-messages`, `20-offers` | Earlier captures predate sign-in branding and the replacements for technical identifiers. See the later captures below. |
 | `18-valuation`, `19-copilot`, `21-saved` | Research disclosure, legal scope, privacy guidance and an empty shortlist are visible. These captures establish presentation only. |
+
+### Pixel 7 follow-up on 18 December
+
+The private captures `24-running` through `30-chat` show the unavailable API state, successful retry, branded sign-in, session restoration and revised offer and message lists. The current lists avoid raw identifiers. They still need more property context when users have several similar offers. Captures `31-large` and `32-large-ar` show the dark header, controls and mirrored navigation at 200% system font scale. The labels below navigation icons collapse at that size.
+
+After the map fix, `33-final-home` through `37-amman` show the restored Arabic home, legible Amman label in both directions and ten listings grouped into three selectable clusters. Captures `38-logout` through `45-amenities` show the account change, the owner entry point and the two-step draft editor with its separate post-save actions. These are synthetic emulator observations. Retain all captures outside Git.
 
 ## Regression and remaining acceptance
 
