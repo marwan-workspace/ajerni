@@ -2,7 +2,7 @@
 
 ## Resume V3 before earlier milestones
 
-18 December 2026 · PRs #101�106 merged through 26c1830. Check the follow-up branch `fix/77-connected-actions` and its PR before continuing from the latest dev merge. Use [the acceptance table](docs/engineering/v3-acceptance.md), [scorecard](docs/engineering/v3-scorecard.md), [design review](docs/engineering/v3-design-system.md) and [recovery guide](docs/deployment/v3-recovery.md). The private APK, checksum, screen captures and engineering review live under `ajerni documents/V3 Overhaul/` in the Desktop checkout. Rehearse remaining roles and presentation hardware before claiming demonstration acceptance. The release decision remains open.
+18 December 2026 · PRs #101–106 merged through 26c1830. Check the follow-up branch `fix/77-connected-actions` and its PR before continuing from the latest dev merge. Use [the acceptance table](docs/engineering/v3-acceptance.md), [scorecard](docs/engineering/v3-scorecard.md), [design review](docs/engineering/v3-design-system.md) and [recovery guide](docs/deployment/v3-recovery.md). The private APK, checksum, screen captures and engineering review live under `ajerni documents/V3 Overhaul/` in the Desktop checkout. Rehearse remaining roles and presentation hardware before claiming demonstration acceptance. The release decision remains open.
 
 Start with the [active execution record](docs/engineering/v3-execution-state.md). The authoritative checkout is the consolidated Desktop folder. Keep the Documents copy for recovery. Fetch origin and compare the named branches and PR heads before editing. The December 13 release and earlier setup below describe past work. Do not restore a previous snapshot over newer local data.
 
