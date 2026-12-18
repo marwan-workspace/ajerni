@@ -1037,4 +1037,12 @@ const Map<String, String> arStrings = {
   'mapMinBathrooms': 'أدنى حمامات',
   'mapMinAreaSqm': 'أدنى مساحة (م²)',
   'mapMaxAreaSqm': 'أقصى مساحة (م²)',
+  'ownerSpecsHeading': 'مواصفات العقار',
+  'ownerSpecsOptionalHint': 'تفاصيل اختيارية تظهر في بطاقة الإعلان وفلاتر البحث.',
+  'ownerInvalidSpecs': 'أدخل مواصفات صحيحة (المساحة بين 10 و10,000 م²).',
+  'specUnspecified': 'غير محدد',
+  'specStudio': 'استوديو (0)',
+  'specBedroomsCount': '{count} غرف',
+  'specBathroomsCount': '{count} حمام',
+  'specAreaSqmValue': '{area} م²',
 };

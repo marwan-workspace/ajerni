@@ -35,6 +35,63 @@ class OwnedListingDiscovery {
   };
 }
 
+class OwnedListingSpecs {
+  const OwnedListingSpecs({
+    this.bedrooms,
+    this.bathrooms,
+    this.areaSqm,
+    this.propertyType,
+  });
+
+  factory OwnedListingSpecs.fromJson(Map<String, dynamic> data) =>
+      OwnedListingSpecs(
+        bedrooms: data['bedrooms'] as int?,
+        bathrooms: data['bathrooms'] as int?,
+        areaSqm: data['areaSqm'] as int?,
+        propertyType: data['propertyType'] as String?,
+      );
+
+  final int? bedrooms;
+  final int? bathrooms;
+  final int? areaSqm;
+  final String? propertyType;
+
+  bool get hasAny =>
+      bedrooms != null ||
+      bathrooms != null ||
+      areaSqm != null ||
+      propertyType != null;
+
+  bool get isValid =>
+      (bedrooms == null || (bedrooms! >= 0 && bedrooms! <= 20)) &&
+      (bathrooms == null || (bathrooms! >= 0 && bathrooms! <= 20)) &&
+      (areaSqm == null || (areaSqm! >= 10 && areaSqm! <= 10000)) &&
+      (propertyType == null || listingPropertyTypes.contains(propertyType));
+
+  static String normalizeDigits(String raw) =>
+      raw.trim().replaceAllMapped(RegExp(r'[٠-٩۰-۹]'), (match) {
+        return ('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(match[0]!) % 10).toString();
+      });
+
+  /// Returns `null` for blank input, `-1` for unparseable input (which fails
+  /// [isValid]), or the parsed integer.
+  static int? parseOptionalInt(String raw) {
+    final normalized = normalizeDigits(raw);
+    if (normalized.isEmpty) return null;
+    return int.tryParse(normalized) ?? -1;
+  }
+
+  Map<String, Object?> toJson() {
+    if (!isValid) throw const FormatException('Invalid listing specifications');
+    return {
+      'bedrooms': bedrooms,
+      'bathrooms': bathrooms,
+      'areaSqm': areaSqm,
+      'propertyType': propertyType,
+    };
+  }
+}
+
 class ListingDiscoveryRepository {
   const ListingDiscoveryRepository(this._account);
   final ConnectedAccountRepository _account;
@@ -57,6 +114,30 @@ class ListingDiscoveryRepository {
       'mine',
       id,
       'discovery',
+    ], body: value.toJson());
+    if (response.statusCode != 204) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
+  Future<OwnedListingSpecs> readSpecs(String id) async =>
+      OwnedListingSpecs.fromJson(
+        readApiObject(
+          await _account.sendAuthenticated('GET', [
+            'properties',
+            'mine',
+            id,
+            'specs',
+          ]),
+        ),
+      );
+
+  Future<void> saveSpecs(String id, OwnedListingSpecs value) async {
+    final response = await _account.sendAuthenticated('PUT', [
+      'properties',
+      'mine',
+      id,
+      'specs',
     ], body: value.toJson());
     if (response.statusCode != 204) {
       throw ConnectedApiException(response.statusCode);

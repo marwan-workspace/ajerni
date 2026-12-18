@@ -13,7 +13,21 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
+
+export const listingPropertyTypes = [
+  'apartment',
+  'studio',
+  'villa',
+  'house',
+  'duplex',
+  'penthouse',
+  'office',
+  'commercial',
+] as const;
+
+export type ListingPropertyType = (typeof listingPropertyTypes)[number];
 
 export const listingAmenities = [
   'parking',
@@ -116,4 +130,58 @@ export class OwnedListingDiscovery {
   @Min(3480)
   @Max(3960)
   longitudeE2?: number | null;
+}
+
+export class OwnedListingSpecs {
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 20,
+    description: 'Optional bedroom count (0 for studio). Null clears the value.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(20)
+  bedrooms?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 20,
+    description: 'Optional bathroom count. Null clears the value.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(20)
+  bathrooms?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 10,
+    maximum: 10000,
+    description: 'Optional floor area in square meters. Null clears the value.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(10)
+  @Max(10000)
+  areaSqm?: number | null;
+
+  @ApiPropertyOptional({
+    enum: listingPropertyTypes,
+    nullable: true,
+    description: 'Optional property type. Null clears the value.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsIn(listingPropertyTypes)
+  propertyType?: ListingPropertyType | null;
 }

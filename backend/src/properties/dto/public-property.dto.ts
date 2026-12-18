@@ -4,7 +4,7 @@ import {
   ApiPropertyOptional,
   IntersectionType,
 } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -21,20 +21,11 @@ import {
   ListingAreaFilterDto,
   PublicListingPin,
   listingAmenities,
+  listingPropertyTypes,
 } from './listing-discovery.dto';
-
-export const listingPropertyTypes = [
-  'apartment',
-  'studio',
-  'villa',
-  'house',
-  'duplex',
-  'penthouse',
-  'office',
-  'commercial',
-] as const;
-
-export type ListingPropertyType = (typeof listingPropertyTypes)[number];
+import type { ListingPropertyType } from './listing-discovery.dto';
+export { listingPropertyTypes };
+export type { ListingPropertyType };
 
 export class PropertySearchFiltersDto {
   @ApiPropertyOptional({ maxLength: 100 })
@@ -77,6 +68,7 @@ export class PropertySearchFiltersDto {
     description: 'Inclusive minimum bedroom count (0 for studio).',
   })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -90,6 +82,7 @@ export class PropertySearchFiltersDto {
     description: 'Inclusive minimum bathroom count.',
   })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -103,6 +96,7 @@ export class PropertySearchFiltersDto {
     description: 'Inclusive minimum floor area in square meters.',
   })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
   @Type(() => Number)
   @IsInt()
   @Min(10)
@@ -116,6 +110,7 @@ export class PropertySearchFiltersDto {
     description: 'Inclusive maximum floor area in square meters.',
   })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
   @Type(() => Number)
   @IsInt()
   @Min(10)

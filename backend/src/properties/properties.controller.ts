@@ -31,7 +31,10 @@ import {
   OwnedPropertyPage,
 } from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
-import { OwnedListingDiscovery } from './dto/listing-discovery.dto';
+import {
+  OwnedListingDiscovery,
+  OwnedListingSpecs,
+} from './dto/listing-discovery.dto';
 import {
   ListPropertiesQuery,
   PropertyPage,
@@ -109,6 +112,33 @@ export class PropertiesController {
     @Body() input: OwnedListingDiscovery,
   ) {
     return this.properties.saveOwnedDiscovery(req.user, id, input);
+  }
+
+  @Get('mine/:id/specs')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiOkResponse({ type: OwnedListingSpecs })
+  ownedSpecs(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.ownedSpecs(req.user, id);
+  }
+
+  @Put('mine/:id/specs')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiNoContentResponse()
+  updateSpecs(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: OwnedListingSpecs,
+  ) {
+    return this.properties.saveOwnedSpecs(req.user, id, input);
   }
 
   @Post('mine/:id/mark-rented')
