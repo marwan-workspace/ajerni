@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'rental_law_screen.dart';
+import 'demo_source_screen.dart' show isLocalSourceDemo;
 import '../valuation/valuation_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +20,6 @@ import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
 import 'simulated_verification_screen.dart';
-import 'demo_source_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -106,7 +106,8 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
 }
 
 class ConnectedAccountScreen extends ConsumerStatefulWidget {
-  const ConnectedAccountScreen({super.key});
+  const ConnectedAccountScreen({super.key, this.onReturnHome});
+  final VoidCallback? onReturnHome;
 
   @override
   ConsumerState<ConnectedAccountScreen> createState() =>
@@ -158,6 +159,20 @@ class _ConnectedAccountScreenState
     }
   }
 
+  Widget _heading(String key) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+      child: Text(
+        context.t(key),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     // This route stays mounted across sign-out, including session expiry.
@@ -174,13 +189,23 @@ class _ConnectedAccountScreenState
     final actions = ref.read(connectedAccountProvider.notifier);
     final profile = account?.profile;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('connectedAccountTitle'))),
+      appBar: AppBar(
+        leading: widget.onReturnHome == null
+            ? null
+            : BackButton(onPressed: widget.onReturnHome),
+        title: Text(context.t('connectedAccountTitle')),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           if (account == null && restore.isLoading)
             const Center(child: CircularProgressIndicator())
           else if (account == null) ...[
+            Text(
+              context.t('accountWelcome'),
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 20),
             if (restore.hasError)
               OutlinedButton(
                 onPressed: _busy
@@ -196,9 +221,11 @@ class _ConnectedAccountScreenState
                 labelText: context.t('connectedEmail'),
               ),
             ),
+            const SizedBox(height: 12),
             TextField(
               controller: _password,
               obscureText: true,
+              textInputAction: TextInputAction.done,
               enableSuggestions: false,
               autocorrect: false,
               autofillHints: const [AutofillHints.password],
@@ -289,6 +316,7 @@ class _ConnectedAccountScreenState
                 key: ValueKey(profile.id),
                 profile: profile,
               ),
+              _heading('accountShortcuts'),
               ListTile(
                 leading: const Icon(Icons.bookmark_border),
                 title: Text(context.t('connectedFavoritesTitle')),
@@ -304,6 +332,50 @@ class _ConnectedAccountScreenState
                 title: Text(context.t('notificationsTitle')),
                 onTap: () => context.push('/browse/account/notifications'),
               ),
+              ListTile(
+                leading: const Icon(Icons.handshake_outlined),
+                title: Text(context.t('offersTab')),
+                onTap: () => context.push('/browse/account/offers'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: Text(context.t('connectedContracts')),
+                onTap: () => context.push('/browse/account/contracts'),
+              ),
+              if (widget.onReturnHome == null)
+                ListTile(
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: Text(context.t('chatMessages')),
+                  onTap: () => context.push('/browse/account/messages'),
+                ),
+              if (profile.isLessor)
+                ListTile(
+                  leading: const Icon(Icons.home_work_outlined),
+                  title: Text(context.t('myListings')),
+                  onTap: () => context.push('/browse/account/listings'),
+                ),
+              _heading('accountTools'),
+              ListTile(
+                leading: const Icon(Icons.price_change_outlined),
+                title: Text(context.t('marketTitle')),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ValuationScreen(actor: profile.id),
+                  ),
+                ),
+              ),
+              if (kDebugMode &&
+                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                ListTile(
+                  leading: const Icon(Icons.balance_outlined),
+                  title: Text(context.t('rentalLawTitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RentalLawScreen(actor: profile.id),
+                    ),
+                  ),
+                ),
+              _heading('accountSafety'),
               if (kDebugMode &&
                   const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
                 ListTile(
@@ -342,58 +414,6 @@ class _ConnectedAccountScreenState
                 ),
               ),
               const ListingModerationTile(),
-              if (kDebugMode &&
-                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
-                ListTile(
-                  leading: const Icon(Icons.menu_book_outlined),
-                  title: Text(context.t('demoSourceTitle')),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => DemoSourceScreen(actorId: profile.id),
-                    ),
-                  ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.handshake_outlined),
-                title: Text(context.t('offersTab')),
-                onTap: () => context.push('/browse/account/offers'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: Text(context.t('connectedContracts')),
-                onTap: () => context.push('/browse/account/contracts'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.chat_bubble_outline),
-                title: Text(context.t('chatMessages')),
-                onTap: () => context.push('/browse/account/messages'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.price_change_outlined),
-                title: Text(context.t('marketTitle')),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ValuationScreen(actor: profile.id),
-                  ),
-                ),
-              ),
-              if (kDebugMode &&
-                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
-                ListTile(
-                  leading: const Icon(Icons.balance_outlined),
-                  title: Text(context.t('rentalLawTitle')),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RentalLawScreen(actor: profile.id),
-                    ),
-                  ),
-                ),
-              if (profile.isLessor)
-                ListTile(
-                  leading: const Icon(Icons.home_work_outlined),
-                  title: Text(context.t('myListings')),
-                  onTap: () => context.push('/browse/account/listings'),
-                ),
             ],
             OutlinedButton(
               onPressed: _busy ? null : () => _run(actions.signOut),

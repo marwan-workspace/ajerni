@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/core/router/app_router.dart';
 import 'package:ajerni_app/src/data/mock/dev_admin_credentials.dart';
 
 void main() {
@@ -15,7 +16,7 @@ void main() {
   });
 
   testWidgets('Welcome screen shows continue buttons; picking one opens the login form', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: AjerniApp()));
+    await tester.pumpWidget(ProviderScope(overrides: [fixtureModeProvider.overrideWithValue(true)], child: const AjerniApp()));
     await tester.pumpAndSettle();
 
     expect(find.text('Continue as a tenant'), findsOneWidget);

@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612170057** · catalogue fingerprint 016b9e4f8e18.
+Local PostgreSQL metadata through migration **202612170059** · catalogue fingerprint bf8d6477be3d.
 
 ## Actor boundaries
 
@@ -232,6 +232,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.save_favorite_collection(uuid, text)` | Definer | authenticated, service_role |
 | `public.save_property_favorite(uuid)` | Definer | authenticated, service_role |
 | `public.search_available_properties(uuid, uuid, integer, text, text, numeric, numeric, text, text[], integer, integer, integer)` | Definer | anon, authenticated, service_role |
+| `public.search_listing_cards(uuid, uuid, integer, text, text, numeric, numeric, text, text[], integer, integer, integer)` | Invoker | anon, authenticated, service_role |
 | `public.send_listing_message(uuid, uuid, text)` | Definer | authenticated, service_role |
 | `public.set_favorite_collection_item(uuid, uuid, boolean)` | Definer | authenticated, service_role |
 | `public.set_listing_photo_caption(uuid, uuid, text)` | Definer | authenticated, service_role |

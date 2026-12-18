@@ -101,6 +101,12 @@ export class PublicProperty {
   @ApiPropertyOptional({ enum: listingAmenities, isArray: true })
   amenities?: string[];
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'First processed public gallery photo, when available',
+  })
+  coverPhotoId?: string;
+
   @ApiPropertyOptional({ type: PublicListingPin })
   mapPin?: PublicListingPin;
 }

@@ -18,12 +18,36 @@ class AppTypography extends ThemeExtension<AppTypography> {
 }
 
 extension AppTypographyContext on BuildContext {
-  AppTextStyles get type =>
-      Theme.of(this).extension<AppTypography>()!.styles;
+  AppTextStyles get type => Theme.of(this).extension<AppTypography>()!.styles;
 }
 
 class AppTheme {
   AppTheme._();
+
+  static ThemeData dark(Locale locale) {
+    final family = AppFonts.forLocale(locale);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.green,
+      brightness: Brightness.dark,
+      primary: const Color(0xffa6d9b8),
+      surface: const Color(0xff17221d),
+    );
+    return ThemeData(
+      fontFamily: family,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xff101814),
+      extensions: [AppTypography(AppTextStyles(family))],
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainer,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surface,
+        elevation: 0,
+      ),
+    );
+  }
 
   static ThemeData build(Locale locale) {
     final fontFamily = AppFonts.forLocale(locale);
@@ -33,6 +57,11 @@ class AppTheme {
       useMaterial3: true,
       fontFamily: fontFamily,
       scaffoldBackgroundColor: AppColors.sand,
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: AppColors.card,
+        elevation: 0,
+        indicatorColor: Color(0xffdfeee4),
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.green,
         primary: AppColors.green,
@@ -69,7 +98,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.card,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
           borderSide: const BorderSide(color: AppColors.border),
@@ -86,7 +118,9 @@ class AppTheme {
       dividerColor: AppColors.divider,
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? AppColors.green : Colors.transparent,
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.green
+              : Colors.transparent,
         ),
         side: const BorderSide(color: AppColors.border, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -94,7 +128,9 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimens.cardRadius)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+        ),
         titleTextStyle: typography.cardTitle,
         contentTextStyle: typography.body,
       ),

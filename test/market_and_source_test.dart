@@ -110,7 +110,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find sources'));
       await tester.pumpAndSettle();
-      expect(find.text('Sources ranked by Gemini'), findsOneWidget);
+      expect(find.text('Sources ranked with AI'), findsOneWidget);
+      expect(find.textContaining('Gemini'), findsNothing);
       expect(find.text('Article 695'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'ما هي نتيجة المباراة؟');
       await tester.pumpAndSettle();

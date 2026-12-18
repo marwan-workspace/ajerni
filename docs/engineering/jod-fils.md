@@ -13,6 +13,14 @@ Amounts use decimal strings at the HTTP boundary. The integer limit remains ten 
 3. Deploy the updated API and clients before reopening writes. An old API can round new prices and old clients reject three-place inputs. Recheck role boundaries, one-fils offers, approval snapshots and simulated receipts.
 4. On validation failure the migration rolls back. After commit, suspend writes and correct with a forward migration. Narrowing the columns or restoring an older API can lose fils. Restore backups only to a separate authorized environment, reconcile intervening writes and validate before any separately approved cutover.
 
+## Public price filters after 058
+
+[Migration 059](../../supabase/migrations/202612170059_discovery_fils_bounds.sql) aligns the inclusive lower and upper search bounds with the twelve-digit sale limit and three-place scale. The original discovery function rejected the final nine fils of the supported range. Direct RPC requests could also express fractions of a fils.
+
+Apply 059 in sequence after 058 and before exposing the updated search endpoint. It replaces the function in one transaction. Tables, rows, result columns, grants and visibility checks stay unchanged. If installation fails, let the transaction roll back and inspect the migration sequence. If a defect appears after commit, deploy a corrected forward replacement preserving the same signature and permission checks.
+
+The [guest regression](../../supabase/tests/g6-jod-filter-bounds.sql) failed on 058 at 999999999999.999 JOD. The full disposable database replay through 059 passed on 17 December 2026. Both public RPCs are covered, including the minimum one-fils price, the maximum price, an over-budget listing, negative bounds, overflow and four fractional places.
+
 ## Verification
 
 Run `node tool/verify.mjs database`. The disposable runner seeds two-decimal listings and a contract on 056. After upgrade it checks preserved values, the maximum sale amount, one-fils precision and rejection of four-place writes. Other fixtures exercise private saved searches, offers, version approvals, tenant activation, rent charges, renewals and retries.
