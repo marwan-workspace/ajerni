@@ -172,22 +172,41 @@ class _SessionState extends ConsumerState<_Session> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(context.t('rentalLawScope')),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.lock_outline, size: 18, color: colors.primary),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          context.t('rentalLawPrivacy'),
-                          style: style.bodySmall,
-                        ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.t('rentalLawScope')),
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.lock_outline,
+                                size: 18,
+                                color: colors.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  context.t('rentalLawPrivacy'),
+                                  style: style.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   TextField(
                     controller: _question,
                     enabled: !_busy,
@@ -208,6 +227,9 @@ class _SessionState extends ConsumerState<_Session> {
                     onChanged: (_) => setState(_clear),
                   ),
                   FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
                     onPressed: _busy || _question.text.trim().isEmpty
                         ? null
                         : _ask,
@@ -240,6 +262,12 @@ class _SessionState extends ConsumerState<_Session> {
                   for (final source in _sources)
                     Card(
                       key: ValueKey((source.reference, source.url)),
+                      elevation: 0,
+                      color: colors.surface,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(color: colors.outlineVariant),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
