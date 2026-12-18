@@ -1516,6 +1516,20 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
 
     const leasePath = '/contracts/' + contractId;
     const originalLease = await request(leasePath, 200, tenant.token);
+    assert.equal(originalLease.id, contractId);
+    assert.equal(originalLease.lessorId, lessor.id);
+    assert.equal(originalLease.tenantId, tenant.id);
+    assert.deepEqual(await request(leasePath, 200, lessor.token), originalLease);
+
+    // A conversation about this property grants no access to its agreement.
+    await request(leasePath, 401);
+    const hidden = await request(leasePath, 404, rateTenant.token);
+    const missing = await request('/contracts/' + randomUUID(), 404, tenant.token);
+    assert.equal(hidden.error.code, 'NOT_FOUND');
+    assert.deepEqual(hidden, {
+      error: { ...missing.error, requestId: hidden.error.requestId },
+    });
+
     const renewalPath = leasePath + '/renewal';
     const futureDay = (days) =>
       new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
