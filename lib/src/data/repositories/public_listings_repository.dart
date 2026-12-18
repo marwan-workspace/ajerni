@@ -90,6 +90,15 @@ class PublicListing {
   final String? neighborhood;
   final List<String> amenities;
   final ListingMapPoint? mapPin;
+
+  bool get hasPublicPin {
+    final point = mapPin;
+    return point != null &&
+        point.isInArea &&
+        point.latitudeE2.isEven &&
+        point.longitudeE2.isEven;
+  }
+
   final String? coverPhotoId;
 
   static String? _jod(Object? value) {

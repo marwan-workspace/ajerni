@@ -326,7 +326,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final profile = ref.watch(connectedAccountProvider)?.profile;
-    final pins = _items.where((listing) => listing.mapPin != null).length;
+    final pins = _items.where((listing) => listing.hasPublicPin).length;
     final wide = MediaQuery.sizeOf(context).width >= 760;
     final narrow =
         MediaQuery.sizeOf(context).width < 380 ||
@@ -805,7 +805,7 @@ class PublicListingDetailScreen extends ConsumerWidget {
                       ],
                     ),
                   ],
-                  if (listing.mapPin != null) ...[
+                  if (listing.hasPublicPin) ...[
                     const SizedBox(height: 18),
                     Text(
                       context.t('marketplaceArea'),

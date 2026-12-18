@@ -315,6 +315,18 @@ void main() {
                 _listing,
                 {
                   ..._listing,
+                  'id': 'off-grid',
+                  'title': 'Off grid',
+                  'mapPin': {'latitudeE2': 3195, 'longitudeE2': 3592},
+                },
+                {
+                  ..._listing,
+                  'id': 'out-of-area',
+                  'title': 'Out of area',
+                  'mapPin': {'latitudeE2': 3400, 'longitudeE2': 3592},
+                },
+                {
+                  ..._listing,
                   'id': 'pinned-1',
                   'title': 'Near the park',
                   'mapPin': pin,
@@ -346,7 +358,7 @@ void main() {
     expect(find.text('Verified fixture flat'), findsOneWidget);
     await tester.tap(find.text('Map'));
     await tester.pumpAndSettle();
-    final coverage = find.text('2 of 3 loaded listings have a public map pin.');
+    final coverage = find.text('2 of 5 loaded listings have a public map pin.');
     await tester.ensureVisible(coverage);
     await tester.pumpAndSettle();
     expect(coverage, findsOneWidget);
@@ -354,6 +366,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Near the park'), findsOneWidget);
     expect(find.text('Near the station'), findsOneWidget);
+    expect(find.text('Off grid'), findsNothing);
+    expect(find.text('Out of area'), findsNothing);
     expect(find.text('Verified fixture flat'), findsNothing);
     expect(queries, [
       {'limit': '20'},

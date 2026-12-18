@@ -208,6 +208,49 @@ class _RegionPainter extends CustomPainter {
       old.projection.zoom != projection.zoom;
 }
 
+// Place labels using actual localized text bounds. Moving only the label
+// keeps each public pin and its tap target fixed at the projected position.
+class _CityLabel extends SingleChildLayoutDelegate {
+  const _CityLabel(this.point, this.occupied);
+  final Offset point;
+  final List<Rect> occupied;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final viewport = Offset.zero & size;
+    final preferred = point + Offset(6, -childSize.height / 2);
+    final nearby = occupied.where(
+      (rect) => rect.overlaps(preferred & childSize),
+    );
+    final candidates = [
+      preferred,
+      for (final rect in nearby) ...[
+        Offset(rect.right, preferred.dy),
+        Offset(rect.left - childSize.width, preferred.dy),
+        Offset(point.dx - childSize.width / 2, rect.bottom),
+        Offset(point.dx - childSize.width / 2, rect.top - childSize.height),
+      ],
+    ];
+    for (final candidate in candidates) {
+      final bounds = candidate & childSize;
+      if (viewport.contains(bounds.topLeft) &&
+          viewport.contains(bounds.bottomRight) &&
+          !occupied.any(bounds.overlaps)) {
+        return candidate;
+      }
+    }
+    return preferred;
+  }
+
+  @override
+  bool shouldRelayout(_CityLabel oldDelegate) =>
+      oldDelegate.point != point || oldDelegate.occupied != occupied;
+}
+
 class ListingAreaMap extends StatefulWidget {
   const ListingAreaMap({
     super.key,
@@ -232,13 +275,8 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
   String? _highlight;
   bool _centerOnLayout = true;
 
-  Iterable<PublicListing> get _publicPins => widget.listings.where((listing) {
-    final point = listing.mapPin;
-    return point != null &&
-        point.isInArea &&
-        point.latitudeE2.isEven &&
-        point.longitudeE2.isEven;
-  });
+  Iterable<PublicListing> get _publicPins =>
+      widget.listings.where((listing) => listing.hasPublicPin);
 
   @override
   void dispose() {
@@ -362,7 +400,9 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
     );
   }
 
-  Iterable<Widget> _markers(_MapProjection projection) sync* {
+  Iterable<({Rect rect, List<PublicListing> matches})> _markers(
+    _MapProjection projection,
+  ) sync* {
     final size = projection.size;
     final bounds = Offset.zero & size;
     final width = math.min(108.0, size.width - 8);
@@ -388,12 +428,13 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
     for (final entry in groups.entries) {
       final matches = entry.value;
       final markerWidth = matches.length == 1 ? width : 48.0;
-      yield Positioned(
-        left: entry.key.dx - markerWidth / 2,
-        top: entry.key.dy - 24,
-        width: markerWidth,
-        height: 48,
-        child: _marker(matches),
+      yield (
+        rect: Rect.fromCenter(
+          center: entry.key,
+          width: markerWidth,
+          height: 48,
+        ),
+        matches: matches,
       );
     }
   }
@@ -403,6 +444,11 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
     final style = Theme.of(context).textTheme.labelMedium;
     final places = Offset.zero & p.size;
     final detail = _publicPins.singleOrNull;
+    final markers = _markers(p).toList(growable: false);
+    final occupied = [
+      for (final marker in markers) marker.rect.inflate(4),
+      Rect.fromLTWH(p.size.width - 60, 4, 56, 152),
+    ];
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: widget.onSelectArea == null
@@ -417,17 +463,20 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
           CustomPaint(painter: _RegionPainter(p, colors, widget.radius)),
           for (final (key, city) in _referenceCities)
             if (places.contains(p.point(city)))
-              Positioned(
-                left: p.point(city).dx + 6,
-                top: p.point(city).dy - 8,
-                child: IgnorePointer(
+              IgnorePointer(
+                child: CustomSingleChildLayout(
+                  delegate: _CityLabel(p.point(city), occupied),
                   child: Text(
                     context.t(key),
                     style: style?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ),
               ),
-          ..._markers(p),
+          for (final marker in markers)
+            Positioned.fromRect(
+              rect: marker.rect,
+              child: _marker(marker.matches),
+            ),
           if (detail?.neighborhood case final label?)
             if (p.zoom > 4 && places.contains(p.point(detail!.mapPin!)))
               Positioned(

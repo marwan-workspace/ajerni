@@ -31,6 +31,31 @@ Widget _map(
 );
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('Amman label clears a nearby cluster at text scale $scale', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        _map([_listing('Sun', 3200), _listing('Moon', 3192)]),
+      );
+      await tester.pumpAndSettle();
+      final marker = tester.getRect(find.byTooltip('2 listings in this area'));
+      final city = tester.getRect(find.text('Amman'));
+      expect(
+        city.overlaps(marker),
+        isFalse,
+        reason: 'City $city overlaps marker $marker',
+      );
+      expect(
+        tester.getRect(find.byType(ListingAreaMap)).contains(city.center),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('Coincident markers remain selectable after zoom at 200% text', (
     tester,
   ) async {
