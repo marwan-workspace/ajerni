@@ -78,3 +78,87 @@ class TrainingTests(unittest.TestCase):
             self.write([dict(later[0], **change), *later[1:]])
             with self.assertRaisesRegex(ValueError, 'later|overlap'):
                 train(original, 'rent', later_path=self.path)
+
+    def test_unsupported_neighborhood_and_support_thresholds(self):
+        def row(gid, day, neighborhood, i):
+            size = 90 + (i % 15)
+            furnished = 'yes' if i % 2 == 0 else 'no'
+            rent = (6 if furnished == 'yes' else 4) * size
+            return dict(property_group_id=gid, observed_on=day,
+                        permission_record_id='test', city='Amman',
+                        neighborhood=neighborhood, property_type='apartment',
+                        area_sqm=size, bedrooms=2, furnished=furnished,
+                        rent_amount_jod=rent, rent_period='month',
+                        price_type='asking', lease_duration_months=12)
+
+        training = (
+            [row(f'tr-n-{i}', '2025-01-01', 'SupportedNorth', i) for i in range(85)]
+            + [row(f'tr-e-{i}', '2025-01-01', 'EdgeEight', i) for i in range(8)]
+            + [row(f'tr-t-{i}', '2025-01-01', 'TinySeven', i) for i in range(7)]
+        )
+        calibration = (
+            [row(f'cal-n-{i}', '2025-02-01', 'SupportedNorth', i) for i in range(20)]
+            + [row(f'cal-t-{i}', '2025-02-01', 'TinySeven', i) for i in range(5)]
+        )
+        test = (
+            [row(f'tst-n-{i}', '2025-03-01', 'SupportedNorth', i) for i in range(13)]
+            + [row(f'tst-e-{i}', '2025-03-01', 'EdgeEight', i) for i in range(7)]
+            + [row(f'tst-t-{i}', '2025-03-01', 'TinySeven', i) for i in range(5)]
+        )
+        self.write(training + calibration + test)
+        model = train(self.path, 'rent')
+        self.assertEqual(set(model['segments'].keys()), {'SupportedNorth', 'EdgeEight'})
+        self.assertNotIn('TinySeven', model['segments'])
+        self.assertEqual(model['metrics']['calibrationUsed'], 20)
+        self.assertEqual(model['metrics']['testRows'], 25)
+        self.assertEqual(model['metrics']['supported'], 20)
+        self.assertEqual(model['metrics']['abstained'], 5)
+        self.assertEqual(set(model['metrics']['byNeighborhood'].keys()), {'SupportedNorth'})
+
+        # Calibration with 19 supported + 6 unsupported rows must be rejected.
+        self.write(
+            training
+            + [row(f'cal-n-{i}', '2025-02-01', 'SupportedNorth', i) for i in range(19)]
+            + [row(f'cal-t-{i}', '2025-02-01', 'TinySeven', i) for i in range(6)]
+            + test
+        )
+        with self.assertRaisesRegex(ValueError, 'Insufficient supported holdout examples'):
+            train(self.path, 'rent')
+
+        # Test with 19 supported + 6 unsupported rows must be rejected.
+        self.write(
+            training
+            + calibration
+            + [row(f'tst-n-{i}', '2025-03-01', 'SupportedNorth', i) for i in range(12)]
+            + [row(f'tst-e-{i}', '2025-03-01', 'EdgeEight', i) for i in range(7)]
+            + [row(f'tst-t-{i}', '2025-03-01', 'TinySeven', i) for i in range(6)]
+        )
+        with self.assertRaisesRegex(ValueError, 'Insufficient supported holdout examples'):
+            train(self.path, 'rent')
+
+        # Restore eligible base dataset and verify later holdout support boundary.
+        self.write(training + calibration + test)
+        later_path = self.path.with_name('later_unsupported.csv')
+        with later_path.open('w', newline='', encoding='utf-8') as f:
+            later_rows = (
+                [row(f'lat-n-{i}', '2025-04-01', 'SupportedNorth', i) for i in range(20)]
+                + [row(f'lat-t-{i}', '2025-04-01', 'TinySeven', i) for i in range(4)]
+            )
+            out = csv.DictWriter(f, fieldnames=later_rows[0].keys())
+            out.writeheader()
+            out.writerows(later_rows)
+        evaluated = train(self.path, 'rent', later_path=later_path)
+        self.assertEqual(evaluated['laterHoldout']['supported'], 20)
+        self.assertEqual(evaluated['laterHoldout']['abstained'], 4)
+        self.assertEqual(set(evaluated['laterHoldout']['byNeighborhood'].keys()), {'SupportedNorth'})
+
+        with later_path.open('w', newline='', encoding='utf-8') as f:
+            later_below = (
+                [row(f'lat-n-{i}', '2025-04-01', 'SupportedNorth', i) for i in range(19)]
+                + [row(f'lat-t-{i}', '2025-04-01', 'TinySeven', i) for i in range(5)]
+            )
+            out = csv.DictWriter(f, fieldnames=later_below[0].keys())
+            out.writeheader()
+            out.writerows(later_below)
+        with self.assertRaisesRegex(ValueError, 'Insufficient supported holdout examples'):
+            train(self.path, 'rent', later_path=later_path)
