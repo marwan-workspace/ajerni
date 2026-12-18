@@ -60,8 +60,9 @@ class ListingComparisonAction extends ConsumerWidget {
     if (count == 0) return const SizedBox.shrink();
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      minimum: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: FilledButton.icon(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: count >= 2 ? () => context.push('/browse/compare') : null,
         icon: const Icon(Icons.compare_arrows),
         label: Text(
@@ -118,78 +119,125 @@ class ListingComparisonScreen extends ConsumerWidget {
         ],
       ),
       body: ids.isEmpty
-          ? Center(child: Text(context.t('listingCompareEmpty')))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columnSpacing: 14,
-                    horizontalMargin: 10,
-                    headingRowHeight: 64,
-                    dataRowMinHeight: 48,
-                    dataRowMaxHeight: 72,
-                    columns: [
-                      const DataColumn(label: SizedBox.shrink()),
-                      for (final result in results)
-                        DataColumn(
-                          label: SizedBox(
-                            width: 134,
-                            child: Text(
-                              result.when(
-                                skipLoadingOnRefresh: false,
-                                loading: () =>
-                                    context.t('listingCompareLoading'),
-                                error: (_, _) => context.t('publicLoadError'),
-                                data: (listing) =>
-                                    listing?.title ??
-                                    context.t('publicListingUnavailable'),
-                              ),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                    ],
-                    rows: [
-                      attribute('publicCity', (listing) => listing?.city),
-                      attribute('publicPurpose', (listing) {
-                        return switch (listing?.purpose) {
-                          PublicListingPurpose.rent => context.t('publicRent'),
-                          PublicListingPurpose.sale => context.t('publicSale'),
-                          PublicListingPurpose.both => context.t(
-                            'ownerPurposeBoth',
-                          ),
-                          null => null,
-                        };
-                      }),
-                      attribute(
-                        'monthlyRent',
-                        (listing) => price(listing?.monthlyRentJod),
-                      ),
-                      attribute(
-                        'ownerSalePrice',
-                        (listing) => price(listing?.salePriceJod),
-                      ),
-                      DataRow(
-                        cells: [
-                          const DataCell(SizedBox.shrink()),
-                          for (final id in ids)
-                            DataCell(
-                              TextButton(
-                                onPressed: () => ref
-                                    .read(listingComparisonProvider.notifier)
-                                    .toggle(id),
-                                child: Text(context.t('listingCompareRemove')),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.compare_arrows,
+                      size: 44,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      context.t('listingCompareEmpty'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
-              ],
+              ),
+            )
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: DataTable(
+                          columnSpacing: 16,
+                          horizontalMargin: 14,
+                          headingRowHeight: 68,
+                          dataRowMinHeight: 50,
+                          dataRowMaxHeight: 76,
+                          columns: [
+                            const DataColumn(label: SizedBox.shrink()),
+                            for (final result in results)
+                              DataColumn(
+                                label: SizedBox(
+                                  width: 144,
+                                  child: Text(
+                                    result.when(
+                                      skipLoadingOnRefresh: false,
+                                      loading: () =>
+                                          context.t('listingCompareLoading'),
+                                      error: (_, _) =>
+                                          context.t('publicLoadError'),
+                                      data: (listing) =>
+                                          listing?.title ??
+                                          context.t('publicListingUnavailable'),
+                                    ),
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ),
+                          ],
+                          rows: [
+                            attribute('publicCity', (listing) => listing?.city),
+                            attribute('publicPurpose', (listing) {
+                              return switch (listing?.purpose) {
+                                PublicListingPurpose.rent => context.t(
+                                  'publicRent',
+                                ),
+                                PublicListingPurpose.sale => context.t(
+                                  'publicSale',
+                                ),
+                                PublicListingPurpose.both => context.t(
+                                  'ownerPurposeBoth',
+                                ),
+                                null => null,
+                              };
+                            }),
+                            attribute(
+                              'monthlyRent',
+                              (listing) => price(listing?.monthlyRentJod),
+                            ),
+                            attribute(
+                              'ownerSalePrice',
+                              (listing) => price(listing?.salePriceJod),
+                            ),
+                            DataRow(
+                              cells: [
+                                const DataCell(SizedBox.shrink()),
+                                for (final id in ids)
+                                  DataCell(
+                                    TextButton(
+                                      onPressed: () => ref
+                                          .read(
+                                            listingComparisonProvider.notifier,
+                                          )
+                                          .toggle(id),
+                                      child: Text(
+                                        context.t('listingCompareRemove'),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
     );
   }
