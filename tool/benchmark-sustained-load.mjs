@@ -161,25 +161,31 @@ async function runPhase(label, phaseSeconds, recordIntervals) {
   let windowDurations = [];
   let windowErrors = 0;
   const intervals = [];
+  const pendingSamples = [];
   let timer = null;
 
   if (recordIntervals) {
     let elapsed = 0;
-    timer = setInterval(async () => {
+    timer = setInterval(() => {
       elapsed += sampleIntervalSec;
+      const snapElapsed = elapsed;
       const snapDurations = windowDurations;
       const snapErrors = windowErrors;
       windowDurations = [];
       windowErrors = 0;
-      const db = await queryPgStats();
-      intervals.push({
-        elapsedSec: elapsed,
-        windowRequests: snapDurations.length,
-        windowRps: Number((snapDurations.length / sampleIntervalSec).toFixed(2)),
-        windowErrors: snapErrors,
-        latency: summarizeDurations(snapDurations),
-        db,
+      const p = queryPgStats().then((db) => {
+        intervals.push({
+          elapsedSec: snapElapsed,
+          windowRequests: snapDurations.length,
+          windowRps: Number(
+            (snapDurations.length / sampleIntervalSec).toFixed(2),
+          ),
+          windowErrors: snapErrors,
+          latency: summarizeDurations(snapDurations),
+          db,
+        });
       });
+      pendingSamples.push(p);
     }, sampleIntervalSec * 1000);
   }
 
@@ -220,6 +226,8 @@ async function runPhase(label, phaseSeconds, recordIntervals) {
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
   if (timer) clearInterval(timer);
+  await Promise.all(pendingSamples);
+  intervals.sort((a, b) => a.elapsedSec - b.elapsedSec);
   const wallMs = performance.now() - started;
 
   return {

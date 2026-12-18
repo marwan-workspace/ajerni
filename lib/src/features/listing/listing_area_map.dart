@@ -259,11 +259,13 @@ class ListingAreaMap extends StatefulWidget {
     this.selected,
     this.radius,
     this.onSelectArea,
+    this.onSearchViewport,
   });
   final List<PublicListing> listings;
   final ListingMapPoint? selected;
   final ListingRadius? radius;
   final ValueChanged<ListingMapPoint>? onSelectArea;
+  final ValueChanged<ListingRadius>? onSearchViewport;
 
   @override
   State<ListingAreaMap> createState() => _ListingAreaMapState();
@@ -507,6 +509,19 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
     );
   }
 
+  ListingRadius? _viewportRadius(Size size, Matrix4 matrix) {
+    final zoom = matrix.getMaxScaleOnAxis();
+    if (zoom <= 1.05) return null;
+    final topLeft = _camera.toScene(Offset.zero);
+    final projection = _MapProjection(size, zoom: zoom, origin: topLeft);
+    final center = projection.areaAt(size.center(Offset.zero));
+    if (center == null) return null;
+    final halfSpanKm =
+        (math.min(size.width, size.height) / 2) / projection.pixelsPerKm;
+    final km = halfSpanKm.round().clamp(1, 100);
+    return ListingRadius(center, km);
+  }
+
   Widget _controls(Size size, double zoom) {
     void zoomBy(double factor) =>
         _focus(size, _camera.toScene(size.center(Offset.zero)), zoom * factor);
@@ -612,6 +627,30 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                         _controls(size, matrix.getMaxScaleOnAxis()),
                   ),
                 ),
+                if (widget.onSearchViewport case final onSearch?)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: ValueListenableBuilder<Matrix4>(
+                      valueListenable: _camera,
+                      builder: (context, matrix, _) {
+                        final area = _viewportRadius(size, matrix);
+                        if (area == null) return const SizedBox.shrink();
+                        return FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
+                          onPressed: () => onSearch(area),
+                          icon: const Icon(Icons.travel_explore, size: 16),
+                          label: Text(context.t('mapSearchThisArea')),
+                        );
+                      },
+                    ),
+                  ),
                 Positioned(
                   left: 8,
                   bottom: 6,

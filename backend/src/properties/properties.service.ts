@@ -40,6 +40,10 @@ type PropertyRow = {
   amenities?: string[];
   latitude_e2?: number | null;
   longitude_e2?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  area_sqm?: number | null;
+  property_type?: PublicProperty['propertyType'] | null;
 };
 
 type OwnedPropertyRow = PropertyRow & {
@@ -71,6 +75,10 @@ function toPublicProperty(row: PropertyRow) {
           },
         }
       : {}),
+    ...(row.bedrooms != null ? { bedrooms: row.bedrooms } : {}),
+    ...(row.bathrooms != null ? { bathrooms: row.bathrooms } : {}),
+    ...(row.area_sqm != null ? { areaSqm: row.area_sqm } : {}),
+    ...(row.property_type ? { propertyType: row.property_type } : {}),
   } satisfies PublicProperty;
 }
 
@@ -278,7 +286,7 @@ export class PropertiesService {
   ): Promise<PropertyRow[]> {
     const { data, error } = await this.supabase
       .getPublicClient()
-      .rpc('search_listing_cards', {
+      .rpc('search_listing_cards_v2', {
         p_id: id ?? null,
         p_cursor: query.cursor ?? null,
         p_limit: limit,
@@ -291,6 +299,11 @@ export class PropertiesService {
         p_center_latitude_e2: query.centerLatitudeE2 ?? null,
         p_center_longitude_e2: query.centerLongitudeE2 ?? null,
         p_radius_km: query.radiusKm ?? null,
+        p_min_bedrooms: query.minBedrooms ?? null,
+        p_min_bathrooms: query.minBathrooms ?? null,
+        p_min_area_sqm: query.minAreaSqm ?? null,
+        p_max_area_sqm: query.maxAreaSqm ?? null,
+        p_property_type: query.propertyType ?? null,
       })
       .returns<PropertyRow[]>();
     if (error || !Array.isArray(data)) throwDataApiError(error);

@@ -228,7 +228,7 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 
 | Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/properties`<br>[PropertiesController_list](../../backend/src/properties/properties.controller.ts) | Public | `limit`, `cursor`, `city`, `purpose`, `minPriceJod`, `maxPriceJod`, `neighborhood`, `amenities`, `centerLatitudeE2`, `centerLongitudeE2`, `radiusKm` | — | 200 `PropertyPage` | 400, 404, 500, 503 | no-store |
+| GET | `/api/v1/properties`<br>[PropertiesController_list](../../backend/src/properties/properties.controller.ts) | Public | `limit`, `cursor`, `city`, `purpose`, `minPriceJod`, `maxPriceJod`, `minBedrooms`, `minBathrooms`, `minAreaSqm`, `maxAreaSqm`, `propertyType`, `neighborhood`, `amenities`, `centerLatitudeE2`, `centerLongitudeE2`, `radiusKm` | — | 200 `PropertyPage` | 400, 404, 500, 503 | no-store |
 | POST | `/api/v1/properties`<br>[PropertiesController_createDraft](../../backend/src/properties/properties.controller.ts) | Bearer | `SavePropertyDraft` | — | 201 `PropertyDraft` | 400, 401, 403, 404, 500, 503 | — |
 | GET | `/api/v1/properties/drafts/{id}`<br>[PropertiesController_findDraft](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 200 `PropertyDraft` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/properties/drafts/{id}`<br>[PropertiesController_replaceDraft](../../backend/src/properties/properties.controller.ts) | Bearer | `SavePropertyDraft` | — | 200 `PropertyDraft` | 400, 401, 403, 404, 500, 503 | — |
