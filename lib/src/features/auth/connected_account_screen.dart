@@ -788,62 +788,77 @@ class _ConnectedFavoritesScreenState
                     side: BorderSide(color: colors.outlineVariant),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsetsDirectional.fromSTEB(
-                      16,
-                      8,
-                      8,
-                      8,
-                    ),
-                    title: Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: DefaultTextStyle(
-                        style: theme.textTheme.bodyMedium!.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w700,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        onTap: () => context.push(
+                          '/browse/${Uri.encodeComponent(item.id)}',
                         ),
-                        child: ListingPrices(listing: item),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              DefaultTextStyle(
+                                style: theme.textTheme.bodyMedium!.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                child: ListingPrices(listing: item),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    onTap: () =>
-                        context.push('/browse/${Uri.encodeComponent(item.id)}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.collectionId == null)
-                          IconButton(
-                            tooltip: context.t('collectionsOrganize'),
-                            icon: const Icon(Icons.drive_file_move_outline),
-                            onPressed: _busy
-                                ? null
-                                : () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => FavoriteCollectionsScreen(
-                                        actorId: widget.actorId,
-                                        listingId: item.id,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          8,
+                          0,
+                          8,
+                          4,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (widget.collectionId == null)
+                              IconButton(
+                                tooltip: context.t('collectionsOrganize'),
+                                icon: const Icon(Icons.drive_file_move_outline),
+                                onPressed: _busy
+                                    ? null
+                                    : () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              FavoriteCollectionsScreen(
+                                                actorId: widget.actorId,
+                                                listingId: item.id,
+                                              ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                          ),
-                        IconButton(
-                          tooltip: context.t(
-                            widget.collectionId == null
-                                ? 'connectedRemoveFavorite'
-                                : 'collectionsRemoveListing',
-                          ),
-                          onPressed: _busy ? null : () => _remove(item.id),
-                          icon: const Icon(Icons.bookmark_remove_outlined),
+                              ),
+                            IconButton(
+                              tooltip: context.t(
+                                widget.collectionId == null
+                                    ? 'connectedRemoveFavorite'
+                                    : 'collectionsRemoveListing',
+                              ),
+                              onPressed: _busy ? null : () => _remove(item.id),
+                              icon: const Icon(Icons.bookmark_remove_outlined),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

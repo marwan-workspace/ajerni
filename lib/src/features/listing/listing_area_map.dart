@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/widgets/common_widgets.dart' show DirectionalIcon;
 import '../../data/repositories/public_listings_repository.dart';
 import 'listing_prices.dart';
 
@@ -344,7 +345,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                     ListingPrices(listing: listing),
                   ],
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const DirectionalIcon(Icons.chevron_right),
                 onTap: () => Navigator.pop(sheet, listing.id),
               );
             },

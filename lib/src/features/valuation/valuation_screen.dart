@@ -297,21 +297,89 @@ class _MarketState extends ConsumerState<ValuationScreen> {
               ],
               if (_busy) const LinearProgressIndicator(),
               if (_error) ...[
-                Text(context.t('marketError')),
-                if (_areas.isEmpty || valid)
-                  TextButton(
+                const SizedBox(height: 14),
+                Semantics(
+                  liveRegion: true,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onErrorContainer,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              context.t('marketError'),
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (_areas.isEmpty || valid) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
                     onPressed: _busy
                         ? null
                         : _areas.isEmpty
                         ? _load
                         : _estimate,
-                    child: Text(context.t('marketRetry')),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(context.t('marketRetry')),
                   ),
+                ],
               ],
               if (!_busy &&
                   !_error &&
-                  (_areas.isEmpty || result?['status'] == 'insufficient_data'))
-                Text(context.t('marketNone')),
+                  (_areas.isEmpty ||
+                      result?['status'] == 'insufficient_data')) ...[
+                const SizedBox(height: 14),
+                Semantics(
+                  liveRegion: true,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(context.t('marketNone'))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (result != null && result['status'] != 'insufficient_data')
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
