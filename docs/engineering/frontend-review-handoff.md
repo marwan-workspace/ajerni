@@ -1,7 +1,7 @@
 # Ajerni Frontend Review Handoff & Functional Acceptance Record
 
 **Updated:** 19 December 2026 (Asia/Amman) · **Target Reviewer:** Codex / Marwan
-**Scope:** Reconciled, evidence-based handoff after PR #116 merged into `dev` as `a50e358`, plus follow-up verification branch `test/79-endpoint-load-and-issue-reconciliation`. No credentials, private keys, or private PDFs included.
+**Scope:** Reconciled, evidence-based handoff after PRs #116 (`a50e358`), #117 (`cc09305`), and #118 (`fabc8d7`) merged into `dev`, plus branch `feat/76-owner-listing-specs-and-op-matrix`. No credentials, private keys, or private PDFs included.
 
 ---
 
@@ -10,10 +10,9 @@
 | Field | Value |
 | --- | --- |
 | **Absolute checkout path** | `C:\Users\user\Desktop\marwan-workplace (github)\ajerni` |
-| **Merged PR #116 on `dev`** | [#116](https://github.com/marwan-workspace/ajerni/pull/116) merged into `origin/dev` as `a50e358` (head commit `d7d235e`, including backend PR #115 `c97bc54`) |
-| **Active follow-up branch** | `test/79-endpoint-load-and-issue-reconciliation` (branched from `origin/dev` `a50e358`) |
-| **Final connected APK** | `build/app/outputs/flutter-apk/app-debug.apk` (`189,715,250` bytes · SHA-256 `5BDDCF4F387E407C8499DBBD66CCFE59A6EFBDDFCC4A4ED1556069E92445CA9C` · built from `d7d235e` / merged `a50e358`) |
-| **Hosted CI Checks on `d7d235e` (PR #116)** | `metadata` **SUCCESS**, `backend` **SUCCESS**, `postgres-policies` **SUCCESS**, `local-backend` **SUCCESS**, `mobile` **SUCCESS** |
+| **Latest merged `origin/dev`** | `fabc8d7` (PRs #115 `c97bc54`, #116 `a50e358`, #117 `cc09305`, #118 `fabc8d7` all merged with green hosted checks) |
+| **Active follow-up branch** | `feat/76-owner-listing-specs-and-op-matrix` (branched from `origin/dev` `fabc8d7`) |
+| **Current connected APK** | `build/app/outputs/flutter-apk/app-debug.apk` (`189,742,765` bytes · SHA-256 `E7A2D80F575AB97E45F07ED53768C9487D68A9467C9C15B78E475E5E8C39B92D` · includes owner specs editor + public spec display) |
 | **Physical devices (`adb devices`)** | None attached at inspection (physical-device acceptance is **Marwan-owned, awaiting results**) |
 | **Hosted Supabase (`afyuwvxtygaxjrcopxyh`)** | Read-only MCP inspection: project listed `ACTIVE_HEALTHY` (`ap-southeast-1`, PG 17.11), but `get_advisors` returned `Project 62474494 is currently hibernated` and `list_migrations` returned `FATAL 28P01: password authentication failed for user "postgres"`. Staging un-hibernate/restore is **Marwan-owned, awaiting results**. |
 
@@ -49,13 +48,13 @@
 | --- | --- | --- | --- | --- | --- |
 | **Whitespace / diff** | `git diff --check` | `6959d1d` (clean) | **PASS** | 0 errors | Terminal |
 | **Static analysis** | `flutter analyze --no-pub --no-fatal-infos lib test tool` | `e1f3c14` | **PASS** | 0 issues | `task-415.log` |
-| **Full standard Flutter suite** | `node tool/verify.mjs mobile` (`flutter test --no-pub`) | `e1f3c14` | **PASS** | **200 passed**, 0 failed, 12 service-gated skipped | `task-415.log` |
-| **Connected integration suite (skips 1–11)** | `node tool/verify.mjs integration` | `5f710c3` | **PASS** (161.9s) | **11/11** connected Flutter tests (`local_connected_smoke_test.dart`) + **2/2** private maintenance/inspection photo restore checks | `task-473.log` |
-| **Seeded bilingual retrieval (skip 12)** | `AJERNI_SEARCH_DEMO=1 flutter test --no-pub test/demo_rental_retrieval_test.dart` | `5f710c3` | **PASS** | **1/1** passed — **all 12/12 service-gated skips verified** | Terminal |
-| **Backend suite (lint, unit, HTTP e2e, OpenAPI)** | `node tool/verify.mjs backend` | `80efb38` + invalid-Bearer matrix | **PASS** (28.3s) | `oxlint` 0 errors; **201/201** unit (12 suites); **62/62** HTTP e2e (4 suites, incl. PR #115 + invalid-Bearer 401 across all 124 private ops); `openapi:check` 131 ops / 105 paths | `task-578.log` |
-| **Database replay, RLS & concurrency** | `node tool/verify.mjs database` | `80efb38` | **PASS** (33.8s) | PG 18 replay through 059, populated 057 upgrade, 41 SQL suites, 8 concurrency race checks (incl. `contract_revision`) | `task-567.log` |
-| **Offline AI & Python valuation** | `node tool/verify.mjs ai` + `py -B -m unittest discover -s backend/scripts/valuation` | `80efb38` | **PASS** | **8/8** JS AI fixtures + **13/13** Python valuation unit tests | `task-567.log`, Terminal |
-| **Live 5-actor authenticated read + write-denial matrix** | `node backend/scripts/verify-endpoint-permissions.mjs` | Live local stack on `a50e358` + `test/79-...` (real NestJS + Supabase Auth + PG 18 RLS) | **PASS** | **12/12** checks passed across **all 24 API groups / 85 live operations** (authorized reads & disposable CRUD round-trips, `no-store`, PR #115 Property History `{kind, recordedAt}`, participant-only PDF download, outsider DELETE survival, and real 403/404 write/mutation denials); mapped in `docs/api/endpoint-permission-matrix.md` | Terminal |
+| **Full standard Flutter suite** | `node tool/verify.mjs mobile` (`flutter analyze` + `flutter test --no-pub`) | `feat/76-owner-listing-specs-and-op-matrix` | **PASS** (75.4s) | 0 analyzer issues; **213 passed**, 0 failed, 12 service-gated skipped | `task-1121.log` |
+| **Connected integration suite (skips 1–11)** | `node tool/verify.mjs integration` | `5f710c3` (merged in `#116`) | **PASS** (161.9s) | **11/11** connected Flutter tests (`local_connected_smoke_test.dart`) + **2/2** private maintenance/inspection photo restore checks | `task-473.log` |
+| **Seeded bilingual retrieval (skip 12)** | `AJERNI_SEARCH_DEMO=1 flutter test --no-pub test/demo_rental_retrieval_test.dart` | `5f710c3` (merged in `#116`) | **PASS** | **1/1** passed — **all 12/12 service-gated skips verified** | Terminal |
+| **Backend suite (lint, unit, HTTP e2e, OpenAPI)** | `node tool/verify.mjs backend` | `feat/76-owner-listing-specs-and-op-matrix` | **PASS** (25.5s) | `oxlint` 0 errors; **201/201** unit (12 suites); **65/65** HTTP e2e (5 suites, incl. `owner-listing-specs.e2e-spec.ts` + 126/126 `auth-boundaries.e2e-spec.ts`); `openapi:check` **133 ops / 106 paths / 24 groups** | `task-1121.log` |
+| **Database replay, RLS & concurrency** | `node tool/verify.mjs database` | `feat/76-owner-listing-specs-and-op-matrix` | **PASS** (31s) | PG 18 replay through migration `061` (`read_owned_listing_specs`), populated 057 upgrade, **42 SQL suites** (incl. `g6-discovery-search-predicates.sql`), 8 concurrency race checks | `task-1121.log` |
+| **Offline AI & Python valuation** | `node tool/verify.mjs ai` + `py -B -m unittest discover -s backend/scripts/valuation` | `80efb38` (merged in `#116`) | **PASS** | **8/8** JS AI fixtures + **13/13** Python valuation unit tests | `task-567.log`, Terminal |
+| **Operation-by-operation live 5-actor matrix** | `node backend/scripts/verify-endpoint-permissions.mjs` + `generate-permission-matrix.mjs` | Live local stack on `fabc8d7` + migrations `060–061` (real NestJS + Supabase Auth + PG 18 RLS) | **PASS** | **12/12** checks passed covering **95 / 133** distinct live operations (`74` authorized success, `65` outsider/role denial, `44` both; **38 / 133** explicitly tracked as not yet in L3 in `docs/api/endpoint-permission-matrix.md` — 36 private in L1+L4/L5, 2 public in L5/unit) | Terminal |
 | **Sustained-load & lock-wait benchmark (local PG 18)** | `node tool/benchmark-sustained-load.mjs --duration=60 --concurrency=20 --warmup=5 --sample-interval=10` | Live local stack on `a50e358` + `test/79-...` (60.01s steady-state after 5.02s warmup, 20 workers, 8 mixed public + authenticated JWT routes) | **PASS** (local disposable stack; hosted staging load **Marwan-owned**) | **92,811 steady-state reqs** (**1,546.57 req/s**), **0 errors** (0.0000%), p50 `13.21 ms`, p95 `20.43 ms`, p99 `26.47 ms`, max `61.78 ms`; flat 10s interval latency (`19.08–22.89 ms` p95); PG 18 peak `22/100` conns, **0 waiting locks**, **0 deadlocks**, `85,062` commits, `100%` cache hit. | `task-809.log` |
 | **Short-burst concurrent load benchmark** | `node tool/benchmark-load.mjs` | Live local stack (**500 total requests, max 25 concurrent workers**) | **PASS** (superseded by 60s sustained-load run above) | Wave 1 (10 workers, 250 reqs): **691.61 req/s**, p95 `25.78 ms`, 0 errors. Wave 2 (25 workers, 250 reqs): **958.65 req/s**, p95 `34.75 ms`, 0 errors, `22/100` PG conns, 0 waiting locks, 0 deadlocks. | `task-684.log` |
 | **FR-07 Map radius shortcut + review fixes** | `flutter test --no-pub test/public_discovery_test.dart test/flagship_polish_test.dart` + `node tool/verify.mjs demo-android` | Final candidate | **PASS** | **14/14** passed; `_pickRadius()` returns `Future<bool>` with `mounted`/cancel guard + `deleteButtonTooltipMessage`; final APK SHA-256 `5BDDCF4F387E407C8499DBBD66CCFE59A6EFBDDFCC4A4ED1556069E92445CA9C` | `task-720.log` |

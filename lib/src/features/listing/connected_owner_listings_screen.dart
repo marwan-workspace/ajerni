@@ -6,6 +6,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/listing_discovery_repository.dart';
 import '../../data/repositories/owner_listings_repository.dart';
 import '../../data/repositories/jod.dart';
 import '../../data/repositories/public_listings_repository.dart';
@@ -448,14 +449,21 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
               OutlinedButton.icon(
                 onPressed: _busy
                     ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => OwnerListingDiscoveryScreen(
-                            actorId: actorId,
-                            listingId: widget.id,
+                    : () async {
+                        final updated = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute<bool>(
+                            builder: (_) => OwnerListingDiscoveryScreen(
+                              actorId: actorId,
+                              listingId: widget.id,
+                              canEdit:
+                                  item.status == OwnerListingStatus.draft ||
+                                  item.status == OwnerListingStatus.available ||
+                                  item.status == OwnerListingStatus.reserved,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                        if (mounted && updated == true) _refresh();
+                      },
                 icon: const Icon(Icons.map_outlined),
                 label: Text(context.t('mapListingDiscovery')),
               ),
@@ -562,25 +570,83 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
   late final _sale = TextEditingController(
     text: widget.item?.listing.salePriceJod,
   );
+  late final _areaSqm = TextEditingController(
+    text: widget.item?.listing.areaSqm?.toString() ?? '',
+  );
   late var _purpose = widget.item?.listing.purpose ?? PublicListingPurpose.rent;
+  late String? _propertyType = widget.item?.listing.propertyType;
+  late int? _bedrooms = widget.item?.listing.bedrooms;
+  late int? _bathrooms = widget.item?.listing.bathrooms;
+  bool _specsEdited = false;
+  bool _specsLoading = false;
+  late bool _specsLoaded = widget.item == null;
+  bool _specsLoadFailed = false;
+  String? _createdId;
   bool _busy = false;
   bool _createUncertain = false;
   bool _pricing = false;
   final _form = GlobalKey<FormState>();
   String? _errorKey;
 
+  Future<void> _loadExistingSpecs() async {
+    final existingId = widget.item?.listing.id;
+    if (existingId == null || _specsLoading || _specsLoaded) return;
+    setState(() {
+      _specsLoading = true;
+      _specsLoadFailed = false;
+    });
+    try {
+      final discovery = ref.read(listingDiscoveryRepositoryProvider);
+      final specs = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(() => discovery.readSpecs(existingId));
+      if (!mounted) return;
+      setState(() {
+        _propertyType = specs.propertyType;
+        _bedrooms = specs.bedrooms;
+        _bathrooms = specs.bathrooms;
+        _areaSqm.text = specs.areaSqm?.toString() ?? '';
+        _specsLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _specsLoadFailed = true);
+    } finally {
+      if (mounted) setState(() => _specsLoading = false);
+    }
+  }
+
   @override
   void dispose() {
-    for (final field in [_title, _city, _address, _description, _rent, _sale]) {
+    for (final field in [
+      _title,
+      _city,
+      _address,
+      _description,
+      _rent,
+      _sale,
+      _areaSqm,
+    ]) {
       field.dispose();
     }
     super.dispose();
   }
 
+  OwnedListingSpecs _draftSpecs() => OwnedListingSpecs(
+    bedrooms: _bedrooms,
+    bathrooms: _bathrooms,
+    areaSqm: OwnedListingSpecs.parseOptionalInt(_areaSqm.text),
+    propertyType: _propertyType,
+  );
+
   Future<void> _save() async {
     if (_busy || _createUncertain || !_form.currentState!.validate()) return;
+    final specs = _draftSpecs();
+    if (_specsEdited && !specs.isValid) {
+      setState(() => _errorKey = 'ownerInvalidSpecs');
+      return;
+    }
     FocusScope.of(context).unfocus();
-    final id = widget.item?.listing.id;
+    final id = widget.item?.listing.id ?? _createdId;
     final draft = OwnerDraft(
       title: _title.text,
       city: _city.text,
@@ -599,6 +665,13 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
         (repository) => repository.save(draft, id: id),
       );
       if (savedId.trim().isEmpty) throw const FormatException();
+      _createdId = savedId;
+      if (_specsLoaded && (_specsEdited || (id == null && specs.hasAny))) {
+        final discovery = ref.read(listingDiscoveryRepositoryProvider);
+        await ref
+            .read(connectedAccountProvider.notifier)
+            .runAuthenticated(() => discovery.saveSpecs(savedId, specs));
+      }
       if (mounted) Navigator.of(context).pop(savedId);
     } catch (error) {
       if (!mounted) return;
@@ -734,6 +807,155 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
                         'descriptionLabel',
                         4000,
                         multiline: true,
+                      ),
+                      ExpansionTile(
+                        dense: true,
+                        maintainState: true,
+                        visualDensity: VisualDensity.compact,
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 12),
+                        title: Text(context.t('ownerSpecsHeading')),
+                        onExpansionChanged: (open) {
+                          if (open && widget.item != null && !_specsLoaded) {
+                            _loadExistingSpecs();
+                          }
+                        },
+                        children: [
+                          if (_specsLoading)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: LinearProgressIndicator(),
+                            )
+                          else if (_specsLoadFailed)
+                            ErrorState(
+                              message: context.t('connectedAccountError'),
+                              onRetry: _loadExistingSpecs,
+                            )
+                          else ...[
+                            DropdownButtonFormField<String?>(
+                              key: ValueKey('type_$_propertyType'),
+                              initialValue: _propertyType,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: context.t('mapPropertyType'),
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text(context.t('specUnspecified')),
+                                ),
+                                for (final type in listingPropertyTypes)
+                                  DropdownMenuItem<String?>(
+                                    value: type,
+                                    child: Text(
+                                      context.t('mapPropertyType_$type'),
+                                    ),
+                                  ),
+                              ],
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(() {
+                                      _propertyType = value;
+                                      _specsEdited = true;
+                                    }),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DropdownButtonFormField<int?>(
+                                    key: ValueKey('beds_$_bedrooms'),
+                                    initialValue: _bedrooms,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: context.t('bedroomsLabel'),
+                                      border: const OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      DropdownMenuItem<int?>(
+                                        value: null,
+                                        child: Text(
+                                          context.t('specUnspecified'),
+                                        ),
+                                      ),
+                                      DropdownMenuItem<int?>(
+                                        value: 0,
+                                        child: Text(context.t('specStudio')),
+                                      ),
+                                      for (var count = 1; count <= 20; count++)
+                                        DropdownMenuItem<int?>(
+                                          value: count,
+                                          child: Text('$count'),
+                                        ),
+                                    ],
+                                    onChanged: _busy
+                                        ? null
+                                        : (value) => setState(() {
+                                            _bedrooms = value;
+                                            _specsEdited = true;
+                                          }),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: DropdownButtonFormField<int?>(
+                                    key: ValueKey('baths_$_bathrooms'),
+                                    initialValue: _bathrooms,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: context.t('bathroomsLabel'),
+                                      border: const OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      DropdownMenuItem<int?>(
+                                        value: null,
+                                        child: Text(
+                                          context.t('specUnspecified'),
+                                        ),
+                                      ),
+                                      for (var count = 0; count <= 20; count++)
+                                        DropdownMenuItem<int?>(
+                                          value: count,
+                                          child: Text('$count'),
+                                        ),
+                                    ],
+                                    onChanged: _busy
+                                        ? null
+                                        : (value) => setState(() {
+                                            _bathrooms = value;
+                                            _specsEdited = true;
+                                          }),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _areaSqm,
+                              enabled: !_busy && !_createUncertain,
+                              keyboardType: TextInputType.number,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: (_) => _specsEdited = true,
+                              validator: (raw) {
+                                final parsed =
+                                    OwnedListingSpecs.parseOptionalInt(
+                                      raw ?? '',
+                                    );
+                                if (parsed != null &&
+                                    (parsed < 10 || parsed > 10000)) {
+                                  return context.t('ownerInvalidSpecs');
+                                }
+                                return null;
+                              },
+                              decoration: InputDecoration(
+                                labelText: context.t('areaLabelField'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       FilledButton(
                         onPressed: () => _step(true),

@@ -10,6 +10,7 @@ import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_account_repository.dart';
+import '../../data/repositories/listing_discovery_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../communication/connected_messages_screen.dart';
@@ -130,11 +131,8 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     }
   }
 
-  int? _parseOptionalInt(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    return int.tryParse(trimmed) ?? -1;
-  }
+  int? _parseOptionalInt(String raw) =>
+      OwnedListingSpecs.parseOptionalInt(raw);
 
   PublicListingQuery _draft() => PublicListingQuery(
     purpose: _purpose,

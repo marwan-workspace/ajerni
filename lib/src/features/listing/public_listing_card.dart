@@ -104,6 +104,59 @@ class PublicListingCard extends StatelessWidget {
                               ],
                             ),
                           ],
+                          if (listing.propertyType != null ||
+                              listing.bedrooms != null ||
+                              listing.bathrooms != null ||
+                              listing.areaSqm != null) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 4,
+                              children: [
+                                if (listing.propertyType case final String type)
+                                  Text(
+                                    context.t('mapPropertyType_$type'),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                if (listing.bedrooms case final int beds)
+                                  Text(
+                                    beds == 0
+                                        ? context.t('specStudio')
+                                        : context.t('specBedroomsCount', {
+                                            'count': beds,
+                                          }),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                if (listing.bathrooms case final int baths)
+                                  Text(
+                                    context.t('specBathroomsCount', {
+                                      'count': baths,
+                                    }),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                if (listing.areaSqm case final int sqm)
+                                  Text(
+                                    context.t('specAreaSqmValue', {
+                                      'area': sqm,
+                                    }),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                              ],
+                            ),
+                          ],
                           if (listing.amenities.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             ListingFacts(amenities: listing.amenities),

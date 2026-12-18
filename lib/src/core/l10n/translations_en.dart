@@ -1039,4 +1039,12 @@ const Map<String, String> enStrings = {
   'mapMinBathrooms': 'Min bathrooms',
   'mapMinAreaSqm': 'Min area (m²)',
   'mapMaxAreaSqm': 'Max area (m²)',
+  'ownerSpecsHeading': 'Property specifications',
+  'ownerSpecsOptionalHint': 'Optional details shown on public listing cards and search filters.',
+  'ownerInvalidSpecs': 'Enter valid specifications (area between 10 and 10,000 m²).',
+  'specUnspecified': 'Not set',
+  'specStudio': 'Studio (0)',
+  'specBedroomsCount': '{count} bed',
+  'specBathroomsCount': '{count} bath',
+  'specAreaSqmValue': '{area} m²',
 };

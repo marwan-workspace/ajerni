@@ -15,7 +15,10 @@ import type {
 } from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
 import type { FavoriteCollections } from './dto/favorite-collection.dto';
-import type { OwnedListingDiscovery } from './dto/listing-discovery.dto';
+import type {
+  OwnedListingDiscovery,
+  OwnedListingSpecs,
+} from './dto/listing-discovery.dto';
 import {
   JodPrice,
   ListPropertiesQuery,
@@ -342,6 +345,44 @@ export class PropertiesService {
         p_amenities: input.amenities,
         p_latitude_e2: input.latitudeE2 ?? null,
         p_longitude_e2: input.longitudeE2 ?? null,
+      });
+    if (error) throwDataApiError(error);
+  }
+
+  async ownedSpecs(
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<OwnedListingSpecs> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_owned_listing_specs', { p_id: id })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data || typeof data !== 'object') throwDataApiError(error);
+    const record = data as Record<string, unknown>;
+    return {
+      bedrooms: typeof record.bedrooms === 'number' ? record.bedrooms : null,
+      bathrooms: typeof record.bathrooms === 'number' ? record.bathrooms : null,
+      areaSqm: typeof record.areaSqm === 'number' ? record.areaSqm : null,
+      propertyType:
+        typeof record.propertyType === 'string'
+          ? (record.propertyType as OwnedListingSpecs['propertyType'])
+          : null,
+    };
+  }
+
+  async saveOwnedSpecs(
+    user: AuthenticatedUser,
+    id: string,
+    input: OwnedListingSpecs,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('set_owned_listing_specs', {
+        p_id: id,
+        p_bedrooms: input.bedrooms ?? null,
+        p_bathrooms: input.bathrooms ?? null,
+        p_area_sqm: input.areaSqm ?? null,
+        p_property_type: input.propertyType ?? null,
       });
     if (error) throwDataApiError(error);
   }
