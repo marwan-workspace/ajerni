@@ -412,7 +412,8 @@ class _ContractState extends ConsumerState<_Contract> {
               isOwner: contract.lessorId == widget.actor,
               refreshContract: _refresh,
             ),
-          if (contract.status == ContractStatus.active &&
+          if (chosen == latest &&
+              contract.status == ContractStatus.active &&
               contract.agreementType == 'rent' &&
               contract.endsOn != null &&
               contract.includes(widget.actor))
