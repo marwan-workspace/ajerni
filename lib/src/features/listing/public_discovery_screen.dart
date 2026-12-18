@@ -4,8 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ajerni_primitives.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -322,9 +325,101 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     );
   }
 
+  void _toggleQuickFilter({
+    DiscoveryPurpose? purpose,
+    String? city,
+    String? maxRent,
+    String? amenity,
+  }) {
+    setState(() {
+      if (purpose != null) {
+        _purpose = _purpose == purpose ? DiscoveryPurpose.all : purpose;
+        if (_purpose == DiscoveryPurpose.all) {
+          _min.clear();
+          _max.clear();
+        }
+      }
+      if (city != null) {
+        final same = _city.text.trim().toLowerCase() == city.toLowerCase();
+        _city.text = same ? '' : city;
+      }
+      if (maxRent != null) {
+        final active =
+            _purpose == DiscoveryPurpose.rent && _max.text.trim() == maxRent;
+        if (active) {
+          _max.clear();
+        } else {
+          _purpose = DiscoveryPurpose.rent;
+          _max.text = maxRent;
+        }
+      }
+      if (amenity != null) {
+        if (_amenities.contains(amenity)) {
+          _amenities.remove(amenity);
+        } else {
+          _amenities.add(amenity);
+        }
+      }
+    });
+    _apply();
+  }
+
+  Widget _quickFilterBar(BuildContext context) {
+    final rentSelected = _applied.purpose == DiscoveryPurpose.rent;
+    final furnishedSelected = _applied.amenities.contains('furnished');
+    final under400Selected =
+        _applied.purpose == DiscoveryPurpose.rent &&
+        _applied.max.trim() == '400';
+    final parkingSelected = _applied.amenities.contains('parking');
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          QuickFilterChip(
+            label: context.t('publicRent'),
+            icon: Icons.key_outlined,
+            selected: rentSelected,
+            onSelected: () => _toggleQuickFilter(purpose: DiscoveryPurpose.rent),
+          ),
+          const SizedBox(width: 8),
+          QuickFilterChip(
+            label: context.t('publicSale'),
+            icon: Icons.sell_outlined,
+            selected: _applied.purpose == DiscoveryPurpose.sale,
+            onSelected: () => _toggleQuickFilter(purpose: DiscoveryPurpose.sale),
+          ),
+          const SizedBox(width: 8),
+          QuickFilterChip(
+            label: context.t('mapAmenity_furnished'),
+            icon: Icons.chair_outlined,
+            selected: furnishedSelected,
+            onSelected: () => _toggleQuickFilter(amenity: 'furnished'),
+          ),
+          const SizedBox(width: 8),
+          QuickFilterChip(
+            label: context.t('marketplaceQuickUnder400'),
+            icon: Icons.payments_outlined,
+            selected: under400Selected,
+            onSelected: () => _toggleQuickFilter(maxRent: '400'),
+          ),
+          const SizedBox(width: 8),
+          QuickFilterChip(
+            label: context.t('mapAmenity_parking'),
+            icon: Icons.local_parking_outlined,
+            selected: parkingSelected,
+            onSelected: () => _toggleQuickFilter(amenity: 'parking'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final surfaces = context.surfaces;
     final profile = ref.watch(connectedAccountProvider)?.profile;
     final pins = _items.where((listing) => listing.hasPublicPin).length;
     final wide = MediaQuery.sizeOf(context).width >= 760;
@@ -350,17 +445,44 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            if (!narrow) ...[
+            if (!narrow && !widget.explore) ...[
               AjerniLogo(width: 72, color: theme.colorScheme.primary),
               const SizedBox(width: 8),
             ],
             Expanded(
               child: Text(
-                context.t('publicDiscoveryTitle'),
+                widget.explore
+                    ? context.t('navExplore')
+                    : context.t('publicDiscoveryTitle'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (widget.explore && !_loading && _items.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: surfaces.raised,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: surfaces.borderSubtle),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    context.t('marketplaceResultsCount', {
+                      'count': _items.length,
+                    }),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -403,6 +525,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                     'name': profile.fullName,
                                   }),
                           ),
+                          const SizedBox(height: 12),
                           if (profile?.isLessor == true)
                             Align(
                               alignment: AlignmentDirectional.centerStart,
@@ -414,83 +537,107 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                               ),
                             ),
                         ],
-                        _naturalLanguageSearch(),
-                        _field(_city, 'publicCity'),
-                        const SizedBox(height: 10),
-                        if (expanded) ...[
-                          DropdownButtonFormField<DiscoveryPurpose>(
-                            key: ValueKey(_purpose),
-                            initialValue: _purpose,
-                            isExpanded: true,
-                            itemHeight: null,
-                            decoration: InputDecoration(
-                              labelText: context.t('publicPurpose'),
-                              border: const OutlineInputBorder(),
-                            ),
-                            items: [
-                              DropdownMenuItem(
-                                value: DiscoveryPurpose.all,
-                                child: Text(context.t('publicAllPurposes')),
-                              ),
-                              DropdownMenuItem(
-                                value: DiscoveryPurpose.rent,
-                                child: Text(context.t('publicRent')),
-                              ),
-                              DropdownMenuItem(
-                                value: DiscoveryPurpose.sale,
-                                child: Text(context.t('publicSale')),
-                              ),
-                            ],
-                            onChanged: (purpose) {
-                              if (purpose == null) return;
-                              setState(() => _purpose = purpose);
-                              if (purpose == DiscoveryPurpose.all) {
-                                _min.clear();
-                                _max.clear();
-                              }
-                            },
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: surfaces.card,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: surfaces.borderSubtle),
                           ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: [
-                              SizedBox(
-                                width: 160,
-                                child: _field(
-                                  _min,
-                                  'publicMinPrice',
-                                  price: true,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _naturalLanguageSearch(),
+                                _field(_city, 'publicCity'),
+                                const SizedBox(height: 10),
+                                if (expanded) ...[
+                                  DropdownButtonFormField<DiscoveryPurpose>(
+                                    key: ValueKey(_purpose),
+                                    initialValue: _purpose,
+                                    isExpanded: true,
+                                    itemHeight: null,
+                                    decoration: InputDecoration(
+                                      labelText: context.t('publicPurpose'),
+                                      border: const OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      DropdownMenuItem(
+                                        value: DiscoveryPurpose.all,
+                                        child: Text(
+                                          context.t('publicAllPurposes'),
+                                        ),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: DiscoveryPurpose.rent,
+                                        child: Text(context.t('publicRent')),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: DiscoveryPurpose.sale,
+                                        child: Text(context.t('publicSale')),
+                                      ),
+                                    ],
+                                    onChanged: (purpose) {
+                                      if (purpose == null) return;
+                                      setState(() => _purpose = purpose);
+                                      if (purpose == DiscoveryPurpose.all) {
+                                        _min.clear();
+                                        _max.clear();
+                                      }
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 10,
+                                    children: [
+                                      SizedBox(
+                                        width: 160,
+                                        child: _field(
+                                          _min,
+                                          'publicMinPrice',
+                                          price: true,
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 160,
+                                        child: _field(
+                                          _max,
+                                          'publicMaxPrice',
+                                          price: true,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  _advancedFilters(),
+                                ],
+                                if (_invalid)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Text(
+                                      context.t('mapInvalidFilters'),
+                                      style: TextStyle(
+                                        color: theme.colorScheme.error,
+                                      ),
+                                    ),
+                                  ),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                    ),
+                                    onPressed: _apply,
+                                    icon: const Icon(Icons.search),
+                                    label: Text(context.t('search')),
+                                  ),
                                 ),
-                              ),
-                              SizedBox(
-                                width: 160,
-                                child: _field(
-                                  _max,
-                                  'publicMaxPrice',
-                                  price: true,
-                                ),
-                              ),
-                            ],
-                          ),
-                          _advancedFilters(),
-                        ],
-                        if (_invalid)
-                          Text(
-                            context.t('mapInvalidFilters'),
-                            style: TextStyle(color: theme.colorScheme.error),
-                          ),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
+                              ],
                             ),
-                            onPressed: _apply,
-                            icon: const Icon(Icons.search),
-                            label: Text(context.t('search')),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        _quickFilterBar(context),
                         const SizedBox(height: 4),
                         Wrap(
                           spacing: 8,
@@ -514,57 +661,109 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                 onPressed: _clear,
                                 child: Text(context.t('marketplaceClear')),
                               ),
+                            if (profile != null)
+                              TextButton.icon(
+                                onPressed:
+                                    _loading ||
+                                        _failed ||
+                                        _applied.hasAreaFilters
+                                    ? null
+                                    : () async {
+                                        final saved = await showSavedSearchForm(
+                                          context,
+                                          ref,
+                                          _applied,
+                                        );
+                                        if (context.mounted && saved == true) {
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                context.t(
+                                                  'savedSearchRecorded',
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                icon: const Icon(Icons.bookmark_add_outlined),
+                                label: Text(context.t('savedSearchSave')),
+                              ),
                           ],
                         ),
-                        if (profile != null)
-                          TextButton.icon(
-                            onPressed:
-                                _loading || _failed || _applied.hasAreaFilters
-                                ? null
-                                : () async {
-                                    final saved = await showSavedSearchForm(
-                                      context,
-                                      ref,
-                                      _applied,
-                                    );
-                                    if (context.mounted && saved == true) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            context.t('savedSearchRecorded'),
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  },
-                            icon: const Icon(Icons.bookmark_add_outlined),
-                            label: Text(context.t('savedSearchSave')),
-                          ),
                         if (_applied.hasAreaFilters && profile != null)
-                          Text(context.t('mapSavedSearchHelp')),
-
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: SegmentedButton<bool>(
-                            segments: [
-                              ButtonSegment(
-                                value: false,
-                                label: Text(context.t('mapShowList')),
-                                icon: const Icon(Icons.view_list),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              context.t('mapSavedSearchHelp'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
                               ),
-                              ButtonSegment(
-                                value: true,
-                                label: Text(context.t('mapShowMap')),
-                                icon: const Icon(Icons.map_outlined),
-                              ),
-                            ],
-                            selected: {_showMap},
-                            onSelectionChanged: (selection) =>
-                                setState(() => _showMap = selection.single),
+                            ),
                           ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (!widget.explore)
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    context.t('marketplaceAvailableHeading'),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  if (!_loading && _items.isNotEmpty)
+                                    DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: surfaces.raised,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        child: Text(
+                                          '${_items.length}',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            SegmentedButton<bool>(
+                              segments: [
+                                ButtonSegment(
+                                  value: false,
+                                  label: Text(context.t('mapShowList')),
+                                  icon: const Icon(Icons.view_list),
+                                ),
+                                ButtonSegment(
+                                  value: true,
+                                  label: Text(context.t('mapShowMap')),
+                                  icon: const Icon(Icons.map_outlined),
+                                ),
+                              ],
+                              selected: {_showMap},
+                              onSelectionChanged: (selection) =>
+                                  setState(() => _showMap = selection.single),
+                            ),
+                          ],
                         ),
                         if (_showMap) ...[
                           const SizedBox(height: 12),
@@ -583,7 +782,6 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                             }),
                           ),
                         ],
-
                         const SizedBox(height: 12),
                       ],
                     ),
@@ -592,7 +790,9 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                 if (index == rows + 1) {
                   return Column(
                     children: [
-                      if (_loading)
+                      if (_loading && _items.isEmpty)
+                        const ConnectedListingListSkeleton()
+                      else if (_loading)
                         const Padding(
                           padding: EdgeInsets.all(16),
                           child: Center(child: CircularProgressIndicator()),
@@ -737,11 +937,48 @@ class PublicListingDetailScreen extends ConsumerWidget {
     final account = ref.watch(connectedAccountProvider);
     final canSignIn = ref.watch(connectedAuthConfigProvider).isEnabled;
     final data = ref.watch(publicListingProvider(id));
+    final surfaces = context.surfaces;
+    final listing = data.asData?.value;
+
+    Widget? primaryAction;
+    if (listing != null) {
+      if (canSignIn && account == null) {
+        primaryAction = FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => context.push('/browse/account'),
+          icon: const Icon(Icons.login),
+          label: Text(context.t('connectedSignIn')),
+        );
+      } else if (account?.profile != null) {
+        primaryAction = ConnectedOfferButton(listing: listing);
+      }
+    }
+
     return Scaffold(
-      bottomNavigationBar: const ListingComparisonAction(),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const ListingComparisonAction(),
+          if (primaryAction != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: surfaces.card,
+                border: Border(top: BorderSide(color: surfaces.borderSubtle)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: primaryAction,
+                ),
+              ),
+            ),
+        ],
+      ),
       appBar: AppBar(title: Text(context.t('publicListingDetails'))),
       body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ConnectedListingDetailSkeleton(),
         error: (_, _) => Center(
           child: ErrorState(
             message: context.t('publicLoadError'),
@@ -756,23 +993,12 @@ class PublicListingDetailScreen extends ConsumerWidget {
                 ),
               )
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                 children: [
                   PublicListingGallery(listingId: id),
-                  const SizedBox(height: 16),
                   ListingDetailSummary(listing: listing),
                   const SizedBox(height: 16),
-                  if (canSignIn && account == null)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      onPressed: () => context.push('/browse/account'),
-                      icon: const Icon(Icons.login),
-                      label: Text(context.t('connectedSignIn')),
-                    ),
                   if (account?.profile != null) ...[
-                    ConnectedOfferButton(listing: listing),
                     ConnectedContactButton(listingId: id),
                     ConnectedSaveListingButton(listingId: id),
                   ],
@@ -780,20 +1006,34 @@ class PublicListingDetailScreen extends ConsumerWidget {
                     alignment: AlignmentDirectional.centerStart,
                     child: ListingComparisonChip(listingId: id),
                   ),
+                  const SizedBox(height: 14),
+                  SimulationNotice(
+                    message: context.t('marketplaceDemoDisclosure'),
+                  ),
                   if (listing.hasPublicPin) ...[
-                    const SizedBox(height: 18),
-                    Text(
-                      context.t('marketplaceArea'),
-                      style: Theme.of(context).textTheme.titleMedium,
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.t('marketplaceArea'),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      height: 240,
-                      child: ListingAreaMap(listings: [listing]),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: SizedBox(
+                        height: 240,
+                        child: ListingAreaMap(listings: [listing]),
+                      ),
                     ),
                   ],
                   if (account?.profile != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     ConnectedReportListingButton(propertyId: id),
                   ],
                 ],

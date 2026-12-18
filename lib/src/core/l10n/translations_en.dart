@@ -9,6 +9,12 @@ const Map<String, String> enStrings = {
   'marketplaceFilters': 'Filters',
   'marketplaceArea': 'Approximate location',
   'marketplacePhoto': 'View photo',
+  'marketplaceQuickUnder400': 'Under 400 JOD',
+  'marketplaceResultsCount': '{count} listings',
+  'marketplaceAvailableHeading': 'Available listings',
+  'marketplaceDemoDisclosure':
+      'Simulation environment: signing, identity, ownership, and payment flows use synthetic data.',
+  'marketplaceNoPhotos': 'No listing photos yet',
   'accountWelcome': 'Welcome to Ajerni',
   'accountShortcuts': 'Your activity',
   'accountSafety': 'Trust and safety',

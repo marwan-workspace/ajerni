@@ -8,6 +8,12 @@ const Map<String, String> arStrings = {
   'marketplaceFilters': 'تصفية',
   'marketplaceArea': 'الموقع التقريبي',
   'marketplacePhoto': 'عرض الصورة',
+  'marketplaceQuickUnder400': 'أقل من 400 د.أ',
+  'marketplaceResultsCount': '{count} عقارات',
+  'marketplaceAvailableHeading': 'العقارات المتاحة',
+  'marketplaceDemoDisclosure':
+      'بيئة محاكاة: التوقيع والتحقق من الهوية والملكية والمدفوعات تستخدم بيانات افتراضية.',
+  'marketplaceNoPhotos': 'لا توجد صور للعقار بعد',
   'accountWelcome': 'أهلاً بك في أجرني',
   'accountShortcuts': 'نشاطك',
   'accountSafety': 'الثقة والأمان',
