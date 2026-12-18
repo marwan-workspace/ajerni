@@ -216,6 +216,38 @@ async function run() {
     `select exists (select 1 from public.properties where id='${draft}' and status='archived')
       and not exists (select 1 from storage.objects where bucket_id='listing-photo-quarantine' and name='${photoPath}');`,
   );
+
+  const [draftContract, v1] = ids(await query(`
+    begin;
+    set local role authenticated;
+    do $$
+    begin
+      perform set_config('request.jwt.claim.sub','${owner}',true);
+      perform public.draft_contract_from_offer('${firstOffer}');
+    end $$;
+    commit;
+    select id from (
+      select 1 as ord, c.id from public.contracts c where c.offer_id='${firstOffer}' and c.renewal_request_id is null
+      union all
+      select 2 as ord, v.id from public.contract_versions v
+        join public.contracts c on c.id=v.contract_id
+        where c.offer_id='${firstOffer}' and c.renewal_request_id is null and v.version_no=1
+    ) seeded order by ord;
+  `));
+  const proposeRevision = (key, rent) =>
+    `select public.propose_contract_version('${draftContract}','${v1}','${key}','${rent}',(current_date + 10)::date,null::date);`;
+  await race('contract_revision',
+    proposeRevision('c1900000-0000-4000-8000-000000000001', '350.251'),
+    proposeRevision('c1900000-0000-4000-8000-000000000002', '350.252'),
+    'P0001',
+    `select (select count(*) from public.contract_versions where contract_id='${draftContract}')=2
+      and exists (select 1 from public.contract_versions where contract_id='${draftContract}'
+        and version_no=2 and previous_version_id='${v1}' and created_by='${subscriber}'
+        and monthly_rent=350.251)
+      and not exists (select 1 from public.contract_versions where contract_id='${draftContract}'
+        and monthly_rent=350.252);`,
+    beginAs(subscriber),
+  );
 }
 
 run().catch((err) => {
