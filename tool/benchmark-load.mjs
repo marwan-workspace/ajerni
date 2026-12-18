@@ -1,9 +1,17 @@
 // Representative concurrent load, latency, connection-pool, and lock-wait
 // measurement against the disposable local API + PostgreSQL 18 stack.
-import { execFileSync } from 'node:child_process';
+// Scope: 500 total requests across two waves (10 and 25 max concurrent workers).
+// Sustained-load acceptance remains pending separate long-duration testing.
+import { execFile } from 'node:child_process';
 import { cpus } from 'node:os';
+import { promisify } from 'node:util';
 
-const base = process.env.AJERNI_API_URL ?? 'http://127.0.0.1:3000/api/v1/';
+const execFileAsync = promisify(execFile);
+const base =
+  (process.env.AJERNI_API_URL ?? 'http://127.0.0.1:3000/api/v1').replace(
+    /\/+$/,
+    '',
+  ) + '/';
 const sampleListingId = '00dd7600-4452-4000-8000-000000000001';
 const routes = [
   'health',
@@ -12,7 +20,7 @@ const routes = [
   `properties/${sampleListingId}`,
 ];
 
-function queryPgStats() {
+async function queryPgStats() {
   try {
     const sql = `
       SELECT json_build_object(
@@ -24,12 +32,21 @@ function queryPgStats() {
         'deadlocks', (SELECT coalesce(sum(deadlocks), 0) FROM pg_stat_database WHERE datname = current_database())
       )::text;
     `;
-    const out = execFileSync(
+    const { stdout } = await execFileAsync(
       'docker',
-      ['exec', 'supabase_db_ajerni-local', 'psql', '-U', 'postgres', '-tA', '-c', sql],
+      [
+        'exec',
+        'supabase_db_ajerni-local',
+        'psql',
+        '-U',
+        'postgres',
+        '-tA',
+        '-c',
+        sql,
+      ],
       { encoding: 'utf8', timeout: 5000 },
-    ).trim();
-    return JSON.parse(out);
+    );
+    return JSON.parse(stdout.trim());
   } catch (err) {
     return { error: String(err.message ?? err) };
   }
@@ -62,9 +79,9 @@ async function runWave(concurrency, totalRequests) {
   }
 
   const workers = Array.from({ length: concurrency }, () => worker());
-  // Sample DB lock/connection state mid-wave
+  // Non-blocking DB lock/connection sample taken mid-wave.
   const midWaveDb = new Promise((resolve) =>
-    setTimeout(() => resolve(queryPgStats()), 120),
+    setTimeout(() => resolve(queryPgStats()), 80),
   );
   await Promise.all(workers);
   const dbDuringWave = await midWaveDb;
@@ -73,7 +90,9 @@ async function runWave(concurrency, totalRequests) {
   durations.sort((a, b) => a - b);
   const pct = (p) =>
     Number(
-      durations[Math.min(durations.length - 1, Math.floor((p / 100) * durations.length))].toFixed(2),
+      durations[
+        Math.min(durations.length - 1, Math.floor((p / 100) * durations.length))
+      ].toFixed(2),
     );
   return {
     concurrency,
@@ -88,9 +107,13 @@ async function runWave(concurrency, totalRequests) {
   };
 }
 
-// Warmup
+// Warmup (drain bodies and forbid redirects)
 for (const path of routes) {
-  const res = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
+  const res = await fetch(base + path, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  });
+  await res.arrayBuffer();
   if (!res.ok) throw new Error(`Warmup failed on ${path}: HTTP ${res.status}`);
 }
 
@@ -98,12 +121,13 @@ const waves = [];
 for (const concurrency of [10, 25]) {
   waves.push(await runWave(concurrency, 250));
 }
-const dbAfter = queryPgStats();
+const dbAfter = await queryPgStats();
 
 console.log(
   JSON.stringify(
     {
-      cpu: cpus()[0].model,
+      scope: '500 total requests (max 25 concurrent workers); sustained-load acceptance pending',
+      cpu: cpus()[0]?.model ?? 'unknown',
       node: process.version,
       routes,
       waves,

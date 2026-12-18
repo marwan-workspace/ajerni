@@ -226,7 +226,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     _load(reset: true);
   }
 
-  Future<void> _pickRadius() async {
+  Future<bool> _pickRadius() async {
     final center = await pickListingArea(
       context,
       initial: _radius?.center,
@@ -234,7 +234,9 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     );
     if (mounted && center != null) {
       setState(() => _radius = ListingRadius(center, _radius?.km ?? 10));
+      return true;
     }
+    return false;
   }
 
   Widget _advancedFilters() => ExpansionTile(
@@ -881,8 +883,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                             children: [
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  await _pickRadius();
-                                  if (_radius != null) _apply();
+                                  if (await _pickRadius() && mounted) _apply();
                                 },
                                 icon: const Icon(Icons.my_location, size: 18),
                                 label: Text(
@@ -891,6 +892,9 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                               ),
                               if (_applied.radius case final ListingRadius r)
                                 InputChip(
+                                  deleteButtonTooltipMessage: context.t(
+                                    'mapClearRadius',
+                                  ),
                                   label: Text(
                                     context.t('mapRadiusDistance', {
                                       'km': r.km,

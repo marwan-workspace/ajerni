@@ -135,6 +135,13 @@ it('rejects malformed or invalid bearer tokens across all private operations', a
           status: 401,
           challenge: 'Bearer',
         });
+        expect(response.json()).toEqual({
+          error: {
+            code: 'AUTHENTICATION_REQUIRED',
+            message: 'Sign in with a valid session',
+            requestId: expect.any(String),
+          },
+        });
         checked++;
       }
     }

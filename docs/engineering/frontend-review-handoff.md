@@ -11,12 +11,10 @@
 | --- | --- |
 | **Absolute checkout path** | `C:\Users\user\Desktop\marwan-workplace (github)\ajerni` |
 | **Current branch** | `feat/75-connected-app-overhaul` (tracks `origin/feat/75-connected-app-overhaul`) |
-| **Candidate code SHA (Flutter + scripts)** | `5f710c3bdf4cda1df17de769809a947b20dd4bf6` (Flutter binary identical to `e1f3c14`) |
-| **Latest pushed doc/recovery SHA** | `6959d1d2b05520162c31310b730dca972ccafb92` (plus this reconciled commit) |
-| **Latest fetched `origin/dev` SHA** | `c97bc54c259fbc038b594fd3388f565947753578` (PR #115: Property History redaction & contract revision concurrency) |
-| **Merge base (`origin/dev`, `HEAD`)** | `c97bc54c259fbc038b594fd3388f565947753578` (`git merge-base --is-ancestor c97bc54 HEAD` exited `0`) |
+| **Candidate code SHA** | See latest commit on `origin/feat/75-connected-app-overhaul` (includes `9cb68a1` + review fixes) |
+| **Final connected APK** | `build/app/outputs/flutter-apk/app-debug.apk` (`189,715,250` bytes · SHA-256 `5BDDCF4F387E407C8499DBBD66CCFE59A6EFBDDFCC4A4ED1556069E92445CA9C`) |
 | **Draft PR** | [#116](https://github.com/marwan-workspace/ajerni/pull/116) (`feat/75-connected-app-overhaul` → `dev`, opened by `marwanshashtari`) |
-| **Hosted CI Checks on `439e56d`** | `backend` **SUCCESS**, `mobile` **SUCCESS**, `postgres-policies` **SUCCESS**, `local-backend` **SUCCESS**, `metadata` **FAILURE** (line 1 of PR #116 body had `Tracking issue #75. Related issues ...` instead of an exact standalone `Tracking issue #75` line required by `tool/check-pr-metadata.sh:27`) |
+| **Hosted CI Checks on `9cb68a1`** | `metadata` **SUCCESS** (after Codex metadata fix), `backend` **SUCCESS**, `postgres-policies` **SUCCESS**, `local-backend` **SUCCESS**, `mobile` **SUCCESS** |
 | **Physical devices (`adb devices`)** | None attached at inspection |
 | **Hosted Supabase (`afyuwvxtygaxjrcopxyh`)** | Read-only MCP inspection: project listed `ACTIVE_HEALTHY` (`ap-southeast-1`, PG 17.11), but `get_advisors` returned `Project 62474494 is currently hibernated` and `list_migrations` returned `FATAL 28P01: password authentication failed for user "postgres"`. No hosted mutations attempted. |
 
@@ -58,9 +56,9 @@
 | **Backend suite (lint, unit, HTTP e2e, OpenAPI)** | `node tool/verify.mjs backend` | `80efb38` + invalid-Bearer matrix | **PASS** (28.3s) | `oxlint` 0 errors; **201/201** unit (12 suites); **62/62** HTTP e2e (4 suites, incl. PR #115 + invalid-Bearer 401 across all 124 private ops); `openapi:check` 131 ops / 105 paths | `task-578.log` |
 | **Database replay, RLS & concurrency** | `node tool/verify.mjs database` | `80efb38` | **PASS** (33.8s) | PG 18 replay through 059, populated 057 upgrade, 41 SQL suites, 8 concurrency race checks (incl. `contract_revision`) | `task-567.log` |
 | **Offline AI & Python valuation** | `node tool/verify.mjs ai` + `py -B -m unittest discover -s backend/scripts/valuation` | `80efb38` | **PASS** | **8/8** JS AI fixtures + **13/13** Python valuation unit tests | `task-567.log`, Terminal |
-| **Live 5-actor authenticated permission matrix** | `node backend/scripts/verify-endpoint-permissions.mjs` | Live local stack (real NestJS + Supabase Auth + PG 18 RLS) | **PASS** | **7/7** private resource groups passed (owner/participant 200 + `no-store` vs. outsider/non-staff 403/404 denial, Property History redaction); mapped across all 24 groups / 131 ops in `docs/api/endpoint-permission-matrix.md` | Terminal |
-| **Concurrent load, connection-pool & lock-wait benchmark** | `node tool/benchmark-load.mjs` | Live local stack (500 concurrent requests across 10 & 25 workers) | **PASS** | Wave 1 (10 workers, 250 reqs): **322.59 req/s**, p50 15.65ms, p95 72.34ms, p99 262.39ms, 0 errors, 16/100 PG conns, 0 waiting locks, 0 deadlocks. Wave 2 (25 workers, 250 reqs): **516.05 req/s**, p50 27.43ms, p95 231.17ms, p99 251.93ms, 0 errors, 22/100 PG conns, 0 waiting locks, 0 deadlocks. | Terminal |
-| **FR-07 Map radius browsing shortcut** | `flutter test --no-pub test/public_discovery_test.dart test/flagship_polish_test.dart test/connected_shell_test.dart` + `flutter analyze` | Working tree (post-`439e56d`) | **PASS** | **18/18** passed, 0 analyzer issues; added direct `Choose area center` + clear-radius chip on Map view while preserving 0.02° approximate privacy & Natural Earth public-domain geometry | `task-656.log` |
+| **Live 5-actor authenticated read + write-denial matrix** | `node backend/scripts/verify-endpoint-permissions.mjs` | Live local stack (real NestJS + Supabase Auth + PG 18 RLS) | **PASS** | **8/8** groups passed (owner/participant/staff reads + `no-store`, outsider/non-staff 403/404 denials across reads AND 8 mutating endpoints); mapped against all 24 groups / 131 ops in `docs/api/endpoint-permission-matrix.md` | Terminal |
+| **Short-burst concurrent load & lock-wait benchmark** | `node tool/benchmark-load.mjs` | Live local stack (**500 total requests, max 25 concurrent workers**; non-blocking DB sampling) | **PASS** (burst only; sustained-load acceptance **pending**) | Wave 1 (10 workers, 250 reqs): **691.61 req/s**, p50 12.10ms, p95 25.78ms, p99 40.49ms, 0 errors. Wave 2 (25 workers, 250 reqs): **958.65 req/s**, p50 24.00ms, p95 34.75ms, p99 40.54ms, 0 errors, 22/100 PG conns, 0 waiting locks, 0 deadlocks. | `task-684.log` |
+| **FR-07 Map radius shortcut + review fixes** | `flutter test --no-pub test/public_discovery_test.dart test/flagship_polish_test.dart` + `node tool/verify.mjs demo-android` | Final candidate | **PASS** | **14/14** passed; `_pickRadius()` returns `Future<bool>` with `mounted`/cancel guard + `deleteButtonTooltipMessage`; final APK SHA-256 `5BDDCF4F387E407C8499DBBD66CCFE59A6EFBDDFCC4A4ED1556069E92445CA9C` | `task-720.log` |
 | **Deep interactive emulator rehearsal** | Pixel 7 AVD (`emulator-5554`), live API HTTP 200 | `e1f3c14` APK | **PASS** | Verified Property History (`01`), Maintenance (`02`, `Demo tap issue`), Owner `My listings` (`05`, `+ New listing draft`), Staff `Listing moderation` (`06`, `Reports`/`Appeals`/`False Listings Detection`/full-width dropdown) | `scratch/rehearsal_deep/01..06` |
 | **Demo rental checker + unit regressions** | `node --test backend/scripts/check-demo-rentals.test.mjs; node backend/scripts/check-demo-rentals.mjs` | `5f710c3` | **PASS** | **6/6** unit tests + **12** synthetic rentals across 6 Amman areas, **10** approximate pins verified live | Terminal |
 | **Android demo APK build** | `node tool/verify.mjs demo-android` | `e1f3c14` | **PASS** | `build/app/outputs/flutter-apk/app-debug.apk` built (`assembleDebug` 92.1s) | `task-415.log` |
@@ -105,17 +103,16 @@ Distinguishes **Interactive Flutter APK** (Pixel 7 emulator, `scratch/rehearsal/
 
 ---
 
-## 6. Reconciled Prioritized Remaining-Work Table
+## 6. Reconciled Ownership & Remaining Acceptance Table
 
-| Priority | Category | Task | Affected Area / Files | Acceptance Criterion | Required Verification | Dependency | Suggested Worker |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| **P0** | Local / Integration | Open PR `feat/75-connected-app-overhaul` → `dev` & pass all 5 hosted CI checks | GitHub PR `#75` | PR opened, all 5 required hosted checks green, Codex/maintainer review resolved | GitHub Actions | Authenticated GitHub session (`gh` config blocked locally) | Marwan |
-| **P1** | Local code / test | Complete per-operation endpoint positive & role-denial matrix (outstanding Backend gate) | `backend/test/` | Every protected operation covered for authorized success + role/outsider denial | `node tool/verify.mjs backend` | None | Backend agent |
-| **P1** | Local code / test | Upgrade geographic browsing beyond schematic offline map if required for production (`FR-07`) | `lib/src/features/listing/listing_area_map.dart` | Approved tile/map provider decision or documented GP1 schematic boundary | Widget + device map tests | Product/map-provider decision | Mobile agent / Marwan |
-| **P1** | Physical device | Physical Android & iOS acceptance: camera/photo picker, native PDF save & hash match, physical QR scan, TalkBack/VoiceOver, `--profile` cold launch (< 3s target) | Connected APK on physical devices | Recorded device models, OS, 5-actor pass, physical QR scan, startup < 3s in profile/release | Hardware rehearsal | Physical Android/iOS phones | Awni + Bushra |
-| **P2** | Hosted staging | Staging migration 059 drift/restore drill, database load & lock-wait benchmarks, security/retention/incident audit | Staging Supabase + NestJS | Verified backup/restore, lock/pool metrics under load, staged cross-account denial | Staging logs & reports | Authorized staging environment | Marwan + Bushra |
-| **P3** | External AI / Legal | Qualified Jordanian legal review (`AI-02`), independent human labels (`AI-01`, `AI-05`), licensed rental dataset & holdout (`AI-04`) | Legal Copilot, False Listings, Valuation | Written legal sign-off, human-labeled metrics, ≥150 unique rental groups holdout | External review reports | External reviewers & data licenses | Bushra + External |
-| **P3** | Release gate | Separate release decision for live identity, signing, and payment integrations & `dev` → `main` promotion | Release pipeline | Explicit approval & separate release PR | Release checklist | Marwan approval | Marwan |
+| Priority | Ownership | Status | Task | Acceptance Criterion / Dependency |
+| --- | --- | --- | --- | --- |
+| **P0** | **Marwan / Codex** | Ready for review | Mark PR [#116](https://github.com/marwan-workspace/ajerni/pull/116) ready for review, verify all 5 hosted CI checks green on final SHA, and merge into `dev` | All 5 required checks pass; maintainer approval |
+| **P1** | **Marwan-owned, awaiting results** | Pending | Physical Android & iOS acceptance on final APK (`5BDDCF4F...`) | Manual 5-actor walkthrough, hardware photo picker, native PDF save & hash match, physical camera QR scan, TalkBack/VoiceOver, `--profile` cold start (< 3s) |
+| **P1** | **Marwan-owned, awaiting results** | Pending | Authorized staging access & hosted migration 059/restore drill | Wake/un-hibernate staging Supabase (`afyuwvxtygaxjrcopxyh`), restore/verify Postgres access, run staged backup/restore & cross-account audit |
+| **P2** | **Engineering (deferred / optional)** | Pending | Sustained-load soak testing & full per-operation write matrix beyond the 8 live read/write groups + 41 SQL suites | Separate sustained-load measurement (current benchmark covers 500 total requests, max 25 concurrent workers) |
+| **P2** | **Marwan-owned, awaiting results** | Pending | External AI & legal coordination (`AI-01/02/04/05`) | Qualified Jordanian legal review, independent human labels, licensed rental dataset (≥150 unique rental groups, 100 train / 8 per area / 20 cal / 20 test + disjoint holdout) |
+| **P3** | **Marwan-owned, awaiting results** | Pending | Live integration & `dev` → `main` release decision | Identity, ownership, signing, and payments remain explicitly simulated for GP1; separate release PR required for `main` |
 
 ---
 
