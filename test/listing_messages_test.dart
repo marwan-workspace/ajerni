@@ -1,6 +1,12 @@
 import 'dart:convert';
 
 import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
+import 'package:ajerni_app/src/core/theme/app_theme.dart';
+import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
+import 'package:ajerni_app/src/features/communication/connected_messages_screen.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:ajerni_app/src/core/l10n/connected_time.dart';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
@@ -21,7 +27,93 @@ const _content = 'Synthetic message for the owner';
 http.Response _json(Object value, [int status = 200]) =>
     http.Response(jsonEncode(value), status);
 
+class _Participant extends ConnectedAccountController {
+  @override
+  ConnectedAccount? build() => const ConnectedAccount(
+    ConnectedProfile('tenant', 'Test', 'tenant', false),
+  );
+}
+
+class _EmptyThread extends Fake implements ListingMessagesRepository {
+  int reads = 0;
+  @override
+  Future<ConversationPage<ListingMessage>> messages(
+    String id, {
+    String? cursor,
+  }) async {
+    reads++;
+    return const ConversationPage([], null);
+  }
+}
+
 void main() {
+  for (final ar in [false, true]) {
+    for (final (width, scale) in [(412.0, 1.0), (320.0, 1.0), (320.0, 2.0)]) {
+      testWidgets(
+        'thread toolbar fits one row at $width, type $scale, Arabic $ar',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 760);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final locale = Locale(ar ? 'ar' : 'en');
+          final repo = _EmptyThread();
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                connectedAccountProvider.overrideWith(_Participant.new),
+                listingMessagesRepositoryProvider.overrideWithValue(repo),
+              ],
+              child: MaterialApp(
+                locale: locale,
+                theme: AppTheme.build(locale),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
+                home: const ConnectedMessagesScreen(id: _thread),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final viewings = find.byIcon(Icons.event_outlined);
+          final report = find.byIcon(Icons.flag_outlined);
+          final refresh = find.byIcon(Icons.refresh);
+          final y = tester.getCenter(viewings).dy;
+          for (final action in [viewings, report, refresh]) {
+            expect(action.hitTestable(), findsOneWidget);
+            expect(tester.getCenter(action).dy, closeTo(y, 2));
+            final bounds = tester.getRect(action);
+            expect(bounds.left, greaterThanOrEqualTo(0));
+            expect(bounds.right, lessThanOrEqualTo(width));
+          }
+          final context = tester.element(refresh);
+          for (final key in [
+            'viewingsTitle',
+            'conversationReportAccount',
+            'chatRefresh',
+          ]) {
+            final label = context.t(key);
+            if (find.text(label).evaluate().isEmpty) {
+              expect(find.byTooltip(label), findsOneWidget);
+            } else {
+              final bounds = tester.getRect(find.text(label));
+              expect(bounds.left, greaterThanOrEqualTo(0));
+              expect(bounds.right, lessThanOrEqualTo(width));
+            }
+          }
+          await tester.tap(refresh);
+          await tester.pumpAndSettle();
+          expect(repo.reads, 2);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   testWidgets('message retry preserves the original body and idempotency key', (
     tester,
   ) async {

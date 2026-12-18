@@ -90,8 +90,19 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
   Future<PublicListingPage> favorites(String? cursor) =>
       runAuthenticated(() => _repository.favorites(cursor: cursor));
 
-  Future<void> setFavorite(String listingId, {required bool saved}) =>
-      runAuthenticated(() => _repository.setFavorite(listingId, saved: saved));
+  Future<void> setFavorite(String listingId, {required bool saved}) async {
+    final account = state;
+    await runAuthenticated(
+      () => _repository.setFavorite(listingId, saved: saved),
+    );
+    if (state != account || account?.profile == null) return;
+    final confirmed = ref.read(_confirmedFavorites.notifier);
+    if (saved) {
+      confirmed.confirm([listingId]);
+    } else {
+      confirmed.forget(listingId);
+    }
+  }
 
   Future<T> runAuthenticated<T>(Future<T> Function() action) async {
     final generation = _generation;
@@ -609,6 +620,7 @@ class _ConnectedFavoritesScreenState
   bool _busy = false;
   bool _failed = false;
   bool _loadedFirstPage = false;
+  Set<String>? _lastConfirmation;
 
   @override
   void initState() {
@@ -625,6 +637,7 @@ class _ConnectedFavoritesScreenState
     try {
       final actor = ref.read(connectedAccountProvider.notifier);
       final id = widget.collectionId;
+      final before = ref.read(_confirmedFavorites);
       final page = await (id == null
           ? actor.favorites(_cursor)
           : actor.runAuthenticated(
@@ -632,7 +645,23 @@ class _ConnectedFavoritesScreenState
                   .read(favoriteCollectionsProvider)
                   .listings(id, cursor: _cursor),
             ));
-      if (!mounted) return;
+      if (!mounted ||
+          ref.read(connectedAccountProvider)?.profile?.id != widget.actorId) {
+        return;
+      }
+      // A delayed read must not undo a newer save or removal.
+      if (identical(before, ref.read(_confirmedFavorites))) {
+        final confirmed = ref.read(_confirmedFavorites.notifier);
+        final ids = page.items.map((item) => item.id);
+        if (id == null &&
+            page.nextCursor == null &&
+            (!_loadedFirstPage || identical(before, _lastConfirmation))) {
+          confirmed.replace([..._items.map((item) => item.id), ...ids]);
+        } else {
+          confirmed.confirm(ids);
+        }
+        _lastConfirmation = ref.read(_confirmedFavorites);
+      }
       setState(() {
         _items.addAll(page.items);
         _cursor = page.nextCursor;
@@ -799,44 +828,125 @@ class _ConnectedProfileEditorState
   );
 }
 
-class ConnectedSaveListingButton extends ConsumerStatefulWidget {
+// Positive confirmations only. A missing entry may be on another page or
+// saved on another device. The authenticated PUT is safe to repeat.
+final _confirmedFavorites = NotifierProvider<_ConfirmedFavorites, Set<String>>(
+  _ConfirmedFavorites.new,
+);
+
+class _ConfirmedFavorites extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(connectedAccountProvider);
+    return const {};
+  }
+
+  void replace(Iterable<String> ids) => state = ids.toSet();
+
+  void confirm(Iterable<String> ids) => state = {...state, ...ids};
+
+  void forget(String id) => state = {...state}..remove(id);
+}
+
+class ConnectedSaveListingButton extends ConsumerWidget {
   const ConnectedSaveListingButton({super.key, required this.listingId});
   final String listingId;
 
   @override
-  ConsumerState<ConnectedSaveListingButton> createState() =>
-      _ConnectedSaveListingButtonState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(connectedAccountProvider);
+    final actorId = account?.profile?.id;
+    if (actorId == null) return const SizedBox.shrink();
+    final saved = ref.watch(
+      _confirmedFavorites.select((ids) => ids.contains(listingId)),
+    );
+    if (saved) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                const Icon(Icons.bookmark),
+                const SizedBox(width: 8),
+                Expanded(child: Text(context.t('connectedSaved'))),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.drive_file_move_outline),
+            label: Text(context.t('collectionsOrganize')),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FavoriteCollectionsScreen(
+                  actorId: actorId,
+                  listingId: listingId,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return _SaveAction(
+      key: ValueKey((account, listingId)),
+      listingId: listingId,
+    );
+  }
 }
 
-class _ConnectedSaveListingButtonState
-    extends ConsumerState<ConnectedSaveListingButton> {
+class _SaveAction extends ConsumerStatefulWidget {
+  const _SaveAction({required super.key, required this.listingId});
+  final String listingId;
+
+  @override
+  ConsumerState<_SaveAction> createState() => _SaveActionState();
+}
+
+class _SaveActionState extends ConsumerState<_SaveAction> {
   bool _busy = false;
+  bool _failed = false;
 
   Future<void> _save() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
     try {
       await ref
           .read(connectedAccountProvider.notifier)
           .setFavorite(widget.listingId, saved: true);
-      if (mounted) _show('connectedSaved');
     } catch (_) {
-      if (mounted) _show('connectedAccountError');
+      if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _show(String key) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.t(key))));
-  }
-
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: _busy ? null : _save,
-    icon: const Icon(Icons.bookmark_add_outlined),
-    label: Text(context.t('connectedSaveListing')),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_failed)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            context.t('connectedAccountError'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _save,
+        icon: _busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.bookmark_add_outlined),
+        label: Text(context.t('connectedSaveListing')),
+      ),
+    ],
   );
 }
