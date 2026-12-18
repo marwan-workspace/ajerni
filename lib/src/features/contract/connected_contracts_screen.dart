@@ -337,7 +337,9 @@ class _ContractState extends ConsumerState<_Contract> {
         padding: const EdgeInsets.all(20),
         children: [
           _AgreementSummary(contract: contract, version: chosen),
-          if (contract.status == ContractStatus.draft)
+          if (chosen != latest)
+            Text(context.t('contractHistoryNotice'))
+          else if (contract.status == ContractStatus.draft)
             Text(context.t('contractDraftNotice')),
           if (chosen != null) ...[
             DropdownButton<String>(
@@ -355,7 +357,7 @@ class _ContractState extends ConsumerState<_Contract> {
               onChanged: (value) => setState(() => _selected = value),
             ),
             Text(
-              context.t('offerAcceptedRevision', {
+              context.t('contractSourceOfferRevision', {
                 'revision': chosen.sourceRevision,
               }),
             ),
@@ -383,6 +385,7 @@ class _ContractState extends ConsumerState<_Contract> {
               ),
             ),
           if (latest != null &&
+              chosen == latest &&
               contract.status == ContractStatus.draft &&
               contract.agreementType == 'rent' &&
               contract.includes(widget.actor))
@@ -409,7 +412,8 @@ class _ContractState extends ConsumerState<_Contract> {
               isOwner: contract.lessorId == widget.actor,
               refreshContract: _refresh,
             ),
-          if (contract.status == ContractStatus.active &&
+          if (chosen == latest &&
+              contract.status == ContractStatus.active &&
               contract.agreementType == 'rent' &&
               contract.endsOn != null &&
               contract.includes(widget.actor))
@@ -599,7 +603,11 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               ),
               subtitle: Text(
                 [
-                  context.t('contractDecision_${review.decision.wireName}'),
+                  context.t(
+                    review.decision == ContractReviewDecision.approved
+                        ? 'contractTermsApproved'
+                        : 'contractReviewState_changes_requested',
+                  ),
                   if (review.note case final String note) note,
                 ].join('\n'),
               ),
@@ -645,15 +653,20 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     title: Text(context.t('contractDecision_${widget.decision.wireName}')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(context.t('contractReviewConfirm', {'version': widget.version})),
-        TextField(
-          controller: _note,
-          maxLength: 1000,
-          maxLines: 3,
-          decoration: InputDecoration(
-            labelText: context.t('offerNotesOptional'),
+        const SizedBox(height: 16),
+        ExcludeSemantics(
+          child: Text(
+            context.t('offerNotesOptional'),
+            style: Theme.of(context).textTheme.labelLarge,
           ),
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: context.t('offerNotesOptional'),
+          child: TextField(controller: _note, maxLength: 1000, maxLines: 3),
         ),
       ],
     ),
