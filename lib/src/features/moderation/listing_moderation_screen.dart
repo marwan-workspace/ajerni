@@ -92,22 +92,29 @@ class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
                             icon: const Icon(Icons.flag_outlined),
                             label: Text(context.t('falseListingsTitle')),
                           ),
-                          DropdownButton<String>(
-                            value: _status,
-                            items: [
-                              for (final status in _queue.statuses)
-                                DropdownMenuItem(
-                                  value: status,
-                                  child: Text(
-                                    context.t('moderationStatus_$status'),
+                          // Full-width so long Arabic labels at large text
+                          // scales are ellipsized instead of overflowing.
+                          SizedBox(
+                            width: double.infinity,
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: _status,
+                              items: [
+                                for (final status in _queue.statuses)
+                                  DropdownMenuItem(
+                                    value: status,
+                                    child: Text(
+                                      context.t('moderationStatus_$status'),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                ),
-                            ],
-                            onChanged: (status) {
-                              if (status != null) {
-                                setState(() => _status = status);
-                              }
-                            },
+                              ],
+                              onChanged: (status) {
+                                if (status != null) {
+                                  setState(() => _status = status);
+                                }
+                              },
+                            ),
                           ),
                         ],
                       ),

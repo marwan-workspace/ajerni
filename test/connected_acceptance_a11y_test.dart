@@ -60,7 +60,7 @@ class _ModerationFixture extends ListingModerationRepository {
       ModerationItem.fromJson({
         'id': 'case-1',
         'propertyId': 'prop-1',
-        'reason': 'misleading_listing',
+        'reason': 'misleading_information',
         'status': 'submitted',
         'createdAt': '2026-12-18T10:00:00Z',
       }, queue),
@@ -218,6 +218,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
 
+      // Unmount first: the same screen type would otherwise keep its state.
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(
         _host(
           const ValuationScreen(actor: 'actor-1'),
