@@ -57,6 +57,7 @@ class _ConnectedContactButtonState
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
+    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
     onPressed: _busy ? null : _open,
     child: Text(context.t('chatContactOwner')),
   );
@@ -146,57 +147,103 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: () => _load(reset: true),
-    child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
-      children: [
-        for (final (index, thread) in _items.indexed)
-          ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
-            title: Text(
-              context.t(
-                thread.ownerId == widget.actor
-                    ? 'chatWithInquirer'
-                    : 'chatWithOwner',
-              ),
-            ),
-            subtitle: Text(
-              [
-                context.t('chatConversationNumber', {
-                  'number': MaterialLocalizations.of(
-                    context,
-                  ).formatDecimal(index + 1),
-                }),
-                if (thread.createdAt case final DateTime started)
-                  context.t('chatStarted', {
-                    'when': formatConnectedLocalTime(context, started),
-                  }),
-              ].join(' · '),
-            ),
-            trailing: const DirectionalIcon(Icons.chevron_right),
-            onTap: () => context.push(_threadPath(thread.id)),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              for (final (index, thread) in _items.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: colors.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        8,
+                        12,
+                        8,
+                      ),
+                      leading: CircleAvatar(
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
+                        child: const Icon(Icons.forum_outlined),
+                      ),
+                      title: Text(
+                        context.t(
+                          thread.ownerId == widget.actor
+                              ? 'chatWithInquirer'
+                              : 'chatWithOwner',
+                        ),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          [
+                            context.t('chatConversationNumber', {
+                              'number': MaterialLocalizations.of(
+                                context,
+                              ).formatDecimal(index + 1),
+                            }),
+                            if (thread.createdAt case final DateTime started)
+                              context.t('chatStarted', {
+                                'when': formatConnectedLocalTime(
+                                  context,
+                                  started,
+                                ),
+                              }),
+                          ].join(' · '),
+                        ),
+                      ),
+                      trailing: const DirectionalIcon(Icons.chevron_right),
+                      onTap: () => context.push(_threadPath(thread.id)),
+                    ),
+                  ),
+                ),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_failed)
+                ErrorState(
+                  message: context.t('inboxLoadFailed'),
+                  onRetry: () => _load(reset: false),
+                ),
+              if (!_loading && !_failed && _items.isEmpty)
+                EmptyState(
+                  icon: Icons.chat_bubble_outline,
+                  title: context.t('chatNoConversations'),
+                ),
+              if (!_loading && !_failed && _cursor != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _load(reset: false),
+                  child: Text(context.t('publicLoadMore')),
+                ),
+            ],
           ),
-        if (_loading) const Center(child: CircularProgressIndicator()),
-        if (_failed)
-          ErrorState(
-            message: context.t('inboxLoadFailed'),
-            onRetry: () => _load(reset: false),
-          ),
-        if (!_loading && !_failed && _items.isEmpty)
-          EmptyState(
-            icon: Icons.chat_bubble_outline,
-            title: context.t('chatNoConversations'),
-          ),
-        if (!_loading && !_failed && _cursor != null)
-          OutlinedButton(
-            onPressed: () => _load(reset: false),
-            child: Text(context.t('publicLoadMore')),
-          ),
-      ],
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }
 
 class _Thread extends ConsumerStatefulWidget {
