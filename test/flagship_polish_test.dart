@@ -158,7 +158,15 @@ void main() {
     await tester.pumpWidget(
       _host(
         const Scaffold(
-          body: SingleChildScrollView(child: ConnectedListingListSkeleton()),
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                ConnectedListingListSkeleton(),
+                SizedBox(height: 16),
+                ConnectedCardListSkeleton(),
+              ],
+            ),
+          ),
         ),
         locale: const Locale('en'),
         brightness: Brightness.dark,
@@ -168,5 +176,72 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.byType(ConnectedListingCardSkeleton), findsNWidgets(3));
+    expect(find.byType(ConnectedCardListSkeleton), findsOneWidget);
+  });
+
+  testWidgets('Home renders featured carousel and dynamic neighborhood chips', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final queries = <Map<String, String>>[];
+    final repository = PublicListingsRepository(
+      ConnectedApi(
+        _base,
+        MockClient((request) async {
+          queries.add(request.url.queryParameters);
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'h1',
+                  'title': 'Sunny flat · Jubeiha · شقة مشمسة',
+                  'city': 'Amman',
+                  'neighborhood': 'Jubeiha',
+                  'listingPurpose': 'rent',
+                  'monthlyRent': {'amount': '245.000', 'currency': 'JOD'},
+                  'amenities': ['furnished', 'elevator'],
+                },
+                {
+                  'id': 'h2',
+                  'title': 'Quiet apartment · Shmeisani · شقة هادئة',
+                  'city': 'Amman',
+                  'neighborhood': 'Shmeisani',
+                  'listingPurpose': 'rent',
+                  'monthlyRent': {'amount': '340.000', 'currency': 'JOD'},
+                  'amenities': ['parking', 'balcony'],
+                },
+              ],
+              'nextCursor': null,
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      ),
+    );
+
+    await tester.pumpWidget(
+      _host(
+        const PublicDiscoveryScreen(explore: false),
+        locale: const Locale('en'),
+        overrides: [
+          publicListingsRepositoryProvider.overrideWithValue(repository),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Featured in Jordan'), findsOneWidget);
+    expect(find.text('Browse by neighborhood'), findsOneWidget);
+
+    final shmeisaniChip = find.widgetWithText(QuickFilterChip, 'Shmeisani');
+    await tester.ensureVisible(shmeisaniChip);
+    await tester.pumpAndSettle();
+    await tester.tap(shmeisaniChip);
+    await tester.pumpAndSettle();
+    expect(queries.last['neighborhood'], 'Shmeisani');
   });
 }

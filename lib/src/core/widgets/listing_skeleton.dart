@@ -385,3 +385,51 @@ class ConnectedListingDetailSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// Compact theme-aware skeleton list for connected summary screens
+/// (Messages, My Rentals / Contracts, and Offers).
+class ConnectedCardListSkeleton extends StatelessWidget {
+  const ConnectedCardListSkeleton({super.key, this.count = 3});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Shimmer(
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++)
+              Padding(
+                padding: EdgeInsets.only(bottom: i == count - 1 ? 0 : 12),
+                child: Material(
+                  color: colors.surface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            SkeletonBlock(width: 150, height: 16),
+                            SkeletonBlock(width: 68, height: 22, radius: 999),
+                          ],
+                        ),
+                        SizedBox(height: 10),
+                        SkeletonBlock(width: 210, height: 14),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -5,6 +5,21 @@ import '../theme/app_theme.dart';
 final _arabicRe = RegExp(r'[\u0600-\u06FF]');
 final _latinRe = RegExp(r'[A-Za-z]');
 
+/// Maps a backend listing amenity wire name to a domain-appropriate icon.
+IconData amenityIcon(String amenity) => switch (amenity) {
+  'furnished' => Icons.chair_outlined,
+  'elevator' => Icons.elevator_outlined,
+  'parking' => Icons.local_parking_outlined,
+  'balcony' => Icons.balcony_outlined,
+  'ac' || 'air_conditioning' => Icons.ac_unit_outlined,
+  'heating' => Icons.thermostat_outlined,
+  'garden' => Icons.yard_outlined,
+  'security' => Icons.shield_outlined,
+  'storage' => Icons.inventory_2_outlined,
+  'pets_allowed' => Icons.pets_outlined,
+  _ => Icons.check_circle_outline,
+};
+
 /// Splits owner-entered bilingual titles joined by ` · ` so each locale reads
 /// cleanly without rewriting single-language titles.
 ({String primary, String? secondary}) splitBilingualTitle(
@@ -47,6 +62,77 @@ final _latinRe = RegExp(r'[A-Za-z]');
     primary: matched.join(' · '),
     secondary: other.isEmpty ? null : other.join(' · '),
   );
+}
+
+/// Subtle architectural blueprint grid over Amman-stone tonal surfaces.
+/// Used when a listing has no owner-supplied cover photo (never substitutes
+/// decorative photography for listing media).
+class ArchitecturalPatternBand extends StatelessWidget {
+  const ArchitecturalPatternBand({
+    super.key,
+    required this.child,
+    this.minHeight,
+  });
+
+  final Widget child;
+  final double? minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = context.surfaces;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final lineColor = dark
+        ? Colors.white.withValues(alpha: 0.05)
+        : const Color(0xFF23402F).withValues(alpha: 0.06);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [surfaces.coverStart, surfaces.coverEnd],
+        ),
+      ),
+      child: CustomPaint(
+        painter: _BlueprintGridPainter(lineColor),
+        child: minHeight == null
+            ? child
+            : ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight!),
+                child: child,
+              ),
+      ),
+    );
+  }
+}
+
+class _BlueprintGridPainter extends CustomPainter {
+  const _BlueprintGridPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    const step = 28.0;
+    for (double x = step; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (double y = step; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+    // Restrained architectural corner arc accent.
+    final accent = Paint()
+      ..color = color.withValues(alpha: color.a * 1.5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+    canvas.drawCircle(Offset(size.width * 0.92, size.height * 0.15), 34, accent);
+    canvas.drawCircle(Offset(size.width * 0.92, size.height * 0.15), 58, accent);
+  }
+
+  @override
+  bool shouldRepaint(_BlueprintGridPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Warm-sand badge for domain disclosures like approximate location.

@@ -153,21 +153,32 @@ class ListingDetailSummary extends StatelessWidget {
               for (final amenity in listing.amenities)
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: surfaces.raised,
+                    color: surfaces.card,
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: surfaces.borderSubtle),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 7,
+                      vertical: 8,
                     ),
-                    child: Text(
-                      context.t('mapAmenity_$amenity'),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colors.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          amenityIcon(amenity),
+                          size: 16,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          context.t('mapAmenity_$amenity'),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

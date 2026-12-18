@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_messages_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -163,11 +165,11 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Material(
-                    color: colors.surface,
+                    color: context.surfaces.card,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
-                      side: BorderSide(color: colors.outlineVariant),
-                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: context.surfaces.borderSubtle),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(
@@ -215,7 +217,9 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
                     ),
                   ),
                 ),
-              if (_loading)
+              if (_loading && _items.isEmpty)
+                const ConnectedCardListSkeleton()
+              else if (_loading)
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Center(child: CircularProgressIndicator()),

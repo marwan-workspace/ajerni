@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../../data/repositories/rental_offers_repository.dart';
@@ -161,7 +163,9 @@ class _OfferListState extends ConsumerState<_OfferList> {
                   if (mounted) await _load(reset: true);
                 },
               ),
-            if (_loading)
+            if (_loading && _items.isEmpty)
+              const ConnectedCardListSkeleton()
+            else if (_loading)
               const Padding(
                 padding: EdgeInsets.all(16),
                 child: Center(child: CircularProgressIndicator()),
@@ -221,11 +225,11 @@ class _OfferSummary extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: colors.surfaceContainerLow,
+        color: context.surfaces.card,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: colors.outlineVariant),
+          side: BorderSide(color: context.surfaces.borderSubtle),
         ),
         child: InkWell(
           onTap: onOpen,

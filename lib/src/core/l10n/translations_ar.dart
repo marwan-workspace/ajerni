@@ -11,6 +11,9 @@ const Map<String, String> arStrings = {
   'marketplaceQuickUnder400': 'أقل من 400 د.أ',
   'marketplaceResultsCount': '{count} عقارات',
   'marketplaceAvailableHeading': 'العقارات المتاحة',
+  'marketplaceFeaturedHeading': 'عقارات مختارة في الأردن',
+  'marketplaceExploreDistricts': 'تصفح حسب الحي',
+  'marketplaceAllDistricts': 'كل المناطق',
   'marketplaceDemoDisclosure':
       'بيئة محاكاة: التوقيع والتحقق من الهوية والملكية والمدفوعات تستخدم بيانات افتراضية.',
   'marketplaceNoPhotos': 'لا توجد صور للعقار بعد',

@@ -12,6 +12,9 @@ const Map<String, String> enStrings = {
   'marketplaceQuickUnder400': 'Under 400 JOD',
   'marketplaceResultsCount': '{count} listings',
   'marketplaceAvailableHeading': 'Available listings',
+  'marketplaceFeaturedHeading': 'Featured in Jordan',
+  'marketplaceExploreDistricts': 'Browse by neighborhood',
+  'marketplaceAllDistricts': 'All areas',
   'marketplaceDemoDisclosure':
       'Simulation environment: signing, identity, ownership, and payment flows use synthetic data.',
   'marketplaceNoPhotos': 'No listing photos yet',
