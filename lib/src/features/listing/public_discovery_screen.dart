@@ -874,6 +874,36 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await _pickRadius();
+                                  if (_radius != null) _apply();
+                                },
+                                icon: const Icon(Icons.my_location, size: 18),
+                                label: Text(
+                                  context.t('mapChooseRadiusCenter'),
+                                ),
+                              ),
+                              if (_applied.radius case final ListingRadius r)
+                                InputChip(
+                                  label: Text(
+                                    context.t('mapRadiusDistance', {
+                                      'km': r.km,
+                                    }),
+                                  ),
+                                  onDeleted: () {
+                                    setState(() => _radius = null);
+                                    _apply();
+                                  },
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
                           Text(
                             context.t('mapPinCoverage', {
                               'mapped': pins,
