@@ -180,67 +180,135 @@ class _ItemsState extends ConsumerState<_Items> {
                 contract?.monthlyRent != null,
           TenancyArea.inspections => contract?.includes(widget.actor) == true,
         };
-    return RefreshIndicator(
-      onRefresh: () => _load(reset: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          if (widget.area == TenancyArea.rent)
-            Text(context.t('tenancySimulation')),
-          if (widget.area == TenancyArea.rent &&
-              contract?.agreementType == 'rent' &&
-              contract?.includes(widget.actor) == true)
-            ConnectedDepositLedger(
-              contractId: widget.contractId,
-              actor: widget.actor,
-            ),
-          if (create)
-            FilledButton(
-              onPressed: _busy ? null : _create,
-              child: Text(context.t('tenancyCreate_${widget.area.name}')),
-            ),
-          if (widget.area == TenancyArea.inspections &&
-              contract?.includes(widget.actor) == true)
-            ConnectedInspectionComparison(
-              contractId: widget.contractId,
-              actor: widget.actor,
-              reports: _items,
-            ),
-          for (final item in _items)
-            ListTile(
-              title: Text(
-                item.title ?? context.t('tenancyStatus_${item.status}'),
-              ),
-              subtitle: item.title != null
-                  ? Text(context.t('tenancyStatus_${item.status}'))
-                  : item.due == null
-                  ? null
-                  : Text(
-                      MaterialLocalizations.of(
-                        context,
-                      ).formatShortDate(item.due!),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              if (widget.area == TenancyArea.rent) ...[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 20,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            context.t('tenancySimulation'),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
                     ),
-              trailing: const DirectionalIcon(Icons.chevron_right),
-              onTap: () => _open(item.id),
-            ),
-          if (_busy) const Center(child: CircularProgressIndicator()),
-          if (_error case final Object error)
-            ErrorState(
-              message: context.t(tenancyError(error)),
-              onRetry: () => _load(reset: false),
-            ),
-          if (!_busy && _error == null && _items.isEmpty)
-            EmptyState(
-              icon: Icons.assignment_outlined,
-              title: context.t('tenancyEmpty'),
-            ),
-          if (!_busy && _error == null && _cursor != null)
-            OutlinedButton(
-              onPressed: () => _load(reset: false),
-              child: Text(context.t('publicLoadMore')),
-            ),
-        ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (widget.area == TenancyArea.rent &&
+                  contract?.agreementType == 'rent' &&
+                  contract?.includes(widget.actor) == true)
+                ConnectedDepositLedger(
+                  contractId: widget.contractId,
+                  actor: widget.actor,
+                ),
+              if (create) ...[
+                const SizedBox(height: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _busy ? null : _create,
+                  child: Text(context.t('tenancyCreate_${widget.area.name}')),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (widget.area == TenancyArea.inspections &&
+                  contract?.includes(widget.actor) == true)
+                ConnectedInspectionComparison(
+                  contractId: widget.contractId,
+                  actor: widget.actor,
+                  reports: _items,
+                ),
+              for (final item in _items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: colors.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        8,
+                        12,
+                        8,
+                      ),
+                      title: Text(
+                        item.title ?? context.t('tenancyStatus_${item.status}'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: item.title != null
+                          ? Text(context.t('tenancyStatus_${item.status}'))
+                          : item.due == null
+                          ? null
+                          : Text(
+                              MaterialLocalizations.of(
+                                context,
+                              ).formatShortDate(item.due!),
+                            ),
+                      trailing: const DirectionalIcon(Icons.chevron_right),
+                      onTap: () => _open(item.id),
+                    ),
+                  ),
+                ),
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_error case final Object error)
+                ErrorState(
+                  message: context.t(tenancyError(error)),
+                  onRetry: () => _load(reset: false),
+                ),
+              if (!_busy && _error == null && _items.isEmpty)
+                EmptyState(
+                  icon: Icons.assignment_outlined,
+                  title: context.t('tenancyEmpty'),
+                ),
+              if (!_busy && _error == null && _cursor != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _load(reset: false),
+                  child: Text(context.t('publicLoadMore')),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

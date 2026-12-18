@@ -66,6 +66,7 @@ class _OpenAcceptedOfferDraftState
 
   @override
   Widget build(BuildContext context) => FilledButton(
+    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
     onPressed: _opening ? null : _open,
     child: Text(context.t('contractOpenDraft')),
   );
@@ -147,37 +148,49 @@ class _ContractsState extends ConsumerState<_Contracts> {
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: () => _load(reset: true),
-    child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
-      children: [
-        for (final contract in _items)
-          _AgreementSummary(
-            contract: contract,
-            onOpen: () async {
-              await context.push(_path(contract.id));
-              if (mounted) await _load(reset: true);
-            },
-          ),
-        if (_loading) const Center(child: CircularProgressIndicator()),
-        if (_error case final Object error)
-          ErrorState(
-            message: context.t(_label(error)),
-            onRetry: () => _load(reset: false),
-          ),
-        if (!_loading && _error == null && _items.isEmpty)
-          EmptyState(
-            icon: Icons.description_outlined,
-            title: context.t('contractListEmpty'),
-          ),
-        if (!_loading && _error == null && _cursor != null)
-          OutlinedButton(
-            onPressed: () => _load(reset: false),
-            child: Text(context.t('publicLoadMore')),
-          ),
-      ],
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: RefreshIndicator(
+        onRefresh: () => _load(reset: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            for (final contract in _items)
+              _AgreementSummary(
+                contract: contract,
+                onOpen: () async {
+                  await context.push(_path(contract.id));
+                  if (mounted) await _load(reset: true);
+                },
+              ),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_error case final Object error)
+              ErrorState(
+                message: context.t(_label(error)),
+                onRetry: () => _load(reset: false),
+              ),
+            if (!_loading && _error == null && _items.isEmpty)
+              EmptyState(
+                icon: Icons.description_outlined,
+                title: context.t('contractListEmpty'),
+              ),
+            if (!_loading && _error == null && _cursor != null)
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => _load(reset: false),
+                child: Text(context.t('publicLoadMore')),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -236,7 +249,10 @@ class _AgreementSummary extends StatelessWidget {
                       ),
                     ),
                     if (onOpen != null)
-                      Icon(Icons.arrow_forward, color: colors.primary),
+                      DirectionalIcon(
+                        Icons.arrow_forward,
+                        color: colors.primary,
+                      ),
                   ],
                 ),
                 if (rent != null) ...[
