@@ -1,5 +1,11 @@
 # Ajerni project status
 
+## V3 engineering checkpoint · 17 December 2026
+
+The [execution record](docs/engineering/v3-execution-state.md) separates branch work and integrated changes. The connected build adds retained customer tabs, bilingual authentication, guided owner drafts, public cover delivery, offline map controls, contract summaries and safer retries. The local database is at 059. The [API inventory](docs/api/endpoint-inventory.md) tracks 131 operations and 105 paths. A hosted release, hardware sign-off, independent legal review and licensed rental training data remain outstanding. Simulations are unchanged.
+
+## Earlier delivery evidence
+
 See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
 
 Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). See the [GP1 acceptance record](docs/engineering/gp1-acceptance-2026-12-13.md) for reproducible evidence, remaining gates and owners. [PR #96](https://github.com/marwan-workspace/ajerni/pull/96) brought the verified `dev` tree to `main` at [7bc1e26](https://github.com/marwan-workspace/ajerni/commit/7bc1e264d89e3dd5afd562a206d6b9fa7e8e361d) on 13 December 2026. The [post-merge build](https://github.com/marwan-workspace/ajerni/actions/runs/49092319123) passed. GitHub marked all 25 tracked Dependabot alerts fixed and showed zero open at verification. No release tag or deployment was created.

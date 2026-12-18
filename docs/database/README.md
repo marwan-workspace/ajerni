@@ -26,7 +26,7 @@ npm install --no-audit --no-fund --ignore-scripts --prefix .ajerni-tools/erd mer
 node docs/database/render.mjs
 ```
 
-Pass `database` or `architecture` to render one group. Each Mermaid source is parsed before rendering. The script checks the page count of each PDF and saves individual SVG/PDF files and two combined atlases under `ajerni documents/11 - Diagrams/`. The complete graph uses a large vector canvas. Use the smaller module views for print and presentation.
+Set the environment variable `AJERNI_V3_ATLAS=1` to write to the private V3 report directory and preserve prior atlases. Pass `database` or `architecture` to render one group. Each Mermaid source is parsed before rendering. The script checks the page count of each PDF and saves individual SVG/PDF files and two combined atlases under `ajerni documents/11 - Diagrams/`. The complete graph uses a large vector canvas. Use the smaller module views for print and presentation.
 
 ## Verification and recovery
 

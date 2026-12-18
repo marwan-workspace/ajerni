@@ -1,5 +1,11 @@
 # Ajerni — current engineering and workspace handoff
 
+## Resume V3 before earlier milestones
+
+Start with the [active execution record](docs/engineering/v3-execution-state.md). The authoritative checkout is the consolidated Desktop folder. Keep the Documents copy for recovery. Fetch origin and compare the named branches and PR heads before editing. The December 13 release and earlier setup below describe past work. Do not restore a previous snapshot over newer local data.
+
+Use the connected Android build and migrations through 059 together. Local synthetic records were preserved during forward upgrade. Check the [rollout notes](docs/engineering/jod-fils.md) before running older code. The standard app no longer falls back to the fixture router. Keep the credential-bearing development APK private. [Local demonstration](docs/engineering/gp1-demo.md) · [Release gates](docs/deployment/runtime.md) · [Current API](docs/api/endpoint-inventory.md)
+
 See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
 
 **Updated:** 13 December 2026 (Asia/Amman) · **Orchestrator:** Marwan

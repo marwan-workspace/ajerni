@@ -1,5 +1,7 @@
 # Feature status and evidence matrix
 
+For the V3 changes after the following baseline see [the execution record](v3-execution-state.md), [connected routes](v3-connected.md), [JOD rollout](jod-fils.md) and [API inventory](../api/endpoint-inventory.md).
+
 Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). See the [GP1 acceptance record](gp1-acceptance-2026-12-13.md) for environments and limits.
 
 | ID | Feature | Status at dev / current local branch | Open acceptance |
