@@ -84,8 +84,8 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
     let gap = 'None (live L3 + PG 18 RLS)';
     if (!isBearer) {
       gap = hasSuccess
-        ? 'None (public route verified)'
-        : 'Public route exercised via L5/unit, not L3';
+        ? 'None (public route — role denial N/A, verified in L3)'
+        : 'Public route (role denial N/A; exercised via L5/unit, not L3)';
     } else if (!hasSuccess && !hasDenied) {
       gap = 'Live L3 HTTP success & outsider denial not yet executed (covered by L1 401 + L4 SQL RLS)';
     } else if (!hasSuccess) {
@@ -102,6 +102,15 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
 
 rows.sort((a, b) => a.tag.localeCompare(b.tag) || a.key.localeCompare(b.key));
 
+const openapiKeys = new Set(rows.map((r) => r.key));
+const unknownL3Keys = [...new Set([...l3Success, ...l3Denied, ...l3Invalid])].filter(
+  (k) => !openapiKeys.has(k),
+);
+if (unknownL3Keys.length > 0) {
+  throw new Error(`L3 results contain operation keys missing from openapi.json: ${unknownL3Keys.join(', ')}`);
+}
+
+const groupCount = new Set(rows.map((r) => r.tag)).size;
 const totalOps = rows.length;
 const bearerOps = rows.filter((r) => r.isBearer).length;
 const publicOps = totalOps - bearerOps;
@@ -120,9 +129,9 @@ const l3Uncovered = l3UncoveredPrivate + l3UncoveredPublic;
 const lines = [
   '# Operation-by-Operation Authenticated Endpoint Permission Matrix',
   '',
-  `Generated from [openapi.json](openapi.json) (**${totalOps} operations** across **24 groups**: **${bearerOps} Bearer-protected**, **${publicOps} public**) and live 5-actor execution of \`backend/scripts/verify-endpoint-permissions.mjs\`.`,
+  `Generated from [openapi.json](openapi.json) (**${totalOps} operations** across **${groupCount} groups**: **${bearerOps} Bearer-protected**, **${publicOps} public**) and live 5-actor execution of \`backend/scripts/verify-endpoint-permissions.mjs\`.`,
   '',
-  '> **Accounting honesty:** Group coverage (24/24 groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL 18 RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).',
+  `> **Accounting honesty:** Group coverage (${groupCount}/${groupCount} groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL 18 RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).`,
   '',
   '## Exact Operation Counts',
   '',
@@ -133,7 +142,7 @@ const lines = [
   `| **L3 — Live 5-actor API matrix (any check: success or denial)** | **${l3AnyCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
   `| **L3 — Live authorized HTTP success (200/201/204)** | **${l3SuccessCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
   `| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **${l3DeniedCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
-  `| **L3 — Both live authorized success AND live outsider/role denial** | **${l3BothCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
+  `| **L3 — Both live authorized success AND live outsider/role denial** | **${l3BothCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
   `| **Operations not yet executed in L3** (${l3UncoveredPrivate} private covered by L1 401 + L4 SQL RLS/L5; ${l3UncoveredPublic} public covered by L5/unit) | **${l3Uncovered}** | ${totalOps} ops | L4 SQL RLS is real PG 18 |`,
   '',
   `## Operation-by-Operation Register (All ${totalOps} Operations)`,
