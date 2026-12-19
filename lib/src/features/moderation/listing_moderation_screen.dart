@@ -61,47 +61,64 @@ class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
           : Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final queue in ModerationQueue.values)
-                        ChoiceChip(
-                          label: Text(context.t('moderation_${queue.name}')),
-                          selected: _queue == queue,
-                          onSelected: (_) => setState(() {
-                            _queue = queue;
-                            _status = 'submitted';
-                          }),
-                        ),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => FalseListingSignalsScreen(
-                              actorId: widget.actorId,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final queue in ModerationQueue.values)
+                            ChoiceChip(
+                              label: Text(
+                                context.t('moderation_${queue.name}'),
+                              ),
+                              selected: _queue == queue,
+                              onSelected: (_) => setState(() {
+                                _queue = queue;
+                                _status = 'submitted';
+                              }),
                             ),
-                          ),
-                        ),
-                        icon: const Icon(Icons.flag_outlined),
-                        label: Text(context.t('falseListingsTitle')),
-                      ),
-                      DropdownButton<String>(
-                        value: _status,
-                        items: [
-                          for (final status in _queue.statuses)
-                            DropdownMenuItem(
-                              value: status,
-                              child: Text(
-                                context.t('moderationStatus_$status'),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => FalseListingSignalsScreen(
+                                  actorId: widget.actorId,
+                                ),
                               ),
                             ),
+                            icon: const Icon(Icons.flag_outlined),
+                            label: Text(context.t('falseListingsTitle')),
+                          ),
+                          // Full-width so long Arabic labels at large text
+                          // scales are ellipsized instead of overflowing.
+                          SizedBox(
+                            width: double.infinity,
+                            child: DropdownButton<String>(
+                              isExpanded: true,
+                              value: _status,
+                              items: [
+                                for (final status in _queue.statuses)
+                                  DropdownMenuItem(
+                                    value: status,
+                                    child: Text(
+                                      context.t('moderationStatus_$status'),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (status) {
+                                if (status != null) {
+                                  setState(() => _status = status);
+                                }
+                              },
+                            ),
+                          ),
                         ],
-                        onChanged: (status) {
-                          if (status != null) setState(() => _status = status);
-                        },
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -244,36 +261,70 @@ class _ModerationListState extends ConsumerState<_ModerationList> {
   @override
   Widget build(BuildContext context) {
     if (_forbidden) return Center(child: Text(context.t('moderationDenied')));
-    return RefreshIndicator(
-      onRefresh: () => _load(refresh: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          for (final item in _items.values)
-            ListTile(
-              title: Text(context.t('reportReason_${item.reason.wireName}')),
-              subtitle: Text(
-                MaterialLocalizations.of(
-                  context,
-                ).formatMediumDate(item.createdAt.toLocal()),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _loading ? null : () => _open(item),
-            ),
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_failed)
-            ErrorState(
-              message: context.t('connectedAccountError'),
-              onRetry: () => _load(refresh: true),
-            ),
-          if (!_loading && !_failed && _items.isEmpty)
-            Center(child: Text(context.t('moderationEmpty'))),
-          if (!_loading && !_failed && _cursor != null)
-            TextButton(
-              onPressed: _load,
-              child: Text(context.t('listingReportsMore')),
-            ),
-        ],
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: RefreshIndicator(
+          onRefresh: () => _load(refresh: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            children: [
+              for (final item in _items.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: colors.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ListTile(
+                      title: Text(
+                        context.t('reportReason_${item.reason.wireName}'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        MaterialLocalizations.of(
+                          context,
+                        ).formatMediumDate(item.createdAt.toLocal()),
+                      ),
+                      trailing: const DirectionalIcon(Icons.chevron_right),
+                      onTap: _loading ? null : () => _open(item),
+                    ),
+                  ),
+                ),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_failed)
+                ErrorState(
+                  message: context.t('connectedAccountError'),
+                  onRetry: () => _load(refresh: true),
+                ),
+              if (!_loading && !_failed && _items.isEmpty)
+                EmptyState(
+                  icon: Icons.gavel_outlined,
+                  title: context.t('moderationEmpty'),
+                ),
+              if (!_loading && !_failed && _cursor != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _load,
+                  child: Text(context.t('listingReportsMore')),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -400,6 +451,7 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
               if (pending) ...[
                 DropdownButtonFormField<String>(
                   initialValue: _decision,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: context.t('moderationDecision'),
                   ),
@@ -433,7 +485,32 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
                   },
                 ),
               ],
-              if (_error != null) Text(context.t(_error!)),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.t(_error!),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

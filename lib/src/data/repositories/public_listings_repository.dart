@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_api.dart';
+import 'jod.dart';
 
 enum PublicListingPurpose { rent, sale, both }
 
@@ -10,6 +11,17 @@ const listingAmenities = <String>[
   'furnished',
   'balcony',
   'air_conditioning',
+];
+
+const listingPropertyTypes = <String>[
+  'apartment',
+  'studio',
+  'villa',
+  'house',
+  'duplex',
+  'penthouse',
+  'office',
+  'commercial',
 ];
 
 class ListingMapPoint {
@@ -54,6 +66,11 @@ class PublicListing {
     this.neighborhood,
     this.amenities = const [],
     this.mapPin,
+    this.coverPhotoId,
+    this.bedrooms,
+    this.bathrooms,
+    this.areaSqm,
+    this.propertyType,
   });
 
   factory PublicListing.fromJson(Map<String, dynamic> json) => PublicListing(
@@ -64,6 +81,7 @@ class PublicListing {
       json['listingPurpose'] as String,
     ),
     description: json['description'] as String?,
+    coverPhotoId: json['coverPhotoId'] as String?,
     monthlyRentJod: _jod(json['monthlyRent']),
     salePriceJod: _jod(json['salePrice']),
     neighborhood: json['neighborhood'] as String?,
@@ -75,6 +93,10 @@ class PublicListing {
             (json['mapPin'] as Map<String, dynamic>)['longitudeE2'] as int,
           )
         : null,
+    bedrooms: json['bedrooms'] as int?,
+    bathrooms: json['bathrooms'] as int?,
+    areaSqm: json['areaSqm'] as int?,
+    propertyType: json['propertyType'] as String?,
   );
 
   final String id;
@@ -87,6 +109,20 @@ class PublicListing {
   final String? neighborhood;
   final List<String> amenities;
   final ListingMapPoint? mapPin;
+  final int? bedrooms;
+  final int? bathrooms;
+  final int? areaSqm;
+  final String? propertyType;
+
+  bool get hasPublicPin {
+    final point = mapPin;
+    return point != null &&
+        point.isInArea &&
+        point.latitudeE2.isEven &&
+        point.longitudeE2.isEven;
+  }
+
+  final String? coverPhotoId;
 
   static String? _jod(Object? value) {
     if (value == null) return null;
@@ -110,8 +146,12 @@ class PublicListingQuery {
     this.neighborhood = '',
     this.amenities = const {},
     this.radius,
+    this.minBedrooms,
+    this.minBathrooms,
+    this.minAreaSqm,
+    this.maxAreaSqm,
+    this.propertyType,
   });
-  static final _price = RegExp(r'^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$');
 
   final DiscoveryPurpose purpose;
   final String city;
@@ -120,9 +160,21 @@ class PublicListingQuery {
   final String neighborhood;
   final Set<String> amenities;
   final ListingRadius? radius;
+  final int? minBedrooms;
+  final int? minBathrooms;
+  final int? minAreaSqm;
+  final int? maxAreaSqm;
+  final String? propertyType;
 
   bool get hasAreaFilters =>
-      neighborhood.isNotEmpty || amenities.isNotEmpty || radius != null;
+      neighborhood.isNotEmpty ||
+      amenities.isNotEmpty ||
+      radius != null ||
+      minBedrooms != null ||
+      minBathrooms != null ||
+      minAreaSqm != null ||
+      maxAreaSqm != null ||
+      propertyType != null;
 
   bool get isValid {
     if (city.length > 100 ||
@@ -130,14 +182,21 @@ class PublicListingQuery {
         !amenities.every(listingAmenities.contains) ||
         (radius != null &&
             (!radius!.center.isInArea || radius!.km < 1 || radius!.km > 100)) ||
+        (minBedrooms != null && (minBedrooms! < 0 || minBedrooms! > 20)) ||
+        (minBathrooms != null && (minBathrooms! < 0 || minBathrooms! > 20)) ||
+        (minAreaSqm != null && (minAreaSqm! < 10 || minAreaSqm! > 10000)) ||
+        (maxAreaSqm != null && (maxAreaSqm! < 10 || maxAreaSqm! > 10000)) ||
+        (minAreaSqm != null &&
+            maxAreaSqm != null &&
+            minAreaSqm! > maxAreaSqm!) ||
+        (propertyType != null && !listingPropertyTypes.contains(propertyType)) ||
         (purpose == DiscoveryPurpose.all &&
             (min.isNotEmpty || max.isNotEmpty))) {
       return false;
     }
-    if ([min, max].any((p) => p.isNotEmpty && !_price.hasMatch(p))) {
-      return false;
-    }
-    return min.isEmpty || max.isEmpty || double.parse(min) <= double.parse(max);
+    final lower = min.isEmpty ? 0 : parseJodFils(min, allowSalePrice: true);
+    final upper = max.isEmpty ? null : parseJodFils(max, allowSalePrice: true);
+    return lower != null && (max.isEmpty || (upper != null && lower <= upper));
   }
 
   Map<String, String> get filterParameters => {
@@ -158,6 +217,11 @@ class PublicListingQuery {
       'centerLongitudeE2': '${value.center.longitudeE2}',
       'radiusKm': '${value.km}',
     },
+    if (minBedrooms != null) 'minBedrooms': '$minBedrooms',
+    if (minBathrooms != null) 'minBathrooms': '$minBathrooms',
+    if (minAreaSqm != null) 'minAreaSqm': '$minAreaSqm',
+    if (maxAreaSqm != null) 'maxAreaSqm': '$maxAreaSqm',
+    'propertyType': ?propertyType,
   };
 }
 

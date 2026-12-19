@@ -8,8 +8,9 @@ class ListingConversation {
     this.id,
     this.propertyId,
     this.ownerId,
-    this.inquirerId,
-  );
+    this.inquirerId, {
+    this.createdAt,
+  });
 
   factory ListingConversation.fromJson(Map<String, dynamic> json) =>
       ListingConversation(
@@ -17,12 +18,14 @@ class ListingConversation {
         json['propertyId'] as String,
         json['ownerId'] as String,
         json['inquirerId'] as String,
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       );
 
   final String id;
   final String propertyId;
   final String ownerId;
   final String inquirerId;
+  final DateTime? createdAt;
 }
 
 class ListingMessage {

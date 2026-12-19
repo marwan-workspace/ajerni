@@ -223,7 +223,7 @@ declare
   proposed uuid;
 begin
   begin
-    perform public.propose_contract_version(draft,version,gen_random_uuid(),'347.251','2027-04-01',null);
+    perform public.propose_contract_version(draft,version,gen_random_uuid(),'347.2511','2027-04-01',null);
     raise exception 'Unsupported JOD precision was accepted' using errcode = 'XX000';
   exception when check_violation then null;
   end;

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
@@ -66,6 +68,7 @@ class _OpenAcceptedOfferDraftState
 
   @override
   Widget build(BuildContext context) => FilledButton(
+    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
     onPressed: _opening ? null : _open,
     child: Text(context.t('contractOpenDraft')),
   );
@@ -147,44 +150,141 @@ class _ContractsState extends ConsumerState<_Contracts> {
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: () => _load(reset: true),
-    child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
-      children: [
-        for (final contract in _items)
-          ListTile(
-            title: Text(
-              context.t('contractReference', {
-                'id': ltr(contract.id.split('-').first),
-              }),
-            ),
-            subtitle: Text(
-              context.t('contractStatus_${contract.status.wireName}'),
-            ),
-            trailing: const DirectionalIcon(Icons.chevron_right),
-            onTap: () => context.push(_path(contract.id)),
-          ),
-        if (_loading) const Center(child: CircularProgressIndicator()),
-        if (_error case final Object error)
-          ErrorState(
-            message: context.t(_label(error)),
-            onRetry: () => _load(reset: false),
-          ),
-        if (!_loading && _error == null && _items.isEmpty)
-          EmptyState(
-            icon: Icons.description_outlined,
-            title: context.t('contractListEmpty'),
-          ),
-        if (!_loading && _error == null && _cursor != null)
-          OutlinedButton(
-            onPressed: () => _load(reset: false),
-            child: Text(context.t('publicLoadMore')),
-          ),
-      ],
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: RefreshIndicator(
+        onRefresh: () => _load(reset: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            for (final contract in _items)
+              _AgreementSummary(
+                contract: contract,
+                onOpen: () async {
+                  await context.push(_path(contract.id));
+                  if (mounted) await _load(reset: true);
+                },
+              ),
+            if (_loading && _items.isEmpty)
+              const ConnectedCardListSkeleton()
+            else if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_error case final Object error)
+              ErrorState(
+                message: context.t(_label(error)),
+                onRetry: () => _load(reset: false),
+              ),
+            if (!_loading && _error == null && _items.isEmpty)
+              EmptyState(
+                icon: Icons.description_outlined,
+                title: context.t('contractListEmpty'),
+              ),
+            if (!_loading && _error == null && _cursor != null)
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => _load(reset: false),
+                child: Text(context.t('publicLoadMore')),
+              ),
+          ],
+        ),
+      ),
     ),
   );
+}
+
+class _AgreementSummary extends StatelessWidget {
+  const _AgreementSummary({required this.contract, this.version, this.onOpen});
+  final RentalContract contract;
+  final ContractVersion? version;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final dates = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final status = contract.status;
+    final start = version?.startsOn ?? contract.startsOn;
+    final end = version == null ? contract.endsOn : version!.endsOn;
+    final rent = version?.monthlyRent ?? contract.monthlyRent;
+    final accent = switch (status) {
+      ContractStatus.active => colors.primary,
+      ContractStatus.disputed => colors.error,
+      _ => colors.onSurfaceVariant,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: context.surfaces.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: context.surfaces.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      status == ContractStatus.active
+                          ? Icons.key_outlined
+                          : Icons.description_outlined,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.t('contractStatus_${status.wireName}'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                    if (onOpen != null)
+                      DirectionalIcon(
+                        Icons.arrow_forward,
+                        color: colors.primary,
+                      ),
+                  ],
+                ),
+                if (rent != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    context.t('publicRentPrice', {'amount': ltr(rent)}),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  context.t('startsOn', {'date': dates.formatShortDate(start)}),
+                ),
+                if (end != null)
+                  Text(
+                    context.t('offerEndsOn', {
+                      'date': dates.formatShortDate(end),
+                    }),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Contract extends ConsumerStatefulWidget {
@@ -256,11 +356,10 @@ class _ContractState extends ConsumerState<_Contract> {
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(
-            context.t('contractStatus_${contract.status.wireName}'),
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          if (contract.status == ContractStatus.draft)
+          _AgreementSummary(contract: contract, version: chosen),
+          if (chosen != latest)
+            Text(context.t('contractHistoryNotice'))
+          else if (contract.status == ContractStatus.draft)
             Text(context.t('contractDraftNotice')),
           if (chosen != null) ...[
             DropdownButton<String>(
@@ -278,27 +377,12 @@ class _ContractState extends ConsumerState<_Contract> {
               onChanged: (value) => setState(() => _selected = value),
             ),
             Text(
-              context.t('offerAcceptedRevision', {
+              context.t('contractSourceOfferRevision', {
                 'revision': chosen.sourceRevision,
               }),
             ),
           ] else
             Text(context.t('contractNoVersions')),
-          if ((chosen?.monthlyRent ?? contract.monthlyRent)
-              case final String rent)
-            Text(context.t('publicRentPrice', {'amount': ltr(rent)})),
-          Text(
-            context.t('startsOn', {
-              'date': dates.formatShortDate(
-                chosen?.startsOn ?? contract.startsOn,
-              ),
-            }),
-          ),
-          if ((chosen == null ? contract.endsOn : chosen.endsOn)
-              case final DateTime end)
-            Text(
-              context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
-            ),
           if (previous != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -321,6 +405,7 @@ class _ContractState extends ConsumerState<_Contract> {
               ),
             ),
           if (latest != null &&
+              chosen == latest &&
               contract.status == ContractStatus.draft &&
               contract.agreementType == 'rent' &&
               contract.includes(widget.actor))
@@ -347,7 +432,8 @@ class _ContractState extends ConsumerState<_Contract> {
               isOwner: contract.lessorId == widget.actor,
               refreshContract: _refresh,
             ),
-          if (contract.status == ContractStatus.active &&
+          if (chosen == latest &&
+              contract.status == ContractStatus.active &&
               contract.agreementType == 'rent' &&
               contract.endsOn != null &&
               contract.includes(widget.actor))
@@ -499,13 +585,19 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
         children: [
           Text(context.t('contractReviewState_${reviews.state.wireName}')),
           if (reviews.frozenSha256 case final String digest)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
               title: Text(context.t('agreementReviewCopyFrozen')),
-              subtitle: SelectableText(
-                digest,
-                textDirection: TextDirection.ltr,
-              ),
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(context.t('contractFingerprint')),
+                  subtitle: SelectableText(
+                    digest,
+                    textDirection: TextDirection.ltr,
+                  ),
+                ),
+              ],
             ),
           if (reviews.frozenSha256 case final String digest
               when demoSigningEnabled)
@@ -531,7 +623,11 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               ),
               subtitle: Text(
                 [
-                  context.t('contractDecision_${review.decision.wireName}'),
+                  context.t(
+                    review.decision == ContractReviewDecision.approved
+                        ? 'contractTermsApproved'
+                        : 'contractReviewState_changes_requested',
+                  ),
                   if (review.note case final String note) note,
                 ].join('\n'),
               ),
@@ -577,15 +673,20 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     title: Text(context.t('contractDecision_${widget.decision.wireName}')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(context.t('contractReviewConfirm', {'version': widget.version})),
-        TextField(
-          controller: _note,
-          maxLength: 1000,
-          maxLines: 3,
-          decoration: InputDecoration(
-            labelText: context.t('offerNotesOptional'),
+        const SizedBox(height: 16),
+        ExcludeSemantics(
+          child: Text(
+            context.t('offerNotesOptional'),
+            style: Theme.of(context).textTheme.labelLarge,
           ),
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: context.t('offerNotesOptional'),
+          child: TextField(controller: _note, maxLength: 1000, maxLines: 3),
         ),
       ],
     ),

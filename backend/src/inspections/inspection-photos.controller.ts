@@ -11,10 +11,12 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiUnauthorizedResponse,
   ApiOkResponse,
   ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { EvidenceUploadReceiptDto } from './dto/evidence-upload.dto';
@@ -23,6 +25,7 @@ import { InspectionPhotosService } from './inspection-photos.service';
 
 @ApiTags('Inspections')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('inspections/:id/photos')
 export class InspectionPhotosController {

@@ -16,7 +16,7 @@ Use the [OpenAPI JSON](../api/openapi.json) and the paths below under `/api/v1`.
 | `PUT /properties/drafts/:id` | Replace details of the caller's own draft. Non-owner and already-published rows return 404. Current UI must collect the required address on replacement. |
 | `POST /properties/drafts/:id/publish` | The current profile must be a verified lessor. DB checks ownership and draft status atomically. Returns 204 once, 404 for unavailable draft, 403 for ineligible caller. This check indicates owner account verification, without claiming DLS title verification. |
 
-Draft write money uses decimal strings in JOD, with two fractional digits of storage precision and an optional third zero. Rent, sale and both have different required amounts. Public responses format the amount to three decimals with explicit currency. Use integer fils in Flutter. Keep exact addresses, coordinates, private floor amounts and personal data out of public view. Titles and descriptions are public free text, so review fixture and publication content accordingly.
+Draft write money uses decimal strings in JOD, with up to three fractional digits after migration 057. Rent, sale and both have different required amounts. Public responses format the amount to three decimals with explicit currency. Use integer fils in Flutter. Keep exact addresses, coordinates, private floor amounts and personal data out of public view. Titles and descriptions are public free text, so review fixture and publication content accordingly.
 
 Errors return an `error` object with `code`, `message`, and `requestId`. Mobile should localize the code and show distinct states for invalid request, expired sign-in, permission denied, missing resource and service unavailable.
 

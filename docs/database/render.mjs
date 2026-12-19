@@ -11,7 +11,9 @@ const { PDFDocument } = createRequire(resolve("backend/package.json"))(
 const revision = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
   encoding: "utf8",
 }).trim();
-const output = "ajerni documents/11 - Diagrams/";
+const output = process.env.AJERNI_V3_ATLAS === "1"
+  ? "ajerni documents/V3 Overhaul/04 Database/"
+  : "ajerni documents/11 - Diagrams/";
 mkdirSync(output, { recursive: true });
 const browser = await launch({
   headless: true,

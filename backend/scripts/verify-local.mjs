@@ -404,6 +404,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
   try {
     await app.listen(0, '127.0.0.1');
     assert.equal((await request('/health', 200)).status, 'ok');
+    assert.deepEqual(await request('/health/ready', 200), { status: 'ready' });
     const lessor = await createAccount('lessor');
     const tenant = await createAccount('tenant');
     for (const account of [lessor, tenant]) {
@@ -764,6 +765,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     assert.deepEqual(gallery.items, [
       { id: galleryPhoto, position: 1, caption: 'Synthetic gallery photo' },
     ]);
+    const publicCard = await request(`/properties/${alertListing}`, 200);
+    assert.equal(publicCard.coverPhotoId, galleryPhoto);
+    for (const field of ['addressLine', 'ownerId', 'objectPath', 'imageBytes']) {
+      assert.equal(field in publicCard, false);
+    }
     const matches = await matchingNotices(tenant.token, alertListing);
     assert.equal(matches.length, 1);
     assert.deepEqual(await matchingNotices(lessor.token, alertListing), []);
@@ -1510,6 +1516,20 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
 
     const leasePath = '/contracts/' + contractId;
     const originalLease = await request(leasePath, 200, tenant.token);
+    assert.equal(originalLease.id, contractId);
+    assert.equal(originalLease.lessorId, lessor.id);
+    assert.equal(originalLease.tenantId, tenant.id);
+    assert.deepEqual(await request(leasePath, 200, lessor.token), originalLease);
+
+    // A conversation about this property grants no access to its agreement.
+    await request(leasePath, 401);
+    const hidden = await request(leasePath, 404, rateTenant.token);
+    const missing = await request('/contracts/' + randomUUID(), 404, tenant.token);
+    assert.equal(hidden.error.code, 'NOT_FOUND');
+    assert.deepEqual(hidden, {
+      error: { ...missing.error, requestId: hidden.error.requestId },
+    });
+
     const renewalPath = leasePath + '/renewal';
     const futureDay = (days) =>
       new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -1517,7 +1537,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       expectedEnd: originalLease.endsOn,
       startsOn: futureDay(4),
       endsOn: futureDay(32),
-      monthlyRentJod: '355.120',
+      monthlyRentJod: '355.129',
     };
     const renewalKey = randomUUID();
     const proposal = await request(
@@ -1541,7 +1561,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
         counterpart.proposal.endsOn,
         counterpart.proposal.monthlyRentJod,
       ],
-      [proposal.id, terms.startsOn, terms.endsOn, '355.12'],
+      [proposal.id, terms.startsOn, terms.endsOn, '355.129'],
     );
     const responsePath = renewalPath + '/' + proposal.id;
     const agree = { decision: 'agreed' };

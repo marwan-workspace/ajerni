@@ -10,7 +10,7 @@ erDiagram
         uuid tenant_id FK
         uuid offer_id FK
         public_listing_type agreement_type
-        numeric_14_2 total_agreed_price
+        numeric total_agreed_price
         date start_date
         date end_date
         public_contract_status status
@@ -20,7 +20,7 @@ erDiagram
         timestamptz tenant_signed_at
         timestamptz created_at
         timestamptz updated_at
-        numeric_12_2 monthly_rent
+        numeric monthly_rent
         integer accepted_offer_revision FK
         uuid renewal_request_id FK, UK
     }
@@ -51,7 +51,7 @@ erDiagram
         uuid request_key
         date due_on
         date due_month
-        numeric_12_2 amount_jod
+        numeric amount_jod
         timestamptz created_at
     }
     simulated_deposit_events["ajerni_internal.simulated_deposit_events"] {

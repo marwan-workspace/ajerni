@@ -1,5 +1,19 @@
 # Ajerni — current engineering and workspace handoff
 
+## Resume V3 before earlier milestones
+
+19 December 2026 (latest) · PRs [#115](https://github.com/marwan-workspace/ajerni/pull/115) (`c97bc54`), [#116](https://github.com/marwan-workspace/ajerni/pull/116) (`a50e358`), [#117](https://github.com/marwan-workspace/ajerni/pull/117) (`cc09305`), [#118](https://github.com/marwan-workspace/ajerni/pull/118) (`fabc8d7`), and [#119](https://github.com/marwan-workspace/ajerni/pull/119) (`6b1754b`) are all merged into `dev` with green hosted checks. Follow-up branch `test/79-full-op-coverage-and-staging-checks` completes **133 / 133** live OpenAPI operation coverage (`15/15 PASS`, 133 authorized success, 102/126 outsider/role denial, 0 uncovered), passes the isolated disposable PG 18 `001–061` backup/restore drill (65s), records live read-only hosted Supabase inspection (`afyuwvxtygaxjrcopxyh`), and prepares the gitignored Android phone USB-reverse config (`.ajerni-local-supabase/android-phone-demo.json`) and APK (`.ajerni-local-supabase/ajerni-phone-debug.apk`, SHA-256 `83958E5D8540EA41A18218ED3F05EE0674CF901049E75D8A6A4CCFBAA53C9B49`) for Marwan's physical-device rehearsal. See [frontend-review-handoff.md](docs/engineering/frontend-review-handoff.md), [issues-75-82-reconciliation.md](docs/engineering/issues-75-82-reconciliation.md), and [v3-execution-state.md](docs/engineering/v3-execution-state.md). All 8 issues (#75–#82) remain open pending Marwan-owned physical-device, hosted staging, and external legal/AI-data gates.
+
+18 December 2026 (historical) · `feat/75-connected-app-overhaul` pushed with `origin/dev` (`c97bc54`, PR #115) merged; later integrated via PR #116 (`a50e358`).
+
+18 December 2026 · PRs #101–108 merged through 27bc0a1. Run `gh pr list --state all --head fix/78-agreement-review-layout` to locate the agreement history changes through 5e34227. Fetch and resume from the latest verified dev merge. Check the local 13 Final Handoff folder for the matching APK and verification record. Use [the acceptance table](docs/engineering/v3-acceptance.md), [scorecard](docs/engineering/v3-scorecard.md), [design review](docs/engineering/v3-design-system.md) and [recovery guide](docs/deployment/v3-recovery.md). The private APK, checksum, screen captures and engineering review live under `ajerni documents/V3 Overhaul/` in the Desktop checkout. Rehearse remaining roles and presentation hardware before claiming demonstration acceptance. The release decision remains open.
+
+Start with the [active execution record](docs/engineering/v3-execution-state.md). The authoritative checkout is the consolidated Desktop folder. Keep the Documents copy for recovery. Fetch origin and compare the named branches and PR heads before editing. The December 13 release and earlier setup below describe past work. Do not restore a previous snapshot over newer local data.
+
+Use the connected Android build and migrations through 059 together. Local synthetic records were preserved during forward upgrade. Check the [rollout notes](docs/engineering/jod-fils.md) before running older code. The standard app no longer falls back to the fixture router. Keep the credential-bearing development APK private. [Local demonstration](docs/engineering/gp1-demo.md) · [Release gates](docs/deployment/runtime.md) · [Current API](docs/api/endpoint-inventory.md)
+
+See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
+
 **Updated:** 13 December 2026 (Asia/Amman) · **Orchestrator:** Marwan
 
 This handoff supersedes the historical Phase A instructions in the file's Git history. Transfer the repository deliberately to the separate Business workspace; do not merge ChatGPT personal and Business workspaces.

@@ -1,5 +1,7 @@
 # Requirements traceability
 
+For current acceptance evidence see [V3 execution](../engineering/v3-execution-state.md). FR-11 / AI-04 includes a connected research pilot. Only the four approved intelligence features are active. Earlier future-scope language is historical. Existing issue IDs remain open until full acceptance.
+
 Updated 12 December 2026 after integration at `99b7fe4`. This matrix tracks 29 functional areas, six AI capabilities and two release/governance requirements. Functional and AI rows can refer to the same capability. For example FR-10 and AI-05 describe the same delivered search. Count distinct capabilities before estimating delivery.
 
 **Integrated slice** means the linked behavior is in `dev` with repository test evidence. **Local demo** and **simulated** are development scope. **Draft locally verified** still needs review and hosted checks. **Planned** means the proposed acceptance has no delivery evidence in this baseline. History links use the feature-by-feature mapping in the version catalog. A feature can cover several requirements, and its tag can point to a shared integration commit. Target releases designate scope candidates without reserved versions. The repository has no published release in this baseline. [Status](../../PROJECT_STATUS.md) · [Roadmap and gates](../../ROADMAP.md) · [Exact tag targets](../releases/history.md)

@@ -1,6 +1,6 @@
 # Migration evidence index
 
-Local PostgreSQL metadata through migration **202612130056** · catalogue fingerprint ad77b1df20be.
+Local PostgreSQL metadata through migration **202612170059** · catalogue fingerprint bf8d6477be3d.
 
 The local Supabase ledger contains the baseline and every version below. Each migration depends on the previous cumulative schema. The object column identifies named DDL targets from source, which can include replacements. Review the linked SQL for grants, data changes and indirect dependencies. Fingerprints are the first 12 hex characters of SHA-256 over repository text with LF line endings, not server checksums.
 
@@ -69,3 +69,6 @@ Run `node tool/verify.mjs database` for independent migration, permission and co
 | 202612120054 | [202612120054_market_snapshots.sql](../../supabase/migrations/202612120054_market_snapshots.sql) | market snapshots | 202612120053 | ajerni_internal.market_snapshots, market_one_active, public.ajerni_market_snapshot | `ec93d70ad7c4` |
 | 202612120055 | [202612120055_copilot_limits.sql](../../supabase/migrations/202612120055_copilot_limits.sql) | copilot limits | 202612120054 | ajerni_internal.copilot_budgets, public.ajerni_reserve_copilot_call | `d8b6842fae1f` |
 | 202612130056 | [202612130056_renewal_pending_permissions.sql](../../supabase/migrations/202612130056_renewal_pending_permissions.sql) | renewal pending permissions | 202612120055 | public.read_lease_renewal | `81a42f9b9a4b` |
+| 202612170057 | [202612170057_jod_fils_precision.sql](../../supabase/migrations/202612170057_jod_fils_precision.sql) | jod fils precision | 202612130056 | public.properties, public.saved_searches, public.rental_offers, public.offer_revisions, public.contracts, public.contract_versions, ajerni_internal.lease_renewal_requests, public.rent_charges, public.write_rental_offer, public.propose_contract_version, ajerni_internal.freeze_agreement_review_copy, ajerni_internal.renewal_json, public.propose_lease_renewal | `49f9b38e3528` |
+| 202612170058 | [202612170058_public_listing_covers.sql](../../supabase/migrations/202612170058_public_listing_covers.sql) | public listing covers | 202612170057 | public.search_listing_cards | `1193d5e48ffd` |
+| 202612170059 | [202612170059_discovery_fils_bounds.sql](../../supabase/migrations/202612170059_discovery_fils_bounds.sql) | discovery fils bounds | 202612170058 | public.search_available_properties | `b7a34df6ff9e` |

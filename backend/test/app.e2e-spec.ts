@@ -276,6 +276,16 @@ describe('G1 routing and validation', () => {
       .expect({ items: [], nextCursor: null });
   });
 
+  it('forwards inclusive one-fils price bounds as decimal strings', async () => {
+    const filter = {
+      purpose: 'rent',
+      minPriceJod: '0.001',
+      maxPriceJod: '350.251',
+    };
+    await request(app.getHttpServer()).get(base).query(filter).expect(200);
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining(filter));
+  });
+
   it('validates and forwards public map filters', async () => {
     await request(app.getHttpServer())
       .get(base)
@@ -350,7 +360,7 @@ describe('G1 routing and validation', () => {
     '?unknown=true',
     '?cursor=no-id',
     '?purpose=both',
-    '?minPriceJod=0.001',
+    '?purpose=rent&minPriceJod=0.0001',
     '?maxPriceJod=-1',
   ])('rejects invalid listing queries %s', async (query) => {
     await request(app.getHttpServer())

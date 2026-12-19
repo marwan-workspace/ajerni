@@ -1,6 +1,8 @@
 # Ajerni current architecture (as built)
 
-**Status date:** 11 December 2026. The earlier Phase A handoff content is superseded; its FastAPI option is not an implementation instruction.
+[Connected shell and rollout](v3-connected.md) · [API inventory](../api/endpoint-inventory.md) · [Runtime controls](../deployment/runtime.md) · [V3 evidence](v3-execution-state.md)
+
+**Status date:** 17 December 2026. The earlier Phase A handoff content is superseded; its FastAPI option is not an implementation instruction.
 
 ## System shape
 
@@ -37,7 +39,7 @@ Data flow: Flutter form → Nest DTO → domain service → PostgreSQL transacti
 
 ## Data, media and ML boundary
 
-There is no integrated production ML service in this branch. False Listings Detection is a deterministic exact-processed-photo rule for human review; bilingual search uses deterministic parsing. Legal Copilot has a local Flutter and API path for fictional passages. Valuation remains an offline exercise. They do not prove a model, provider integration, training pipeline or Jordan-specific accuracy.
+False Listings Detection uses exact processed photos and staff decisions. Bilingual search uses deterministic rules. The [rental source pilot](jordan-copilot.md) retrieves curated references, with optional server-side ranking. The fictional handbook is isolated from normal navigation. The [valuation service](amman-valuation.md) reads an aggregate snapshot. Sale estimates, area rental references and individual rental estimates have separate eligibility checks. The local snapshot has no eligible individual rental segment. Independent evaluation and expert review are outstanding.
 
 ## Local endpoints
 

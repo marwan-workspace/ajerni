@@ -9,7 +9,10 @@ import { AppModule } from './app.module';
 import { resolveDemoVerificationRuntime } from './contracts/demo-verification-origin';
 import { configureApp, createOpenApi } from './http/configure-app';
 
+import { runtimePolicy } from './http/runtime-policy';
+
 async function bootstrap() {
+  const policy = runtimePolicy(process.env);
   const port = Number(process.env.PORT ?? '3000');
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error('Invalid API port');
@@ -23,7 +26,7 @@ async function bootstrap() {
   try {
     configureApp(app);
     app.enableShutdownHooks();
-    if (process.env.NODE_ENV !== 'production') {
+    if (policy.swagger) {
       SwaggerModule.setup('api/docs', app, createOpenApi(app));
     }
     const { host } = resolveDemoVerificationRuntime(process.env);

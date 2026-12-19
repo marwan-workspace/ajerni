@@ -5,6 +5,7 @@ import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
 import 'package:ajerni_app/src/features/listing/listing_comparison_screen.dart';
+import 'package:ajerni_app/src/features/listing/public_listing_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,7 +193,7 @@ void main() {
           widget is Scrollable && widget.axisDirection == AxisDirection.down,
     );
     for (final name in ['Verified fixture flat', 'Second fixture flat']) {
-      final card = find.widgetWithText(ListTile, name);
+      final card = find.widgetWithText(PublicListingCard, name);
       await tester.scrollUntilVisible(card, 120, scrollable: results);
       final chip = find.descendant(of: card, matching: find.byType(FilterChip));
       await tester.ensureVisible(chip);
@@ -283,6 +284,13 @@ void main() {
         purpose: DiscoveryPurpose.rent,
         min: '0.001',
       ).isValid,
+      true,
+    );
+    expect(
+      const PublicListingQuery(
+        purpose: DiscoveryPurpose.rent,
+        min: '0.0001',
+      ).isValid,
       false,
     );
   });
@@ -306,6 +314,18 @@ void main() {
             jsonEncode({
               'items': [
                 _listing,
+                {
+                  ..._listing,
+                  'id': 'off-grid',
+                  'title': 'Off grid',
+                  'mapPin': {'latitudeE2': 3195, 'longitudeE2': 3592},
+                },
+                {
+                  ..._listing,
+                  'id': 'out-of-area',
+                  'title': 'Out of area',
+                  'mapPin': {'latitudeE2': 3400, 'longitudeE2': 3592},
+                },
                 {
                   ..._listing,
                   'id': 'pinned-1',
@@ -339,7 +359,7 @@ void main() {
     expect(find.text('Verified fixture flat'), findsOneWidget);
     await tester.tap(find.text('Map'));
     await tester.pumpAndSettle();
-    final coverage = find.text('2 of 3 loaded listings have a public map pin.');
+    final coverage = find.text('2 of 5 loaded listings have a public map pin.');
     await tester.ensureVisible(coverage);
     await tester.pumpAndSettle();
     expect(coverage, findsOneWidget);
@@ -347,6 +367,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Near the park'), findsOneWidget);
     expect(find.text('Near the station'), findsOneWidget);
+    expect(find.text('Off grid'), findsNothing);
+    expect(find.text('Out of area'), findsNothing);
     expect(find.text('Verified fixture flat'), findsNothing);
     expect(queries, [
       {'limit': '20'},
@@ -416,12 +438,73 @@ void main() {
       );
       await tester.pumpAndSettle();
       final title = find.text('Verified fixture flat');
-      await tester.ensureVisible(title);
-      await tester.tap(title);
+      await tester.scrollUntilVisible(
+        title.hitTestable(),
+        120,
+        scrollable: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(title.hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Public fixture description'), findsOneWidget);
       expect(find.text('Private fixture address'), findsNothing);
       expect(paths, ['/api/v1/properties', '/api/v1/properties/$_id']);
     },
   );
+
+  testWidgets('filters stay collapsed until requested at 320px and 200% text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    final repository = PublicListingsRepository(
+      ConnectedApi(
+        _base,
+        MockClient(
+          (request) async => http.Response(
+            jsonEncode({
+              'items': [_listing],
+              'nextCursor': null,
+            }),
+            200,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_base),
+          publicListingsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Listing purpose'), findsNothing);
+    expect(find.text('Clear filters'), findsNothing);
+    final toggle = find.text('Filters').hitTestable();
+    await tester.scrollUntilVisible(
+      toggle,
+      120,
+      scrollable: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Listing purpose'), findsOneWidget);
+    expect(find.text('Clear filters'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -231,88 +231,147 @@ class _SearchPagesState extends ConsumerState<_SearchPages> {
             message: context.t('connectedAccountError'),
             onRetry: () => ref.invalidate(page),
           ),
-          data: (data) => ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (data.items.isEmpty)
-                EmptyState(
-                  icon: Icons.manage_search,
-                  title: context.t('savedSearchesEmpty'),
-                ),
-              for (final search in data.items)
-                ListTile(
-                  title: Text(search.name),
-                  subtitle: Text(
-                    [
-                      if (search.filters.city.isNotEmpty) search.filters.city,
-                      context.t(
-                        search.alertsEnabled
-                            ? 'savedSearchAlertsOn'
-                            : 'savedSearchAlertsOff',
+          data: (data) {
+            final theme = Theme.of(context);
+            final colors = theme.colorScheme;
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  children: [
+                    if (data.items.isEmpty)
+                      EmptyState(
+                        icon: Icons.manage_search,
+                        title: context.t('savedSearchesEmpty'),
                       ),
-                    ].join(' · '),
-                  ),
-                  onTap: _busy
-                      ? null
-                      : () => context.go(
-                          '/browse',
-                          extra: (owner: widget.owner, filters: search.filters),
-                        ),
-                  trailing: PopupMenuButton<String>(
-                    enabled: !_busy,
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'alerts',
-                        child: Text(
-                          context.t(
-                            search.alertsEnabled
-                                ? 'savedSearchDisableAlerts'
-                                : 'savedSearchEnableAlerts',
+                    for (final search in data.items)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Material(
+                          color: colors.surface,
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            side: BorderSide(color: colors.outlineVariant),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ListTile(
+                            contentPadding:
+                                const EdgeInsetsDirectional.fromSTEB(
+                                  16,
+                                  8,
+                                  8,
+                                  8,
+                                ),
+                            leading: Icon(
+                              search.alertsEnabled
+                                  ? Icons.notifications_active_outlined
+                                  : Icons.manage_search,
+                              color: colors.primary,
+                            ),
+                            title: Text(
+                              search.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              [
+                                if (search.filters.city.isNotEmpty)
+                                  search.filters.city,
+                                context.t(
+                                  search.alertsEnabled
+                                      ? 'savedSearchAlertsOn'
+                                      : 'savedSearchAlertsOff',
+                                ),
+                              ].join(' · '),
+                            ),
+                            onTap: _busy
+                                ? null
+                                : () => context.go(
+                                    '/browse',
+                                    extra: (
+                                      owner: widget.owner,
+                                      filters: search.filters,
+                                    ),
+                                  ),
+                            trailing: PopupMenuButton<String>(
+                              enabled: !_busy,
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: 'alerts',
+                                  child: Text(
+                                    context.t(
+                                      search.alertsEnabled
+                                          ? 'savedSearchDisableAlerts'
+                                          : 'savedSearchEnableAlerts',
+                                    ),
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'rename',
+                                  child: Text(context.t('savedSearchRename')),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text(context.t('savedSearchDelete')),
+                                ),
+                              ],
+                              onSelected: (action) {
+                                if (action == 'rename') {
+                                  showSavedSearchForm(
+                                    context,
+                                    ref,
+                                    search.filters,
+                                    saved: search,
+                                  );
+                                } else if (action == 'alerts') {
+                                  _change(
+                                    (repository) => repository.setAlerts(
+                                      search.id,
+                                      enabled: !search.alertsEnabled,
+                                    ),
+                                  );
+                                } else {
+                                  _remove(search);
+                                }
+                              },
+                            ),
                           ),
                         ),
                       ),
-                      PopupMenuItem(
-                        value: 'rename',
-                        child: Text(context.t('savedSearchRename')),
+                    if (_cursors.length > 1 || data.nextCursor != null)
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          if (_cursors.length > 1)
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                              ),
+                              onPressed: () =>
+                                  setState(() => _cursors.removeLast()),
+                              child: Text(context.t('savedSearchPrevious')),
+                            ),
+                          if (data.nextCursor case final String cursor)
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                              ),
+                              onPressed: () =>
+                                  setState(() => _cursors.add(cursor)),
+                              child: Text(context.t('savedSearchNext')),
+                            ),
+                        ],
                       ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(context.t('savedSearchDelete')),
-                      ),
-                    ],
-                    onSelected: (action) {
-                      if (action == 'rename') {
-                        showSavedSearchForm(
-                          context,
-                          ref,
-                          search.filters,
-                          saved: search,
-                        );
-                      } else if (action == 'alerts') {
-                        _change(
-                          (repository) => repository.setAlerts(
-                            search.id,
-                            enabled: !search.alertsEnabled,
-                          ),
-                        );
-                      } else {
-                        _remove(search);
-                      }
-                    },
-                  ),
+                  ],
                 ),
-              if (_cursors.length > 1)
-                TextButton(
-                  onPressed: () => setState(() => _cursors.removeLast()),
-                  child: Text(context.t('savedSearchPrevious')),
-                ),
-              if (data.nextCursor case final String cursor)
-                TextButton(
-                  onPressed: () => setState(() => _cursors.add(cursor)),
-                  child: Text(context.t('savedSearchNext')),
-                ),
-            ],
-          ),
+              ),
+            );
+          },
         );
   }
 }

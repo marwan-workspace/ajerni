@@ -190,71 +190,117 @@ class _CollectionsState extends ConsumerState<_Collections> {
       }
       final items = snapshot.requireData;
       final listing = widget.listingId;
-      return ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          FilledButton.icon(
-            onPressed: _busy || items.length >= 24 ? null : () => _edit(null),
-            icon: const Icon(Icons.create_new_folder_outlined),
-            label: Text(context.t('collectionsCreate')),
-          ),
-          if (_busy) const LinearProgressIndicator(),
-          if (items.isEmpty) Text(context.t('collectionsEmpty')),
-          for (final item in items)
-            if (listing == null)
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(item.name),
-                subtitle: Text(
-                  context.t('collectionsListingCount', {
-                    'count': item.listingCount,
-                  }),
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
                 ),
-                onTap: _busy
+                onPressed: _busy || items.length >= 24
                     ? null
-                    : () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ConnectedFavoritesScreen(
-                              collection: item,
-                              collectionActorId: widget.actorId,
-                            ),
-                          ),
-                        );
-                        if (mounted && _sameActor) _refresh();
-                      },
-                trailing: PopupMenuButton<_Action>(
-                  enabled: !_busy,
-                  onSelected: (action) =>
-                      action == _Action.rename ? _edit(item) : _delete(item),
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: _Action.rename,
-                      child: Text(context.t('collectionsRename')),
-                    ),
-                    PopupMenuItem(
-                      value: _Action.delete,
-                      child: Text(context.t('collectionsDelete')),
-                    ),
-                  ],
-                ),
-              )
-            else
-              CheckboxListTile(
-                title: Text(item.name),
-                value: item.containsListing,
-                onChanged: _busy
-                    ? null
-                    : (saved) {
-                        if (saved != null) {
-                          _change(
-                            () =>
-                                _repository.setListing(item.id, listing, saved),
-                          );
-                        }
-                      },
+                    : () => _edit(null),
+                icon: const Icon(Icons.create_new_folder_outlined),
+                label: Text(context.t('collectionsCreate')),
               ),
-        ],
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: LinearProgressIndicator(),
+                ),
+              const SizedBox(height: 16),
+              if (items.isEmpty)
+                EmptyState(
+                  icon: Icons.folder_outlined,
+                  title: context.t('collectionsEmpty'),
+                ),
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: colors.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: listing == null
+                        ? ListTile(
+                            leading: Icon(
+                              Icons.folder_outlined,
+                              color: colors.primary,
+                            ),
+                            title: Text(
+                              item.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              context.t('collectionsListingCount', {
+                                'count': item.listingCount,
+                              }),
+                            ),
+                            onTap: _busy
+                                ? null
+                                : () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            ConnectedFavoritesScreen(
+                                              collection: item,
+                                              collectionActorId: widget.actorId,
+                                            ),
+                                      ),
+                                    );
+                                    if (mounted && _sameActor) _refresh();
+                                  },
+                            trailing: PopupMenuButton<_Action>(
+                              enabled: !_busy,
+                              onSelected: (action) => action == _Action.rename
+                                  ? _edit(item)
+                                  : _delete(item),
+                              itemBuilder: (context) => [
+                                PopupMenuItem(
+                                  value: _Action.rename,
+                                  child: Text(context.t('collectionsRename')),
+                                ),
+                                PopupMenuItem(
+                                  value: _Action.delete,
+                                  child: Text(context.t('collectionsDelete')),
+                                ),
+                              ],
+                            ),
+                          )
+                        : CheckboxListTile(
+                            title: Text(item.name),
+                            value: item.containsListing,
+                            onChanged: _busy
+                                ? null
+                                : (saved) {
+                                    if (saved != null) {
+                                      _change(
+                                        () => _repository.setListing(
+                                          item.id,
+                                          listing,
+                                          saved,
+                                        ),
+                                      );
+                                    }
+                                  },
+                          ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       );
     },
   );

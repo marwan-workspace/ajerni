@@ -25,7 +25,7 @@ declare
   proposal uuid;
 begin
   begin
-    perform public.propose_lease_renewal(contract,request,current_date+3,current_date+4,current_date+20,'350.255');
+    perform public.propose_lease_renewal(contract,request,current_date+3,current_date+4,current_date+20,'350.2551');
     raise exception 'Invalid rent was accepted';
   exception when check_violation then null;
   end;
@@ -86,7 +86,7 @@ begin
   state := public.read_lease_renewal(contract);
   if state->'canPropose' is distinct from 'false'::jsonb
      or state->'canRespond' is distinct from 'true'::jsonb
-     or state#>>'{proposal,monthlyRentJod}' is distinct from '355.12' then
+     or state#>>'{proposal,monthlyRentJod}' is distinct from '355.120' then
     raise exception 'Counterparty could not see exact terms';
   end if;
   perform public.respond_to_lease_renewal(contract,proposal,'agreed');

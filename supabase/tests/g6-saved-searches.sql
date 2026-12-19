@@ -27,7 +27,15 @@ begin
   if has_table_privilege(current_user, 'public.saved_searches', 'select,insert,update,delete') then
     raise exception 'Search table can be accessed without scoped commands';
   end if;
-  perform public.put_saved_search(first_id, 'Initial', ' Amman ', 'rent', 350.250, 400.50);
+  perform public.put_saved_search(first_id, 'Initial', ' Amman ', 'rent', 350.251, 400.501);
+  if not exists (select 1 from public.read_saved_searches(null, 1)
+      where id = first_id and min_price_jod = '350.251' and max_price_jod = '400.501')
+  then raise exception 'Saved price bounds lost fils'; end if;
+  begin
+    perform public.put_saved_search(first_id, 'Invalid', null, 'rent', 350.2511, null);
+    raise exception 'Sub-fils search accepted';
+  exception when check_violation then null;
+  end;
   perform public.put_saved_search(first_id, 'Renamed', ' Amman ', 'rent', 350.250, 400.50);
   perform public.put_saved_search(next_id, 'All listings', null, null, null, null);
   if (select count(*) from public.read_saved_searches(null, 51)) <> 2

@@ -136,55 +136,108 @@ class _InboxPreferencesScreenState
       appBar: AppBar(title: Text(context.t('inboxPreferencesTitle'))),
       body: !identical(account, widget.account)
           ? Center(child: Text(context.t('inboxSignInRequired')))
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                if (_busy) const LinearProgressIndicator(),
-                if (_failed && draft == null)
-                  ErrorState(
-                    message: context.t('inboxPreferencesFailed'),
-                    onRetry: _load,
-                  ),
-                if (draft != null) ...[
-                  Text(context.t('inboxPreferencesHint')),
-                  SwitchListTile(
-                    title: Text(context.t('inboxViewingReminders')),
-                    value: draft.viewingReminders,
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() {
-                            _draft = InboxPreferences(
-                              viewingReminders: value,
-                              savedSearchAlerts: draft.savedSearchAlerts,
-                            );
-                          }),
-                  ),
-                  SwitchListTile(
-                    title: Text(context.t('inboxSavedSearchAlerts')),
-                    value: draft.savedSearchAlerts,
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() {
-                            _draft = InboxPreferences(
-                              viewingReminders: draft.viewingReminders,
-                              savedSearchAlerts: value,
-                            );
-                          }),
-                  ),
-                  if (_failed) Text(context.t('inboxPreferencesFailed')),
-                  FilledButton(
-                    onPressed:
-                        _busy ||
-                            (draft.viewingReminders ==
-                                    _saved?.viewingReminders &&
-                                draft.savedSearchAlerts ==
-                                    _saved?.savedSearchAlerts)
-                        ? null
-                        : () => _load(change: draft),
-                    child: Text(context.t('save')),
-                  ),
-                ],
-              ],
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  children: [
+                    if (_busy)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: LinearProgressIndicator(),
+                      ),
+                    if (_failed && draft == null)
+                      ErrorState(
+                        message: context.t('inboxPreferencesFailed'),
+                        onRetry: _load,
+                      ),
+                    if (draft != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          context.t('inboxPreferencesHint'),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ),
+                      Material(
+                        color: Theme.of(context).colorScheme.surface,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            SwitchListTile(
+                              title: Text(context.t('inboxViewingReminders')),
+                              value: draft.viewingReminders,
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(() {
+                                      _draft = InboxPreferences(
+                                        viewingReminders: value,
+                                        savedSearchAlerts:
+                                            draft.savedSearchAlerts,
+                                      );
+                                    }),
+                            ),
+                            const Divider(height: 1),
+                            SwitchListTile(
+                              title: Text(context.t('inboxSavedSearchAlerts')),
+                              value: draft.savedSearchAlerts,
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(() {
+                                      _draft = InboxPreferences(
+                                        viewingReminders:
+                                            draft.viewingReminders,
+                                        savedSearchAlerts: value,
+                                      );
+                                    }),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_failed)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              context.t('inboxPreferencesFailed'),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed:
+                            _busy ||
+                                (draft.viewingReminders ==
+                                        _saved?.viewingReminders &&
+                                    draft.savedSearchAlerts ==
+                                        _saved?.savedSearchAlerts)
+                            ? null
+                            : () => _load(change: draft),
+                        child: Text(context.t('save')),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
     );
   }
@@ -287,77 +340,134 @@ class _InboxState extends ConsumerState<_Inbox> {
   @override
   Widget build(BuildContext context) {
     final busy = _busy;
-    return RefreshIndicator(
-      onRefresh: () => _load(reset: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.t('inboxUnreadOnly')),
-            value: _unreadOnly,
-            onChanged: busy
-                ? null
-                : (value) {
-                    setState(() => _unreadOnly = value);
-                    _load(reset: true);
-                  },
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              Material(
+                color: colors.surface,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: colors.outlineVariant),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: SwitchListTile(
+                  title: Text(context.t('inboxUnreadOnly')),
+                  value: _unreadOnly,
+                  onChanged: busy
+                      ? null
+                      : (value) {
+                          setState(() => _unreadOnly = value);
+                          _load(reset: true);
+                        },
+                ),
+              ),
+              if (_items.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: busy ? null : _markAllRead,
+                    child: Text(context.t('markAllRead')),
+                  ),
+                )
+              else
+                const SizedBox(height: 12),
+              for (final item in _items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: item.readAt == null
+                        ? colors.primaryContainer.withValues(alpha: 0.28)
+                        : colors.surface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(
+                        color: item.readAt == null
+                            ? colors.primary.withValues(alpha: 0.35)
+                            : colors.outlineVariant,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        6,
+                        8,
+                        6,
+                      ),
+                      leading: Icon(
+                        item.readAt == null
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_none,
+                        color: item.readAt == null
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        context.t(_kindLabel(item.kind)),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: item.readAt == null
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          formatConnectedLocalTime(context, item.createdAt),
+                        ),
+                      ),
+                      onTap: _openNotice(item),
+                      trailing: item.readAt == null
+                          ? IconButton(
+                              tooltip: context.t('inboxMarkRead'),
+                              onPressed: busy ? null : () => _markRead(item),
+                              icon: _marking == item.id
+                                  ? const SizedBox.square(
+                                      dimension: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.done),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_failed)
+                ErrorState(
+                  message: context.t('inboxLoadFailed'),
+                  onRetry: () => _load(reset: false),
+                ),
+              if (!_loading && !_failed && _items.isEmpty && _cursor == null)
+                EmptyState(
+                  icon: Icons.notifications_none,
+                  title: context.t('noNotifications'),
+                ),
+              if (!_loading && !_failed && _cursor != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: busy ? null : () => _load(reset: false),
+                  child: Text(context.t('publicLoadMore')),
+                ),
+            ],
           ),
-          if (_items.isNotEmpty)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: busy ? null : _markAllRead,
-                child: Text(context.t('markAllRead')),
-              ),
-            ),
-          for (final item in _items)
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  item.readAt == null
-                      ? Icons.notifications_active_outlined
-                      : Icons.notifications_none,
-                ),
-                title: Text(context.t(_kindLabel(item.kind))),
-                subtitle: Text(
-                  formatConnectedLocalTime(context, item.createdAt),
-                ),
-                onTap: _openNotice(item),
-                trailing: item.readAt == null
-                    ? IconButton(
-                        tooltip: context.t('inboxMarkRead'),
-                        onPressed: busy ? null : () => _markRead(item),
-                        icon: _marking == item.id
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.done),
-                      )
-                    : null,
-              ),
-            ),
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_failed)
-            ErrorState(
-              message: context.t('inboxLoadFailed'),
-              onRetry: () => _load(reset: false),
-            ),
-          if (!_loading && !_failed && _items.isEmpty && _cursor == null)
-            EmptyState(
-              icon: Icons.notifications_none,
-              title: context.t('noNotifications'),
-            ),
-          if (!_loading && !_failed && _cursor != null)
-            OutlinedButton(
-              onPressed: busy ? null : () => _load(reset: false),
-              child: Text(context.t('publicLoadMore')),
-            ),
-        ],
+        ),
       ),
     );
   }

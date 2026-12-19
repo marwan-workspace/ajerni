@@ -17,7 +17,11 @@ import type {
 } from './dto/contract-draft.dto';
 
 import type { ProposeContractVersionDto } from './dto/propose-contract-version.dto';
-import type { PropertyHistoryDto } from './dto/property-history.dto';
+import {
+  propertyHistoryKinds,
+  type PropertyHistoryDto,
+  type PropertyHistoryEventDto,
+} from './dto/property-history.dto';
 
 const versionColumns =
   'id,version_no,source_offer_id,source_offer_revision,monthly_rent,start_date,end_date,created_by,created_at,agreement_preview';
@@ -48,6 +52,13 @@ type VersionRow = {
   created_by: string;
   created_at: string;
   agreement_preview: AgreementPreviewDto | null;
+};
+
+type ListRow = ContractRow & {
+  contract_versions: Pick<
+    VersionRow,
+    'monthly_rent' | 'start_date' | 'end_date'
+  >[];
 };
 
 function summary(row: ContractRow) {
@@ -83,6 +94,29 @@ function toVersion(version: VersionRow): ContractVersionDto {
   };
 }
 
+function parsePropertyHistory(value: unknown): PropertyHistoryDto | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const rawItems = (value as { items?: unknown }).items;
+  if (!Array.isArray(rawItems) || rawItems.length > 20) return null;
+  const items: PropertyHistoryEventDto[] = [];
+  for (const entry of rawItems) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return null;
+    }
+    const candidate = entry as { kind?: unknown; recordedAt?: unknown };
+    const kind = propertyHistoryKinds.find((k) => k === candidate.kind);
+    if (
+      !kind ||
+      typeof candidate.recordedAt !== 'string' ||
+      candidate.recordedAt.trim().length === 0
+    ) {
+      return null;
+    }
+    items.push({ kind, recordedAt: candidate.recordedAt });
+  }
+  return { items };
+}
+
 @Injectable()
 export class ContractsService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -95,14 +129,25 @@ export class ContractsService {
     let rows = this.supabase
       .getUserClient(user.accessToken)
       .from('contracts')
-      .select(columns)
+      .select(columns + ',contract_versions(monthly_rent,start_date,end_date)')
       .order('id')
+      .order('version_no', {
+        referencedTable: 'contract_versions',
+        ascending: false,
+      })
+      .limit(1, { referencedTable: 'contract_versions' })
       .limit(limit + 1);
     if (query.cursor) rows = rows.gt('id', query.cursor);
-    const { data, error } = await rows.returns<ContractRow[]>();
+    const { data, error } = await rows.returns<ListRow[]>();
     if (error || !data) throwDataApiError(error);
     return {
-      items: data.slice(0, limit).map(summary),
+      items: data.slice(0, limit).map((row) => {
+        // Draft revisions are append-only. Activation copies the effective terms to the contract.
+        const latest = row.contract_versions[0];
+        return row.status === 'draft' && row.agreement_type === 'rent' && latest
+          ? summary({ ...row, ...latest })
+          : summary(row);
+      }),
       nextCursor: data.length > limit ? data[limit - 1].id : null,
     };
   }
@@ -161,8 +206,10 @@ export class ContractsService {
       .getUserClient(user.accessToken)
       .rpc('read_tenancy_property_history', { p_contract: contract })
       .overrideTypes<unknown, { merge: false }>();
-    if (error || !data) throwDataApiError(error);
-    return data as PropertyHistoryDto;
+    if (error) throwDataApiError(error);
+    const history = parsePropertyHistory(data);
+    if (!history) throwDataApiError(null);
+    return history;
   }
 
   async renewal(

@@ -61,6 +61,8 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
       title: 'Ajerni',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(_appliedLocale),
+      darkTheme: AppTheme.dark(_appliedLocale),
+      themeMode: ref.watch(connectedApiUrlProvider).isEmpty ? ThemeMode.light : ThemeMode.system,
       locale: _appliedLocale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

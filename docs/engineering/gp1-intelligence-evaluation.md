@@ -50,3 +50,7 @@ This disposable run measured 50% precision, 50% recall and a 33.3% false-positiv
 ## Source lookup
 
 See the [fictional handbook runbook](gp1-legal-copilot-fixture.md). Four existing retrieval checks and five NestJS controller checks passed locally. They test Arabic and English retrieval, source citations, refusal on unsupported evidence and configuration gates. Jordanian law, factual legal advice, trained models and production provider integrations were outside these tests.
+
+## V3 discovery regressions
+
+Run `flutter test --no-pub test/v3_listing_search_test.dart test/listing_search_interpreter_test.dart test/gp1_search_evaluation_test.dart test/bilingual_listing_evaluation_test.dart`. The added cases exercise Jubeiha aliases, an Arabic price range following negated furniture, and bathroom and area measurements alongside JOD filters. All 62 tests passed locally. Measurements are excluded from pricing. The public API still lacks separate bedroom, bathroom and area predicates. The cases are synthetic regressions and cannot measure independent ranking quality.

@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show TextInput;
+import '../../core/widgets/ajerni_logo.dart';
 import 'rental_law_screen.dart';
+import 'demo_source_screen.dart' show isLocalSourceDemo;
 import '../valuation/valuation_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +22,6 @@ import '../communication/connected_conversation_reports.dart';
 import 'connected_email_codes_screen.dart';
 import 'favorite_collections_screen.dart';
 import 'simulated_verification_screen.dart';
-import 'demo_source_screen.dart';
 
 class ConnectedAccount {
   const ConnectedAccount(this.profile);
@@ -88,8 +90,19 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
   Future<PublicListingPage> favorites(String? cursor) =>
       runAuthenticated(() => _repository.favorites(cursor: cursor));
 
-  Future<void> setFavorite(String listingId, {required bool saved}) =>
-      runAuthenticated(() => _repository.setFavorite(listingId, saved: saved));
+  Future<void> setFavorite(String listingId, {required bool saved}) async {
+    final account = state;
+    await runAuthenticated(
+      () => _repository.setFavorite(listingId, saved: saved),
+    );
+    if (state != account || account?.profile == null) return;
+    final confirmed = ref.read(_confirmedFavorites.notifier);
+    if (saved) {
+      confirmed.confirm([listingId]);
+    } else {
+      confirmed.forget(listingId);
+    }
+  }
 
   Future<T> runAuthenticated<T>(Future<T> Function() action) async {
     final generation = _generation;
@@ -106,15 +119,18 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
 }
 
 class ConnectedAccountScreen extends ConsumerStatefulWidget {
-  const ConnectedAccountScreen({super.key});
+  const ConnectedAccountScreen({super.key, this.onReturnHome});
+  final VoidCallback? onReturnHome;
 
   @override
   ConsumerState<ConnectedAccountScreen> createState() =>
       _ConnectedAccountScreenState();
 }
 
-class _ConnectedAccountScreenState
-    extends ConsumerState<ConnectedAccountScreen> {
+class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
+    with WidgetsBindingObserver {
+  final _passwordFocus = FocusNode();
+  bool _revealPassword = false;
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
@@ -122,7 +138,27 @@ class _ConnectedAccountScreenState
   String? _errorKey;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _passwordFocus.addListener(() {
+      if (!_passwordFocus.hasFocus) _maskPassword();
+    });
+  }
+
+  void _maskPassword() {
+    if (_revealPassword && mounted) setState(() => _revealPassword = false);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _maskPassword();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _passwordFocus.dispose();
     _email.dispose();
     _password.dispose();
     _name.dispose();
@@ -140,6 +176,9 @@ class _ConnectedAccountScreenState
     });
     try {
       await operation();
+      if (signingIn && mounted && ref.read(connectedAccountProvider) != null) {
+        TextInput.finishAutofillContext();
+      }
     } on ConnectedApiException catch (error) {
       if (mounted) {
         _errorKey = signingIn && (error.status == 400 || error.status == 401)
@@ -158,6 +197,197 @@ class _ConnectedAccountScreenState
     }
   }
 
+  void _submit() {
+    if (_busy) return;
+    _maskPassword();
+    FocusScope.of(context).unfocus();
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => _errorKey = 'connectedCredentialsRequired');
+      return;
+    }
+    _run(
+      () => ref.read(connectedAccountProvider.notifier).signIn(email, password),
+      signingIn: true,
+    );
+  }
+
+  Widget _signInForm(bool restoreFailed, bool emailCodes) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final compact = MediaQuery.sizeOf(context).height < 680;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: AutofillGroup(
+          onDisposeAction: AutofillContextAction.cancel,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: compact ? 0 : 18),
+              Center(
+                child: AjerniLogo(
+                  width: compact ? 94 : 134,
+                  color: colors.primary,
+                ),
+              ),
+              SizedBox(height: compact ? 8 : 20),
+              Semantics(
+                header: true,
+                child: Text(
+                  context.t('accountWelcome'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              SizedBox(height: compact ? 16 : 30),
+              if (restoreFailed) ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _busy
+                      ? null
+                      : () => ref.invalidate(connectedSessionRestoreProvider),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(context.t('connectedRetryRestore')),
+                ),
+                const SizedBox(height: 12),
+              ],
+              _AccountSurfaceCard(
+                children: [
+                  TextField(
+                    controller: _email,
+                    enabled: !_busy,
+                    autofillHints: const [
+                      AutofillHints.username,
+                      AutofillHints.email,
+                    ],
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                    onTap: _maskPassword,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.mail_outline),
+                      labelText: context.t('connectedEmail'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _password,
+                    focusNode: _passwordFocus,
+                    enabled: !_busy,
+                    obscureText: !_revealPassword,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submit(),
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    autofillHints: const [AutofillHints.password],
+                    decoration: InputDecoration(
+                      labelText: context.t('connectedPassword'),
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        tooltip: context.t(
+                          _revealPassword
+                              ? 'accountMaskPassword'
+                              : 'accountRevealPassword',
+                        ),
+                        icon: Icon(
+                          _revealPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(
+                                () => _revealPassword = !_revealPassword,
+                              ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                    ),
+                    onPressed: _busy ? null : _submit,
+                    child: Text(context.t('connectedSignIn')),
+                  ),
+                  if (_errorKey case final String key) ...[
+                    const SizedBox(height: 12),
+                    _AccountErrorBanner(message: context.t(key)),
+                  ],
+                ],
+              ),
+              if (emailCodes) const SizedBox(height: 12),
+              if (emailCodes)
+                for (final recovery in [false, true])
+                  TextButton(
+                    style: recovery
+                        ? null
+                        : TextButton.styleFrom(
+                            side: BorderSide(color: colors.outlineVariant),
+                            minimumSize: const Size(0, 48),
+                          ),
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            _password.clear();
+                            _maskPassword();
+                            TextInput.finishAutofillContext(shouldSave: false);
+                            final email = await Navigator.of(context)
+                                .push<String>(
+                                  MaterialPageRoute(
+                                    builder: (_) => ConnectedEmailCodesScreen(
+                                      recovery: recovery,
+                                      initialEmail: _email.text.trim(),
+                                    ),
+                                  ),
+                                );
+                            if (mounted && email != null) {
+                              _email.text = email;
+                              _password.clear();
+                              setState(() => _errorKey = null);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    context.t('emailCodesSignInReady'),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                    child: Text(
+                      context.t(
+                        recovery ? 'emailCodesRecover' : 'emailCodesRegister',
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _heading(String key) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 18, 4, 8),
+      child: Text(
+        context.t(key),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     // This route stays mounted across sign-out, including session expiry.
@@ -166,6 +396,7 @@ class _ConnectedAccountScreenState
         _email.clear();
         _password.clear();
         _name.clear();
+        _revealPassword = false;
       }
     });
     final account = ref.watch(connectedAccountProvider);
@@ -174,239 +405,211 @@ class _ConnectedAccountScreenState
     final actions = ref.read(connectedAccountProvider.notifier);
     final profile = account?.profile;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('connectedAccountTitle'))),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          if (account == null && restore.isLoading)
-            const Center(child: CircularProgressIndicator())
-          else if (account == null) ...[
-            if (restore.hasError)
-              OutlinedButton(
-                onPressed: _busy
-                    ? null
-                    : () => ref.invalidate(connectedSessionRestoreProvider),
-                child: Text(context.t('connectedRetryRestore')),
-              ),
-            TextField(
-              controller: _email,
-              autofillHints: const [AutofillHints.email],
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: context.t('connectedEmail'),
-              ),
-            ),
-            TextField(
-              controller: _password,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: context.t('connectedPassword'),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () {
-                      if (_email.text.trim().isEmpty ||
-                          _password.text.isEmpty) {
-                        setState(
-                          () => _errorKey = 'connectedCredentialsRequired',
-                        );
-                        return;
-                      }
-                      _run(
-                        () => actions.signIn(_email.text, _password.text),
-                        signingIn: true,
-                      );
-                    },
-              child: Text(context.t('connectedSignIn')),
-            ),
-            if (emailCodes)
-              for (final recovery in [false, true])
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final email = await Navigator.of(context)
-                              .push<String>(
-                                MaterialPageRoute(
-                                  builder: (_) => ConnectedEmailCodesScreen(
-                                    recovery: recovery,
-                                    initialEmail: _email.text.trim(),
-                                  ),
-                                ),
-                              );
-                          if (context.mounted && email != null) {
-                            _email.text = email;
-                            _password.clear();
-                            setState(() => _errorKey = null);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.t('emailCodesSignInReady'),
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  child: Text(
-                    context.t(
-                      recovery ? 'emailCodesRecover' : 'emailCodesRegister',
-                    ),
-                  ),
-                ),
-          ] else ...[
-            if (profile == null) ...[
-              TextField(
-                controller: _name,
-                maxLength: 150,
-                decoration: InputDecoration(
-                  labelText: context.t('connectedFullName'),
-                ),
-              ),
-              FilledButton(
-                onPressed: _busy
-                    ? null
-                    : () {
-                        if (_name.text.trim().isEmpty) {
-                          setState(() => _errorKey = 'connectedNameRequired');
-                          return;
-                        }
-                        _run(() => actions.provision(_name.text));
-                      },
-                child: Text(context.t('connectedCreateProfile')),
-              ),
-            ] else ...[
-              Text(
-                profile.fullName,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              _ConnectedProfileEditor(
-                key: ValueKey(profile.id),
-                profile: profile,
-              ),
-              ListTile(
-                leading: const Icon(Icons.bookmark_border),
-                title: Text(context.t('connectedFavoritesTitle')),
-                onTap: () => context.push('/browse/account/saved'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.manage_search),
-                title: Text(context.t('savedSearchesTitle')),
-                onTap: () => context.push('/browse/account/searches'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.notifications_none),
-                title: Text(context.t('notificationsTitle')),
-                onTap: () => context.push('/browse/account/notifications'),
-              ),
-              if (kDebugMode &&
-                  const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
-                ListTile(
-                  leading: const Icon(Icons.badge_outlined),
-                  title: Text(context.t('demoIdentityTitle')),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => SimulatedVerificationScreen.identity(
-                        actor: profile.id,
+      appBar: AppBar(
+        leading: widget.onReturnHome == null
+            ? null
+            : BackButton(onPressed: widget.onReturnHome),
+        title: Text(context.t('connectedAccountTitle')),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              if (account == null && restore.isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (account == null) ...[
+                _signInForm(restore.hasError, emailCodes),
+              ] else ...[
+                if (profile == null) ...[
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: _AccountSurfaceCard(
+                        children: [
+                          TextField(
+                            controller: _name,
+                            maxLength: 150,
+                            textInputAction: TextInputAction.done,
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.person_outline),
+                              labelText: context.t('connectedFullName'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            onPressed: _busy
+                                ? null
+                                : () {
+                                    if (_name.text.trim().isEmpty) {
+                                      setState(
+                                        () =>
+                                            _errorKey = 'connectedNameRequired',
+                                      );
+                                      return;
+                                    }
+                                    _run(() => actions.provision(_name.text));
+                                  },
+                            child: Text(context.t('connectedCreateProfile')),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-              if (demoOwnershipEnabled && profile.role == 'admin')
-                ListTile(
-                  leading: const Icon(Icons.rule_folder_outlined),
-                  title: Text(context.t('demoOwnershipQueue')),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          SimulatedVerificationScreen.ownershipQueue(
-                            actor: profile.id,
+                ] else ...[
+                  _AccountProfileHeader(name: profile.fullName),
+                  const SizedBox(height: 12),
+                  _AccountGroupCard(
+                    children: [
+                      _ConnectedProfileEditor(
+                        key: ValueKey(profile.id),
+                        profile: profile,
+                      ),
+                    ],
+                  ),
+                  _heading('accountShortcuts'),
+                  _AccountGroupCard(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.bookmark_border),
+                        title: Text(context.t('connectedFavoritesTitle')),
+                        onTap: () => context.push('/browse/account/saved'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.manage_search),
+                        title: Text(context.t('savedSearchesTitle')),
+                        onTap: () => context.push('/browse/account/searches'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.notifications_none),
+                        title: Text(context.t('notificationsTitle')),
+                        onTap: () =>
+                            context.push('/browse/account/notifications'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.handshake_outlined),
+                        title: Text(context.t('offersTab')),
+                        onTap: () => context.push('/browse/account/offers'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.description_outlined),
+                        title: Text(context.t('connectedContracts')),
+                        onTap: () => context.push('/browse/account/contracts'),
+                      ),
+                      if (widget.onReturnHome == null)
+                        ListTile(
+                          leading: const Icon(Icons.chat_bubble_outline),
+                          title: Text(context.t('chatMessages')),
+                          onTap: () => context.push('/browse/account/messages'),
+                        ),
+                      if (profile.isLessor)
+                        ListTile(
+                          leading: const Icon(Icons.home_work_outlined),
+                          title: Text(context.t('myListings')),
+                          onTap: () => context.push('/browse/account/listings'),
+                        ),
+                    ],
+                  ),
+                  _heading('accountTools'),
+                  _AccountGroupCard(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.price_change_outlined),
+                        title: Text(context.t('marketTitle')),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ValuationScreen(actor: profile.id),
                           ),
-                    ),
+                        ),
+                      ),
+                      if (kDebugMode &&
+                          isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
+                        ListTile(
+                          leading: const Icon(Icons.balance_outlined),
+                          title: Text(context.t('rentalLawTitle')),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  RentalLawScreen(actor: profile.id),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-              const ConnectedListingReportsTile(),
-              ListTile(
-                leading: const Icon(Icons.flag_outlined),
-                title: Text(context.t('conversationReportsTitle')),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ConversationReportsScreen(actor: profile.id),
+                  _heading('accountSafety'),
+                  _AccountGroupCard(
+                    children: [
+                      if (kDebugMode &&
+                          const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
+                        ListTile(
+                          leading: const Icon(Icons.badge_outlined),
+                          title: Text(context.t('demoIdentityTitle')),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SimulatedVerificationScreen.identity(
+                                    actor: profile.id,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      if (demoOwnershipEnabled && profile.role == 'admin')
+                        ListTile(
+                          leading: const Icon(Icons.rule_folder_outlined),
+                          title: Text(context.t('demoOwnershipQueue')),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SimulatedVerificationScreen.ownershipQueue(
+                                    actor: profile.id,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      const ConnectedListingReportsTile(),
+                      ListTile(
+                        leading: const Icon(Icons.flag_outlined),
+                        title: Text(context.t('conversationReportsTitle')),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ConversationReportsScreen(actor: profile.id),
+                          ),
+                        ),
+                      ),
+                      const ListingModerationTile(),
+                    ],
                   ),
-                ),
-              ),
-              const ListingModerationTile(),
-              if (kDebugMode &&
-                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
-                ListTile(
-                  leading: const Icon(Icons.menu_book_outlined),
-                  title: Text(context.t('demoSourceTitle')),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => DemoSourceScreen(actorId: profile.id),
-                    ),
+                ],
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
                   ),
+                  onPressed: _busy ? null : () => _run(actions.signOut),
+                  icon: const Icon(Icons.logout),
+                  label: Text(context.t('connectedSignOut')),
                 ),
-              ListTile(
-                leading: const Icon(Icons.handshake_outlined),
-                title: Text(context.t('offersTab')),
-                onTap: () => context.push('/browse/account/offers'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.description_outlined),
-                title: Text(context.t('connectedContracts')),
-                onTap: () => context.push('/browse/account/contracts'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.chat_bubble_outline),
-                title: Text(context.t('chatMessages')),
-                onTap: () => context.push('/browse/account/messages'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.price_change_outlined),
-                title: Text(context.t('marketTitle')),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ValuationScreen(actor: profile.id),
-                  ),
+              ],
+              if (_busy)
+                const Padding(
+                  padding: EdgeInsets.only(top: 16),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
-              ),
-              if (kDebugMode &&
-                  isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
-                ListTile(
-                  leading: const Icon(Icons.balance_outlined),
-                  title: Text(context.t('rentalLawTitle')),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RentalLawScreen(actor: profile.id),
-                    ),
-                  ),
-                ),
-              if (profile.isLessor)
-                ListTile(
-                  leading: const Icon(Icons.home_work_outlined),
-                  title: Text(context.t('myListings')),
-                  onTap: () => context.push('/browse/account/listings'),
-                ),
+              if (account != null && _errorKey != null) ...[
+                const SizedBox(height: 16),
+                _AccountErrorBanner(message: context.t(_errorKey!)),
+              ],
             ],
-            OutlinedButton(
-              onPressed: _busy ? null : () => _run(actions.signOut),
-              child: Text(context.t('connectedSignOut')),
-            ),
-          ],
-          if (_busy) const Center(child: CircularProgressIndicator()),
-          if (_errorKey case final String key)
-            Text(
-              context.t(key),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -484,6 +687,7 @@ class _ConnectedFavoritesScreenState
   bool _busy = false;
   bool _failed = false;
   bool _loadedFirstPage = false;
+  Set<String>? _lastConfirmation;
 
   @override
   void initState() {
@@ -500,6 +704,7 @@ class _ConnectedFavoritesScreenState
     try {
       final actor = ref.read(connectedAccountProvider.notifier);
       final id = widget.collectionId;
+      final before = ref.read(_confirmedFavorites);
       final page = await (id == null
           ? actor.favorites(_cursor)
           : actor.runAuthenticated(
@@ -507,7 +712,23 @@ class _ConnectedFavoritesScreenState
                   .read(favoriteCollectionsProvider)
                   .listings(id, cursor: _cursor),
             ));
-      if (!mounted) return;
+      if (!mounted ||
+          ref.read(connectedAccountProvider)?.profile?.id != widget.actorId) {
+        return;
+      }
+      // A delayed read must not undo a newer save or removal.
+      if (identical(before, ref.read(_confirmedFavorites))) {
+        final confirmed = ref.read(_confirmedFavorites.notifier);
+        final ids = page.items.map((item) => item.id);
+        if (id == null &&
+            page.nextCursor == null &&
+            (!_loadedFirstPage || identical(before, _lastConfirmation))) {
+          confirmed.replace([..._items.map((item) => item.id), ...ids]);
+        } else {
+          confirmed.confirm(ids);
+        }
+        _lastConfirmation = ref.read(_confirmedFavorites);
+      }
       setState(() {
         _items.addAll(page.items);
         _cursor = page.nextCursor;
@@ -548,59 +769,124 @@ class _ConnectedFavoritesScreenState
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      for (final item in _items)
-        ListTile(
-          title: Text(item.title),
-          subtitle: ListingPrices(listing: item),
-          onTap: () => context.push('/browse/${Uri.encodeComponent(item.id)}'),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.collectionId == null)
-                IconButton(
-                  tooltip: context.t('collectionsOrganize'),
-                  icon: const Icon(Icons.drive_file_move_outline),
-                  onPressed: _busy
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => FavoriteCollectionsScreen(
-                              actorId: widget.actorId,
-                              listingId: item.id,
-                            ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            for (final item in _items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Material(
+                  color: colors.surface,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        onTap: () => context.push(
+                          '/browse/${Uri.encodeComponent(item.id)}',
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              DefaultTextStyle(
+                                style: theme.textTheme.bodyMedium!.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                child: ListingPrices(listing: item),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          8,
+                          0,
+                          8,
+                          4,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (widget.collectionId == null)
+                              IconButton(
+                                tooltip: context.t('collectionsOrganize'),
+                                icon: const Icon(Icons.drive_file_move_outline),
+                                onPressed: _busy
+                                    ? null
+                                    : () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              FavoriteCollectionsScreen(
+                                                actorId: widget.actorId,
+                                                listingId: item.id,
+                                              ),
+                                        ),
+                                      ),
+                              ),
+                            IconButton(
+                              tooltip: context.t(
+                                widget.collectionId == null
+                                    ? 'connectedRemoveFavorite'
+                                    : 'collectionsRemoveListing',
+                              ),
+                              onPressed: _busy ? null : () => _remove(item.id),
+                              icon: const Icon(Icons.bookmark_remove_outlined),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              IconButton(
-                tooltip: context.t(
-                  widget.collectionId == null
-                      ? 'connectedRemoveFavorite'
-                      : 'collectionsRemoveListing',
-                ),
-                onPressed: _busy ? null : () => _remove(item.id),
-                icon: const Icon(Icons.bookmark_remove_outlined),
               ),
-            ],
-          ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_failed)
+              ErrorState(message: context.t('publicLoadError'), onRetry: _load),
+            if (!_busy && !_failed && _cursor != null)
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _load,
+                child: Text(context.t('publicLoadMore')),
+              ),
+            if (_loadedFirstPage && !_busy && !_failed && _items.isEmpty)
+              EmptyState(
+                icon: Icons.bookmark_border,
+                title: context.t('connectedNoFavorites'),
+              ),
+          ],
         ),
-      if (_busy) const Center(child: CircularProgressIndicator()),
-      if (_failed)
-        ErrorState(message: context.t('publicLoadError'), onRetry: _load),
-      if (!_busy && !_failed && _cursor != null)
-        OutlinedButton(
-          onPressed: _load,
-          child: Text(context.t('publicLoadMore')),
-        ),
-      if (_loadedFirstPage && !_busy && !_failed && _items.isEmpty)
-        EmptyState(
-          icon: Icons.bookmark_border,
-          title: context.t('connectedNoFavorites'),
-        ),
-    ],
-  );
+      ),
+    );
+  }
 }
 
 class _ConnectedProfileEditor extends ConsumerStatefulWidget {
@@ -650,6 +936,9 @@ class _ConnectedProfileEditorState
     leading: const Icon(Icons.edit_outlined),
     title: Text(context.t('editProfile')),
     maintainState: true,
+    shape: const Border(),
+    collapsedShape: const Border(),
+    childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
     children: [
       TextField(
         controller: _name,
@@ -661,57 +950,277 @@ class _ConnectedProfileEditorState
           errorText: _failed ? context.t('connectedAccountError') : null,
         ),
       ),
-      FilledButton(
-        onPressed:
-            _saving ||
-                _name.text.trim().isEmpty ||
-                _name.text.trim() == widget.profile.fullName
-            ? null
-            : _save,
-        child: Text(context.t('save')),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed:
+              _saving ||
+                  _name.text.trim().isEmpty ||
+                  _name.text.trim() == widget.profile.fullName
+              ? null
+              : _save,
+          child: Text(context.t('save')),
+        ),
       ),
     ],
   );
 }
 
-class ConnectedSaveListingButton extends ConsumerStatefulWidget {
+// Positive confirmations only. A missing entry may be on another page or
+// saved on another device. The authenticated PUT is safe to repeat.
+final _confirmedFavorites = NotifierProvider<_ConfirmedFavorites, Set<String>>(
+  _ConfirmedFavorites.new,
+);
+
+class _ConfirmedFavorites extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(connectedAccountProvider);
+    return const {};
+  }
+
+  void replace(Iterable<String> ids) => state = ids.toSet();
+
+  void confirm(Iterable<String> ids) => state = {...state, ...ids};
+
+  void forget(String id) => state = {...state}..remove(id);
+}
+
+class ConnectedSaveListingButton extends ConsumerWidget {
   const ConnectedSaveListingButton({super.key, required this.listingId});
   final String listingId;
 
   @override
-  ConsumerState<ConnectedSaveListingButton> createState() =>
-      _ConnectedSaveListingButtonState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(connectedAccountProvider);
+    final actorId = account?.profile?.id;
+    if (actorId == null) return const SizedBox.shrink();
+    final saved = ref.watch(
+      _confirmedFavorites.select((ids) => ids.contains(listingId)),
+    );
+    if (saved) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              children: [
+                const Icon(Icons.bookmark),
+                const SizedBox(width: 8),
+                Expanded(child: Text(context.t('connectedSaved'))),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.drive_file_move_outline),
+            label: Text(context.t('collectionsOrganize')),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FavoriteCollectionsScreen(
+                  actorId: actorId,
+                  listingId: listingId,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return _SaveAction(
+      key: ValueKey((account, listingId)),
+      listingId: listingId,
+    );
+  }
 }
 
-class _ConnectedSaveListingButtonState
-    extends ConsumerState<ConnectedSaveListingButton> {
+class _SaveAction extends ConsumerStatefulWidget {
+  const _SaveAction({required super.key, required this.listingId});
+  final String listingId;
+
+  @override
+  ConsumerState<_SaveAction> createState() => _SaveActionState();
+}
+
+class _SaveActionState extends ConsumerState<_SaveAction> {
   bool _busy = false;
+  bool _failed = false;
 
   Future<void> _save() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
     try {
       await ref
           .read(connectedAccountProvider.notifier)
           .setFavorite(widget.listingId, saved: true);
-      if (mounted) _show('connectedSaved');
     } catch (_) {
-      if (mounted) _show('connectedAccountError');
+      if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _show(String key) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.t(key))));
-  }
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_failed)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            context.t('connectedAccountError'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _save,
+        icon: _busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.bookmark_add_outlined),
+        label: Text(context.t('connectedSaveListing')),
+      ),
+    ],
+  );
+}
+
+class _AccountSurfaceCard extends StatelessWidget {
+  const _AccountSurfaceCard({required this.children});
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    onPressed: _busy ? null : _save,
-    icon: const Icon(Icons.bookmark_add_outlined),
-    label: Text(context.t('connectedSaveListing')),
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountGroupCard extends StatelessWidget {
+  const _AccountGroupCard({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(children: children),
+    );
+  }
+}
+
+class _AccountProfileHeader extends StatelessWidget {
+  const _AccountProfileHeader({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final trimmed = name.trim();
+    final initial = trimmed.isEmpty
+        ? ''
+        : String.fromCharCode(trimmed.runes.first);
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            if (initial.isNotEmpty) ...[
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 26,
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
+                  child: Text(
+                    initial,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  name,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountErrorBanner extends StatelessWidget {
+  const _AccountErrorBanner({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.errorContainer,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline, color: colors.onErrorContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: colors.onErrorContainer),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

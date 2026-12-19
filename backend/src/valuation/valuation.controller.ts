@@ -15,6 +15,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
+import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   availableAreas,
@@ -22,23 +23,22 @@ import {
   MarketArea,
   MarketInput,
   predict,
-  type Snapshot,
 } from './market';
 
 @ApiTags('Amman apartment asking prices')
 @ApiBearerAuth()
-@ApiUnauthorizedResponse()
+@ApiUnauthorizedResponse({ type: ApiErrorResponse })
 @UseGuards(SupabaseAuthGuard)
 @Controller('valuation')
 export class ValuationController {
   constructor(private readonly supabase: SupabaseService) {}
-  private async load(): Promise<Snapshot | null> {
+  private async load(): Promise<unknown> {
     // Only the server may read coefficients. No client-supplied filters reach this RPC.
     const { data, error } = await this.supabase
       .getAdminClient()
       .rpc('ajerni_market_snapshot');
     if (error) throw new ServiceUnavailableException();
-    return data as Snapshot | null;
+    return data;
   }
   @Get('areas')
   @Header('Cache-Control', 'no-store')

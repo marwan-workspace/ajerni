@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/core/router/app_router.dart';
 
 void main() {
   setUp(() {
@@ -13,7 +14,7 @@ void main() {
   });
 
   testWidgets('Language switch toggles locale and persists it', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: AjerniApp()));
+    await tester.pumpWidget(ProviderScope(overrides: [fixtureModeProvider.overrideWithValue(true)], child: const AjerniApp()));
     await tester.pumpAndSettle();
 
     // Starts in English.

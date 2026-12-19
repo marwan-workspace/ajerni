@@ -203,7 +203,7 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
             if (!_busy && (status == null || (status.yours && !status.other)))
               TextButton(
                 onPressed: _load,
-                child: Text(context.t('contractRefresh')),
+                child: Text(context.t('demoSigningRefresh')),
               ),
             if (status != null) ...[
               Text(

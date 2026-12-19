@@ -1,6 +1,6 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612130056** · catalogue fingerprint ad77b1df20be.
+Local PostgreSQL metadata through migration **202612170059** · catalogue fingerprint bf8d6477be3d.
 
 369 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
@@ -67,7 +67,7 @@ Immutable rental terms and bilingual preview by version. See the [agreements mod
 | `version_no` | `integer` | No | — | — | Account / operational |
 | `source_offer_id` | `uuid` | No | — | FK | Account / operational |
 | `source_offer_revision` | `integer` | No | — | FK | Account / operational |
-| `monthly_rent` | `numeric(12,2)` | No | — | — | Financial |
+| `monthly_rent` | `numeric` | No | — | — | Financial |
 | `start_date` | `date` | No | — | — | Account / operational |
 | `end_date` | `date` | Yes | — | — | Account / operational |
 | `created_by` | `uuid` | No | — | FK | Account / operational |
@@ -89,6 +89,7 @@ Immutable rental terms and bilingual preview by version. See the [agreements mod
 - `contract_versions_pkey` — `PRIMARY KEY (id)`
 - `contract_versions_predecessor_fk` — `FOREIGN KEY (contract_id, previous_version_id) REFERENCES public.contract_versions(contract_id, id) ON DELETE RESTRICT`
 - `contract_versions_predecessor_pair` — `UNIQUE (contract_id, id)`
+- `contract_versions_rent_fils` — `CHECK (monthly_rent < '10000000000'::bigint::numeric AND scale(monthly_rent) <= 3)`
 - `contract_versions_source_offer_id_source_offer_revision_fkey` — `FOREIGN KEY (source_offer_id, source_offer_revision) REFERENCES public.offer_revisions(offer_id, revision)`
 - `contract_versions_version_no_check` — `CHECK (version_no > 0)`
 - `CREATE UNIQUE INDEX contract_versions_request_idx ON public.contract_versions USING btree (contract_id, created_by, author_request_id) WHERE (author_request_id IS NOT NULL)`
@@ -105,7 +106,7 @@ Rental agreement, parties, source revision and current tenancy status. See the [
 | `tenant_id` | `uuid` | No | — | FK | Account / operational |
 | `offer_id` | `uuid` | Yes | — | FK | Account / operational |
 | `agreement_type` | `public.listing_type` | No | — | — | Account / operational |
-| `total_agreed_price` | `numeric(14,2)` | Yes | — | — | Financial |
+| `total_agreed_price` | `numeric` | Yes | — | — | Financial |
 | `start_date` | `date` | No | — | — | Account / operational |
 | `end_date` | `date` | Yes | — | — | Account / operational |
 | `status` | `public.contract_status` | No | `'draft'::public.contract_status` | — | Account / operational |
@@ -115,7 +116,7 @@ Rental agreement, parties, source revision and current tenancy status. See the [
 | `tenant_signed_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
 | `created_at` | `timestamp with time zone` | No | `timezone('utc'::text, now())` | — | Account / operational |
 | `updated_at` | `timestamp with time zone` | No | `timezone('utc'::text, now())` | — | Account / operational |
-| `monthly_rent` | `numeric(12,2)` | Yes | — | — | Financial |
+| `monthly_rent` | `numeric` | Yes | — | — | Financial |
 | `accepted_offer_revision` | `integer` | Yes | — | FK | Account / operational |
 | `renewal_request_id` | `uuid` | Yes | — | FK, UK | Account / operational |
 
@@ -131,8 +132,10 @@ Rental agreement, parties, source revision and current tenancy status. See the [
 - `contracts_property_id_fkey` — `FOREIGN KEY (property_id) REFERENCES public.properties(id) ON DELETE RESTRICT`
 - `contracts_renewal_request_id_fkey` — `FOREIGN KEY (renewal_request_id) REFERENCES ajerni_internal.lease_renewal_requests(id) ON DELETE RESTRICT`
 - `contracts_renewal_request_id_key` — `UNIQUE (renewal_request_id)`
+- `contracts_rent_fils` — `CHECK (monthly_rent < '10000000000'::bigint::numeric AND scale(monthly_rent) <= 3)`
 - `contracts_tenant_id_fkey` — `FOREIGN KEY (tenant_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
 - `contracts_total_agreed_price_check` — `CHECK (total_agreed_price > 0::numeric)`
+- `contracts_total_fils` — `CHECK (total_agreed_price < '1000000000000'::bigint::numeric AND scale(total_agreed_price) <= 3)`
 - `CREATE INDEX contracts_active_property_idx ON public.contracts USING btree (property_id) WHERE (status = 'active'::public.contract_status)`
 - `CREATE INDEX contracts_lease_expiry_idx ON public.contracts USING btree (end_date, id) WHERE ((status = 'active'::public.contract_status) AND (agreement_type = 'rent'::public.listing_type) AND (end_date IS NOT NULL))`
 - `CREATE INDEX contracts_lessor_idx ON public.contracts USING btree (lessor_id, id)`
@@ -557,7 +560,7 @@ Proposed fixed terms and counterpart response. See the [agreements model](agreem
 | `base_end_date` | `date` | No | — | — | Account / operational |
 | `starts_on` | `date` | No | — | — | Account / operational |
 | `ends_on` | `date` | No | — | — | Account / operational |
-| `monthly_rent` | `numeric(12,2)` | No | — | — | Financial |
+| `monthly_rent` | `numeric` | No | — | — | Financial |
 | `created_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
 | `decision` | `text` | Yes | — | — | Account / operational |
 | `responded_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
@@ -565,6 +568,7 @@ Proposed fixed terms and counterpart response. See the [agreements model](agreem
 **Constraints, indexes and application triggers**
 
 - `CREATE TRIGGER notify_lease_renewal_change AFTER INSERT OR UPDATE OF decision ON ajerni_internal.lease_renewal_requests FOR EACH ROW EXECUTE FUNCTION ajerni_internal.notify_renewal_change()`
+- `lease_renewal_rent_fils` — `CHECK (monthly_rent < '10000000000'::bigint::numeric AND scale(monthly_rent) <= 3)`
 - `lease_renewal_requests_check` — `CHECK (starts_on > base_end_date)`
 - `lease_renewal_requests_check1` — `CHECK (ends_on > starts_on)`
 - `lease_renewal_requests_check2` — `CHECK ((decision IS NULL) = (responded_at IS NULL))`
@@ -999,7 +1003,7 @@ Historical term proposals by revision. See the [offers model](offers-erd.mmd). R
 | `offer_id` | `uuid` | No | — | PK, FK | Account / operational |
 | `revision` | `integer` | No | — | PK | Account / operational |
 | `proposer_id` | `uuid` | No | — | FK | Account / operational |
-| `monthly_rent` | `numeric(12,2)` | No | — | — | Financial |
+| `monthly_rent` | `numeric` | No | — | — | Financial |
 | `starts_on` | `date` | No | — | — | Account / operational |
 | `ends_on` | `date` | Yes | — | — | Account / operational |
 | `notes` | `text` | Yes | — | — | Restricted |
@@ -1013,6 +1017,7 @@ Historical term proposals by revision. See the [offers model](offers-erd.mmd). R
 - `offer_revisions_offer_id_fkey` — `FOREIGN KEY (offer_id) REFERENCES public.rental_offers(id) ON DELETE RESTRICT`
 - `offer_revisions_pkey` — `PRIMARY KEY (offer_id, revision)`
 - `offer_revisions_proposer_id_fkey` — `FOREIGN KEY (proposer_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
+- `offer_revisions_rent_fils` — `CHECK (monthly_rent < '10000000000'::bigint::numeric AND scale(monthly_rent) <= 3)`
 - `offer_revisions_revision_check` — `CHECK (revision > 0)`
 
 ## public.profiles
@@ -1050,9 +1055,9 @@ Listing details, private address, purpose and availability. See the [listings mo
 | `description` | `text` | Yes | — | — | Account / operational |
 | `listing_purpose` | `public.listing_type` | No | — | — | Account / operational |
 | `status` | `public.property_status` | No | `'draft'::public.property_status` | — | Account / operational |
-| `rental_price_monthly` | `numeric(12,2)` | Yes | — | — | Financial |
-| `sale_price` | `numeric(14,2)` | Yes | — | — | Financial |
-| `security_deposit` | `numeric(12,2)` | Yes | `0.00` | — | Financial |
+| `rental_price_monthly` | `numeric` | Yes | — | — | Financial |
+| `sale_price` | `numeric` | Yes | — | — | Financial |
+| `security_deposit` | `numeric` | Yes | `0.00` | — | Financial |
 | `city` | `character varying(100)` | No | — | — | Account / operational |
 | `address_line` | `text` | No | — | — | Personal |
 | `latitude` | `double precision` | Yes | — | — | Personal |
@@ -1065,10 +1070,13 @@ Listing details, private address, purpose and availability. See the [listings mo
 
 - `CREATE TRIGGER inbox_saved_search_match AFTER INSERT OR UPDATE OF status ON public.properties FOR EACH ROW EXECUTE FUNCTION ajerni_internal.notify_saved_search_match()`
 - `check_pricing_rules` — `CHECK (listing_purpose = 'rent'::public.listing_type AND rental_price_monthly IS NOT NULL OR listing_purpose = 'sale'::public.listing_type AND sale_price IS NOT NULL OR listing_purpose = 'both'::public.listing_type AND rental_price_monthly IS NOT NULL AND sale_price IS NOT NULL)`
+- `properties_deposit_fils` — `CHECK (security_deposit < '10000000000'::bigint::numeric AND scale(security_deposit) <= 3)`
 - `properties_g1_listing_fields` — `CHECK (length(btrim(title::text)) >= 1 AND length(btrim(title::text)) <= 200 AND length(btrim(city::text)) >= 1 AND length(btrim(city::text)) <= 100 AND length(btrim(address_line)) >= 1 AND length(btrim(address_line)) <= 500 AND (description IS NULL OR length(description) <= 4000) AND (listing_purpose = ANY (ARRAY['rent'::public.listing_type, 'both'::public.listing_type])) = (rental_price_monthly IS NOT NULL) AND (listing_purpose = ANY (ARRAY['sale'::public.listing_type, 'both'::public.listing_type])) = (sale_price IS NOT NULL)) NOT VALID`
 - `properties_owner_id_fkey` — `FOREIGN KEY (owner_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
 - `properties_pkey` — `PRIMARY KEY (id)`
+- `properties_rent_fils` — `CHECK (rental_price_monthly < '10000000000'::bigint::numeric AND scale(rental_price_monthly) <= 3)`
 - `properties_rental_price_monthly_check` — `CHECK (rental_price_monthly >= 0::numeric)`
+- `properties_sale_fils` — `CHECK (sale_price < '1000000000000'::bigint::numeric AND scale(sale_price) <= 3)`
 - `properties_sale_price_check` — `CHECK (sale_price >= 0::numeric)`
 - `properties_security_deposit_check` — `CHECK (security_deposit >= 0::numeric)`
 - `CREATE INDEX idx_properties_owner ON public.properties USING btree (owner_id)`
@@ -1132,11 +1140,12 @@ Simulated monthly obligation and due date. See the [payments model](payments-erd
 | `request_key` | `uuid` | No | — | — | Account / operational |
 | `due_on` | `date` | No | — | — | Account / operational |
 | `due_month` | `date` | Yes | `Generated make_date((EXTRACT(year FROM due_on))::integer, (EXTRACT(month FROM due_on))::integer, 1)` | — | Account / operational |
-| `amount_jod` | `numeric(12,2)` | No | — | — | Financial |
+| `amount_jod` | `numeric` | No | — | — | Financial |
 | `created_at` | `timestamp with time zone` | No | `now()` | — | Account / operational |
 
 **Constraints, indexes and application triggers**
 
+- `rent_charges_amount_fils` — `CHECK (amount_jod < '10000000000'::bigint::numeric AND scale(amount_jod) <= 3)`
 - `rent_charges_amount_jod_check` — `CHECK (amount_jod > 0::numeric)`
 - `rent_charges_contract_id_due_month_key` — `UNIQUE (contract_id, due_month)`
 - `rent_charges_contract_id_fkey` — `FOREIGN KEY (contract_id) REFERENCES public.contracts(id) ON DELETE RESTRICT`
@@ -1155,7 +1164,7 @@ Negotiation participants, current terms and accepted revision. See the [offers m
 | `id` | `uuid` | No | `extensions.uuid_generate_v4()` | PK, FK | Account / operational |
 | `property_id` | `uuid` | No | — | FK | Account / operational |
 | `bidder_id` | `uuid` | No | — | FK | Account / operational |
-| `offered_price` | `numeric(12,2)` | No | — | — | Financial |
+| `offered_price` | `numeric` | No | — | — | Financial |
 | `proposed_start_date` | `date` | No | — | — | Account / operational |
 | `proposed_end_date` | `date` | Yes | — | — | Account / operational |
 | `status` | `public.offer_status` | No | `'pending'::public.offer_status` | — | Account / operational |
@@ -1177,6 +1186,7 @@ Negotiation participants, current terms and accepted revision. See the [offers m
 - `rental_offers_lessor_id_fkey` — `FOREIGN KEY (lessor_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
 - `rental_offers_offered_price_check` — `CHECK (offered_price > 0::numeric)`
 - `rental_offers_pkey` — `PRIMARY KEY (id)`
+- `rental_offers_price_fils` — `CHECK (offered_price < '10000000000'::bigint::numeric AND scale(offered_price) <= 3)`
 - `rental_offers_property_id_fkey` — `FOREIGN KEY (property_id) REFERENCES public.properties(id) ON DELETE CASCADE`
 - `CREATE INDEX idx_rental_offers_property ON public.rental_offers USING btree (property_id)`
 - `CREATE INDEX rental_offers_bidder_idx ON public.rental_offers USING btree (bidder_id, id)`
@@ -1203,8 +1213,8 @@ Saved filters and per-search alert choice. See the [listings model](listings-erd
 - `saved_searches_check` — `CHECK (purpose IS NOT NULL OR min_price_jod IS NULL AND max_price_jod IS NULL)`
 - `saved_searches_check1` — `CHECK (min_price_jod <= max_price_jod)`
 - `saved_searches_city_check` — `CHECK (char_length(city) >= 1 AND char_length(city) <= 100 AND city ~ '[^[:space:]]'::text)`
-- `saved_searches_max_price_jod_check` — `CHECK (max_price_jod >= 0::numeric AND max_price_jod < '1000000000000'::bigint::numeric AND max_price_jod = trunc(max_price_jod, 2) AND scale(max_price_jod) <= 3)`
-- `saved_searches_min_price_jod_check` — `CHECK (min_price_jod >= 0::numeric AND min_price_jod < '1000000000000'::bigint::numeric AND min_price_jod = trunc(min_price_jod, 2) AND scale(min_price_jod) <= 3)`
+- `saved_searches_max_price_jod_check` — `CHECK (max_price_jod >= 0::numeric AND max_price_jod < '1000000000000'::bigint::numeric AND scale(max_price_jod) <= 3)`
+- `saved_searches_min_price_jod_check` — `CHECK (min_price_jod >= 0::numeric AND min_price_jod < '1000000000000'::bigint::numeric AND scale(min_price_jod) <= 3)`
 - `saved_searches_name_check` — `CHECK (char_length(name) >= 1 AND char_length(name) <= 70 AND name ~ '[^[:space:]]'::text)`
 - `saved_searches_pkey` — `PRIMARY KEY (profile_id, id)`
 - `saved_searches_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`

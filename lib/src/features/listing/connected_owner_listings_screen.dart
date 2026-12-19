@@ -6,7 +6,9 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/listing_discovery_repository.dart';
 import '../../data/repositories/owner_listings_repository.dart';
+import '../../data/repositories/jod.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
 import '../auth/simulated_verification_screen.dart';
@@ -39,14 +41,19 @@ extension on WidgetRef {
 }
 
 class _LessorPage extends ConsumerWidget {
-  const _LessorPage({required this.title, required this.builder});
+  const _LessorPage({required this.title, required this.builder, this.owner});
+  final String? owner;
   final String title;
   final Widget Function(ConnectedProfile) builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(connectedAccountProvider)?.profile;
-    if (profile?.isLessor == true) return builder(profile!);
+    if (profile != null &&
+        profile.isLessor &&
+        (owner == null || profile.id == owner)) {
+      return builder(profile);
+    }
     return Scaffold(
       appBar: AppBar(title: Text(context.t(title))),
       body: EmptyState(
@@ -120,81 +127,142 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
   }
 
   Future<void> _open(String? id) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => id == null ? _editor(null) : _detail(id),
-      ),
-    );
+    final owner = ref.read(connectedAccountProvider)?.profile?.id;
+    if (owner == null) return;
+    final navigator = Navigator.of(context);
+    final target =
+        id ??
+        await navigator.push<String>(
+          MaterialPageRoute(builder: (_) => _editor(null, owner)),
+        );
+    if (!mounted) return;
+    if (target != null &&
+        ref.read(connectedAccountProvider)?.profile?.id == owner) {
+      await navigator.push<void>(
+        MaterialPageRoute(builder: (_) => _detail(target, owner)),
+      );
+    }
     if (mounted) await _load(reset: true);
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.t('myListings'))),
-    body: RefreshIndicator(
-      onRefresh: () => _load(reset: true),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          FilledButton.icon(
-            onPressed: () => _open(null),
-            icon: const Icon(Icons.add),
-            label: Text(context.t('ownerNewDraft')),
-          ),
-          DropdownButton<OwnerListingStatus?>(
-            value: _statusFilter,
-            isExpanded: true,
-            hint: Text(context.t('ownerAllStatuses')),
-            items: [
-              DropdownMenuItem(
-                value: null,
-                child: Text(context.t('ownerAllStatuses')),
-              ),
-              for (final status in OwnerListingStatus.values)
-                DropdownMenuItem(
-                  value: status,
-                  child: Text(_status(context, status)),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t('myListings'))),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: RefreshIndicator(
+            onRefresh: () => _load(reset: true),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _open(null),
+                  icon: const Icon(Icons.add),
+                  label: Text(context.t('ownerNewDraft')),
                 ),
-            ],
-            onChanged: (status) {
-              setState(() => _statusFilter = status);
-              _load(reset: true);
-            },
+                const SizedBox(height: 12),
+                DropdownButtonFormField<OwnerListingStatus?>(
+                  initialValue: _statusFilter,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.filter_list),
+                    hintText: context.t('ownerAllStatuses'),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text(context.t('ownerAllStatuses')),
+                    ),
+                    for (final status in OwnerListingStatus.values)
+                      DropdownMenuItem(
+                        value: status,
+                        child: Text(_status(context, status)),
+                      ),
+                  ],
+                  onChanged: (status) {
+                    setState(() => _statusFilter = status);
+                    _load(reset: true);
+                  },
+                ),
+                const SizedBox(height: 16),
+                for (final item in _listings)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Material(
+                      color: colors.surface,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        side: BorderSide(color: colors.outlineVariant),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          8,
+                          12,
+                          8,
+                        ),
+                        title: Text(
+                          item.listing.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '${item.listing.city} · ${_status(context, item.status)}',
+                          ),
+                        ),
+                        trailing: const DirectionalIcon(Icons.chevron_right),
+                        onTap: () => _open(item.listing.id),
+                      ),
+                    ),
+                  ),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                if (_failed)
+                  ErrorState(
+                    message: context.t('publicLoadError'),
+                    onRetry: () => _load(reset: false),
+                  ),
+                if (!_loading && !_failed && _listings.isEmpty)
+                  EmptyState(
+                    icon: Icons.home_work_outlined,
+                    title: context.t('ownerNoListings'),
+                  ),
+                if (!_loading && !_failed && _cursor != null)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: () => _load(reset: false),
+                    child: Text(context.t('publicLoadMore')),
+                  ),
+              ],
+            ),
           ),
-          for (final item in _listings)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(item.listing.title),
-              subtitle: Text(
-                '${item.listing.city} · ${_status(context, item.status)}',
-              ),
-              trailing: const DirectionalIcon(Icons.chevron_right),
-              onTap: () => _open(item.listing.id),
-            ),
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_failed)
-            ErrorState(
-              message: context.t('publicLoadError'),
-              onRetry: () => _load(reset: false),
-            ),
-          if (!_loading && !_failed && _listings.isEmpty)
-            EmptyState(
-              icon: Icons.home_work_outlined,
-              title: context.t('ownerNoListings'),
-            ),
-          if (!_loading && !_failed && _cursor != null)
-            OutlinedButton(
-              onPressed: () => _load(reset: false),
-              child: Text(context.t('publicLoadMore')),
-            ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-Widget _detail(String id) => _LessorPage(
+Widget _detail(String id, String owner) => _LessorPage(
+  owner: owner,
   title: 'publicListingDetails',
   builder: (profile) => _OwnerDetail(
     key: ObjectKey(profile),
@@ -230,13 +298,18 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
   });
 
   Future<void> _edit(OwnedListing listing) async {
+    final owner = ref.read(connectedAccountProvider)?.profile?.id;
+    if (owner == null) return;
     final saved = await Navigator.of(
       context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => _editor(listing)));
-    if (mounted && saved == true) _refresh();
+    ).push<String>(MaterialPageRoute(builder: (_) => _editor(listing, owner)));
+    if (mounted && saved == listing.listing.id) _refresh();
   }
 
-  Future<void> _transition(_ListingAction action) async {
+  Future<void> _transition(
+    _ListingAction action, {
+    PublicListing? preview,
+  }) async {
     if (_busy) return;
     final (title, explanation) = switch (action) {
       _ListingAction.publish => ('publishListing', 'ownerConfirmPublish'),
@@ -246,24 +319,70 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
         'ownerConfirmMarkRented',
       ),
     };
+    final owner = ref.read(connectedAccountProvider)?.profile?.id;
+    if (owner == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.t(title)),
-        content: Text(context.t(explanation)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.t(title)),
-          ),
-        ],
+      builder: (context) => Consumer(
+        builder: (context, ref, _) {
+          final profile = ref.watch(connectedAccountProvider)?.profile;
+          if (profile == null || !profile.isLessor || profile.id != owner) {
+            return AlertDialog(
+              content: Text(context.t('ownerForbidden')),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(context.t('cancel')),
+                ),
+              ],
+            );
+          }
+          return AlertDialog(
+            title: Text(context.t(title)),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (preview != null) ...[
+                  Text(
+                    preview.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(preview.city),
+                  ListingPrices(listing: preview),
+                  if (preview.description case final d? when d.isNotEmpty)
+                    Text(d),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.t('ownerReviewPrivacy'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const Divider(height: 24),
+                ],
+                Text(context.t(explanation)),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.t('cancel')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(context.t(title)),
+              ),
+            ],
+          );
+        },
       ),
     );
-    if (!mounted || confirmed != true || _busy) return;
+    if (!mounted ||
+        confirmed != true ||
+        _busy ||
+        ref.read(connectedAccountProvider)?.profile?.id != owner) {
+      return;
+    }
     setState(() {
       _busy = true;
       _errorKey = null;
@@ -330,14 +449,21 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
               OutlinedButton.icon(
                 onPressed: _busy
                     ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => OwnerListingDiscoveryScreen(
-                            actorId: actorId,
-                            listingId: widget.id,
+                    : () async {
+                        final updated = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute<bool>(
+                            builder: (_) => OwnerListingDiscoveryScreen(
+                              actorId: actorId,
+                              listingId: widget.id,
+                              canEdit:
+                                  item.status == OwnerListingStatus.draft ||
+                                  item.status == OwnerListingStatus.available ||
+                                  item.status == OwnerListingStatus.reserved,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                        if (mounted && updated == true) _refresh();
+                      },
                 icon: const Icon(Icons.map_outlined),
                 label: Text(context.t('mapListingDiscovery')),
               ),
@@ -385,7 +511,10 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
                 FilledButton(
                   onPressed: _busy
                       ? null
-                      : () => _transition(_ListingAction.publish),
+                      : () => _transition(
+                          _ListingAction.publish,
+                          preview: listing,
+                        ),
                   child: Text(context.t('publishListing')),
                 )
               else
@@ -414,7 +543,8 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
   );
 }
 
-Widget _editor(OwnedListing? item) => _LessorPage(
+Widget _editor(OwnedListing? item, String owner) => _LessorPage(
+  owner: owner,
   title: item == null ? 'ownerNewDraft' : 'editListingTitle',
   builder: (profile) => _OwnerDraftEditor(key: ObjectKey(profile), item: item),
 );
@@ -440,22 +570,83 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
   late final _sale = TextEditingController(
     text: widget.item?.listing.salePriceJod,
   );
+  late final _areaSqm = TextEditingController(
+    text: widget.item?.listing.areaSqm?.toString() ?? '',
+  );
   late var _purpose = widget.item?.listing.purpose ?? PublicListingPurpose.rent;
+  late String? _propertyType = widget.item?.listing.propertyType;
+  late int? _bedrooms = widget.item?.listing.bedrooms;
+  late int? _bathrooms = widget.item?.listing.bathrooms;
+  bool _specsEdited = false;
+  bool _specsLoading = false;
+  late bool _specsLoaded = widget.item == null;
+  bool _specsLoadFailed = false;
+  String? _createdId;
   bool _busy = false;
   bool _createUncertain = false;
+  bool _pricing = false;
+  final _form = GlobalKey<FormState>();
   String? _errorKey;
+
+  Future<void> _loadExistingSpecs() async {
+    final existingId = widget.item?.listing.id;
+    if (existingId == null || _specsLoading || _specsLoaded) return;
+    setState(() {
+      _specsLoading = true;
+      _specsLoadFailed = false;
+    });
+    try {
+      final discovery = ref.read(listingDiscoveryRepositoryProvider);
+      final specs = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(() => discovery.readSpecs(existingId));
+      if (!mounted) return;
+      setState(() {
+        _propertyType = specs.propertyType;
+        _bedrooms = specs.bedrooms;
+        _bathrooms = specs.bathrooms;
+        _areaSqm.text = specs.areaSqm?.toString() ?? '';
+        _specsLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _specsLoadFailed = true);
+    } finally {
+      if (mounted) setState(() => _specsLoading = false);
+    }
+  }
 
   @override
   void dispose() {
-    for (final field in [_title, _city, _address, _description, _rent, _sale]) {
+    for (final field in [
+      _title,
+      _city,
+      _address,
+      _description,
+      _rent,
+      _sale,
+      _areaSqm,
+    ]) {
       field.dispose();
     }
     super.dispose();
   }
 
+  OwnedListingSpecs _draftSpecs() => OwnedListingSpecs(
+    bedrooms: _bedrooms,
+    bathrooms: _bathrooms,
+    areaSqm: OwnedListingSpecs.parseOptionalInt(_areaSqm.text),
+    propertyType: _propertyType,
+  );
+
   Future<void> _save() async {
-    if (_busy || _createUncertain) return;
-    final id = widget.item?.listing.id;
+    if (_busy || _createUncertain || !_form.currentState!.validate()) return;
+    final specs = _draftSpecs();
+    if (_specsEdited && !specs.isValid) {
+      setState(() => _errorKey = 'ownerInvalidSpecs');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final id = widget.item?.listing.id ?? _createdId;
     final draft = OwnerDraft(
       title: _title.text,
       city: _city.text,
@@ -470,13 +661,26 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
       _errorKey = null;
     });
     try {
-      await ref._ownerRequest((repository) => repository.save(draft, id: id));
-      if (mounted) Navigator.of(context).pop(true);
+      final savedId = await ref._ownerRequest(
+        (repository) => repository.save(draft, id: id),
+      );
+      if (savedId.trim().isEmpty) throw const FormatException();
+      _createdId = savedId;
+      if (_specsLoaded && (_specsEdited || (id == null && specs.hasAny))) {
+        final discovery = ref.read(listingDiscoveryRepositoryProvider);
+        await ref
+            .read(connectedAccountProvider.notifier)
+            .runAuthenticated(() => discovery.saveSpecs(savedId, specs));
+      }
+      if (mounted) Navigator.of(context).pop(savedId);
     } catch (error) {
       if (!mounted) return;
+      // Field validation runs locally. A malformed success response may have
+      // committed the creation, so the owner must check their listing inventory.
       final uncertain =
-          error is! FormatException &&
-          (error is! ConnectedApiException || error.status >= 500);
+          error is! ConnectedApiException ||
+          error.status >= 500 ||
+          error.status == 408;
       setState(() {
         _createUncertain = id == null && uncertain;
         _errorKey = _createUncertain
@@ -495,73 +699,350 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
     bool price = false,
     bool multiline = false,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextField(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: TextFormField(
+      key: ValueKey(controller),
       controller: controller,
-      enabled: !_busy,
-      maxLength: length,
+      enabled: !_busy && !_createUncertain,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: (raw) {
+        final value = raw?.trim() ?? '';
+        if (value.isEmpty && !multiline) return context.t('ownerFieldRequired');
+        if (price) {
+          final amount = OwnerDraft.normalizePrice(value);
+          if (parseJodFils(amount, allowSalePrice: controller == _sale) ==
+              null) {
+            return context.t('ownerPriceHelp', {
+              'digits': controller == _sale ? 12 : 10,
+            });
+          }
+        }
+        if (value.runes.length > length) {
+          return context.t('ownerFieldLimit', {'count': length});
+        }
+        return null;
+      },
+      maxLength: price ? null : length,
       minLines: multiline ? 3 : 1,
       maxLines: multiline ? 5 : 1,
+      autocorrect: controller != _address,
+      enableSuggestions: controller != _address,
       keyboardType: price
           ? const TextInputType.numberWithOptions(decimal: true)
           : null,
       decoration: InputDecoration(
         labelText: context.t(key),
+        errorMaxLines: 6,
+        helperMaxLines: 6,
+        helperText: controller == _address
+            ? context.t('ownerReviewPrivacy')
+            : null,
+        prefixIcon: controller == _address
+            ? const Icon(Icons.lock_outline)
+            : null,
         border: const OutlineInputBorder(),
       ),
     ),
   );
 
+  void _step(bool pricing) {
+    if (_busy || _createUncertain) return;
+    if (pricing && !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _pricing = pricing;
+      _errorKey = null;
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        context.t(widget.item == null ? 'ownerNewDraft' : 'editListingTitle'),
-      ),
-    ),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        _field(_title, 'titleLabel', 200),
-        _field(_city, 'publicCity', 100),
-        _field(_address, 'ownerPrivateAddress', 500),
-        _field(_description, 'descriptionLabel', 4000, multiline: true),
-        DropdownButtonFormField<PublicListingPurpose>(
-          initialValue: _purpose,
-          decoration: InputDecoration(labelText: context.t('publicPurpose')),
-          items: [
-            for (final purpose in PublicListingPurpose.values)
-              DropdownMenuItem(
-                value: purpose,
-                child: Text(
-                  context.t(switch (purpose) {
-                    PublicListingPurpose.rent => 'publicRent',
-                    PublicListingPurpose.sale => 'publicSale',
-                    PublicListingPurpose.both => 'ownerPurposeBoth',
-                  }),
-                ),
-              ),
-          ],
-          onChanged: _busy
-              ? null
-              : (purpose) {
-                  if (purpose != null) setState(() => _purpose = purpose);
-                },
+  Widget build(BuildContext context) => PopScope(
+    canPop: (!_pricing || _createUncertain) && !_busy,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && _pricing) _step(false);
+    },
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(
+          context.t(widget.item == null ? 'ownerNewDraft' : 'editListingTitle'),
         ),
-        const SizedBox(height: 12),
-        if (_purpose != PublicListingPurpose.sale)
-          _field(_rent, 'priceLabelField', 14, price: true),
-        if (_purpose != PublicListingPurpose.rent)
-          _field(_sale, 'ownerSalePrice', 16, price: true),
-        FilledButton(
-          onPressed: _busy || _createUncertain ? null : _save,
-          child: Text(
-            context.t(widget.item == null ? 'ownerSaveDraft' : 'saveChanges'),
+        automaticallyImplyLeading: !_busy,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: LinearProgressIndicator(
+            value: _busy
+                ? null
+                : _pricing
+                ? 1
+                : .5,
           ),
         ),
-        if (_busy) const Center(child: CircularProgressIndicator()),
-        if (_errorKey case final String key) Text(context.t(key)),
-      ],
+      ),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: SingleChildScrollView(
+              key: ValueKey(_pricing),
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      context.t(
+                        _pricing ? 'ownerPricingStep' : 'ownerDetailsStep',
+                      ),
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 20),
+                    if (!_pricing) ...[
+                      _field(_title, 'titleLabel', 200),
+                      _field(_city, 'publicCity', 100),
+                      _field(_address, 'ownerPrivateAddress', 500),
+                      _field(
+                        _description,
+                        'descriptionLabel',
+                        4000,
+                        multiline: true,
+                      ),
+                      ExpansionTile(
+                        dense: true,
+                        maintainState: true,
+                        visualDensity: VisualDensity.compact,
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 12),
+                        title: Text(context.t('ownerSpecsHeading')),
+                        onExpansionChanged: (open) {
+                          if (open && widget.item != null && !_specsLoaded) {
+                            _loadExistingSpecs();
+                          }
+                        },
+                        children: [
+                          if (_specsLoading)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: LinearProgressIndicator(),
+                            )
+                          else if (_specsLoadFailed)
+                            ErrorState(
+                              message: context.t('connectedAccountError'),
+                              onRetry: _loadExistingSpecs,
+                            )
+                          else ...[
+                            DropdownButtonFormField<String?>(
+                              key: ValueKey('type_$_propertyType'),
+                              initialValue: _propertyType,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: context.t('mapPropertyType'),
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: [
+                                DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text(context.t('specUnspecified')),
+                                ),
+                                for (final type in listingPropertyTypes)
+                                  DropdownMenuItem<String?>(
+                                    value: type,
+                                    child: Text(
+                                      context.t('mapPropertyType_$type'),
+                                    ),
+                                  ),
+                              ],
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(() {
+                                      _propertyType = value;
+                                      _specsEdited = true;
+                                    }),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DropdownButtonFormField<int?>(
+                                    key: ValueKey('beds_$_bedrooms'),
+                                    initialValue: _bedrooms,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: context.t('bedroomsLabel'),
+                                      border: const OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      DropdownMenuItem<int?>(
+                                        value: null,
+                                        child: Text(
+                                          context.t('specUnspecified'),
+                                        ),
+                                      ),
+                                      DropdownMenuItem<int?>(
+                                        value: 0,
+                                        child: Text(context.t('specStudio')),
+                                      ),
+                                      for (var count = 1; count <= 20; count++)
+                                        DropdownMenuItem<int?>(
+                                          value: count,
+                                          child: Text('$count'),
+                                        ),
+                                    ],
+                                    onChanged: _busy
+                                        ? null
+                                        : (value) => setState(() {
+                                            _bedrooms = value;
+                                            _specsEdited = true;
+                                          }),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: DropdownButtonFormField<int?>(
+                                    key: ValueKey('baths_$_bathrooms'),
+                                    initialValue: _bathrooms,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: context.t('bathroomsLabel'),
+                                      border: const OutlineInputBorder(),
+                                    ),
+                                    items: [
+                                      DropdownMenuItem<int?>(
+                                        value: null,
+                                        child: Text(
+                                          context.t('specUnspecified'),
+                                        ),
+                                      ),
+                                      for (var count = 0; count <= 20; count++)
+                                        DropdownMenuItem<int?>(
+                                          value: count,
+                                          child: Text('$count'),
+                                        ),
+                                    ],
+                                    onChanged: _busy
+                                        ? null
+                                        : (value) => setState(() {
+                                            _bathrooms = value;
+                                            _specsEdited = true;
+                                          }),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _areaSqm,
+                              enabled: !_busy && !_createUncertain,
+                              keyboardType: TextInputType.number,
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              onChanged: (_) => _specsEdited = true,
+                              validator: (raw) {
+                                final parsed =
+                                    OwnedListingSpecs.parseOptionalInt(
+                                      raw ?? '',
+                                    );
+                                if (parsed != null &&
+                                    (parsed < 10 || parsed > 10000)) {
+                                  return context.t('ownerInvalidSpecs');
+                                }
+                                return null;
+                              },
+                              decoration: InputDecoration(
+                                labelText: context.t('areaLabelField'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      FilledButton(
+                        onPressed: () => _step(true),
+                        child: Text(context.t('continueLabel')),
+                      ),
+                    ] else ...[
+                      Text([_title.text.trim(), _city.text.trim()].join(' · ')),
+                      const SizedBox(height: 18),
+                      DropdownButtonFormField<PublicListingPurpose>(
+                        initialValue: _purpose,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: context.t('publicPurpose'),
+                        ),
+                        items: [
+                          for (final purpose in PublicListingPurpose.values)
+                            DropdownMenuItem(
+                              value: purpose,
+                              child: Text(
+                                context.t(switch (purpose) {
+                                  PublicListingPurpose.rent => 'publicRent',
+                                  PublicListingPurpose.sale => 'publicSale',
+                                  PublicListingPurpose.both =>
+                                    'ownerPurposeBoth',
+                                }),
+                              ),
+                            ),
+                        ],
+                        onChanged: _busy || _createUncertain
+                            ? null
+                            : (purpose) {
+                                if (purpose != null) {
+                                  setState(() => _purpose = purpose);
+                                }
+                              },
+                      ),
+                      const SizedBox(height: 18),
+                      if (_purpose != PublicListingPurpose.sale)
+                        _field(_rent, 'priceLabelField', 14, price: true),
+                      if (_purpose != PublicListingPurpose.rent)
+                        _field(_sale, 'ownerSalePrice', 16, price: true),
+                      Text(
+                        context.t('ownerNextSteps'),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 18),
+                      if (_errorKey case final key?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              context.t(key),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: _busy || _createUncertain ? null : _save,
+                        child: Text(
+                          context.t(
+                            widget.item == null
+                                ? 'ownerSaveDraft'
+                                : 'saveChanges',
+                          ),
+                        ),
+                      ),
+                      if (_createUncertain)
+                        OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(context.t('myListings')),
+                        )
+                      else
+                        TextButton(
+                          onPressed: _busy ? null : () => _step(false),
+                          child: Text(context.t('back')),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

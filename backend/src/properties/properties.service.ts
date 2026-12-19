@@ -15,7 +15,10 @@ import type {
 } from './dto/owned-property.dto';
 import { PropertyDraft, SavePropertyDraft } from './dto/property-draft.dto';
 import type { FavoriteCollections } from './dto/favorite-collection.dto';
-import type { OwnedListingDiscovery } from './dto/listing-discovery.dto';
+import type {
+  OwnedListingDiscovery,
+  OwnedListingSpecs,
+} from './dto/listing-discovery.dto';
 import {
   JodPrice,
   ListPropertiesQuery,
@@ -35,10 +38,15 @@ type PropertyRow = {
   listing_purpose: PublicProperty['listingPurpose'];
   rental_price_monthly: number | null;
   sale_price: number | null;
+  cover_photo_id?: string | null;
   neighborhood?: string | null;
   amenities?: string[];
   latitude_e2?: number | null;
   longitude_e2?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  area_sqm?: number | null;
+  property_type?: PublicProperty['propertyType'] | null;
 };
 
 type OwnedPropertyRow = PropertyRow & {
@@ -59,6 +67,7 @@ function toPublicProperty(row: PropertyRow) {
     listingPurpose: row.listing_purpose,
     monthlyRent: jod(row.rental_price_monthly),
     salePrice: jod(row.sale_price),
+    ...(row.cover_photo_id ? { coverPhotoId: row.cover_photo_id } : {}),
     ...(row.neighborhood ? { neighborhood: row.neighborhood } : {}),
     ...(row.amenities?.length ? { amenities: row.amenities } : {}),
     ...(row.latitude_e2 != null && row.longitude_e2 != null
@@ -69,6 +78,10 @@ function toPublicProperty(row: PropertyRow) {
           },
         }
       : {}),
+    ...(row.bedrooms != null ? { bedrooms: row.bedrooms } : {}),
+    ...(row.bathrooms != null ? { bathrooms: row.bathrooms } : {}),
+    ...(row.area_sqm != null ? { areaSqm: row.area_sqm } : {}),
+    ...(row.property_type ? { propertyType: row.property_type } : {}),
   } satisfies PublicProperty;
 }
 
@@ -276,7 +289,7 @@ export class PropertiesService {
   ): Promise<PropertyRow[]> {
     const { data, error } = await this.supabase
       .getPublicClient()
-      .rpc('search_available_properties', {
+      .rpc('search_listing_cards_v2', {
         p_id: id ?? null,
         p_cursor: query.cursor ?? null,
         p_limit: limit,
@@ -289,6 +302,11 @@ export class PropertiesService {
         p_center_latitude_e2: query.centerLatitudeE2 ?? null,
         p_center_longitude_e2: query.centerLongitudeE2 ?? null,
         p_radius_km: query.radiusKm ?? null,
+        p_min_bedrooms: query.minBedrooms ?? null,
+        p_min_bathrooms: query.minBathrooms ?? null,
+        p_min_area_sqm: query.minAreaSqm ?? null,
+        p_max_area_sqm: query.maxAreaSqm ?? null,
+        p_property_type: query.propertyType ?? null,
       })
       .returns<PropertyRow[]>();
     if (error || !Array.isArray(data)) throwDataApiError(error);
@@ -327,6 +345,44 @@ export class PropertiesService {
         p_amenities: input.amenities,
         p_latitude_e2: input.latitudeE2 ?? null,
         p_longitude_e2: input.longitudeE2 ?? null,
+      });
+    if (error) throwDataApiError(error);
+  }
+
+  async ownedSpecs(
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<OwnedListingSpecs> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_owned_listing_specs', { p_id: id })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !data || typeof data !== 'object') throwDataApiError(error);
+    const record = data as Record<string, unknown>;
+    return {
+      bedrooms: typeof record.bedrooms === 'number' ? record.bedrooms : null,
+      bathrooms: typeof record.bathrooms === 'number' ? record.bathrooms : null,
+      areaSqm: typeof record.areaSqm === 'number' ? record.areaSqm : null,
+      propertyType:
+        typeof record.propertyType === 'string'
+          ? (record.propertyType as OwnedListingSpecs['propertyType'])
+          : null,
+    };
+  }
+
+  async saveOwnedSpecs(
+    user: AuthenticatedUser,
+    id: string,
+    input: OwnedListingSpecs,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('set_owned_listing_specs', {
+        p_id: id,
+        p_bedrooms: input.bedrooms ?? null,
+        p_bathrooms: input.bathrooms ?? null,
+        p_area_sqm: input.areaSqm ?? null,
+        p_property_type: input.propertyType ?? null,
       });
     if (error) throwDataApiError(error);
   }

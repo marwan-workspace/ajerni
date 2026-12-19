@@ -4,15 +4,28 @@ import {
   ApiPropertyOptional,
   IntersectionType,
 } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import { jodFils, salePattern as pricePattern } from '../../http/jod';
 import { UuidPageDto } from '../../http/paging.dto';
 import {
   ListingAreaFilterDto,
   PublicListingPin,
   listingAmenities,
+  listingPropertyTypes,
 } from './listing-discovery.dto';
-
-const pricePattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2}0?)?$/;
+import type { ListingPropertyType } from './listing-discovery.dto';
+export { listingPropertyTypes };
+export type { ListingPropertyType };
 
 export class PropertySearchFiltersDto {
   @ApiPropertyOptional({ maxLength: 100 })
@@ -47,6 +60,70 @@ export class PropertySearchFiltersDto {
   @IsOptional()
   @Matches(pricePattern)
   maxPriceJod?: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 20,
+    description: 'Inclusive minimum bedroom count (0 for studio).',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(20)
+  minBedrooms?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: 20,
+    description: 'Inclusive minimum bathroom count.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(20)
+  minBathrooms?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 10,
+    maximum: 10000,
+    description: 'Inclusive minimum floor area in square meters.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
+  @Type(() => Number)
+  @IsInt()
+  @Min(10)
+  @Max(10000)
+  minAreaSqm?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 10,
+    maximum: 10000,
+    description: 'Inclusive maximum floor area in square meters.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? undefined : value))
+  @Type(() => Number)
+  @IsInt()
+  @Min(10)
+  @Max(10000)
+  maxAreaSqm?: number;
+
+  @ApiPropertyOptional({
+    enum: listingPropertyTypes,
+    description: 'Exact property type filter.',
+  })
+  @IsOptional()
+  @IsIn(listingPropertyTypes)
+  propertyType?: ListingPropertyType;
 }
 
 export class ListPropertiesQuery extends IntersectionType(
@@ -61,8 +138,15 @@ export function validatePropertySearchBounds(query: PropertySearchFiltersDto) {
   if (!query.purpose && (min !== undefined || max !== undefined)) {
     throw new BadRequestException('A price range requires a listing purpose');
   }
-  if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
+  if (min !== undefined && max !== undefined && jodFils(min) > jodFils(max)) {
     throw new BadRequestException('The price range is inverted');
+  }
+  if (
+    query.minAreaSqm !== undefined &&
+    query.maxAreaSqm !== undefined &&
+    query.minAreaSqm > query.maxAreaSqm
+  ) {
+    throw new BadRequestException('The area range is inverted');
   }
 }
 
@@ -102,8 +186,26 @@ export class PublicProperty {
   @ApiPropertyOptional({ enum: listingAmenities, isArray: true })
   amenities?: string[];
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'First processed public gallery photo, when available',
+  })
+  coverPhotoId?: string;
+
   @ApiPropertyOptional({ type: PublicListingPin })
   mapPin?: PublicListingPin;
+
+  @ApiPropertyOptional({ type: Number, minimum: 0, maximum: 20 })
+  bedrooms?: number;
+
+  @ApiPropertyOptional({ type: Number, minimum: 0, maximum: 20 })
+  bathrooms?: number;
+
+  @ApiPropertyOptional({ type: Number, minimum: 10, maximum: 10000 })
+  areaSqm?: number;
+
+  @ApiPropertyOptional({ enum: listingPropertyTypes })
+  propertyType?: ListingPropertyType;
 }
 
 export class PropertyPage {

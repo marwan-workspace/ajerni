@@ -1,6 +1,13 @@
 import 'dart:convert';
 
 import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
+import 'package:ajerni_app/src/core/theme/app_theme.dart';
+import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
+import 'package:ajerni_app/src/features/communication/connected_messages_screen.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:ajerni_app/src/core/l10n/connected_time.dart';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
@@ -20,7 +27,93 @@ const _content = 'Synthetic message for the owner';
 http.Response _json(Object value, [int status = 200]) =>
     http.Response(jsonEncode(value), status);
 
+class _Participant extends ConnectedAccountController {
+  @override
+  ConnectedAccount? build() => const ConnectedAccount(
+    ConnectedProfile('tenant', 'Test', 'tenant', false),
+  );
+}
+
+class _EmptyThread extends Fake implements ListingMessagesRepository {
+  int reads = 0;
+  @override
+  Future<ConversationPage<ListingMessage>> messages(
+    String id, {
+    String? cursor,
+  }) async {
+    reads++;
+    return const ConversationPage([], null);
+  }
+}
+
 void main() {
+  for (final ar in [false, true]) {
+    for (final (width, scale) in [(412.0, 1.0), (320.0, 1.0), (320.0, 2.0)]) {
+      testWidgets(
+        'thread toolbar fits one row at $width, type $scale, Arabic $ar',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 760);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final locale = Locale(ar ? 'ar' : 'en');
+          final repo = _EmptyThread();
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                connectedAccountProvider.overrideWith(_Participant.new),
+                listingMessagesRepositoryProvider.overrideWithValue(repo),
+              ],
+              child: MaterialApp(
+                locale: locale,
+                theme: AppTheme.build(locale),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  ...GlobalMaterialLocalizations.delegates,
+                ],
+                home: const ConnectedMessagesScreen(id: _thread),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final viewings = find.byIcon(Icons.event_outlined);
+          final report = find.byIcon(Icons.flag_outlined);
+          final refresh = find.byIcon(Icons.refresh);
+          final y = tester.getCenter(viewings).dy;
+          for (final action in [viewings, report, refresh]) {
+            expect(action.hitTestable(), findsOneWidget);
+            expect(tester.getCenter(action).dy, closeTo(y, 2));
+            final bounds = tester.getRect(action);
+            expect(bounds.left, greaterThanOrEqualTo(0));
+            expect(bounds.right, lessThanOrEqualTo(width));
+          }
+          final context = tester.element(refresh);
+          for (final key in [
+            'viewingsTitle',
+            'conversationReportAccount',
+            'chatRefresh',
+          ]) {
+            final label = context.t(key);
+            if (find.text(label).evaluate().isEmpty) {
+              expect(find.byTooltip(label), findsOneWidget);
+            } else {
+              final bounds = tester.getRect(find.text(label));
+              expect(bounds.left, greaterThanOrEqualTo(0));
+              expect(bounds.right, lessThanOrEqualTo(width));
+            }
+          }
+          await tester.tap(refresh);
+          await tester.pumpAndSettle();
+          expect(repo.reads, 2);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   testWidgets('message retry preserves the original body and idempotency key', (
     tester,
   ) async {
@@ -35,6 +128,7 @@ void main() {
         }),
       ),
     );
+    var revoked = false;
     final keys = <String?>[];
     final reports = <Map<String, dynamic>>[];
     final api = ConnectedApi(
@@ -58,8 +152,16 @@ void main() {
             'items': [
               {
                 'id': _thread,
+                'createdAt': '2026-12-07T09:00:00Z',
                 'propertyId': _property,
                 'ownerId': 'fixture-owner',
+                'inquirerId': 'fixture-tenant',
+              },
+              {
+                'id': 'other-chat',
+                'createdAt': '2026-12-07T09:00:00Z',
+                'propertyId': 'other-property',
+                'ownerId': 'other-owner',
                 'inquirerId': 'fixture-tenant',
               },
             ],
@@ -76,6 +178,7 @@ void main() {
           return _json({'id': 'synthetic-report'}, 201);
         }
         expect(path, '/api/v1/conversations/$_thread/messages');
+        if (revoked) return _json({}, 403);
         if (request.method == 'GET') {
           return _json({
             'items': [
@@ -97,6 +200,8 @@ void main() {
             'error': {'code': 'RATE_LIMITED'},
           }, 429);
         }
+        // The server accepted the write but the client lost part of the reply.
+        if (keys.length == 2) return http.Response('{"id":', 201);
         return _json({
           'id': 'fixture-message',
           'senderId': 'fixture-tenant',
@@ -131,9 +236,61 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Conversation with the owner'));
+    final entries = find.text('Conversation with the owner');
+    expect(entries, findsNWidgets(2));
+    final started = formatConnectedLocalTime(
+      tester.element(entries.first),
+      DateTime.parse('2026-12-07T09:00:00Z'),
+    );
+    expect(find.text('Conversation 1 · Started $started'), findsOneWidget);
+    expect(find.text('Conversation 2 · Started $started'), findsOneWidget);
+    expect(find.textContaining(_thread.split('-').first), findsNothing);
+    expect(find.textContaining(_property.split('-').first), findsNothing);
+    await tester.tap(entries.first);
     await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    void resetScreen() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetViewInsets();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    }
+
+    addTearDown(resetScreen);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final activeInput = tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byType(TextField),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .focusNode;
+    expect(activeInput.hasFocus, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(activeInput.hasFocus, isTrue);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: find.byType(TextField),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode,
+      same(activeInput),
+    );
     await tester.enterText(find.byType(TextField), _content);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Send message').hitTestable(), findsOneWidget);
+    resetScreen();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Send message'));
     await tester.pumpAndSettle();
     expect(find.text('Too many attempts. Try again later.'), findsOneWidget);
@@ -143,6 +300,25 @@ void main() {
     expect(keys.length, 2);
     expect(keys.first, matches(RegExp(r'^[0-9a-f-]{36}$')));
     expect(keys.last, keys.first);
+    expect(
+      find.textContaining('The message could not be confirmed'),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    await tester.tap(find.text('Retry same message'));
+    await tester.pumpAndSettle();
+    expect(keys, hasLength(3));
+    expect(keys.last, keys.first);
+    final context = tester.element(find.byType(TextField));
+    expect(
+      find.text(
+        formatConnectedLocalTime(
+          context,
+          DateTime.parse('2026-12-07T10:30:00Z'),
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(SelectableText, _content), findsOneWidget);
     expect(find.text('Report message'), findsOneWidget);
     await tester.tap(find.text('Report message'));
@@ -169,5 +345,15 @@ void main() {
         'details': '',
       },
     ]);
+    revoked = true;
+    await tester.tap(find.text('Refresh messages'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This listing conversation is unavailable.'),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
+    expect(find.widgetWithText(SelectableText, _content), findsNothing);
+    expect(find.text('A synthetic reply'), findsNothing);
   });
 }

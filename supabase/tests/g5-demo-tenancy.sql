@@ -29,17 +29,22 @@ begin
     values(listing,owner_id_demo,'Demo listing','Amman','Synthetic','rent',350,'available');
   perform set_config('request.jwt.claim.sub',renter::text,true);
   offer := (public.write_rental_offer(gen_random_uuid(),'create',listing,
-    p_monthly_rent => '345',p_starts_on => today)->>'id')::uuid;
+    p_monthly_rent => '345.001',p_starts_on => today)->>'id')::uuid;
   perform set_config('request.jwt.claim.sub',owner_id_demo::text,true);
   perform public.write_rental_offer(gen_random_uuid(),'accept',p_offer_id => offer,p_expected_revision => 1);
   lease := public.draft_contract_from_offer(offer);
   select id into strict v from public.contract_versions where contract_id = lease;
-  v := public.propose_contract_version(lease,v,gen_random_uuid(),'350.250',today,first_end);
+  if not exists(select 1 from public.contract_versions where id = v and monthly_rent = 345.001)
+  then raise exception 'Accepted offer lost fils'; end if;
+  v := public.propose_contract_version(lease,v,gen_random_uuid(),'350.251',today,first_end);
   foreach actor in array array[owner_id_demo, renter] loop
     perform set_config('request.jwt.claim.sub',actor::text,true);
     perform public.record_contract_version_review(lease,v,'approved');
   end loop;
   select sha256 into strict sha from public.contract_demo_review_copies where version_id = v;
+  if not exists (select 1 from public.contract_demo_review_copies where version_id = v
+      and snapshot_text::jsonb->>'monthlyRentJod' = '350.251')
+  then raise exception 'Review copy lost fils'; end if;
   begin
     perform public.activate_demo_tenancy(lease,v,owner_id_demo,sha);
     raise exception 'Unsigned activation' using errcode = 'XX000';
@@ -68,11 +73,16 @@ begin
   perform public.activate_demo_tenancy(lease,v,owner_id_demo,sha);
   perform public.activate_demo_tenancy(lease,v,owner_id_demo,sha);
   if not exists (select 1 from public.contracts where id = lease and status = 'active'
-      and end_date = first_end and monthly_rent = 350.25)
+      and end_date = first_end and monthly_rent = 350.251)
     or not exists (select 1 from public.properties where id = listing and status = 'rented')
     or (select count(*) from public.notifications where kind = 'demo_tenancy_active' and resource_id = lease) <> 2
   then raise exception 'Activation did not promote exact revision or delivery duplicated'; end if;
-  proposal := public.propose_lease_renewal(lease,gen_random_uuid(),first_end,first_end+1,first_end+100,'360.750');
+  perform set_config('request.jwt.claim.sub',owner_id_demo::text,true);
+  perform public.create_rent_charge(lease,gen_random_uuid(),today);
+  if not exists(select 1 from public.rent_charges where contract_id = lease and amount_jod = 350.251)
+  then raise exception 'Simulated rent charge lost fils'; end if;
+  perform set_config('request.jwt.claim.sub',renter::text,true);
+  proposal := public.propose_lease_renewal(lease,gen_random_uuid(),first_end,first_end+1,first_end+100,'360.759');
   begin
     perform public.prepare_demo_renewal(lease,proposal,renter);
     raise exception 'Pending proposal progressed' using errcode = 'XX000';
@@ -88,7 +98,7 @@ begin
   child := public.prepare_demo_renewal(lease,proposal,renter);
   if child is distinct from public.prepare_demo_renewal(lease,proposal,owner_id_demo)
      or public.draft_contract_from_offer(offer) is distinct from lease
-     or not exists(select 1 from public.contract_versions where contract_id = child and monthly_rent = 360.75)
+     or not exists(select 1 from public.contract_versions where contract_id = child and monthly_rent = 360.759)
      or not exists(select 1 from public.contracts where id = lease and status = 'active' and end_date = first_end)
   then raise exception 'Renewal retry changed original or duplicated draft'; end if;
   select id into strict v from public.contract_versions where contract_id = child;
@@ -136,7 +146,7 @@ begin
   perform public.issue_demo_agreement_document(child,v,renter,sha,doc,encode(convert_to('%PDF-renewal','UTF8'),'base64'));
   perform public.activate_demo_tenancy(child,v,owner_id_demo,sha);
   perform public.activate_demo_tenancy(child,v,owner_id_demo,sha);
-  if not exists(select 1 from public.contracts where id = lease and status = 'completed' and monthly_rent = 350.25)
+  if not exists(select 1 from public.contracts where id = lease and status = 'completed' and monthly_rent = 350.251)
     or not exists(select 1 from public.contracts where id = child and status = 'active' and monthly_rent = 361.50)
     or (select count(*) from ajerni_internal.demo_tenancy_activations where actor_id = owner_id_demo) <> 2
   then raise exception 'Renewal activation changed history or duplicated events'; end if;
