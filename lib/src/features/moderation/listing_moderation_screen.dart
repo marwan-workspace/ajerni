@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_moderation_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -54,8 +57,10 @@ class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
   @override
   Widget build(BuildContext context) {
     final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('moderationTitle'))),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('moderationTitle')),
       body: actor != widget.actorId
           ? Center(child: Text(context.t('connectedSignIn')))
           : Column(

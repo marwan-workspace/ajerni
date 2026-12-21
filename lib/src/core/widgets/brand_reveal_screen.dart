@@ -26,6 +26,7 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
   late final Animation<double> _glow;
   late final Animation<double> _captionFade;
   late final Animation<Offset> _captionSlide;
+  Timer? _navTimer;
 
   @override
   void initState() {
@@ -49,7 +50,7 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
     _controller.forward();
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        Timer(const Duration(milliseconds: 450), () {
+        _navTimer = Timer(const Duration(milliseconds: 450), () {
           if (mounted) context.go('/home');
         });
       }
@@ -58,14 +59,16 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
 
   @override
   void dispose() {
+    _navTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: dark ? context.surfaces.page : AppColors.card,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,

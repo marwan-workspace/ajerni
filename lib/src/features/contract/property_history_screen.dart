@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../auth/connected_account_screen.dart';
 
@@ -19,8 +22,10 @@ class PropertyHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(connectedAccountProvider)?.profile?.id;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('propertyHistoryTitle'))),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('propertyHistoryTitle')),
       body: current != actor
           ? Center(child: Text(context.t('contractSignIn')))
           : _HistoryEvents(

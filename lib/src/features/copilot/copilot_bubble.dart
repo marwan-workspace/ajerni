@@ -19,7 +19,8 @@ const _trashSize = 68.0;
 
 /// The draggable copilot bubble and its trash target, laid over the tab shell.
 class CopilotBubbleLayer extends ConsumerStatefulWidget {
-  const CopilotBubbleLayer({super.key});
+  const CopilotBubbleLayer({super.key, this.onOpen});
+  final VoidCallback? onOpen;
 
   @override
   ConsumerState<CopilotBubbleLayer> createState() => _CopilotBubbleLayerState();
@@ -77,6 +78,7 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
         final area = constraints.biggest;
         final rtl = Directionality.of(context) == TextDirection.rtl;
         final bottomLimit = area.height - AppDimens.navBottomOffset - AppDimens.navHeight - 10 - _bubbleSize;
+        if (bottomLimit < 40 || area.width < _bubbleSize) return const SizedBox.shrink();
         final home = Offset(
           rtl ? area.width - AppDimens.navMargin - _bubbleSize : AppDimens.navMargin,
           bottomLimit - 4,
@@ -115,7 +117,7 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
                 button: true,
                 label: context.t('copilotOpen'),
                 child: GestureDetector(
-                  onTap: _open,
+                  onTap: widget.onOpen ?? _open,
                   onPanStart: (_) => setState(() {
                     _pos = pos;
                     _dragging = true;

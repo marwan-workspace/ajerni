@@ -393,6 +393,31 @@ class ConnectedAccountRepository {
     );
     return _Session(readApiObject(response), _now());
   }
+
+  /// Uploads raw bytes to a Supabase Storage object (same project as auth).
+  /// The object path is only writable by its reserving owner, enforced by
+  /// storage RLS (see listing photo quarantine uploads).
+  Future<void> uploadStorageObject({
+    required String bucket,
+    required String objectPath,
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    final generation = _generation;
+    final session = await _activeSession();
+    if (_generation != generation) throw const ConnectedApiException(401);
+    final response = await _auth.send(
+      'POST',
+      ['storage', 'v1', 'object', bucket, ...objectPath.split('/')],
+      token: session.access,
+      publicKey: _publicKey,
+      upload: (data: bytes, contentType: contentType),
+    );
+    if (_generation != generation) throw const ConnectedApiException(401);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
 }
 
 final connectedAccountRepositoryProvider = Provider<ConnectedAccountRepository>(

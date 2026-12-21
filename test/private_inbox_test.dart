@@ -135,6 +135,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'tenant@example.test');

@@ -3,7 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/badges.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
+import '../../data/repositories/private_inbox_repository.dart';
+import '../../data/repositories/rental_offers_repository.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../data/repositories/connected_account_repository.dart';
@@ -70,6 +77,85 @@ class _LessorPage extends ConsumerWidget {
   }
 }
 
+class ConnectedOwnerHomeScreen extends StatelessWidget {
+  const ConnectedOwnerHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _LessorPage(
+    title: 'myListings',
+    builder: (profile) =>
+        _OwnerListingsPage(key: ObjectKey(profile), home: profile),
+  );
+}
+
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+  final bool highlighted;
+  const _StatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onTap,
+    this.highlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: dark
+              ? (highlighted ? colors.primaryContainer : colors.surface)
+              : highlighted
+              ? AppColors.badgeGreenBg
+              : AppColors.card,
+          borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+          border: Border.all(
+            color: dark
+                ? colors.outlineVariant
+                : highlighted
+                ? AppColors.green
+                : AppColors.border,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              icon,
+              color: dark ? colors.primary : AppColors.green,
+              size: 20,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              value,
+              style: context.type.hero.copyWith(
+                fontSize: 22,
+                color: colors.onSurface,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: context.type.small.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ConnectedOwnerListingsScreen extends StatelessWidget {
   const ConnectedOwnerListingsScreen({super.key});
 
@@ -81,7 +167,8 @@ class ConnectedOwnerListingsScreen extends StatelessWidget {
 }
 
 class _OwnerListingsPage extends ConsumerStatefulWidget {
-  const _OwnerListingsPage({super.key});
+  const _OwnerListingsPage({super.key, this.home});
+  final ConnectedProfile? home;
 
   @override
   ConsumerState<_OwnerListingsPage> createState() => _OwnerListingsPageState();
@@ -98,7 +185,56 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
   @override
   void initState() {
     super.initState();
-    _load(reset: true);
+    _refreshHome();
+  }
+
+  RentalOfferPage? _offers;
+  bool _hasUnread = false;
+
+  Future<void> _refreshHome() async {
+    final listings = _load(reset: true);
+    if (widget.home == null) return listings;
+    final request = _request;
+    final auth = ref.read(connectedAccountProvider.notifier);
+    final offers = ref.read(rentalOffersRepositoryProvider);
+    final inbox = ref.read(privateInboxRepositoryProvider);
+    await Future.wait([
+      listings,
+      auth
+          .runAuthenticated(() => offers.list())
+          .then<void>(
+            (page) {
+              if (mounted && request == _request) {
+                setState(() => _offers = page);
+              }
+            },
+            onError: (Object _) {
+              // Unknown counts are shown as a dash. The card still opens the full queue.
+              if (mounted && request == _request) {
+                setState(() => _offers = null);
+              }
+            },
+          ),
+      auth
+          .runAuthenticated(() => inbox.list(unreadOnly: true))
+          .then<void>(
+            (page) {
+              if (mounted && request == _request) {
+                setState(() => _hasUnread = page.items.isNotEmpty);
+              }
+            },
+            onError: (Object _) {
+              if (mounted && request == _request) {
+                setState(() => _hasUnread = false);
+              }
+            },
+          ),
+    ]);
+  }
+
+  Future<void> _visit(String area) async {
+    await context.push<void>('/browse/account/$area');
+    if (mounted) await _refreshHome();
   }
 
   Future<void> _load({required bool reset}) async {
@@ -128,7 +264,11 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
     }
   }
 
-  Future<void> _open(String? id, {bool edit = false}) async {
+  Future<void> _open(
+    String? id, {
+    bool edit = false,
+    _ListingAction? action,
+  }) async {
     final owner = ref.read(connectedAccountProvider)?.profile?.id;
     if (owner == null) return;
     final navigator = Navigator.of(context);
@@ -141,10 +281,12 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
     if (target != null &&
         ref.read(connectedAccountProvider)?.profile?.id == owner) {
       await navigator.push<void>(
-        MaterialPageRoute(builder: (_) => _detail(target, owner, edit: edit)),
+        MaterialPageRoute(
+          builder: (_) => _detail(target, owner, edit: edit, action: action),
+        ),
       );
     }
-    if (mounted) await _load(reset: true);
+    if (mounted) await _refreshHome();
   }
 
   String? _cover(OwnedListing item) {
@@ -163,12 +305,297 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
     ]).toString();
   }
 
+  Widget _badge(OwnedListing item) {
+    final (bg, fg) = switch (item.status) {
+      OwnerListingStatus.available || OwnerListingStatus.rented => (
+        AppColors.badgeGreenBg,
+        AppColors.badgeGreenText,
+      ),
+      OwnerListingStatus.reserved => (
+        AppColors.badgeAmberBg,
+        AppColors.badgeAmberText,
+      ),
+      _ => (AppColors.segmentBg, AppColors.textMuted),
+    };
+    return AppBadge(
+      label: _status(context, item.status),
+      background: bg,
+      foreground: fg,
+    );
+  }
+
+  Widget _preview(OwnedListing item) {
+    final listing = item.listing;
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final compact =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18;
+    final row = Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+          child: SizedBox.square(
+            dimension: 52,
+            child: ListingImagePlaceholder(
+              height: 52,
+              variant: listing.id.codeUnits.fold<int>(0, (a, b) => a + b),
+              photoUrl: _cover(item),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                listing.title,
+                style: context.type.cardTitleMedium.copyWith(
+                  color: colors.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              DefaultTextStyle(
+                style: context.type.small.copyWith(
+                  color: dark ? colors.primary : AppColors.rustText,
+                ),
+                child:
+                    listing.monthlyRentJod == null &&
+                        listing.salePriceJod == null
+                    ? Text(listing.city)
+                    : ListingPrices(listing: listing),
+              ),
+              if (compact) ...[const SizedBox(height: 6), _badge(item)],
+            ],
+          ),
+        ),
+        if (!compact) ...[const SizedBox(width: 8), _badge(item)],
+      ],
+    );
+    return InkWell(
+      onTap: () => _open(listing.id),
+      borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+      child: dark
+          ? GlassSurface(
+              tint: colors.surface,
+              padding: const EdgeInsets.all(10),
+              child: row,
+            )
+          : InfoCard(padding: const EdgeInsets.all(10), child: row),
+    );
+  }
+
+  Widget _dashboard(ConnectedProfile owner) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final pending = _offers?.items
+        .where((offer) => offer.lessorId == owner.id && offer.isOpen)
+        .length;
+    const gutter = AppDimens.screenPadding;
+    return Scaffold(
+      backgroundColor: dark ? colors.surface : AppColors.sand,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(
+          bottom: AppDimens.navHeight + AppDimens.navBottomOffset,
+        ),
+        child: FloatingActionButton(
+          heroTag: null,
+          tooltip: context.t('ownerNewDraft'),
+          backgroundColor: AppColors.rust,
+          onPressed: () => _open(null),
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refreshHome,
+        color: AppColors.green,
+        backgroundColor: AppColors.card,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          children: [
+            Container(
+              color: dark ? colors.surfaceContainer : AppColors.card,
+              padding: EdgeInsets.fromLTRB(
+                gutter,
+                MediaQuery.paddingOf(context).top + 12,
+                gutter,
+                20,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.t('ownerWelcomeBack', {
+                            'name': owner.fullName.isEmpty
+                                ? context.t('roleOwner')
+                                : owner.fullName,
+                          }),
+                          style: context.type.sectionHeading.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.t('ownerHomeSubtitle'),
+                          style: context.type.small.copyWith(
+                            color: dark ? colors.primary : AppColors.rustText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.t('navExplore'),
+                    icon: const Icon(Icons.explore_outlined),
+                    onPressed: () => context.go('/browse?explore=1'),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: context.t('navNotifications'),
+                    child: GlassCircle(
+                      tint: dark
+                          ? colors.surfaceContainerHighest
+                          : AppColors.surfaceMuted,
+                      tintOpacity: 1,
+                      onTap: () => _visit('notifications'),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            Icons.notifications_none,
+                            color: colors.onSurface,
+                          ),
+                          if (_hasUnread)
+                            const Positioned(
+                              right: -4,
+                              top: -4,
+                              child: CircleAvatar(
+                                radius: 5,
+                                backgroundColor: AppColors.badgeDot,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 160),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatCard(
+                              icon: Icons.home_work_outlined,
+                              label: context.t('myListings'),
+                              value: _loading || _failed
+                                  ? '—'
+                                  : '${_listings.length}${_cursor == null ? "" : "+"}',
+                              onTap: () => _visit('listings'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _StatCard(
+                              icon: Icons.local_offer_outlined,
+                              label: context.t('pendingOffersCount'),
+                              value:
+                                  pending == null ||
+                                      (pending == 0 &&
+                                          _offers?.nextCursor != null)
+                                  ? '—'
+                                  : '$pending${_offers?.nextCursor == null ? "" : "+"}',
+                              highlighted: (pending ?? 0) > 0,
+                              onTap: () => _visit('offers'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.t('yourListingsSection'),
+                              style: context.type.sectionHeading.copyWith(
+                                color: colors.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (_listings.isNotEmpty)
+                            TextButton(
+                              onPressed: () => _visit('listings'),
+                              child: Text(context.t('viewAll')),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (_loading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_failed)
+                        ErrorState(
+                          message: context.t('publicLoadError'),
+                          onRetry: _refreshHome,
+                        )
+                      else if (_listings.isEmpty)
+                        EmptyState(
+                          icon: Icons.home_work_outlined,
+                          title: context.t('addAListingPrompt'),
+                          action: FilledButton(
+                            onPressed: () => _open(null),
+                            child: Text(context.t('addAListing')),
+                          ),
+                        )
+                      else
+                        for (final item in _listings.take(3))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _preview(item),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.home case final owner?) return _dashboard(owner);
+    final verified =
+        ref.watch(connectedAccountProvider)?.profile?.isVerified == true;
+    final compact =
+        MediaQuery.sizeOf(context).width < 390 ||
+        MediaQuery.textScalerOf(context).scale(14) > 16;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('myListings'))),
+      backgroundColor: theme.brightness == Brightness.dark
+          ? colors.surface
+          : AppColors.sand,
+      appBar: theme.brightness == Brightness.dark
+          ? AppBar(title: Text(context.t('myListings')))
+          : GlassAppBar(title: context.t('myListings')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -230,80 +657,144 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
                           onTap: () => _open(item.listing.id),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
-                            child: Row(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SizedBox.square(
-                                  dimension: 72,
-                                  child: ListingImagePlaceholder(
-                                    variant: item.listing.id.codeUnits
-                                        .fold<int>(0, (a, b) => a + b),
-                                    borderRadius: BorderRadius.circular(16),
-                                    photoUrl: _cover(item),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.listing.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        AppDimens.inputRadiusLarge,
                                       ),
-                                      Text(item.listing.city),
-                                      const SizedBox(height: 6),
-                                      DefaultTextStyle.merge(
-                                        style: TextStyle(
-                                          color: colors.tertiary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                        child: ListingPrices(
-                                          listing: item.listing,
+                                      child: SizedBox.square(
+                                        dimension: 76,
+                                        child: ListingImagePlaceholder(
+                                          height: 76,
+                                          variant: item.listing.id.codeUnits
+                                              .fold<int>(0, (a, b) => a + b),
+                                          photoUrl: _cover(item),
                                         ),
                                       ),
-                                      const SizedBox(height: 6),
-                                      DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: colors.secondaryContainer,
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
-                                          ),
-                                          child: Text(
-                                            _status(context, item.status),
-                                            style: theme.textTheme.labelMedium
-                                                ?.copyWith(
-                                                  color: colors
-                                                      .onSecondaryContainer,
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.listing.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: context.type.sectionHeading
+                                                .copyWith(
+                                                  color: colors.onSurface,
                                                 ),
                                           ),
-                                        ),
+                                          const SizedBox(height: 6),
+                                          Text(item.listing.city),
+                                          const SizedBox(height: 6),
+                                          DefaultTextStyle.merge(
+                                            style: TextStyle(
+                                              color:
+                                                  theme.brightness ==
+                                                      Brightness.dark
+                                                  ? colors.primary
+                                                  : AppColors.rustText,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                            child: ListingPrices(
+                                              listing: item.listing,
+                                            ),
+                                          ),
+                                          if (compact) ...[
+                                            const SizedBox(height: 6),
+                                            _badge(item),
+                                          ],
+                                        ],
                                       ),
+                                    ),
+                                    if (!compact) ...[
+                                      const SizedBox(width: 8),
+                                      _badge(item),
+                                    ],
+                                  ],
+                                ),
+                                if (item.canArchive ||
+                                    item.status ==
+                                        OwnerListingStatus.archived ||
+                                    (verified &&
+                                        item.status ==
+                                            OwnerListingStatus.reserved)) ...[
+                                  const SizedBox(height: 14),
+                                  const Divider(height: 1),
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (item.canArchive) ...[
+                                        IconButton.filledTonal(
+                                          icon: const Icon(Icons.edit_outlined),
+                                          tooltip: context.t('editListing'),
+                                          onPressed: () => _open(
+                                            item.listing.id,
+                                            edit: true,
+                                          ),
+                                        ),
+                                        IconButton.filledTonal(
+                                          icon: const Icon(
+                                            Icons.archive_outlined,
+                                          ),
+                                          tooltip: context.t('ownerArchive'),
+                                          onPressed: () => _open(
+                                            item.listing.id,
+                                            action: _ListingAction.archive,
+                                          ),
+                                        ),
+                                      ],
+                                      if (item.status ==
+                                          OwnerListingStatus.archived)
+                                        IconButton.filledTonal(
+                                          icon: const Icon(
+                                            Icons.unarchive_outlined,
+                                          ),
+                                          tooltip: context.t(
+                                            'unarchiveListing',
+                                          ),
+                                          onPressed: () => _open(
+                                            item.listing.id,
+                                            action: _ListingAction.unarchive,
+                                          ),
+                                        ),
+                                      if (verified &&
+                                          item.status ==
+                                              OwnerListingStatus.draft)
+                                        OutlinedButton(
+                                          onPressed: () => _open(
+                                            item.listing.id,
+                                            action: _ListingAction.publish,
+                                          ),
+                                          child: Text(
+                                            context.t('publishListing'),
+                                          ),
+                                        ),
+                                      if (verified &&
+                                          item.status ==
+                                              OwnerListingStatus.reserved)
+                                        OutlinedButton(
+                                          onPressed: () => _open(
+                                            item.listing.id,
+                                            action: _ListingAction.markRented,
+                                          ),
+                                          child: Text(
+                                            context.t('ownerMarkRented'),
+                                          ),
+                                        ),
                                     ],
                                   ),
-                                ),
-                                if (item.status == OwnerListingStatus.draft ||
-                                    item.status == OwnerListingStatus.available)
-                                  IconButton.filledTonal(
-                                    icon: const Icon(Icons.edit_outlined),
-                                    tooltip: context.t('editListing'),
-                                    onPressed: () =>
-                                        _open(item.listing.id, edit: true),
-                                  )
-                                else
-                                  const DirectionalIcon(Icons.chevron_right),
+                                ],
                               ],
                             ),
                           ),
@@ -343,7 +834,12 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
   }
 }
 
-Widget _detail(String id, String owner, {required bool edit}) => _LessorPage(
+Widget _detail(
+  String id,
+  String owner, {
+  required bool edit,
+  _ListingAction? action,
+}) => _LessorPage(
   owner: owner,
   title: 'publicListingDetails',
   builder: (profile) => _OwnerDetail(
@@ -351,6 +847,7 @@ Widget _detail(String id, String owner, {required bool edit}) => _LessorPage(
     id: id,
     verified: profile.isVerified,
     edit: edit,
+    action: action,
   ),
 );
 
@@ -362,8 +859,10 @@ class _OwnerDetail extends ConsumerStatefulWidget {
     required this.id,
     required this.verified,
     required this.edit,
+    this.action,
   });
   final bool edit;
+  final _ListingAction? action;
   final String id;
   final bool verified;
 
@@ -380,14 +879,14 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
   void initState() {
     super.initState();
     _listing = ref._ownerRequest((repository) => repository.get(widget.id));
-    if (widget.edit) {
+    if (widget.edit || widget.action != null) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _openEditorWhenReady(),
+        (_) => _openActionWhenReady(),
       );
     }
   }
 
-  Future<void> _openEditorWhenReady() async {
+  Future<void> _openActionWhenReady() async {
     final pending = _listing;
     final OwnedListing item;
     try {
@@ -400,6 +899,25 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
         _busy ||
         pending != _listing ||
         !ModalRoute.of(context)!.isCurrent) {
+      return;
+    }
+    if (widget.action case final action?) {
+      // Refresh the listing before prompting. Its state may have changed since the list loaded.
+      final allowed = switch (action) {
+        _ListingAction.publish =>
+          widget.verified && item.status == OwnerListingStatus.draft,
+        _ListingAction.archive => item.canArchive,
+        _ListingAction.unarchive => item.status == OwnerListingStatus.archived,
+        _ListingAction.markRented =>
+          widget.verified && item.status == OwnerListingStatus.reserved,
+        _ListingAction.unpublish => item.status == OwnerListingStatus.available,
+      };
+      if (allowed) {
+        await _transition(
+          action,
+          preview: action == _ListingAction.publish ? item.listing : null,
+        );
+      }
       return;
     }
     if (item.status == OwnerListingStatus.draft) {
@@ -727,6 +1245,86 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
   late int? _bedrooms = widget.item?.listing.bedrooms;
   late int? _bathrooms = widget.item?.listing.bathrooms;
   bool _specsEdited = false;
+  bool _amenitiesEdited = false;
+  bool _loadingAmenities = false;
+  bool _amenitiesFailed = false;
+  OwnedListingDiscovery? _discovery;
+  final _amenities = <String>{};
+
+  Future<void> _loadAmenities() async {
+    final id = widget.item?.listing.id;
+    if (id == null || _loadingAmenities || _discovery != null) return;
+    setState(() {
+      _loadingAmenities = true;
+      _amenitiesFailed = false;
+    });
+    try {
+      final repo = ref.read(listingDiscoveryRepositoryProvider);
+      final details = await ref
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(() => repo.read(id));
+      if (!mounted) return;
+      setState(() {
+        _discovery = details;
+        _amenities.addAll(details.amenities);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _amenitiesFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingAmenities = false);
+    }
+  }
+
+  Widget _chip(String label, bool selected, ValueChanged<bool> action) =>
+      ChoiceChip(
+        shape: const StadiumBorder(),
+        showCheckmark: false,
+        selectedColor: AppColors.green,
+        label: Text(
+          label,
+          style: selected ? const TextStyle(color: Colors.white) : null,
+        ),
+        selected: selected,
+        onSelected: _busy ? null : action,
+      );
+
+  Widget _numbers(String key, int? value, ValueChanged<int?> change) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(context.t(key), style: Theme.of(context).textTheme.labelLarge),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final number in [0, 1, 2, 3, 4])
+            _chip(
+              '$number',
+              value == number,
+              (selected) => setState(() {
+                change(selected ? number : null);
+                _specsEdited = true;
+              }),
+            ),
+          DropdownButton<int>(
+            value: value != null && value > 4 ? value : null,
+            hint: const Text('5+'),
+            items: [
+              for (var n = 5; n <= 20; n++)
+                DropdownMenuItem(value: n, child: Text('$n')),
+            ],
+            onChanged: _busy
+                ? null
+                : (n) => setState(() {
+                    change(n == value ? null : n);
+                    _specsEdited = true;
+                  }),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+    ],
+  );
   bool _specsLoading = false;
   late bool _specsLoaded = widget.item == null;
   bool _specsLoadFailed = false;
@@ -821,6 +1419,17 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
             .read(connectedAccountProvider.notifier)
             .runAuthenticated(() => discovery.saveSpecs(savedId, specs));
       }
+      if (mounted && _amenitiesEdited) {
+        final repo = ref.read(listingDiscoveryRepositoryProvider);
+        final details = OwnedListingDiscovery(
+          neighborhood: _discovery?.neighborhood ?? '',
+          pin: _discovery?.pin,
+          amenities: Set.of(_amenities),
+        );
+        await ref
+            .read(connectedAccountProvider.notifier)
+            .runAuthenticated(() => repo.save(savedId, details));
+      }
       if (mounted) Navigator.of(context).pop(savedId);
     } catch (error) {
       if (!mounted) return;
@@ -831,7 +1440,7 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
           error.status >= 500 ||
           error.status == 408;
       setState(() {
-        _createUncertain = id == null && uncertain;
+        _createUncertain = id == null && _createdId == null && uncertain;
         _errorKey = _createUncertain
             ? 'ownerCreateUncertain'
             : _actionError(error);
@@ -937,6 +1546,15 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
           ),
         ),
       ),
+      bottomNavigationBar: _pricing
+          ? null
+          : SafeArea(
+              minimum: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              child: FilledButton(
+                onPressed: _busy ? null : () => _step(true),
+                child: Text(context.t('continueLabel')),
+              ),
+            ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -991,105 +1609,35 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
                               onRetry: _loadExistingSpecs,
                             )
                           else ...[
-                            DropdownButtonFormField<String?>(
-                              key: ValueKey('type_$_propertyType'),
-                              initialValue: _propertyType,
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                labelText: context.t('mapPropertyType'),
-                                border: const OutlineInputBorder(),
-                              ),
-                              items: [
-                                DropdownMenuItem<String?>(
-                                  value: null,
-                                  child: Text(context.t('specUnspecified')),
-                                ),
-                                for (final type in listingPropertyTypes)
-                                  DropdownMenuItem<String?>(
-                                    value: type,
-                                    child: Text(
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: [
+                                  for (final type in listingPropertyTypes)
+                                    _chip(
                                       context.t('mapPropertyType_$type'),
+                                      _propertyType == type,
+                                      (selected) => setState(() {
+                                        _propertyType = selected ? type : null;
+                                        _specsEdited = true;
+                                      }),
                                     ),
-                                  ),
-                              ],
-                              onChanged: _busy
-                                  ? null
-                                  : (value) => setState(() {
-                                      _propertyType = value;
-                                      _specsEdited = true;
-                                    }),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: DropdownButtonFormField<int?>(
-                                    key: ValueKey('beds_$_bedrooms'),
-                                    initialValue: _bedrooms,
-                                    isExpanded: true,
-                                    decoration: InputDecoration(
-                                      labelText: context.t('bedroomsLabel'),
-                                      border: const OutlineInputBorder(),
-                                    ),
-                                    items: [
-                                      DropdownMenuItem<int?>(
-                                        value: null,
-                                        child: Text(
-                                          context.t('specUnspecified'),
-                                        ),
-                                      ),
-                                      DropdownMenuItem<int?>(
-                                        value: 0,
-                                        child: Text(context.t('specStudio')),
-                                      ),
-                                      for (var count = 1; count <= 20; count++)
-                                        DropdownMenuItem<int?>(
-                                          value: count,
-                                          child: Text('$count'),
-                                        ),
-                                    ],
-                                    onChanged: _busy
-                                        ? null
-                                        : (value) => setState(() {
-                                            _bedrooms = value;
-                                            _specsEdited = true;
-                                          }),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: DropdownButtonFormField<int?>(
-                                    key: ValueKey('baths_$_bathrooms'),
-                                    initialValue: _bathrooms,
-                                    isExpanded: true,
-                                    decoration: InputDecoration(
-                                      labelText: context.t('bathroomsLabel'),
-                                      border: const OutlineInputBorder(),
-                                    ),
-                                    items: [
-                                      DropdownMenuItem<int?>(
-                                        value: null,
-                                        child: Text(
-                                          context.t('specUnspecified'),
-                                        ),
-                                      ),
-                                      for (var count = 0; count <= 20; count++)
-                                        DropdownMenuItem<int?>(
-                                          value: count,
-                                          child: Text('$count'),
-                                        ),
-                                    ],
-                                    onChanged: _busy
-                                        ? null
-                                        : (value) => setState(() {
-                                            _bathrooms = value;
-                                            _specsEdited = true;
-                                          }),
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(height: 16),
+                            _numbers(
+                              'bedroomsLabel',
+                              _bedrooms,
+                              (n) => _bedrooms = n,
                             ),
-                            const SizedBox(height: 12),
+                            _numbers(
+                              'bathroomsLabel',
+                              _bathrooms,
+                              (n) => _bathrooms = n,
+                            ),
                             TextFormField(
                               controller: _areaSqm,
                               enabled: !_busy && !_createUncertain,
@@ -1116,13 +1664,73 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
                           ],
                         ],
                       ),
-                      FilledButton(
-                        onPressed: () => _step(true),
-                        child: Text(context.t('continueLabel')),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(context.t('amenitiesFilter')),
+                        onExpansionChanged: (open) {
+                          if (open) _loadAmenities();
+                        },
+                        children: [
+                          if (_loadingAmenities)
+                            const LinearProgressIndicator()
+                          else if (_amenitiesFailed)
+                            ErrorState(
+                              message: context.t('connectedAccountError'),
+                              onRetry: _loadAmenities,
+                            )
+                          else if (widget.item == null || _discovery != null)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: [
+                                  for (final key in listingAmenities)
+                                    _chip(
+                                      context.t('mapAmenity_$key'),
+                                      _amenities.contains(key),
+                                      (selected) => setState(() {
+                                        selected
+                                            ? _amenities.add(key)
+                                            : _amenities.remove(key);
+                                        _amenitiesEdited = true;
+                                      }),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
+                      if (widget.item case final listing?)
+                        if (ref.watch(connectedAccountProvider)?.profile?.id
+                            case final actorId?)
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: Text(context.t('photosSection')),
+                            maintainState: false,
+                            children: [
+                              OwnerListingGallery(
+                                actorId: actorId,
+                                listingId: listing.listing.id,
+                                canUpload: true,
+                                inline: true,
+                              ),
+                            ],
+                          )
+                        else
+                          const SizedBox.shrink()
+                      else
+                        InfoCard(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(
+                            context.t('photosSaveDraftFirstHint'),
+                            style: context.type.body,
+                          ),
+                        ),
+                      const SizedBox(height: 12),
                     ] else ...[
                       Text(
-                        [_title.text.trim(), _city.text.trim()].join(' Â· '),
+                        [_title.text.trim(), _city.text.trim()].join(' · '),
                       ),
                       const SizedBox(height: 18),
                       DropdownButtonFormField<PublicListingPurpose>(

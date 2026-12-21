@@ -456,6 +456,55 @@ void main() {
     },
   );
 
+  testWidgets('Home filter chips apply the selected public criteria together', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
+    final queries = <Map<String, String>>[];
+    final repository = PublicListingsRepository(
+      ConnectedApi(
+        _base,
+        MockClient((request) async {
+          queries.add(request.url.queryParameters);
+          return http.Response('{"items":[],"nextCursor":null}', 200);
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          connectedApiUrlProvider.overrideWithValue(_base),
+          publicListingsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const AjerniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder control) async {
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byTooltip('Filters'));
+    await tap(find.text('Neighborhood, amenities and distance'));
+    await tap(find.widgetWithText(ChoiceChip, 'Apartment'));
+    await tap(find.widgetWithText(ChoiceChip, '2+').first);
+    await tap(find.widgetWithText(ChoiceChip, '1+').last);
+    await tap(find.widgetWithText(ChoiceChip, 'Furnished'));
+    expect(queries, hasLength(1));
+    await tap(find.widgetWithText(FilledButton, 'Search'));
+    expect(queries.last, {
+      'limit': '20',
+      'propertyType': 'apartment',
+      'minBedrooms': '2',
+      'minBathrooms': '1',
+      'amenities': 'furnished',
+    });
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('filters stay collapsed until requested at 320px and 200% text', (
     tester,
   ) async {
@@ -491,7 +540,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Listing purpose'), findsNothing);
     expect(find.text('Clear filters'), findsNothing);
-    final toggle = find.text('Filters').hitTestable();
+    final toggle = find.byTooltip('Filters').hitTestable();
     await tester.scrollUntilVisible(
       toggle,
       120,

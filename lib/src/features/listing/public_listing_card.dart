@@ -287,83 +287,109 @@ class FeaturedListingCard extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final title = splitBilingualTitle(listing.title, locale).primary;
     final location = [listing.neighborhood, listing.city].nonNulls.join(' · ');
-    final width = (MediaQuery.sizeOf(context).width - 48).clamp(240.0, 292.0);
-    void open() => context.push('/browse/${Uri.encodeComponent(listing.id)}');
-
-    return SizedBox(
-      width: width,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
-        child: Material(
-          color: surfaces.card,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: surfaces.borderSubtle),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: InkWell(
-            onTap: open,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListingCardCover(listing: listing, compact: true),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        DefaultTextStyle(
-                          style: theme.textTheme.titleMedium!.copyWith(
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
+      onTap: () => context.push('/browse/${Uri.encodeComponent(listing.id)}'),
+      child: GlassSurface(
+        radius: AppDimens.cardRadiusLarge,
+        tint: surfaces.card,
+        tintOpacity: dark ? .95 : .6,
+        blurSigma: 16,
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: 210,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 128,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (listing.coverPhotoId case final photo?)
+                      ListingCover(listingId: listing.id, photoId: photo)
+                    else
+                      ArchitecturalPatternBand(
+                        minHeight: 128,
+                        child: Center(
+                          child: Icon(
+                            Icons.apartment_outlined,
                             color: colors.primary,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                          ),
-                          child: ListingPrices(listing: listing),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
+                            size: 32,
                           ),
                         ),
-                        if (location.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                      ),
+                    PositionedDirectional(
+                      top: 10,
+                      start: 10,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.rust,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            context.t('featuredBadge'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: Colors.white,
                             ),
                           ),
-                        ],
-                        const Spacer(),
-                        if (listing.amenities.isNotEmpty)
-                          ListingFacts(
-                            amenities: listing.amenities.take(2).toList(),
-                          ),
-                      ],
+                        ),
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(text: title),
+                        style: context.type.cardTitleMedium.copyWith(
+                          color: colors.onSurface,
+                          height: 1.15,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.type.small.copyWith(
+                          color: colors.onSurfaceVariant,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: DefaultTextStyle(
+                              style: context.type.cardTitleMedium.copyWith(
+                                color: colors.onSurface,
+                                height: 1.1,
+                              ),
+                              child: ListingPrices(listing: listing),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -397,8 +423,8 @@ class ListingCardCover extends StatelessWidget {
     final photoId = listing.coverPhotoId;
     final purposeLabel = _purposeLabel(context);
     if (photoId != null) {
-      return AspectRatio(
-        aspectRatio: compact ? 16 / 10 : 16 / 9,
+      return SizedBox(
+        height: compact ? 128 : 180,
         child: Stack(
           fit: StackFit.expand,
           children: [

@@ -40,6 +40,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.pumpAndSettle();
     expect(find.byType(NavigationDestination), findsNWidgets(5));
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
@@ -109,6 +112,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip(ar ? 'تصفية' : 'Filters'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Irbid');
       await tester.tap(find.byIcon(Icons.explore_outlined));
       await tester.pumpAndSettle();

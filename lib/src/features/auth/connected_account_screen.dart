@@ -10,7 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../listing/connected_listing_reports.dart';
 import '../../data/repositories/connected_api.dart';
@@ -405,12 +408,14 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
     final emailCodes = ref.watch(connectedEmailCodesProvider);
     final actions = ref.read(connectedAccountProvider.notifier);
     final profile = account?.profile;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
         leading: widget.onReturnHome == null
             ? null
             : BackButton(onPressed: widget.onReturnHome),
-        title: Text(context.t('connectedAccountTitle')),
+        title: context.t('connectedAccountTitle'),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -631,13 +636,13 @@ class ConnectedFavoritesScreen extends ConsumerWidget {
     final actorId = account?.profile?.id;
     final canOpen =
         actorId != null && (collection == null || actorId == collectionActorId);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          canOpen && collection != null
-              ? collection!.name
-              : context.t('connectedFavoritesTitle'),
-        ),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
+        title: canOpen && collection != null
+            ? collection!.name
+            : context.t('connectedFavoritesTitle'),
         actions: [
           if (canOpen && collection == null)
             IconButton(

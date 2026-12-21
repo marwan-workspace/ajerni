@@ -906,6 +906,7 @@ const Map<String, String> enStrings = {
   'past': 'Past',
   'contractSigned': 'Contract signed',
   'startsLabel': 'Starts',
+  'endsLabel': 'Ends',
   'firstRent': 'First rent',
   'viewContract': 'View contract',
   'moveInPhotosButton': 'Move-in photos',

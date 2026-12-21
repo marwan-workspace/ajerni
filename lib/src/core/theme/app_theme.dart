@@ -148,7 +148,34 @@ class AppTheme {
           color: scheme.onSurface,
         ),
       ),
-      extensions: [AppTypography(AppTextStyles(family)), AppSurfaceTokens.dark],
+      extensions: [
+        AppTypography(
+          AppTextStyles(
+            family,
+            mainColor: scheme.onSurface,
+            bodyColor: scheme.onSurface,
+            mutedColor: scheme.onSurfaceVariant,
+            eyebrowColor: scheme.primary,
+          ),
+        ),
+        AppSurfaceTokens.dark,
+      ],
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          minimumSize: const Size.fromHeight(50),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          elevation: 0,
+          textStyle: TextStyle(
+            fontFamily: family,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppSurfaceTokens.dark.card,

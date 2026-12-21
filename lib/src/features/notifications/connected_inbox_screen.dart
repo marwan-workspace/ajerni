@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/private_inbox_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -53,9 +56,11 @@ class ConnectedInboxScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.t('notificationsTitle')),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
+        title: context.t('notificationsTitle'),
         actions: [
           if (account?.profile != null)
             IconButton(
@@ -133,8 +138,10 @@ class _InboxPreferencesScreenState
   Widget build(BuildContext context) {
     final account = ref.watch(connectedAccountProvider);
     final draft = _draft;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('inboxPreferencesTitle'))),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('inboxPreferencesTitle')),
       body: !identical(account, widget.account)
           ? Center(child: Text(context.t('inboxSignInRequired')))
           : Center(
@@ -529,5 +536,15 @@ class _InboxState extends ConsumerState<_Inbox> {
       );
     }
     return null;
+  }
+}
+
+class AccountSettingsScreen extends ConsumerWidget {
+  const AccountSettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(connectedAccountProvider);
+    if (account?.profile == null) return const ConnectedAccountScreen();
+    return _InboxPreferencesScreen(account: account!);
   }
 }

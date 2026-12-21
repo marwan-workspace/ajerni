@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -188,7 +190,7 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
-    return Card(
+    return ConnectedSurface(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -198,6 +200,25 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
               context.t('demoSigningTitle'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (status != null && status.yours && status.other) ...[
+              const SizedBox(height: 16),
+              Icon(
+                Icons.check_circle_rounded,
+                size: 64,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                context.t('allSetTitle'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context)
+                    .extension<AppTypography>()
+                    ?.styles
+                    .hero
+                    .copyWith(color: Theme.of(context).colorScheme.onSurface),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (_busy) const LinearProgressIndicator(),
             if (_error case final String error) Text(context.t(error)),
             if (!_busy && (status == null || (status.yours && !status.other)))
@@ -252,6 +273,10 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
                   ),
                 ),
                 if (_challenge != null) ...[
+                  Text(
+                    context.t('confirmCodeTitle'),
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                   Text(context.t('demoSigningInbox')),
                   TextField(
                     controller: _code,

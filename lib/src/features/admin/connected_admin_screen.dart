@@ -1,0 +1,154 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../auth/connected_account_screen.dart';
+import '../auth/simulated_verification_screen.dart';
+import '../communication/connected_conversation_reports.dart';
+import '../listing/connected_listing_reports.dart';
+import '../moderation/listing_moderation_screen.dart';
+
+/// Each queue checks its own staff assignment against the signed-in session.
+class ConnectedAdminScreen extends ConsumerStatefulWidget {
+  const ConnectedAdminScreen({super.key});
+
+  @override
+  ConsumerState<ConnectedAdminScreen> createState() =>
+      _ConnectedAdminScreenState();
+}
+
+class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
+  int _tab = 0;
+  static const _identity =
+      kDebugMode && bool.fromEnvironment('AJERNI_DEMO_IDENTITY');
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ref.watch(connectedAccountProvider)?.profile;
+    if (profile == null || profile.role != 'admin') {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.t('adminPanelTitle'))),
+        body: EmptyState(
+          icon: Icons.lock_outline,
+          title: context.t('moderationDenied'),
+          action: profile == null
+              ? TextButton(
+                  onPressed: () => context.go('/welcome'),
+                  child: Text(context.t('backToLogin')),
+                )
+              : null,
+        ),
+      );
+    }
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final queues = <Widget>[
+      const ConnectedListingReportsTile(),
+      ListTile(
+        leading: const Icon(Icons.forum_outlined),
+        title: Text(context.t('conversationReportsTitle')),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ConversationReportsScreen(actor: profile.id),
+          ),
+        ),
+      ),
+      const ListingModerationTile(),
+    ];
+    final checks = <Widget>[
+      if (_identity)
+        ListTile(
+          leading: const Icon(Icons.badge_outlined),
+          title: Text(context.t('demoIdentityQueue')),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  SimulatedVerificationScreen.identity(actor: profile.id),
+            ),
+          ),
+        ),
+      if (demoOwnershipEnabled)
+        ListTile(
+          leading: const Icon(Icons.rule_folder_outlined),
+          title: Text(context.t('demoOwnershipQueue')),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  SimulatedVerificationScreen.ownershipQueue(actor: profile.id),
+            ),
+          ),
+        ),
+    ];
+    final actions = [
+      IconButton(
+        icon: const Icon(Icons.logout),
+        tooltip: context.t('connectedSignOut'),
+        onPressed: () async {
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.clearSnackBars();
+          try {
+            await ref.read(connectedAccountProvider.notifier).signOut();
+            if (context.mounted) context.go('/welcome');
+          } catch (_) {
+            if (context.mounted) {
+              messenger.showSnackBar(
+                SnackBar(content: Text(context.t('connectedAccountError'))),
+              );
+            }
+          }
+        },
+      ),
+    ];
+    return Scaffold(
+      backgroundColor: dark ? colors.surface : AppColors.sand,
+      appBar: dark
+          ? AppBar(title: Text(context.t('adminPanelTitle')), actions: actions)
+          : GlassAppBar(title: context.t('adminPanelTitle'), actions: actions),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              key: ValueKey(profile.id),
+              padding: const EdgeInsets.all(AppDimens.screenPadding),
+              children: [
+                if (checks.isNotEmpty) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedToggle(
+                      labels: [
+                        context.t('adminReports'),
+                        context.t('accountSafety'),
+                      ],
+                      selectedIndex: _tab,
+                      onChanged: (index) => setState(() => _tab = index),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                GlassSurface(
+                  tint: dark ? colors.surfaceContainer : AppColors.card,
+                  tintOpacity: .7,
+                  blurSigma: 18,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Column(
+                      children: _tab == 0 || checks.isEmpty ? queues : checks,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

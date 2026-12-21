@@ -52,6 +52,7 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return ClipRRect(
       borderRadius: borderRadius,
       child: BackdropFilter(
@@ -71,7 +72,10 @@ class GlassSurface extends StatelessWidget {
             border: borderColor != null
                 ? Border.all(color: borderColor!, width: 1.2)
                 : showRim
-                    ? Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.2)
+                    ? Border.all(
+                        color: Colors.white.withValues(alpha: dark ? 0.14 : 0.55),
+                        width: 1.2,
+                      )
                     : null,
             boxShadow: shadow ??
                 [
@@ -94,7 +98,7 @@ class GlassSurface extends StatelessWidget {
                           gradient: LinearGradient(
                             colors: [
                               Colors.white.withValues(alpha: 0),
-                              Colors.white.withValues(alpha: 0.85),
+                              Colors.white.withValues(alpha: dark ? 0.2 : 0.85),
                               Colors.white.withValues(alpha: 0),
                             ],
                           ),

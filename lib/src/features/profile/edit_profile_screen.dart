@@ -10,10 +10,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 
-/// No design PNG exists for this screen (handoff section 18, Q4); built in
-/// the Ajerni visual language. Mock-only: writes straight to
-/// [authControllerProvider], the same in-memory user state used everywhere
-/// else — no backend to persist to yet (handoff section 2).
+/// Connected profiles store the name. Phone editing is fixture-only.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -61,7 +58,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Future<void> _save() async {
     final auth = ref.read(authControllerProvider.notifier);
     final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
+    final phone = auth.isConnected ? "" : _phoneController.text.trim();
     if (auth.isConnected && name != ref.read(authControllerProvider).name) {
       setState(() => _saving = true);
       try {
@@ -82,8 +79,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: AppColors.sand,
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
       appBar: GlassAppBar(title: context.t('editProfile')),
       body: SafeArea(
         child: ListView(
@@ -103,7 +101,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            if (!ref.read(authControllerProvider.notifier).isConnected) TextField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
               onChanged: (_) => setState(() {}),
@@ -117,7 +115,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             const SizedBox(height: 24),
             PrimaryButton(
               label: context.t('save'),
-              onPressed: _saving || _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
+              onPressed: _saving || _nameController.text.trim().isEmpty || (!ref.read(authControllerProvider.notifier).isConnected && !_phoneValid) ? null : _save,
             ),
           ],
         ),

@@ -76,6 +76,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+        await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip(ar ? 'الحساب' : 'Account'));
         await tester.pumpAndSettle();
         final email = find.byType(TextField).first;
@@ -345,6 +348,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     final formFields = find.byType(TextField);
@@ -506,6 +512,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextField);
@@ -609,6 +618,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -621,11 +633,15 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Amman');
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
     // Unsaved edits must not replace the last applied filters.
     await tester.enterText(find.byType(TextField).first, 'Irbid');
+    await tester.ensureVisible(find.text('Save current search'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save current search'));
     await tester.pumpAndSettle();
     final form = find.byType(AlertDialog);

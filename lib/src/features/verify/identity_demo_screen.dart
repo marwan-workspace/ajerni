@@ -132,8 +132,9 @@ class _IdentityDemoScreenState extends ConsumerState<IdentityDemoScreen> {
   Widget build(BuildContext context) {
     final connected = _auth.isConnected;
     final request = _request;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: AppColors.sand,
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
       appBar: GlassAppBar(title: context.t('demoIdentityTitle')),
       body: SafeArea(
         child: !connected

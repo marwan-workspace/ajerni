@@ -5,6 +5,16 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/connected_shell.dart';
 import 'fixture_router.dart';
+import '../../features/auth/welcome_screen.dart';
+import '../../features/auth/admin_login_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
+import '../../features/verify/identity_demo_screen.dart';
+import '../../features/auth/rental_law_screen.dart';
+
+import '../../features/admin/connected_admin_screen.dart';
+import '../../features/auth/market_login_screen.dart';
+import '../../data/models/app_user.dart';
+import '../widgets/brand_reveal_screen.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/public_listings_repository.dart';
@@ -29,14 +39,21 @@ final fixtureModeProvider = Provider<bool>(
 final routerProvider = Provider<GoRouter>((ref) {
   if (ref.watch(connectedApiUrlProvider).isNotEmpty) {
     final router = GoRouter(
-      initialLocation: '/browse',
+      initialLocation: ref.watch(connectedAuthConfigProvider).isEnabled ? '/welcome' : '/browse',
       routes: [
+        if (ref.watch(connectedAuthConfigProvider).isEnabled) ...[
+          GoRoute(path: '/welcome', builder: (_, _) => const _WelcomeGate()),
+          GoRoute(path: '/admin-login', builder: (_, _) => const AdminLoginScreen()),
+          GoRoute(path: '/login', builder: (_, state) => MarketLoginScreen(role: state.extra is UserRole ? state.extra as UserRole : UserRole.tenant)),
+          GoRoute(path: '/entering', builder: (_, _) => const BrandRevealScreen()),
+          GoRoute(path: '/home', redirect: (_, _) => '/browse'),
+        ],
         GoRoute(
           path: '/browse',
           builder: (context, state) {
             final selection = state.extra;
             if (selection is! ({String owner, PublicListingQuery filters})) {
-              return const ConnectedShell();
+              return ConnectedShell(explore: state.uri.queryParameters['explore'] == '1');
             }
             return Consumer(
               builder: (context, ref, _) {
@@ -56,6 +73,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'account',
                 builder: (context, state) => const ConnectedAccountScreen(),
                 routes: [
+                  GoRoute(path: 'edit', builder: (_, _) => const _PrivateScreen(child: EditProfileScreen())),
+                  if(kDebugMode && const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
+                    GoRoute(path: 'identity', builder: (_, _) => const _PrivateScreen(child: IdentityDemoScreen())),
+                  GoRoute(path: 'settings', builder: (_, _) => const _PrivateScreen(child: AccountSettingsScreen())),
+                  GoRoute(path: 'copilot', builder: (_, _) => Consumer(builder: (context, ref, _) {
+                    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+                    return actor == null ? const ConnectedAccountScreen() : RentalLawScreen(actor:actor);
+                  })),
+                  GoRoute(path: 'admin', builder: (_, _) => const ConnectedAdminScreen()),
                   GoRoute(
                     path: 'tenancy/:area',
                     builder: (context, state) => ConnectedTenancyScreen(
@@ -196,3 +222,36 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+class _WelcomeGate extends ConsumerWidget {
+  const _WelcomeGate();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final restore = ref.watch(connectedSessionRestoreProvider);
+    final account = ref.watch(connectedAccountProvider);
+    if (restore.isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (account != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+          context.go(account.profile == null ? '/browse/account' : '/browse');
+        }
+      });
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return const WelcomeScreen(connected: true);
+  }
+}
+
+class _PrivateScreen extends ConsumerWidget {
+  const _PrivateScreen({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+    if (actor == null) return const ConnectedAccountScreen();
+    return KeyedSubtree(key: ValueKey(actor), child: child);
+  }
+}

@@ -904,6 +904,7 @@ const Map<String, String> arStrings = {
   'past': 'سابق',
   'contractSigned': 'تم توقيع العقد',
   'startsLabel': 'يبدأ',
+  'endsLabel': 'ينتهي',
   'firstRent': 'أول دفعة',
   'viewContract': 'عرض العقد',
   'moveInPhotosButton': 'صور الانتقال',

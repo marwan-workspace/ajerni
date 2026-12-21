@@ -57,6 +57,9 @@ Future<void> _open(
     ),
   );
   await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+  await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip(ar ? 'الحساب' : 'Account'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, _email);

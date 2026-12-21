@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_primitives.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import 'listing_prices.dart';
@@ -30,89 +32,23 @@ class ListingDetailSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.primaryContainer.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                child: Text(
-                  purposeLabel,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-            if (listing.hasPublicPin)
-              AreaBadge(label: context.t('marketplaceArea')),
-            if (listing.propertyType case final String type)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: surfaces.raised,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: surfaces.borderSubtle),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  child: Text(
-                    context.t('mapPropertyType_$type'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        if (listing.bedrooms != null ||
-            listing.bathrooms != null ||
-            listing.areaSqm != null) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (listing.bedrooms case final int beds)
-                _SpecPill(
-                  icon: Icons.bed_outlined,
-                  label: beds == 0
-                      ? context.t('specStudio')
-                      : context.t('specBedroomsCount', {'count': beds}),
-                ),
-              if (listing.bathrooms case final int baths)
-                _SpecPill(
-                  icon: Icons.bathtub_outlined,
-                  label: context.t('specBathroomsCount', {'count': baths}),
-                ),
-              if (listing.areaSqm case final int sqm)
-                _SpecPill(
-                  icon: Icons.square_foot_outlined,
-                  label: context.t('specAreaSqmValue', {'area': sqm}),
-                ),
-            ],
+        Text(
+          purposeLabel,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.brightness == Brightness.light
+                ? AppColors.rustText
+                : colors.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
           ),
-        ],
+        ),
         const SizedBox(height: 10),
         Semantics(
           header: true,
           child: Text(
             split.primary,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
+              fontSize: 29,
               height: 1.25,
             ),
           ),
@@ -149,41 +85,94 @@ class ListingDetailSummary extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: 16),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: surfaces.card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.primary.withValues(alpha: 0.35)),
+
+        const SizedBox(height: 10),
+        DefaultTextStyle(
+          style: theme.textTheme.headlineSmall!.copyWith(
+            fontSize: 32,
+            color: colors.onSurface,
+            fontWeight: FontWeight.w700,
+            height: 1.2,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: DefaultTextStyle(
-              style: theme.textTheme.headlineSmall!.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w800,
-                height: 1.2,
+          child: ListingPrices(listing: listing),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (listing.hasPublicPin)
+              AreaBadge(label: context.t('marketplaceArea')),
+            if (listing.propertyType case final String type)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: surfaces.raised,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: surfaces.borderSubtle),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  child: Text(
+                    context.t('mapPropertyType_$type'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
-              child: ListingPrices(listing: listing),
+          ],
+        ),
+        if (listing.bedrooms != null ||
+            listing.bathrooms != null ||
+            listing.areaSqm != null) ...[
+          const SizedBox(height: 10),
+          GlassSurface(
+            tint: surfaces.card,
+            tintOpacity: .85,
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (listing.bedrooms case final int beds)
+                  _SpecPill(
+                    icon: Icons.bed_outlined,
+                    label: beds == 0
+                        ? context.t('specStudio')
+                        : context.t('specBedroomsCount', {'count': beds}),
+                  ),
+                if (listing.bathrooms case final int baths)
+                  _SpecPill(
+                    icon: Icons.bathtub_outlined,
+                    label: context.t('specBathroomsCount', {'count': baths}),
+                  ),
+                if (listing.areaSqm case final int sqm)
+                  _SpecPill(
+                    icon: Icons.square_foot_outlined,
+                    label: context.t('specAreaSqmValue', {'area': sqm}),
+                  ),
+              ],
             ),
           ),
-        ),
+        ],
         if (listing.description case final String description
             when description.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: surfaces.card,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: surfaces.borderSubtle),
+          const SizedBox(height: 22),
+          Text(
+            context.t('aboutThisHome'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                description,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
-              ),
-            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            description,
+            style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
           ),
         ],
         if (listing.amenities.isNotEmpty) ...[
@@ -220,11 +209,13 @@ class ListingDetailSummary extends StatelessWidget {
                           color: colors.primary,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          context.t('mapAmenity_$amenity'),
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: colors.onSurface,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            context.t('mapAmenity_$amenity'),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
