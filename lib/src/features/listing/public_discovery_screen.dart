@@ -505,7 +505,16 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   }
 
   Widget _featuredCarousel(BuildContext context) {
-    final featured = _items.take(6).toList();
+    // Keep sparse listings in the full results. The highlights need a photo
+    // or a neighborhood so shoppers can distinguish them at a glance.
+    final featured = _items
+        .where(
+          (item) =>
+              item.coverPhotoId != null ||
+              (item.neighborhood?.trim().isNotEmpty ?? false),
+        )
+        .take(6)
+        .toList();
     if (featured.length < 2) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Column(
