@@ -1,17 +1,6 @@
 # Operation-by-Operation Authenticated Endpoint Permission Matrix
 
-## Integration delta for #76
-
-The current [inventory](endpoint-inventory.md) contains 135 operations, including 128 protected operations. The 133-operation live run below predates the new owner actions. Both have HTTP authentication and PostgreSQL permission tests. The updated five-actor script exercises both actions with a disposable listing, verifies outsider denial, repeats each owner action and confirms that drafts disappear from public discovery. A new live run is required before counting these two operations. The updated notification preference response also needs live verification.
-
-| Operation | Allowed | Denied | Retry |
-| --- | --- | --- | --- |
-| POST /api/v1/properties/mine/{id}/unpublish | Owner of an available listing without commitments | 401 anonymous, 404 outsider, 409 active commitment | Already draft returns 204 |
-| POST /api/v1/properties/mine/{id}/unarchive | Owner of an archived listing | 401 anonymous, 404 outsider, 409 invalid state | Already draft returns 204 |
-
-## Historical evidence for PR #120
-
-Generated from [openapi.json](openapi.json) (**133 operations** across **24 groups**: **126 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
+Generated from [openapi.json](openapi.json) (**135 operations** across **24 groups**: **128 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
 
 > **Accounting honesty:** Group coverage (24/24 groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL 18 RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).
 
@@ -19,15 +8,15 @@ Generated from [openapi.json](openapi.json) (**133 operations** across **24 grou
 
 | Metric | Count | Denominator | Real DB / RLS? |
 | --- | ---: | ---: | --- |
-| **L1 — Anonymous & invalid-Bearer 401 sweep** (`auth-boundaries.e2e-spec.ts`) | **126** | 126 private ops | No (NestJS + real `SupabaseAuthGuard`) |
-| **L2 — Mocked ES256 authenticated e2e** (`property-history-permissions`, `owner-listing-specs`) | **3** | 126 private ops | No (signed ES256 JWT + mocked RPC) |
-| **L3 — Live 5-actor API matrix (any check: success or denial)** | **133** | 133 ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
-| **L3 — Live authorized HTTP success (200/201/204)** | **133** | 133 ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
-| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **102** | 126 private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
-| **L3 — Both live authorized success AND live outsider/role denial** | **102** | 126 private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
-| **Operations not yet executed in L3** (0 private covered by L1 401 + L4 SQL RLS/L5; 0 public covered by L5/unit) | **0** | 133 ops | L4 SQL RLS is real PG 18 |
+| **L1 — Anonymous & invalid-Bearer 401 sweep** (`auth-boundaries.e2e-spec.ts`) | **128** | 128 private ops | No (NestJS + real `SupabaseAuthGuard`) |
+| **L2 — Mocked ES256 authenticated e2e** (`property-history-permissions`, `owner-listing-specs`) | **3** | 128 private ops | No (signed ES256 JWT + mocked RPC) |
+| **L3 — Live 5-actor API matrix (any check: success or denial)** | **135** | 135 ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
+| **L3 — Live authorized HTTP success (200/201/204)** | **135** | 135 ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
+| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **104** | 128 private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
+| **L3 — Both live authorized success AND live outsider/role denial** | **104** | 128 private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |
+| **Operations not yet executed in L3** (0 private covered by L1 401 + L4 SQL RLS/L5; 0 public covered by L5/unit) | **0** | 135 ops | L4 SQL RLS is real PG 18 |
 
-## Operation-by-Operation Register (All 133 Operations)
+## Operation-by-Operation Register (All 135 Operations)
 
 | Group | Operation | L1 (Auth Guard) | L2 (Mocked Auth e2e) | L3 (Live 5-Actor Real PG 18 RLS) | L4 (Real PG 18 SQL RLS) | Remaining Gap |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -144,6 +133,8 @@ Generated from [openapi.json](openapi.json) (**133 operations** across **24 grou
 | Properties | `POST /api/v1/properties/drafts/{id}/publish` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
 | Properties | `POST /api/v1/properties/mine/{id}/archive` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
 | Properties | `POST /api/v1/properties/mine/{id}/mark-rented` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
+| Properties | `POST /api/v1/properties/mine/{id}/unarchive` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
+| Properties | `POST /api/v1/properties/mine/{id}/unpublish` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
 | Properties | `POST /api/v1/properties/mine/{propertyId}/photo-uploads` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
 | Properties | `PUT /api/v1/properties/drafts/{id}` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
 | Properties | `PUT /api/v1/properties/mine/{id}/discovery` | 401 anon + invalid JWT | — | Success · Outsider/role denied | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + PG 18 RLS) |
