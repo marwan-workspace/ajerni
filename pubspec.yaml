@@ -1,5 +1,5 @@
 name: ajerni_app
-description: "Ajerni's bilingual mobile rental marketplace and agreement app."
+description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -46,8 +46,11 @@ dependencies:
   sign_in_button: ^5.0.0
   font_awesome_flutter: ^11.0.0
   flutter_svg: ^2.0.17
-  image_picker: 1.2.4
-  flutter_file_dialog: 3.0.3
+  pdf: ^3.11.3
+  printing: ^5.13.4
+  google_maps_flutter: ^2.10.0
+  geolocator: ^13.0.2
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +65,11 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   image: ^4.3.0
 
+dependency_overrides:
+  # pdf/printing pin an older archive release that lacks ZLibDecoder.decodeLazy,
+  # which the image dev-dependency (used by tool/make_icon.dart) needs.
+  archive: ^4.5.2
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
@@ -74,8 +82,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/Sunlit limestone townhouse with balconies.png
-    - assets/images/ajerni_logo_new.svg
+    - assets/images/
+    - assets/images/listings/
 
   fonts:
     - family: DM Sans

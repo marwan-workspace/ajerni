@@ -1,18 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ajerni_logo.dart';
+import '../../core/widgets/buttons.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/email_codes_repository.dart';
-import '../../data/repositories/owner_listings_repository.dart' show OwnerDraft;
 
+/// Sign-up (email + code) and Forgot-password share this one screen,
+/// toggled by [recovery]. Styled to match [LoginScreen] rather than the
+/// plain Material look this was ported from.
 class ConnectedEmailCodesScreen extends ConsumerStatefulWidget {
   const ConnectedEmailCodesScreen({
     super.key,
     required this.recovery,
     this.initialEmail = '',
   });
+
   final bool recovery;
   final String initialEmail;
 
@@ -24,12 +33,13 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   late final TextEditingController _email;
   final _password = TextEditingController();
   final _otp = TextEditingController();
+  bool _obscurePassword = true;
   bool _verification = false;
   bool _demoAcknowledged = false;
-
-  bool get _canContinue => !_busy && (widget.recovery || _demoAcknowledged);
   bool _busy = false;
   String? _message;
+
+  bool get _canContinue => !_busy && (widget.recovery || _demoAcknowledged);
 
   @override
   void initState() {
@@ -49,7 +59,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
     if (!_canContinue) return;
     final email = _email.text.trim();
     final password = _password.text;
-    final code = OwnerDraft.normalizePrice(_otp.text);
+    final code = _otp.text.replaceAll(RegExp(r'[^0-9]'), '');
     final needsPassword = !resend && _verification == widget.recovery;
     if (!email.contains('@') ||
         email.length > 254 ||
@@ -86,7 +96,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         } else {
           await repo.confirmRegistration(email, code);
         }
-        if (mounted) Navigator.of(context).pop(email);
+        if (mounted) context.pop(email);
       }
     } on RecoveryCodeConsumed catch (error) {
       if (mounted) {
@@ -100,7 +110,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
     } on ConnectedApiException catch (error) {
       if (mounted) {
         _message = error.status == 429
-            ? 'connectedTryLater'
+            ? 'loginTryLater'
             : 'emailCodesRejected';
       }
     } catch (_) {
@@ -122,195 +132,193 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final title = widget.recovery ? 'emailCodesRecover' : 'emailCodesRegister';
     return Scaffold(
-      appBar: AppBar(title: Text(context.t(title))),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: colors.outlineVariant),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+      backgroundColor: AppColors.card,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.screenPadding,
+                    64,
+                    AppDimens.screenPadding,
+                    28,
+                  ),
+                  children: [
+                    Center(child: AjerniLogo(width: 72)),
+                    const SizedBox(height: 20),
+                    Text(
+                      context.t(title),
+                      textAlign: TextAlign.center,
+                      style: context.type.sectionHeading,
+                    ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: _email,
+                      enabled: !_busy && !_verification,
+                      onChanged: (_) {
+                        if (_demoAcknowledged) {
+                          setState(() => _demoAcknowledged = false);
+                        }
+                      },
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: InputDecoration(
+                        labelText: context.t('emailLabel'),
+                        prefixIcon: const Icon(Icons.mail_outline),
+                      ),
+                    ),
+                    if (_verification) ...[
+                      const SizedBox(height: 14),
                       TextField(
-                        controller: _email,
-                        enabled: !_busy && !_verification,
-                        onChanged: (_) {
-                          if (_demoAcknowledged) {
-                            setState(() => _demoAcknowledged = false);
-                          }
-                        },
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
+                        controller: _otp,
+                        enabled: !_busy,
+                        inputFormatters: [LengthLimitingTextInputFormatter(10)],
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
                         decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.mail_outline),
-                          labelText: context.t('connectedEmail'),
+                          labelText: context.t('emailCodesCode'),
+                          prefixIcon: const Icon(Icons.pin_outlined),
                         ),
                       ),
-                      if (_verification) ...[
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _otp,
-                          enabled: !_busy,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(10),
-                          ],
-                          keyboardType: TextInputType.number,
-                          autofillHints: const [AutofillHints.oneTimeCode],
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.pin_outlined),
-                            labelText: context.t('emailCodesCode'),
-                          ),
-                        ),
-                      ],
-                      if (_verification == widget.recovery) ...[
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _password,
-                          enabled: !_busy,
-                          obscureText: true,
-                          enableSuggestions: false,
-                          autocorrect: false,
-                          autofillHints: const [AutofillHints.newPassword],
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            labelText: context.t('emailCodesPassword'),
-                          ),
-                        ),
-                      ],
-                      if (!widget.recovery && !_verification) ...[
-                        const SizedBox(height: 8),
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          value: _demoAcknowledged,
-                          onChanged: _busy
-                              ? null
-                              : (value) {
-                                  setState(
-                                    () => _demoAcknowledged = value ?? false,
-                                  );
-                                },
-                          title: Text(context.t('emailCodesDemoNotice')),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        onPressed: _canContinue ? () => _submit() : null,
-                        child: Text(
-                          context.t(
-                            _verification
-                                ? (widget.recovery
-                                      ? 'emailCodesSavePassword'
-                                      : 'emailCodesConfirm')
-                                : (widget.recovery
-                                      ? 'emailCodesSend'
-                                      : 'emailCodesRegister'),
+                    ],
+                    if (_verification == widget.recovery) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _password,
+                        enabled: !_busy,
+                        obscureText: _obscurePassword,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: InputDecoration(
+                          labelText: context.t('emailCodesPassword'),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                         ),
                       ),
                     ],
+                    if (!widget.recovery && !_verification) ...[
+                      const SizedBox(height: 4),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _demoAcknowledged,
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(
+                                () => _demoAcknowledged = value ?? false,
+                              ),
+                        title: Text(
+                          context.t('emailCodesDemoNotice'),
+                          style: context.type.small,
+                        ),
+                      ),
+                    ],
+                    if (_message case final String key)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 4),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            context.t(key),
+                            style: context.type.small.copyWith(
+                              color: key == 'emailCodesSent'
+                                  ? AppColors.textMain
+                                  : AppColors.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 18),
+                    PrimaryButton(
+                      label: context.t(
+                        _verification
+                            ? (widget.recovery
+                                  ? 'emailCodesSavePassword'
+                                  : 'emailCodesConfirm')
+                            : (widget.recovery
+                                  ? 'emailCodesSend'
+                                  : 'emailCodesRegister'),
+                      ),
+                      onPressed: _canContinue ? () => _submit() : null,
+                    ),
+                    const SizedBox(height: 14),
+                    if (_verification) ...[
+                      Center(
+                        child: TextLinkButton(
+                          label: context.t('emailCodesResend'),
+                          onPressed: _busy ? null : () => _submit(resend: true),
+                        ),
+                      ),
+                      Center(
+                        child: TextLinkButton(
+                          label: context.t('emailCodesChangeEmail'),
+                          onPressed: _busy ? null : _changeEmail,
+                        ),
+                      ),
+                    ] else
+                      Center(
+                        child: TextLinkButton(
+                          label: context.t('emailCodesAlready'),
+                          onPressed: !_canContinue
+                              ? null
+                              : () {
+                                  final email = _email.text.trim();
+                                  setState(() {
+                                    _verification =
+                                        email.contains('@') &&
+                                        email.length <= 254;
+                                    _message = _verification
+                                        ? null
+                                        : 'emailCodesInvalid';
+                                    if (_verification) _password.clear();
+                                  });
+                                },
+                        ),
+                      ),
+                    if (_busy)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              top: 4,
+              start: 12,
+              child: Semantics(
+                button: true,
+                label: MaterialLocalizations.of(context).backButtonTooltip,
+                child: IconButton(
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go('/welcome'),
+                  icon: Icon(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? Icons.arrow_forward
+                        : Icons.arrow_back,
+                    color: AppColors.textMain,
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              if (_verification) ...[
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: _busy ? null : () => _submit(resend: true),
-                  child: Text(context.t('emailCodesResend')),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: _busy ? null : _changeEmail,
-                  child: Text(context.t('emailCodesChangeEmail')),
-                ),
-              ] else
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: !_canContinue
-                      ? null
-                      : () {
-                          final email = _email.text.trim();
-                          setState(() {
-                            _verification =
-                                email.contains('@') && email.length <= 254;
-                            _message = _verification
-                                ? null
-                                : 'emailCodesInvalid';
-                            if (_verification) _password.clear();
-                          });
-                        },
-                  child: Text(context.t('emailCodesAlready')),
-                ),
-              if (_busy)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              if (_message case final String key) ...[
-                const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: key == 'emailCodesSent'
-                          ? colors.primaryContainer
-                          : colors.errorContainer,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            key == 'emailCodesSent'
-                                ? Icons.mark_email_read_outlined
-                                : Icons.error_outline,
-                            color: key == 'emailCodesSent'
-                                ? colors.onPrimaryContainer
-                                : colors.onErrorContainer,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              context.t(key),
-                              style: TextStyle(
-                                color: key == 'emailCodesSent'
-                                    ? colors.onPrimaryContainer
-                                    : colors.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

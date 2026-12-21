@@ -3,12 +3,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/l10n/locale_controller.dart';
+import 'core/providers/auth_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
-import 'data/repositories/connected_account_repository.dart';
-import 'data/repositories/connected_api.dart';
-import 'features/auth/connected_account_screen.dart';
 
 class AjerniApp extends ConsumerStatefulWidget {
   const AjerniApp({super.key});
@@ -17,7 +15,8 @@ class AjerniApp extends ConsumerStatefulWidget {
   ConsumerState<AjerniApp> createState() => _AjerniAppState();
 }
 
-class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProviderStateMixin {
+class _AjerniAppState extends ConsumerState<AjerniApp>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _localeFade;
   // The locale actually fed to MaterialApp (fonts/RTL/text all key off this),
   // kept separate from the provider's locale so the font/direction swap only
@@ -29,8 +28,17 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _localeFade = AnimationController(vsync: this, duration: const Duration(milliseconds: 140), value: 1);
+    _localeFade = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 140),
+      value: 1,
+    );
     _appliedLocale = ref.read(localeControllerProvider);
+    // Reopen a saved backend session; offline or expired just stays signed out.
+    ref
+        .read(authControllerProvider.notifier)
+        .restore()
+        .catchError((Object _) {});
   }
 
   @override
@@ -50,19 +58,16 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<Locale>(localeControllerProvider, (previous, next) => _switchTo(next));
+    ref.listen<Locale>(
+      localeControllerProvider,
+      (previous, next) => _switchTo(next),
+    );
     final router = ref.watch(routerProvider);
-    if (ref.watch(connectedApiUrlProvider).isNotEmpty &&
-        ref.watch(connectedAuthConfigProvider).isEnabled) {
-      ref.watch(connectedSessionRestoreProvider);
-    }
 
     return MaterialApp.router(
       title: 'Ajerni',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(_appliedLocale),
-      darkTheme: AppTheme.dark(_appliedLocale),
-      themeMode: ref.watch(connectedApiUrlProvider).isEmpty ? ThemeMode.light : ThemeMode.system,
       locale: _appliedLocale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -79,10 +84,7 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
         // own background.
         return ColoredBox(
           color: AppColors.sand,
-          child: FadeTransition(
-            opacity: _localeFade,
-            child: child,
-          ),
+          child: FadeTransition(opacity: _localeFade, child: child),
         );
       },
     );

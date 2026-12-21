@@ -24,6 +24,7 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -57,11 +58,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   bool get _phoneValid => _isValidJordanianPhone(_phoneController.text.trim());
 
-  void _save() {
-    ref.read(authControllerProvider.notifier).updateProfile(
-          name: _nameController.text.trim(),
-          phone: _phoneController.text.trim(),
-        );
+  Future<void> _save() async {
+    final auth = ref.read(authControllerProvider.notifier);
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    if (auth.isConnected && name != ref.read(authControllerProvider).name) {
+      setState(() => _saving = true);
+      try {
+        await auth.renameProfile(name);
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('connectedAccountError'))));
+        return;
+      }
+      if (!mounted) return;
+    }
+    auth.updateProfile(name: name, phone: phone);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('profileUpdated'))));
     context.pop();
   }
@@ -104,7 +117,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             const SizedBox(height: 24),
             PrimaryButton(
               label: context.t('save'),
-              onPressed: _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
+              onPressed: _saving || _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
             ),
           ],
         ),

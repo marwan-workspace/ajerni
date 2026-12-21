@@ -11,7 +11,25 @@ class ListingImagePlaceholder extends StatelessWidget {
   final double? height;
   final BorderRadius? borderRadius;
 
-  const ListingImagePlaceholder({super.key, this.variant = 0, this.height, this.borderRadius});
+  /// Real photo asset path (e.g. 'assets/images/listings/l1.jpg'). When set
+  /// and the asset loads, it is shown instead of the painted illustration;
+  /// if it fails to load (file not dropped in yet), the illustration is
+  /// used as a silent fallback so the app never shows a broken-image icon.
+  final String? photoAsset;
+
+  /// Network URL for a backend-served listing photo. Takes precedence over
+  /// [photoAsset] when present; shows the painted illustration while loading
+  /// and falls back to [photoAsset] or the illustration on error.
+  final String? photoUrl;
+
+  const ListingImagePlaceholder({
+    super.key,
+    this.variant = 0,
+    this.height,
+    this.borderRadius,
+    this.photoAsset,
+    this.photoUrl,
+  });
 
   // Cool neutral skies with a green + charcoal arch family — replaces the
   // earlier warm tan/rust illustration palette (owner feedback: "brownish
@@ -25,6 +43,38 @@ class ListingImagePlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final illustration = _buildIllustration();
+    final hasNetwork = photoUrl != null && photoUrl!.isNotEmpty;
+    if (!hasNetwork && photoAsset == null) return illustration;
+
+    Widget assetOrIllustration() {
+      if (photoAsset == null) return illustration;
+      return Image.asset(
+        photoAsset!,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => illustration,
+      );
+    }
+
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: borderRadius ?? BorderRadius.zero,
+        child: hasNetwork
+            ? Image.network(
+                photoUrl!,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) =>
+                    loadingProgress == null ? child : illustration,
+                errorBuilder: (context, error, stackTrace) => assetOrIllustration(),
+              )
+            : assetOrIllustration(),
+      ),
+    );
+  }
+
+  Widget _buildIllustration() {
     final palette = _palettes[variant % _palettes.length];
     return SizedBox(
       height: height,

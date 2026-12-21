@@ -174,6 +174,22 @@ export class PropertiesController {
     return this.properties.archive(req.user, id);
   }
 
+  @Post('mine/:id/unpublish')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({
+    description: 'Moved an available listing back to draft or acknowledged an exact retry',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  unpublish(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.unpublish(req.user, id);
+  }
+
   @Post()
   @UseGuards(SupabaseAuthGuard)
   @ApiBearerAuth()

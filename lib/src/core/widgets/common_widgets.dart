@@ -14,18 +14,6 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    if (colors.brightness == Brightness.dark) {
-      return Container(
-        width: double.infinity,
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
-          color: colors.surfaceContainer,
-        ),
-        child: child,
-      );
-    }
     return SizedBox(
       width: double.infinity,
       child: GlassSurface(
@@ -233,12 +221,12 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(icon, size: 48, color: AppColors.textMuted),
             const SizedBox(height: 14),
-            Text(title, style: context.type.cardTitleMedium.copyWith(color: Theme.of(context).colorScheme.onSurface), textAlign: TextAlign.center),
+            Text(title, style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             if (body != null) ...[
               const SizedBox(height: 6),
-              Text(body!, style: context.type.small.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+              Text(body!, style: context.type.small, textAlign: TextAlign.center),
             ],
             if (action != null) ...[
               const SizedBox(height: 16),
@@ -267,11 +255,11 @@ class ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
             const SizedBox(height: 14),
-            Text(context.t('somethingWentWrong'), style: context.type.cardTitleMedium.copyWith(color: Theme.of(context).colorScheme.onSurface), textAlign: TextAlign.center),
+            Text(context.t('somethingWentWrong'), style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             const SizedBox(height: 6),
-            Text(message, style: context.type.small.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+            Text(message, style: context.type.small, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               SecondaryButton(label: context.t('retry'), expand: false, onPressed: onRetry),

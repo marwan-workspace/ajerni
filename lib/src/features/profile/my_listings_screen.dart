@@ -72,7 +72,12 @@ class MyListingsScreen extends ConsumerWidget {
                       children: [
                         ClipRRect(
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimens.cardRadiusLarge)),
-                          child: ListingImagePlaceholder(variant: l.archVariant, height: 120),
+                          child: ListingImagePlaceholder(
+                            variant: l.archVariant,
+                            height: 120,
+                            photoAsset: l.photoAsset,
+                            photoUrl: l.photoUrl,
+                          ),
                         ),
                         Padding(
                           padding: const EdgeInsets.all(14),

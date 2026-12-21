@@ -86,8 +86,7 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 10),
                 ],
                 _MenuTile(icon: Icons.edit_outlined, label: context.t('editProfile'), onTap: () => context.push('/edit-profile')),
-                if (user.role == UserRole.owner)
-                  _MenuTile(icon: Icons.home_work_outlined, label: context.t('myListings'), onTap: () => context.push('/my-listings')),
+                if (user.role == UserRole.tenant || user.role == UserRole.owner) ..._hubTiles(context, user.role == UserRole.owner, ref.read(authControllerProvider.notifier).isConnected),
                 _MenuTile(icon: Icons.verified_outlined, label: context.t('verifyAContract'), onTap: () => context.push('/verify-contract')),
                 _MenuTile(icon: Icons.settings_outlined, label: context.t('settings'), onTap: () => context.push('/settings')),
                 const SizedBox(height: 10),
@@ -117,7 +116,7 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: () {
                     ScaffoldMessenger.of(context).clearSnackBars();
                     ref.read(authControllerProvider.notifier).logOut();
-                    context.go('/login');
+                    context.go(ref.read(authControllerProvider.notifier).isConnected ? '/welcome' : '/login');
                   },
                 ),
               ],
@@ -125,6 +124,49 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+void _comingSoon(BuildContext context) {
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(context.t('comingSoon'))));
+}
+
+Widget _sectionLabel(BuildContext context, String key) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Text(context.t(key), style: context.type.small),
+    );
+
+/// Marwan's account hub, split by who is using it: tenants see their saved
+/// items and requests, owners see their listings and what tenants sent them.
+List<Widget> _hubTiles(BuildContext context, bool owner, bool connected) {
+  return [
+    _sectionLabel(context, 'hubActivity'),
+    if (owner)
+      _MenuTile(icon: Icons.home_work_outlined, label: context.t('myListings'), onTap: () => context.push('/my-listings'))
+    else ...[
+      _MenuTile(icon: Icons.bookmark_border, label: context.t('savedListings'), onTap: () => context.push('/saved-listings')),
+      _MenuTile(icon: Icons.saved_search, label: context.t('savedSearches'), onTap: () => context.push('/saved-searches')),
+    ],
+    _MenuTile(
+      icon: Icons.local_offer_outlined,
+      label: context.t(owner ? 'hubOffersReceived' : 'hubMyOffers'),
+      onTap: () => context.go('/rentals'),
+    ),
+    _MenuTile(icon: Icons.description_outlined, label: context.t('hubContracts'), onTap: () => context.go('/rentals')),
+    _MenuTile(
+      icon: Icons.notifications_none,
+      label: context.t('hubNotifications'),
+      onTap: () => connected ? context.push('/inbox') : context.go('/notifications'),
+    ),
+    _sectionLabel(context, 'hubTools'),
+    _MenuTile(icon: Icons.auto_awesome, label: context.t('hubRentalLaw'), onTap: () => context.push('/copilot')),
+    _sectionLabel(context, 'hubTrust'),
+    _MenuTile(icon: Icons.badge_outlined, label: context.t('demoIdentityTitle'), onTap: () => context.push('/identity')),
+    if (owner)
+      _MenuTile(icon: Icons.apartment_outlined, label: context.t('hubOwnershipVerification'), onTap: () => _comingSoon(context)),
+    _MenuTile(icon: Icons.flag_outlined, label: context.t('hubReports'), onTap: () => _comingSoon(context)),
+  ];
 }
 
 class _MenuTile extends StatelessWidget {
