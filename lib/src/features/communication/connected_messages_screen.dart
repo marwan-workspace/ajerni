@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
@@ -164,13 +164,7 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
               for (final (index, thread) in _items.indexed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Material(
-                    color: context.surfaces.card,
-                    clipBehavior: Clip.antiAlias,
-                    shape: RoundedRectangleBorder(
-                      side: BorderSide(color: context.surfaces.borderSubtle),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
+                  child: ConnectedSurface(
                     child: ListTile(
                       contentPadding: const EdgeInsetsDirectional.fromSTEB(
                         16,

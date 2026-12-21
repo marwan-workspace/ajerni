@@ -1,5 +1,25 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../theme/app_dimens.dart';
+import '../theme/app_theme.dart';
+
+/// Awni's glass card with theme-aware contrast and a Material ink layer.
+/// Lists sit on a solid background and do not need a blur pass.
+class ConnectedSurface extends StatelessWidget {
+  const ConnectedSurface({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GlassSurface(
+    radius: AppDimens.cardRadiusLarge,
+    tint: context.surfaces.card,
+    tintOpacity: Theme.of(context).brightness == Brightness.dark ? .95 : .75,
+    borderColor: context.surfaces.borderSubtle,
+    blurSigma: 0,
+    shadow: const [],
+    child: Material(type: MaterialType.transparency, child: child),
+  );
+}
 
 /// Apple-style "liquid glass" material: a blurred, translucent surface with
 /// a soft light rim and depth shadow. Used for every card, nav bar and

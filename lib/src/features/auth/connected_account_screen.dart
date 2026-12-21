@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show TextInput;
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import 'rental_law_screen.dart';
 import 'demo_source_screen.dart' show isLocalSourceDemo;
@@ -1121,14 +1122,7 @@ class _AccountGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return ConnectedSurface(
       child: Column(children: children),
     );
   }

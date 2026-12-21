@@ -7,6 +7,7 @@ import '../../core/l10n/locale_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_primitives.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -1385,7 +1386,12 @@ class PublicListingDetailScreen extends ConsumerWidget {
                     sliver: SliverList.list(
                       children: [
                         PublicListingGallery(listingId: id),
-                        ListingDetailSummary(listing: listing),
+                        ConnectedSurface(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: ListingDetailSummary(listing: listing),
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         if (account?.profile != null) ...[
                           ConnectedContactButton(listingId: id),
