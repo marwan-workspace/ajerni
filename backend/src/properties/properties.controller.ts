@@ -13,6 +13,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -183,6 +185,8 @@ export class PropertiesController {
   })
   @ApiUnauthorizedResponse({ type: ApiErrorResponse })
   @ApiConflictResponse({ type: ApiErrorResponse })
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
   unpublish(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -199,6 +203,8 @@ export class PropertiesController {
   })
   @ApiUnauthorizedResponse({ type: ApiErrorResponse })
   @ApiConflictResponse({ type: ApiErrorResponse })
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
   unarchive(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,

@@ -1247,8 +1247,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'POST',
     );
     const preferencesPath = '/notifications/preferences';
-    const defaults = { viewingReminders: true, savedSearchAlerts: true };
-    const muted = { ...defaults, viewingReminders: false };
+    const defaults = { viewingReminders: true, savedSearchAlerts: true, paymentDueReminders: true };
+    const muted = { ...defaults, viewingReminders: false, paymentDueReminders: false };
     assert.deepEqual(
       await request(preferencesPath, 200, lessor.token),
       defaults,
@@ -1265,6 +1265,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       muted,
     );
     assert.deepEqual(await request(preferencesPath, 200, lessor.token), muted);
+    assert.deepEqual(
+      await request(preferencesPath, 200, lessor.token,
+        { viewingReminders: false, savedSearchAlerts: true }, undefined, 'PUT'),
+      muted,
+    );
     assert.deepEqual(
       await request(preferencesPath, 200, tenant.token),
       defaults,

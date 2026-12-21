@@ -1,5 +1,16 @@
 # Operation-by-Operation Authenticated Endpoint Permission Matrix
 
+## Integration delta for #76
+
+The current [inventory](endpoint-inventory.md) contains 135 operations, including 128 protected operations. The 133-operation live run below predates the new owner actions. Both have HTTP authentication and PostgreSQL permission tests. The updated five-actor script exercises both actions with a disposable listing, verifies outsider denial, repeats each owner action and confirms that drafts disappear from public discovery. A new live run is required before counting these two operations. The updated notification preference response also needs live verification.
+
+| Operation | Allowed | Denied | Retry |
+| --- | --- | --- | --- |
+| POST /api/v1/properties/mine/{id}/unpublish | Owner of an available listing without commitments | 401 anonymous, 404 outsider, 409 active commitment | Already draft returns 204 |
+| POST /api/v1/properties/mine/{id}/unarchive | Owner of an archived listing | 401 anonymous, 404 outsider, 409 invalid state | Already draft returns 204 |
+
+## Historical evidence for PR #120
+
 Generated from [openapi.json](openapi.json) (**133 operations** across **24 groups**: **126 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
 
 > **Accounting honesty:** Group coverage (24/24 groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL 18 RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).

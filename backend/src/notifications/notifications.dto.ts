@@ -1,5 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
+import { OmitType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ValidateIf, IsBoolean, IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { PageLimitDto } from '../http/paging.dto';
 
 export class NotificationPreferencesDto {
@@ -14,6 +14,16 @@ export class NotificationPreferencesDto {
   @ApiProperty()
   @IsBoolean()
   paymentDueReminders!: boolean;
+}
+
+export class SaveNotificationPreferencesDto extends OmitType(
+  NotificationPreferencesDto,
+  ['paymentDueReminders'] as const,
+) {
+  @ApiPropertyOptional({ description: 'Omit to retain the existing payment reminder setting.' })
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsBoolean()
+  paymentDueReminders?: boolean;
 }
 
 export class NotificationsQueryDto extends PageLimitDto {

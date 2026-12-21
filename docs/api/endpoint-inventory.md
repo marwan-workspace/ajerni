@@ -4,8 +4,8 @@ Rebuild from the repository root with `node docs/api/inventory.mjs`. Run with `-
 
 ## Scope and checks
 
-- 134 operations across 107 paths and 24 groups.
-- 127 operations declare bearer authentication and have a matching direct Supabase guard. 127 document a 401 response. The remaining 7 routes require no bearer token in the contract.
+- 135 operations across 108 paths and 24 groups.
+- 128 operations declare bearer authentication and have a matching direct Supabase guard. 128 document a 401 response. The remaining 7 routes require no bearer token in the contract.
 - 57 of 57 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
 - 21 operations declare a required Idempotency-Key header. Actual replay behavior requires separate database or integration tests.
 - 0 operations have a success status without a declared payload schema, excluding 204 responses.
@@ -202,7 +202,7 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/api/v1/notifications`<br>[NotificationsController_list](../../backend/src/notifications/notifications.controller.ts) | Bearer | `limit`, `cursor`, `unread` | — | 200 `NotificationPageDto` | 400, 401, 404, 500, 503 | no-store |
 | GET | `/api/v1/notifications/preferences`<br>[NotificationsController_preferences](../../backend/src/notifications/notifications.controller.ts) | Bearer | — | — | 200 `NotificationPreferencesDto` | 400, 401, 404, 500, 503 | no-store |
-| PUT | `/api/v1/notifications/preferences`<br>[NotificationsController_savePreferences](../../backend/src/notifications/notifications.controller.ts) | Bearer | `NotificationPreferencesDto` | — | 200 `NotificationPreferencesDto` | 400, 401, 404, 500, 503 | no-store |
+| PUT | `/api/v1/notifications/preferences`<br>[NotificationsController_savePreferences](../../backend/src/notifications/notifications.controller.ts) | Bearer | `SaveNotificationPreferencesDto` | — | 200 `NotificationPreferencesDto` | 400, 401, 404, 500, 503 | no-store |
 | POST | `/api/v1/notifications/read-all`<br>[NotificationsController_markAllRead](../../backend/src/notifications/notifications.controller.ts) | Bearer | `ReadNotificationsDto` | — | 204 no body | 400, 401, 404, 500, 503 | — |
 | POST | `/api/v1/notifications/{id}/read`<br>[NotificationsController_markRead](../../backend/src/notifications/notifications.controller.ts) | Bearer | — | — | 200 `NotificationAcknowledgementDto` | 400, 401, 404, 500, 503 | — |
 
@@ -241,6 +241,7 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | POST | `/api/v1/properties/mine/{id}/mark-rented`<br>[PropertiesController_markRented](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 204 no body | 400, 401, 403, 404, 409, 500, 503 | — |
 | GET | `/api/v1/properties/mine/{id}/specs`<br>[PropertiesController_ownedSpecs](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 200 `OwnedListingSpecs` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/properties/mine/{id}/specs`<br>[PropertiesController_updateSpecs](../../backend/src/properties/properties.controller.ts) | Bearer | `OwnedListingSpecs` | — | 204 no body | 400, 401, 404, 500, 503 | — |
+| POST | `/api/v1/properties/mine/{id}/unarchive`<br>[PropertiesController_unarchive](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 204 no body | 400, 401, 404, 409, 500, 503 | — |
 | POST | `/api/v1/properties/mine/{id}/unpublish`<br>[PropertiesController_unpublish](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 204 no body | 400, 401, 404, 409, 500, 503 | — |
 | POST | `/api/v1/properties/mine/{propertyId}/photo-uploads`<br>[ListingPhotosController_reserve](../../backend/src/properties/listing-photos.controller.ts) | Bearer | `ReserveListingPhotoDto` | Yes | 201 `ListingPhotoReceiptDto` | 400, 401, 404, 409, 500, 503 | no-store |
 | GET | `/api/v1/properties/mine/{propertyId}/photo-uploads/{uploadId}`<br>[ListingPhotosController_getReceipt](../../backend/src/properties/listing-photos.controller.ts) | Bearer | — | — | 200 `ListingPhotoReceiptDto` | 400, 401, 404, 500, 503 | no-store |

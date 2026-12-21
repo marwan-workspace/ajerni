@@ -2746,6 +2746,94 @@
         ]
       }
     },
+    "/api/v1/properties/mine/{id}/unarchive": {
+      "post": {
+        "operationId": "PropertiesController_unarchive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Restored an archived listing to draft or acknowledged an exact retry"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
     "/api/v1/properties/drafts/{id}": {
       "get": {
         "operationId": "PropertiesController_findDraft",
@@ -8560,7 +8648,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NotificationPreferencesDto"
+                "$ref": "#/components/schemas/SaveNotificationPreferencesDto"
               }
             }
           }
@@ -15623,7 +15711,8 @@
               "demo_tenancy_active",
               "demo_renewal_draft",
               "renewal_proposed",
-              "renewal_responded"
+              "renewal_responded",
+              "payment_due_reminder"
             ]
           },
           "resourceId": {
@@ -15675,6 +15764,29 @@
           },
           "savedSearchAlerts": {
             "type": "boolean"
+          },
+          "paymentDueReminders": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "viewingReminders",
+          "savedSearchAlerts",
+          "paymentDueReminders"
+        ]
+      },
+      "SaveNotificationPreferencesDto": {
+        "type": "object",
+        "properties": {
+          "viewingReminders": {
+            "type": "boolean"
+          },
+          "savedSearchAlerts": {
+            "type": "boolean"
+          },
+          "paymentDueReminders": {
+            "type": "boolean",
+            "description": "Omit to retain the existing payment reminder setting."
           }
         },
         "required": [

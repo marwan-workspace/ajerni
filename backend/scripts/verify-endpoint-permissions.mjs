@@ -1311,6 +1311,26 @@ await check('Disposable Listing: media upload/finalize/public WebP/caption/order
   );
   recordSuccess('POST /api/v1/properties/drafts/{id}/publish');
 
+  const mine = `/properties/mine/${disposableListingId}`;
+  for (const action of ['unpublish', 'unarchive']) {
+    if (action === 'unarchive') {
+      assert.equal((await call('POST', `${mine}/archive`, tokens.owner)).status, 204);
+    }
+    const operation = `POST /api/v1/properties/mine/{id}/${action}`;
+    const endpoint = `${mine}/${action}`;
+    assert.equal((await call('POST', endpoint, tokens.outsider)).status, 404);
+    const before = await call('GET', mine, tokens.owner);
+    assert.equal((await before.json()).status, action === 'unpublish' ? 'available' : 'archived');
+    recordDenied(operation);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      assert.equal((await call('POST', endpoint, tokens.owner)).status, 204);
+    }
+    assert.equal((await (await call('GET', mine, tokens.owner)).json()).status, 'draft');
+    assert.equal((await call('GET', `/properties/${disposableListingId}`, null)).status, 404);
+    recordSuccess(operation);
+    assert.equal((await call('POST', `/properties/drafts/${disposableListingId}/publish`, tokens.owner)).status, 204);
+  }
+
   const pubImg = await call('GET', `/properties/${disposableListingId}/photos/${photo.id}/content`, null);
   assert.equal(pubImg.status, 200, 'public GET photo content');
   assertNoStore(pubImg, 'public GET photo content');
