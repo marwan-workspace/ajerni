@@ -1,5 +1,9 @@
 # Ajerni Engineering Handoff & Verification Record
 
+## 22 December 2026 · Current integration candidate
+
+Use [PR #122](https://github.com/marwan-workspace/ajerni/pull/122) for the combined design and connected workflows. [Review notes and test boundaries](pr121-ci-recovery.md) supersede the earlier app, APK and API counts below. Confirm the latest GitHub checks and use a fresh build for device acceptance.
+
 **Updated:** 19 December 2026 (Asia/Amman) · **Target Reviewer:** Codex / Marwan
 **Scope:** Current reconciled engineering, verification, Android phone preparation, and hosted staging status following merged PRs **#115–#119** on `dev` (`6b1754b`), plus follow-up verification branch `test/79-full-op-coverage-and-staging-checks`. No credentials, private keys, or private PDFs included.
 

@@ -1,5 +1,17 @@
 # Frontend port CI recovery
 
+## Integration update · 22 December 2026
+
+Review [#122](https://github.com/marwan-workspace/ajerni/pull/122) against dev. It includes Awni's e42c32e from #121 and preserves the source branch. Do not separately merge #121. The earlier findings below describe the original port only.
+
+- FR-07, FR-10 and AI-05 use the connected shell, repository-backed discovery, themed cards, saved collections, comparison and structured filters. Native maps are optional, off by default and await device validation. Listings with no photo or district remain in the complete results.
+- Owner edit, unpublish, unarchive, photos, verification and reminders use the authenticated session. Migrations 062–066 include compatibility for existing two-field preference requests. Public and private API evidence is in the [operation matrix](../api/endpoint-permission-matrix.md).
+- The connected router retains messaging and retries, viewings, offers, structured agreement versions, protected PDFs, renewal, tenancy operations, Property History, staff review, valuation and Copilot. Debug fixtures are isolated. The design is adapted to connected controls. Some alternate port widgets remain outside normal routing.
+- Local Codex verification on synthetic data passed 201 backend unit tests, 67 HTTP tests, 44 SQL suites, eight race checks and replay through 066. Live checks passed 11 Flutter smoke cases and 15 permission scenarios with 135 successful operations and 104 explicit outsider or role denials. The standard Flutter run passed 236 cases before the final shared surface changes. The separate retrieval case passed 14 queries after filling missing type and area on 12 local synthetic fixtures. Repeated seeding leaves existing listings alone.
+- Run node tool/verify.mjs mobile and node tool/verify.mjs integration with the pinned SDK and local stack. Opt into the additional retrieval test with AJERNI_SEARCH_DEMO=1 on the seeded loopback API. Inspect hosted checks for the latest SHA. Device acceptance, staging recovery, qualified legal review and independent AI evidence remain separate. The previous phone APK predates this branch.
+
+## Historical findings at #121
+
 PR #121 was inspected at `18efc7c`. Its target was changed from `main` to `dev` and it was marked draft to preserve the development/release workflow while parity is reviewed. The original contributor branch and commits are preserved.
 
 ## Reproduced CI causes

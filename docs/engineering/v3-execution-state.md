@@ -1,5 +1,9 @@
 # Ajerni V3 execution record
 
+## 22 December 2026 · Connected design integration
+
+Review [PR #122](https://github.com/marwan-workspace/ajerni/pull/122), branch `feat/76-connected-design-integration`, based on #121 through e42c32e and dev a6d10d6. [Recovery and evidence](pr121-ci-recovery.md) covers the restored regression suite, connected UI, database through 066 and 135-operation live matrix. Use `git fetch origin` and `gh pr checks 122` to verify current state. #75–82 remain open. No main promotion.
+
 17–18 December 2026 · engineering checkpoints, independent of published versions.
 
 ## Recovery

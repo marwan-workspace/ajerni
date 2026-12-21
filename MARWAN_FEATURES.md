@@ -1,5 +1,7 @@
 # Marwan's connected features — porting reference
 
+**Historical port inventory at #121.** The status table below describes the original standalone port. For the combined connected design, see [PR #122 integration evidence](docs/engineering/pr121-ci-recovery.md).
+
 Reference for re-adding the backend-backed ("connected") features that Marwan built into Awni's **original frontend** (the fixture/mock screens: `features/auth/welcome_screen.dart`, `auth/login_screen.dart`, `home/home_screen.dart`, `profile/profile_screen.dart`, `rentals/rentals_screen.dart`, `contract/*`, `offer/*`, `core/widgets/app_shell.dart`, `core/router/fixture_router.dart`).
 
 Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 2026. Sources: [endpoint inventory](docs/api/endpoint-inventory.md) (133 operations, 24 groups), [permission matrix](docs/api/endpoint-permission-matrix.md), [migration index](docs/database/migration-index.md), [feature status](docs/engineering/feature-status-matrix.md), plus the code paths cited below. Line numbers are hints and drift.
