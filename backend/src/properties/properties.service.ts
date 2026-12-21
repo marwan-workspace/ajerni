@@ -272,6 +272,13 @@ export class PropertiesService {
     if (error) throwDataApiError(error);
   }
 
+  async unarchive(user: AuthenticatedUser, id: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('unarchive_owned_property', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
+
   async list(query: ListPropertiesQuery): Promise<PropertyPage> {
     validatePropertySearchBounds(query);
     const limit = query.limit ?? 20;

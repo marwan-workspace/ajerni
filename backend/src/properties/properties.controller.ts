@@ -190,6 +190,22 @@ export class PropertiesController {
     return this.properties.unpublish(req.user, id);
   }
 
+  @Post('mine/:id/unarchive')
+  @HttpCode(204)
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiNoContentResponse({
+    description: 'Restored an archived listing to draft or acknowledged an exact retry',
+  })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  unarchive(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.properties.unarchive(req.user, id);
+  }
+
   @Post()
   @UseGuards(SupabaseAuthGuard)
   @ApiBearerAuth()

@@ -120,6 +120,28 @@ class _ConnectedMyListingsScreenState extends ConsumerState<ConnectedMyListingsS
     }
   }
 
+  /// Pen-icon edit on a published listing: quietly unpublishes it to draft
+  /// (the only status the backend allows editing title/address/price on),
+  /// then opens the normal editor — no separate "unpublish" step for the owner.
+  Future<void> _editPublished(OwnedListing listing) async {
+    if (!await _confirm('unpublishListingConfirm')) return;
+    try {
+      await ref.read(authControllerProvider.notifier).authenticated(
+        (account) => OwnerListingRepository(account).unpublish(listing.id),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_ownerActionError(error, context))));
+      return;
+    }
+    ref.invalidate(ownedListingsProvider);
+    ref.invalidate(listingsProvider);
+    if (!mounted) return;
+    await _openEditor(listing.id);
+    if (!mounted) return;
+    _load();
+  }
+
   Future<void> _act(
     Future<void> Function(OwnerListingRepository repo) action,
     String successKey, {
@@ -264,7 +286,11 @@ class _ConnectedMyListingsScreenState extends ConsumerState<ConnectedMyListingsS
               OwnerListingStatus.available => () => context.push('/details/${listing.id}'),
               _ => null,
             },
-            onEdit: listing.status == OwnerListingStatus.draft ? () => _openEditor(listing.id) : null,
+            onEdit: switch (listing.status) {
+              OwnerListingStatus.draft => () => _openEditor(listing.id),
+              OwnerListingStatus.available => () => _editPublished(listing),
+              _ => null,
+            },
             onPublish: listing.canPublish
                 ? () => _act((repo) => repo.publish(listing.id), 'listingPublished', affectsPublicBrowse: true)
                 : null,
@@ -274,10 +300,10 @@ class _ConnectedMyListingsScreenState extends ConsumerState<ConnectedMyListingsS
                     await _act((repo) => repo.archive(listing.id), 'listingArchived', affectsPublicBrowse: true);
                   }
                 : null,
-            onUnpublish: listing.canUnpublish
+            onUnarchive: listing.canUnarchive
                 ? () async {
-                    if (!await _confirm('unpublishListingConfirm')) return;
-                    await _act((repo) => repo.unpublish(listing.id), 'listingUnpublished', affectsPublicBrowse: true);
+                    if (!await _confirm('unarchiveListingConfirm')) return;
+                    await _act((repo) => repo.unarchive(listing.id), 'listingUnarchived');
                   }
                 : null,
             onMarkRented: listing.canMarkRented
@@ -330,7 +356,7 @@ class _OwnedListingCard extends StatelessWidget {
   final VoidCallback? onPublish;
   final VoidCallback? onArchive;
   final VoidCallback? onMarkRented;
-  final VoidCallback? onUnpublish;
+  final VoidCallback? onUnarchive;
 
   const _OwnedListingCard({
     required this.listing,
@@ -341,7 +367,7 @@ class _OwnedListingCard extends StatelessWidget {
     this.onPublish,
     this.onArchive,
     this.onMarkRented,
-    this.onUnpublish,
+    this.onUnarchive,
   });
 
   @override
@@ -357,6 +383,7 @@ class _OwnedListingCard extends StatelessWidget {
         tint: AppColors.card,
         tintOpacity: 0.6,
         blurSigma: 16,
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -366,22 +393,25 @@ class _OwnedListingCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
                   child: SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: ListingImagePlaceholder(variant: variant, height: 56, photoUrl: photoUrl),
+                    width: 76,
+                    height: 76,
+                    child: ListingImagePlaceholder(variant: variant, height: 76, photoUrl: photoUrl),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(listing.title, style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 4),
-                      Text(listing.city, style: context.type.small),
+                      Text(listing.title, style: context.type.sectionHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 6),
+                      Text(listing.city, style: context.type.body),
                       if (listing.priceJod != null) ...[
-                        const SizedBox(height: 4),
-                        Text('${listing.priceJod} $currency ${context.t('perMonth')}', style: context.type.small.copyWith(color: AppColors.rustText)),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${listing.priceJod} $currency ${context.t('perMonth')}',
+                          style: context.type.body.copyWith(color: AppColors.rustText, fontWeight: FontWeight.w700),
+                        ),
                       ],
                     ],
                   ),
@@ -390,23 +420,68 @@ class _OwnedListingCard extends StatelessWidget {
                 AppBadge(label: ownerStatusLabel(context, listing.status), background: bg, foreground: fg),
               ],
             ),
-            if (onEdit != null || onPublish != null || onArchive != null || onMarkRented != null || onUnpublish != null) ...[
-              const SizedBox(height: 10),
+            if (onEdit != null || onPublish != null || onArchive != null || onMarkRented != null || onUnarchive != null) ...[
+              const SizedBox(height: 14),
               const Divider(height: 1),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 6,
+              const SizedBox(height: 12),
+              Row(
                 children: [
-                  if (onEdit != null) SecondaryButton(label: context.t('editDraft'), expand: false, onPressed: onEdit),
-                  if (onPublish != null) SecondaryButton(label: context.t('publishListing'), expand: false, onPressed: onPublish),
-                  if (onUnpublish != null) SecondaryButton(label: context.t('unpublishListing'), expand: false, onPressed: onUnpublish),
-                  if (onMarkRented != null) SecondaryButton(label: context.t('markRentedAction'), expand: false, onPressed: onMarkRented),
-                  if (onArchive != null) SecondaryButton(label: context.t('archiveListing'), expand: false, onPressed: onArchive),
+                  if (onEdit != null) ...[
+                    _RoundIconButton(icon: Icons.edit_outlined, tooltip: context.t('editListing'), onPressed: onEdit!),
+                    const SizedBox(width: 10),
+                  ],
+                  if (onArchive != null) ...[
+                    _RoundIconButton(icon: Icons.archive_outlined, tooltip: context.t('archiveListing'), onPressed: onArchive!),
+                    const SizedBox(width: 10),
+                  ],
+                  if (onUnarchive != null) ...[
+                    _RoundIconButton(icon: Icons.unarchive_outlined, tooltip: context.t('unarchiveListing'), onPressed: onUnarchive!),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 10,
+                      runSpacing: 6,
+                      children: [
+                        if (onPublish != null) SecondaryButton(label: context.t('publishListing'), expand: false, onPressed: onPublish),
+                        if (onMarkRented != null) SecondaryButton(label: context.t('markRentedAction'), expand: false, onPressed: onMarkRented),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  const _RoundIconButton({required this.icon, required this.tooltip, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.sand,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Icon(icon, size: 20, color: AppColors.textMain),
         ),
       ),
     );

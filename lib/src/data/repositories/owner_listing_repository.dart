@@ -58,6 +58,7 @@ class OwnedListing {
   bool get canMarkRented => status == OwnerListingStatus.reserved;
   bool get canPublish => status == OwnerListingStatus.draft;
   bool get canUnpublish => status == OwnerListingStatus.available;
+  bool get canUnarchive => status == OwnerListingStatus.archived;
 
   /// Public cover photo URL when this listing is published and has a cover photo.
   String? publicCoverPhotoUrl(ConnectedApi api) {
@@ -240,6 +241,7 @@ class OwnerListingRepository {
   Future<void> archive(String id) => _transition(['properties', 'mine', id, 'archive']);
   Future<void> markRented(String id) => _transition(['properties', 'mine', id, 'mark-rented']);
   Future<void> unpublish(String id) => _transition(['properties', 'mine', id, 'unpublish']);
+  Future<void> unarchive(String id) => _transition(['properties', 'mine', id, 'unarchive']);
 
   Future<void> _transition(List<String> path) async {
     final response = await _account.sendAuthenticated('POST', path);

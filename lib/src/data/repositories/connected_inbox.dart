@@ -34,22 +34,34 @@ class InboxNotice {
 typedef InboxPage = ({List<InboxNotice> items, String? nextCursor});
 
 class InboxPreferences {
-  const InboxPreferences({required this.viewingReminders, required this.savedSearchAlerts});
+  const InboxPreferences({
+    required this.viewingReminders,
+    required this.savedSearchAlerts,
+    required this.paymentDueReminders,
+  });
 
   factory InboxPreferences.fromJson(Map<String, dynamic> json) => InboxPreferences(
     viewingReminders: json['viewingReminders'] as bool,
     savedSearchAlerts: json['savedSearchAlerts'] as bool,
+    paymentDueReminders: json['paymentDueReminders'] as bool,
   );
 
   final bool viewingReminders;
   final bool savedSearchAlerts;
+  final bool paymentDueReminders;
 
-  InboxPreferences copyWith({bool? viewingReminders, bool? savedSearchAlerts}) => InboxPreferences(
-    viewingReminders: viewingReminders ?? this.viewingReminders,
-    savedSearchAlerts: savedSearchAlerts ?? this.savedSearchAlerts,
-  );
+  InboxPreferences copyWith({bool? viewingReminders, bool? savedSearchAlerts, bool? paymentDueReminders}) =>
+      InboxPreferences(
+        viewingReminders: viewingReminders ?? this.viewingReminders,
+        savedSearchAlerts: savedSearchAlerts ?? this.savedSearchAlerts,
+        paymentDueReminders: paymentDueReminders ?? this.paymentDueReminders,
+      );
 
-  Map<String, bool> toJson() => {'viewingReminders': viewingReminders, 'savedSearchAlerts': savedSearchAlerts};
+  Map<String, bool> toJson() => {
+    'viewingReminders': viewingReminders,
+    'savedSearchAlerts': savedSearchAlerts,
+    'paymentDueReminders': paymentDueReminders,
+  };
 }
 
 /// The signed-in person's notification inbox (`/notifications`).

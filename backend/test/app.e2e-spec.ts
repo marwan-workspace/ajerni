@@ -170,6 +170,7 @@ describe('G1 routing and validation', () => {
         preferences: jest.fn().mockResolvedValue({
           viewingReminders: true,
           savedSearchAlerts: true,
+          paymentDueReminders: true,
         }),
         savePreferences: jest
           .fn()
@@ -895,18 +896,18 @@ describe('G1 routing and validation', () => {
       .expect(204);
   });
 
-  it('requires auth and a complete boolean pair for inbox preferences', async () => {
+  it('requires auth and a complete boolean triple for inbox preferences', async () => {
     const path = '/api/v1/notifications/preferences';
-    const input = { viewingReminders: false, savedSearchAlerts: true };
+    const input = { viewingReminders: false, savedSearchAlerts: true, paymentDueReminders: false };
     await request(app.getHttpServer()).get(path).expect(401);
     await request(app.getHttpServer()).put(path).send(input).expect(401);
     await request(app.getHttpServer())
       .get(path)
       .set('Authorization', 'Bearer ' + token)
       .expect('Cache-Control', 'no-store')
-      .expect(200, { viewingReminders: true, savedSearchAlerts: true });
+      .expect(200, { viewingReminders: true, savedSearchAlerts: true, paymentDueReminders: true });
     for (const body of [
-      { viewingReminders: true },
+      { viewingReminders: true, paymentDueReminders: false },
       { ...input, savedSearchAlerts: 'false' },
       { ...input, savedSearchAlerts: null },
       { ...input, profileId: owner },

@@ -16,6 +16,7 @@ const _knownKinds = {
   'viewing_reminder', 'contract_version_reviewed', 'maintenance_requested', 'maintenance_acknowledged',
   'maintenance_scheduled', 'maintenance_completed', 'saved_search_match', 'demo_tenancy_active',
   'demo_renewal_draft', 'renewal_proposed', 'renewal_responded', 'lease_expiry_reminder',
+  'payment_due_reminder',
 };
 
 String _kindKey(String kind) => _knownKinds.contains(kind) ? 'inbox_$kind' : 'inboxUnknown';
@@ -181,6 +182,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   const SizedBox(height: 10),
                   row('inboxViewingReminders', prefs.viewingReminders, (v) => _savePrefs(prefs.copyWith(viewingReminders: v))),
                   row('inboxSavedSearchAlerts', prefs.savedSearchAlerts, (v) => _savePrefs(prefs.copyWith(savedSearchAlerts: v))),
+                  row(
+                    'inboxPaymentDueReminders',
+                    prefs.paymentDueReminders,
+                    (v) => _savePrefs(prefs.copyWith(paymentDueReminders: v)),
+                  ),
                 ],
               ),
             ),

@@ -10,6 +10,10 @@ export class NotificationPreferencesDto {
   @ApiProperty()
   @IsBoolean()
   savedSearchAlerts!: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  paymentDueReminders!: boolean;
 }
 
 export class NotificationsQueryDto extends PageLimitDto {
@@ -50,6 +54,7 @@ const kinds = [
   'demo_renewal_draft',
   'renewal_proposed',
   'renewal_responded',
+  'payment_due_reminder',
 ] as const;
 
 export class NotificationDto {
