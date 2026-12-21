@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ajerni_app/src/app.dart';
+import 'package:ajerni_app/src/core/router/app_router.dart';
 
 void main() {
   setUp(() {
@@ -13,7 +14,7 @@ void main() {
   });
 
   testWidgets('Tenant can send an offer and the owner sees it', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: AjerniApp()));
+    await tester.pumpWidget(ProviderScope(overrides: [fixtureModeProvider.overrideWithValue(true)], child: const AjerniApp()));
     await tester.pumpAndSettle();
 
     // Continue as Tenant from the welcome screen, then log in.

@@ -1,37 +1,42 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../core/geo/listing_geo.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
-import '../../data/models/listing.dart';
+import '../../data/repositories/public_listings_repository.dart';
 
-/// The Map tab: listings as green "price box" markers (Airbnb-style),
-/// centered on the device's current location by default.
+/// Optional native view of the same approximate public pins as the offline map.
+/// Never requests the device location or substitutes an address for a missing pin.
 class ListingsMapView extends StatefulWidget {
-  const ListingsMapView({super.key, required this.listings});
+  const ListingsMapView({
+    super.key,
+    required this.listings,
+    required this.onOpen,
+    this.radius,
+    this.onSearch,
+  });
 
-  final List<Listing> listings;
+  final List<PublicListing> listings;
+  final ValueChanged<List<PublicListing>> onOpen;
+  final ListingRadius? radius;
+  final ValueChanged<ListingRadius>? onSearch;
 
   @override
   State<ListingsMapView> createState() => _ListingsMapViewState();
 }
 
 class _ListingsMapViewState extends State<ListingsMapView> {
-  GoogleMapController? _controller;
-  (double, double)? _center;
-  bool _locating = true;
   Set<Marker> _markers = {};
-  final Map<int, BitmapDescriptor> _priceIcons = {};
+  int _generation = 0;
+  ListingRadius? _viewport;
 
   @override
-  void initState() {
-    super.initState();
-    _locate();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _buildMarkers();
   }
 
   @override
@@ -40,43 +45,47 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     if (oldWidget.listings != widget.listings) _buildMarkers();
   }
 
-  Future<void> _locate() async {
-    final center = await currentOrFallbackLocation();
-    if (!mounted) return;
-    setState(() {
-      _center = center;
-      _locating = false;
-    });
-    await _buildMarkers();
-    final (lat, lng) = center;
-    _controller?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(lat, lng), 13));
-  }
-
   Future<void> _buildMarkers() async {
-    final markers = <Marker>{};
+    final generation = ++_generation;
+    final grouped = <ListingMapPoint, List<PublicListing>>{};
     for (final listing in widget.listings) {
-      final icon = await _iconFor(listing.priceJod);
-      final (lat, lng) = listingCoordinates(listing);
+      if (listing.hasPublicPin) {
+        (grouped[listing.mapPin!] ??= []).add(listing);
+      }
+    }
+    final markers = <Marker>{};
+    final icons = <String, BitmapDescriptor>{};
+    for (final entry in grouped.entries) {
+      final point = entry.key;
+      final matches = entry.value;
+      final listing = matches.first;
+      final amount = listing.monthlyRentJod ?? listing.salePriceJod;
+      final label = matches.length > 1
+          ? '${matches.length}'
+          : amount == null
+          ? context.t('mapShowMap')
+          : context.t(
+              listing.monthlyRentJod == null
+                  ? 'mapSaleAmount'
+                  : 'mapRentAmount',
+              {'amount': amount},
+            );
+      final icon = icons[label] ??= await _priceBoxIcon(label);
+      if (!mounted || generation != _generation) return;
       markers.add(
         Marker(
           markerId: MarkerId(listing.id),
-          position: LatLng(lat, lng),
+          position: LatLng(point.latitude, point.longitude),
           icon: icon,
+          consumeTapEvents: true,
           anchor: const Offset(0.5, 1),
-          onTap: () => context.push('/details/${listing.id}'),
+          onTap: () => widget.onOpen(matches),
         ),
       );
     }
-    if (!mounted) return;
-    setState(() => _markers = markers);
-  }
-
-  Future<BitmapDescriptor> _iconFor(int priceJod) async {
-    final cached = _priceIcons[priceJod];
-    if (cached != null) return cached;
-    final icon = await _priceBoxIcon('$priceJod JOD');
-    _priceIcons[priceJod] = icon;
-    return icon;
+    if (mounted && generation == _generation) {
+      setState(() => _markers = markers);
+    }
   }
 
   /// Draws a rounded green pill with the price text and rasterizes it to a
@@ -86,9 +95,13 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     final textPainter = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: Directionality.of(context),
     )..layout();
 
     const paddingH = 20.0;
@@ -115,46 +128,72 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     );
 
     textPainter.paint(canvas, Offset(paddingH, paddingV));
+    textPainter.dispose();
 
     final picture = recorder.endRecording();
     final image = await picture.toImage(width.ceil(), height.ceil());
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    picture.dispose();
+    image.dispose();
     return BitmapDescriptor.bytes(bytes!.buffer.asUint8List());
   }
 
   @override
   Widget build(BuildContext context) {
-    final center = _center ?? ammanFallback;
-    final (lat, lng) = center;
-
-    return Stack(
-      children: [
-        GoogleMap(
-          initialCameraPosition: CameraPosition(target: LatLng(lat, lng), zoom: 13),
-          markers: _markers,
-          myLocationEnabled: true,
-          myLocationButtonEnabled: true,
-          zoomControlsEnabled: false,
-          onMapCreated: (controller) => _controller = controller,
-        ),
-        if (_locating)
-          Positioned(
-            top: 12,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.border),
+    final center =
+        widget.radius?.center ??
+        widget.listings.firstOrNull?.mapPin ??
+        const ListingMapPoint(3195, 3591);
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        children: [
+          GoogleMap(
+            initialCameraPosition: CameraPosition(
+              target: LatLng(center.latitude, center.longitude),
+              zoom: widget.radius == null ? 9 : 10,
+            ),
+            markers: _markers,
+            myLocationButtonEnabled: false,
+            mapToolbarEnabled: false,
+            zoomControlsEnabled: true,
+            onCameraMove: (position) {
+              final target = position.target;
+              final point = ListingMapPoint(
+                (target.latitude * 50).round() * 2,
+                (target.longitude * 50).round() * 2,
+              );
+              // Approximate the shorter half-span at the camera latitude.
+              final km =
+                  (156.543 *
+                          math.cos(target.latitude * math.pi / 180) *
+                          constraints.biggest.shortestSide /
+                          (2 * math.pow(2, position.zoom)))
+                      .round()
+                      .clamp(1, 100);
+              _viewport = point.isInArea ? ListingRadius(point, km) : null;
+            },
+            onCameraIdle: () {
+              if (mounted) setState(() {});
+            },
+          ),
+          if (widget.onSearch != null && _viewport != null)
+            PositionedDirectional(
+              top: 8,
+              start: 8,
+              end: 60,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonal(
+                  onPressed: () {
+                    final area = _viewport;
+                    if (area != null) widget.onSearch!(area);
+                  },
+                  child: Text(context.t('mapSearchThisArea')),
                 ),
-                child: Text(context.t('mapLocating'), style: context.type.small),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

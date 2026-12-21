@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import 'connected_accounts.dart';
+import 'connected_account_repository.dart';
 import 'connected_api.dart';
+
+final connectedEmailCodesProvider = Provider<bool>(
+  (ref) => const bool.fromEnvironment('AJERNI_EMAIL_CODES_ENABLED'),
+);
 
 /// The OTP has been exchanged. It cannot be submitted a second time, even
 /// when the subsequent password update failed or its response was lost.
@@ -40,11 +44,7 @@ class EmailCodesRepository {
   Future<void> sendRecovery(String email) async =>
       _check(await _post('recover', {'email': email}));
 
-  Future<void> resetPassword(
-    String email,
-    String code,
-    String password,
-  ) async {
+  Future<void> resetPassword(String email, String code, String password) async {
     final token = await _verify('recovery', email, code);
     var changed = false;
     try {

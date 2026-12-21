@@ -8,7 +8,6 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/glass_app_bar.dart';
-import '../../data/repositories/connected_api.dart';
 
 class AdminLoginScreen extends ConsumerStatefulWidget {
   const AdminLoginScreen({super.key});
@@ -29,31 +28,16 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       _loading = true;
       _error = null;
     });
-    final auth = ref.read(authControllerProvider.notifier);
-    String? errorKey;
-    try {
-      final ok = await auth.signInAdmin(
-        _emailController.text,
-        _passwordController.text,
-      );
-      if (!ok) {
-        errorKey = auth.isConnected ? 'loginNotStaff' : 'invalidCredentials';
-      }
-    } on ConnectedApiException catch (error) {
-      errorKey = switch (error.status) {
-        400 || 401 => 'invalidCredentials',
-        429 => 'loginTryLater',
-        _ => 'loginConnectionError',
-      };
-    } catch (_) {
-      errorKey = 'loginConnectionError';
-    }
+    final ok = await ref
+        .read(authControllerProvider.notifier)
+        .signInAdmin(_emailController.text, _passwordController.text);
     if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _error = errorKey == null ? null : context.t(errorKey);
-    });
-    if (errorKey == null) context.push('/admin');
+    setState(() => _loading = false);
+    if (ok) {
+      context.push('/admin');
+    } else {
+      setState(() => _error = context.t('invalidCredentials'));
+    }
   }
 
   @override
@@ -79,23 +63,12 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                 child: Container(
                   width: 84,
                   height: 84,
-                  decoration: const BoxDecoration(
-                    color: AppColors.badgeAmberBg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.admin_panel_settings_outlined,
-                    size: 40,
-                    color: AppColors.badgeAmberText,
-                  ),
+                  decoration: const BoxDecoration(color: AppColors.badgeAmberBg, shape: BoxShape.circle),
+                  child: const Icon(Icons.admin_panel_settings_outlined, size: 40, color: AppColors.badgeAmberText),
                 ),
               ),
               const SizedBox(height: 14),
-              Text(
-                context.t('adminLoginSubtitle'),
-                style: context.type.small,
-                textAlign: TextAlign.center,
-              ),
+              Text(context.t('adminLoginSubtitle'), style: context.type.small, textAlign: TextAlign.center),
               const SizedBox(height: 28),
               TextField(
                 controller: _emailController,
@@ -113,36 +86,23 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                   labelText: context.t('passwordLabel'),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: context.type.small.copyWith(color: AppColors.error),
-                ),
+                Text(_error!, style: context.type.small.copyWith(color: AppColors.error)),
               ],
               const SizedBox(height: 24),
               PrimaryButton(
-                label: _loading
-                    ? context.t('signingIn')
-                    : context.t('signInButton'),
+                label: _loading ? context.t('signingIn') : context.t('signInButton'),
                 onPressed: _loading ? null : _signIn,
               ),
               const SizedBox(height: 12),
               Center(
-                child: TextLinkButton(
-                  label: context.t('backToLogin'),
-                  onPressed: () => context.pop(),
-                ),
+                child: TextLinkButton(label: context.t('backToLogin'), onPressed: () => context.pop()),
               ),
             ],
           ),

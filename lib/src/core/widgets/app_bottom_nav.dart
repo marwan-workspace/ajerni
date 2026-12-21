@@ -14,7 +14,6 @@ class NavTab {
   static const home = NavTab(Icons.home_outlined, 'navHome');
   static const messages = NavTab(Icons.chat_bubble_outline, 'navMessages', showDot: true);
   static const rentals = NavTab(Icons.description_outlined, 'navRentals');
-  static const valuation = NavTab(Icons.insights_outlined, 'navPrices');
   static const profile = NavTab(Icons.person_outline, 'navProfile');
 }
 
@@ -27,7 +26,7 @@ class AppBottomNav extends StatelessWidget {
   final ValueChanged<int> onTap;
   const AppBottomNav({super.key, required this.currentIndex, required this.onTap});
 
-  static const tabs = [NavTab.home, NavTab.messages, NavTab.rentals, NavTab.valuation, NavTab.profile];
+  static const tabs = [NavTab.home, NavTab.messages, NavTab.rentals, NavTab.profile];
 
   @override
   Widget build(BuildContext context) {
