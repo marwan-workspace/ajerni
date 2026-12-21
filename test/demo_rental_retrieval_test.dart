@@ -12,6 +12,8 @@ void main() {
   const labels = <String, Set<int>>{
     'Rent furnished in Amman up to 350 JOD': {1, 3, 9, 11},
     'شقة مفروشة للإيجار في عمان لحد ٣٥٠ دينار': {1, 3, 9, 11},
+    'Furnished apartment for rent in Amman up to 350 JOD': {1, 3, 9, 11},
+    'Furnished villa for rent in Amman up to 350 JOD': {},
     'Khalda rental with parking and lift up to 400': {5},
     'إيجار بخلدا مع موقف ومصعد تحت ٤٠٠ دينار': {5},
     'Rent a place in Jubeiha with a balcony': {2},
