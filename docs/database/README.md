@@ -2,6 +2,12 @@
 
 Apply the [baseline schema](../../supabase/schema.sql) followed by the sorted [migrations](../../supabase/migrations/). Install scheduled operations in the approved environment using the [operation files](../../supabase/operations/). For exact versions included here, see the [migration index](migration-index.md).
 
+## Owner editing and reminders (#76)
+
+Apply 062–066 in order after 061 before releasing the new API. The existing generated catalogue has its own older cutoff. Migrations 062 and 063 return eligible owner listings to private draft status. Migration 064 defaults existing profiles to payment reminders enabled. Migration 065 creates an inbox notice when a simulated rent charge is created. This does not dispatch payments. Migration 066 restores the older two-argument preference RPC and preserves the third setting atomically when an older client saves preferences.
+
+Schedule the sequence as one maintenance window because 064 temporarily removes the old function signature. Back up before rollout. Verify with the owned listing lifecycle, inbox preferences and simulated rent ledger fixtures in a disposable database. Check both signatures via `to_regprocedure('public.set_my_notification_preferences(boolean,boolean)')` and `to_regprocedure('public.set_my_notification_preferences(boolean,boolean,boolean)')` after deployment. On failure hold traffic, retain preference rows and listings, and complete the sequence or roll forward with a corrective migration. Verify backups separately before any approved restore.
+
 ## Find a record
 
 - Start with the [presentation ERD](presentation-erd.mmd) for a simplified view of the selected rental relationships. This deliberately omits secondary references, keys and schema names. The private PDF entity is in `ajerni_internal`.
