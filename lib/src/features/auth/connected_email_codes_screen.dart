@@ -28,11 +28,14 @@ class ConnectedEmailCodesScreen extends ConsumerStatefulWidget {
   ConsumerState<ConnectedEmailCodesScreen> createState() => _EmailCodesState();
 }
 
-class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
+class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
+    with WidgetsBindingObserver {
   late final TextEditingController _email;
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final _otp = TextEditingController();
   bool _obscurePassword = true;
+  bool _obscureConfirm = true;
   bool _verification = false;
   bool _demoAcknowledged = false;
 
@@ -43,13 +46,26 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _email = TextEditingController(text: widget.initialEmail);
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && mounted) {
+      setState(() {
+        _obscurePassword = true;
+        _obscureConfirm = true;
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     _otp.dispose();
     super.dispose();
   }
@@ -58,6 +74,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
     if (!_canContinue) return;
     final email = _email.text.trim();
     final password = _password.text;
+    final confirmPassword = _confirmPassword.text;
     final code = OwnerDraft.normalizePrice(_otp.text);
     final needsPassword = !resend && _verification == widget.recovery;
     if (!email.contains('@') ||
@@ -67,9 +84,20 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
       setState(() => _message = 'emailCodesInvalid');
       return;
     }
+    if (needsPassword && !widget.recovery && password.length < 8) {
+      setState(() => _message = 'emailCodesPasswordTooShort');
+      return;
+    }
+    if (needsPassword && password != confirmPassword) {
+      setState(() => _message = 'emailCodesPasswordMismatch');
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _message = null;
+      _obscurePassword = true;
+      _obscureConfirm = true;
     });
     try {
       final repo = ref.read(emailCodesRepositoryProvider);
@@ -83,6 +111,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         }
         if (mounted) {
           _password.clear();
+          _confirmPassword.clear();
           _otp.clear();
           setState(() {
             _verification = true;
@@ -101,6 +130,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
       if (mounted) {
         _otp.clear();
         _password.clear();
+        _confirmPassword.clear();
         _verification = false;
         _message = error.passwordRejected
             ? 'emailCodesPasswordRejected'
@@ -122,10 +152,13 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   void _changeEmail() {
     _otp.clear();
     _password.clear();
+    _confirmPassword.clear();
     setState(() {
       _verification = false;
       _demoAcknowledged = false;
       _message = null;
+      _obscurePassword = true;
+      _obscureConfirm = true;
     });
   }
 
@@ -160,7 +193,21 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         color: colors.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 8),
+                    Text(
+                      context.t(
+                        _verification
+                            ? 'emailCodesVerifySubtitle'
+                            : (widget.recovery
+                                  ? 'emailCodesRecoverSubtitle'
+                                  : 'emailCodesRegisterSubtitle'),
+                      ),
+                      textAlign: TextAlign.center,
+                      style: context.type.small.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     TextField(
                       controller: _email,
                       enabled: !_busy && !_verification,
@@ -170,6 +217,12 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         }
                       },
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: _verification == widget.recovery
+                          ? TextInputAction.next
+                          : TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (widget.recovery && !_verification) _submit();
+                      },
                       autocorrect: false,
                       autofillHints: const [AutofillHints.email],
                       decoration: InputDecoration(
@@ -184,6 +237,12 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         enabled: !_busy,
                         inputFormatters: [LengthLimitingTextInputFormatter(10)],
                         keyboardType: TextInputType.number,
+                        textInputAction: widget.recovery
+                            ? TextInputAction.next
+                            : TextInputAction.done,
+                        onSubmitted: (_) {
+                          if (!widget.recovery) _submit();
+                        },
                         autofillHints: const [AutofillHints.oneTimeCode],
                         decoration: InputDecoration(
                           labelText: context.t('emailCodesCode'),
@@ -199,19 +258,60 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         obscureText: _obscurePassword,
                         enableSuggestions: false,
                         autocorrect: false,
+                        textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.newPassword],
                         decoration: InputDecoration(
                           labelText: context.t('emailCodesPassword'),
+                          helperText: context.t('emailCodesPasswordHint'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
+                            tooltip: context.t(
+                              _obscurePassword
+                                  ? 'accountRevealPassword'
+                                  : 'accountMaskPassword',
+                            ),
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_outlined
                                   : Icons.visibility_off_outlined,
                             ),
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
+                            onPressed: _busy
+                                ? null
+                                : () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _confirmPassword,
+                        enabled: !_busy,
+                        obscureText: _obscureConfirm,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _submit(),
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: InputDecoration(
+                          labelText: context.t('emailCodesConfirmPassword'),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            tooltip: context.t(
+                              _obscureConfirm
+                                  ? 'accountRevealPassword'
+                                  : 'accountMaskPassword',
                             ),
+                            icon: Icon(
+                              _obscureConfirm
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: _busy
+                                ? null
+                                : () => setState(
+                                    () => _obscureConfirm = !_obscureConfirm,
+                                  ),
                           ),
                         ),
                       ),
@@ -328,7 +428,10 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                                     _message = _verification
                                         ? null
                                         : 'emailCodesInvalid';
-                                    if (_verification) _password.clear();
+                                    if (_verification) {
+                                      _password.clear();
+                                      _confirmPassword.clear();
+                                    }
                                   });
                                 },
                         ),
@@ -351,9 +454,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                 child: IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? Icons.arrow_forward
-                        : Icons.arrow_back,
+                    Icons.arrow_back,
                     color: colors.onSurface,
                   ),
                 ),

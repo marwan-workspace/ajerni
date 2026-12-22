@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInput;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../data/repositories/email_codes_repository.dart';
+import 'connected_account_screen.dart';
 import 'connected_email_codes_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -57,6 +59,7 @@ class _MarketLoginScreenState extends ConsumerState<MarketLoginScreen> with Widg
   Future<void> _openCodes(bool recovery) async {
     _passwordController.clear();
     setState(() => _obscurePassword = true);
+    TextInput.finishAutofillContext(shouldSave: false);
     final email = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => ConnectedEmailCodesScreen(
         recovery: recovery, initialEmail: _identifierController.text.trim(),
@@ -65,6 +68,12 @@ class _MarketLoginScreenState extends ConsumerState<MarketLoginScreen> with Widg
     if (email != null && mounted) {
       _identifierController.text = email;
       _passwordController.clear();
+      setState(() => _errorKey = null);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(context.t('emailCodesSignInReady'))),
+        );
     }
   }
 
@@ -78,38 +87,52 @@ class _MarketLoginScreenState extends ConsumerState<MarketLoginScreen> with Widg
       setState(() => _errorKey = 'loginFieldsRequired');
       return;
     }
+    if (!email.contains('@') || email.length > 254) {
+      setState(() => _errorKey = 'emailInvalid');
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _errorKey = null;
+      _obscurePassword = true;
     });
+    final account = ref.read(connectedAccountProvider.notifier);
     final auth = ref.read(authControllerProvider.notifier);
     String? errorKey;
     try {
-      final outcome = await auth.signIn(email, password, role: widget.role);
-      if (outcome == SignInOutcome.needsProfile) {
+      await account.signIn(email, password);
+      final profile = ref.read(connectedAccountProvider)?.profile;
+      if (profile == null) {
         final created = await _createProfile();
         if (!created) {
-          await auth.cancelSignIn();
+          await account.signOut();
         } else if (mounted) {
+          TextInput.finishAutofillContext();
           context.go('/entering');
           return;
         }
-      } else if (mounted) {
-        context.go('/entering');
-        return;
+      } else {
+        // Server-returned role governs permissions. Lessors may choose Tenant
+        // view at entry without affecting server privileges.
+        if (profile.isLessor && widget.role == UserRole.tenant) {
+          auth.switchRole(UserRole.tenant);
+        }
+        if (mounted) {
+          TextInput.finishAutofillContext();
+          context.go('/entering');
+          return;
+        }
       }
-    } on WrongAccountType {
-      errorKey = 'loginWrongAccountStaff';
     } on ConnectedApiException catch (error) {
-      await auth.cancelSignIn();
+      await account.signOut();
       errorKey = switch (error.status) {
         400 || 401 => 'invalidCredentials',
         429 => 'loginTryLater',
         _ => 'loginConnectionError',
       };
     } catch (_) {
-      await auth.cancelSignIn();
+      await account.signOut();
       errorKey = 'loginConnectionError';
     }
     if (!mounted) return;
@@ -129,7 +152,7 @@ class _MarketLoginScreenState extends ConsumerState<MarketLoginScreen> with Widg
       builder: (_) => const _CreateProfileDialog(),
     );
     if (name == null || !mounted) return false;
-    await ref.read(authControllerProvider.notifier).provision(name);
+    await ref.read(connectedAccountProvider.notifier).provision(name);
     return true;
   }
 
@@ -189,7 +212,9 @@ class _MarketLoginScreenState extends ConsumerState<MarketLoginScreen> with Widg
           padding: const EdgeInsets.symmetric(
             horizontal: AppDimens.screenPadding,
           ),
-          child: Column(
+          child: AutofillGroup(
+            onDisposeAction: AutofillContextAction.cancel,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(child: AjerniLogo(width: 96)),
@@ -282,14 +307,8 @@ class _MarketLoginScreenState extends ConsumerState<MarketLoginScreen> with Widg
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Center(
-                child: TextLinkButton(
-                  label: context.t('adminSignIn'),
-                  onPressed: _busy ? null : () => context.push('/admin-login'),
-                ),
-              ),
             ],
+          ),
           ),
         ),
         const Spacer(),

@@ -2,8 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show TextInput;
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_logo.dart';
-import 'rental_law_screen.dart';
-import 'demo_source_screen.dart' show isLocalSourceDemo;
 import '../valuation/price_estimate_screen.dart' as prices;
 import '../listing/connected_listing_gallery.dart';
 import 'package:flutter/material.dart';
@@ -537,23 +535,22 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                           ),
                         ),
                       ),
-                      if (kDebugMode &&
-                          isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
-                        ListTile(
-                          leading: const Icon(Icons.balance_outlined),
-                          title: Text(context.t('rentalLawTitle')),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  RentalLawScreen(actor: profile.id),
-                            ),
-                          ),
-                        ),
+                      ListTile(
+                        leading: const Icon(Icons.auto_awesome),
+                        title: Text(context.t('rentalLawTitle')),
+                        onTap: () => context.push('/browse/account/copilot'),
+                      ),
                     ],
                   ),
                   _heading('accountSafety'),
                   _AccountGroupCard(
                     children: [
+                      if (profile.role == 'admin')
+                        ListTile(
+                          leading: const Icon(Icons.admin_panel_settings_outlined),
+                          title: Text(context.t('adminArea')),
+                          onTap: () => context.push('/browse/account/admin'),
+                        ),
                       if (kDebugMode &&
                           const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
                         ListTile(

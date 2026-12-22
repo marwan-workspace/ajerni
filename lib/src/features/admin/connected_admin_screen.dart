@@ -38,12 +38,15 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
         body: EmptyState(
           icon: Icons.lock_outline,
           title: context.t('moderationDenied'),
-          action: profile == null
-              ? TextButton(
-                  onPressed: () => context.go('/welcome'),
-                  child: Text(context.t('backToLogin')),
-                )
-              : null,
+          action: TextButton(
+            onPressed: () =>
+                context.go(profile == null ? '/welcome' : '/browse'),
+            child: Text(
+              context.t(
+                profile == null ? 'backToLogin' : 'browseMarketplace',
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -87,6 +90,11 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
         ),
     ];
     final actions = [
+      IconButton(
+        icon: const Icon(Icons.home_outlined),
+        tooltip: context.t('browseMarketplace'),
+        onPressed: () => context.go('/browse'),
+      ),
       IconButton(
         icon: const Icon(Icons.logout),
         tooltip: context.t('connectedSignOut'),

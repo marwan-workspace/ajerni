@@ -6,7 +6,6 @@ import '../l10n/app_localizations.dart';
 import '../widgets/connected_shell.dart';
 import 'fixture_router.dart';
 import '../../features/auth/welcome_screen.dart';
-import '../../features/auth/admin_login_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/settings_screen.dart';
 import '../../features/verify/identity_demo_screen.dart';
@@ -46,7 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       routes: [
         if (ref.watch(connectedAuthConfigProvider).isEnabled) ...[
           GoRoute(path: '/welcome', builder: (_, _) => const _WelcomeGate()),
-          GoRoute(path: '/admin-login', builder: (_, _) => const AdminLoginScreen()),
+          GoRoute(path: '/admin-login', redirect: (_, _) => '/login'),
           GoRoute(path: '/login', builder: (_, state) => MarketLoginScreen(role: state.extra is UserRole ? state.extra as UserRole : UserRole.tenant)),
           GoRoute(path: '/entering', builder: (_, _) => const BrandRevealScreen()),
           GoRoute(path: '/home', redirect: (_, _) => '/browse'),
@@ -271,7 +270,12 @@ class _WelcomeGate extends ConsumerWidget {
     if (account != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
-          context.go(account.profile == null ? '/browse/account' : '/browse');
+          final target = account.profile == null
+              ? '/browse/account'
+              : account.profile!.role == 'admin'
+              ? '/browse/account/admin'
+              : '/browse';
+          context.go(target);
         }
       });
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
