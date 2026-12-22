@@ -1577,10 +1577,6 @@ class PublicListingDetailScreen extends ConsumerWidget {
                           alignment: AlignmentDirectional.centerStart,
                           child: ListingComparisonChip(listingId: id),
                         ),
-                        const SizedBox(height: 14),
-                        SimulationNotice(
-                          message: context.t('marketplaceDemoDisclosure'),
-                        ),
                         if (listing.hasPublicPin) ...[
                           const SizedBox(height: 20),
                           Text(

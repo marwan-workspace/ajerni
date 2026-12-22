@@ -126,9 +126,17 @@ class ProfileScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (user.role == UserRole.admin) ...[
+                if (connected != null
+                    ? connected.role == 'admin'
+                    : user.role == UserRole.admin) ...[
                   const SizedBox(height: 10),
-                  _MenuTile(icon: Icons.admin_panel_settings_outlined, label: context.t('adminArea'), onTap: () => context.push(connected == null ? '/admin' : '/browse/account/admin')),
+                  _MenuTile(
+                    icon: Icons.admin_panel_settings_outlined,
+                    label: context.t('adminArea'),
+                    onTap: () => context.push(
+                      connected == null ? '/admin' : '/browse/account/admin',
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 20),
                 _MenuTile(
@@ -136,6 +144,34 @@ class ProfileScreen extends ConsumerWidget {
                   label: context.t('logOut'),
                   color: Theme.of(context).colorScheme.error,
                   onTap: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(context.t('logOutConfirmTitle')),
+                        content: Text(context.t('logOutConfirmBody')),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(false),
+                            child: Text(context.t('cancel')),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Theme.of(
+                                dialogContext,
+                              ).colorScheme.error,
+                              foregroundColor: Theme.of(
+                                dialogContext,
+                              ).colorScheme.onError,
+                            ),
+                            onPressed: () =>
+                                Navigator.of(dialogContext).pop(true),
+                            child: Text(context.t('logOut')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
                     final auth = ref.read(authControllerProvider.notifier);
                     final target = auth.isConnected ? '/welcome' : '/login';
                     ScaffoldMessenger.of(context).clearSnackBars();

@@ -108,7 +108,13 @@ void main() {
       final notice = find.byType(Checkbox);
       await tester.tap(notice);
       await tester.pumpAndSettle();
-      await tester.enterText(fields.last, 'SyntheticPassword90');
+      await tester.enterText(fields.at(1), 'SyntheticPassword90');
+      await tester.enterText(fields.at(2), 'MismatchedPassword1');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(requests, isEmpty);
+      await tester.enterText(fields.at(2), 'SyntheticPassword90');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pumpAndSettle();
@@ -123,7 +129,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.widget<Checkbox>(notice).value, isFalse);
-      expect(tester.widget<TextField>(fields.last).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
       await tester.tap(notice);
       await tester.pumpAndSettle();
       await tester.ensureVisible(resume);
@@ -169,6 +176,8 @@ void main() {
         final fields = find.byType(TextField);
         await tester.enterText(fields.at(1), '123456');
         await tester.enterText(fields.at(2), 'short');
+        await tester.enterText(fields.at(3), 'short');
+        await tester.ensureVisible(find.byType(FilledButton));
         await tester.tap(find.byType(FilledButton));
         await tester.pumpAndSettle();
         expect(calls, ['recover', 'verify', 'user', 'logout']);
@@ -188,6 +197,10 @@ void main() {
         );
         expect(
           tester.widget<TextField>(fields.at(2)).controller!.text,
+          isEmpty,
+        );
+        expect(
+          tester.widget<TextField>(fields.at(3)).controller!.text,
           isEmpty,
         );
       },

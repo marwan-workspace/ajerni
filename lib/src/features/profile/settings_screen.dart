@@ -5,6 +5,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/private_inbox_repository.dart';
@@ -334,6 +335,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
             const SizedBox(height: 20),
             Text(
+              context.t('settingsAppearance'),
+              style: context.type.sectionHeading,
+            ),
+            const SizedBox(height: 10),
+            InfoCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.brightness_6_outlined, color: accent),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.t('settingsAppearance'),
+                              style: context.type.cardTitleMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              context.t('settingsAppearanceHint'),
+                              style: context.type.small,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedToggle(
+                      labels: [
+                        context.t('themeSystem'),
+                        context.t('themeLight'),
+                        context.t('themeDark'),
+                      ],
+                      selectedIndex: switch (ref.watch(themeControllerProvider)) {
+                        ThemeMode.system => 0,
+                        ThemeMode.light => 1,
+                        ThemeMode.dark => 2,
+                      },
+                      onChanged: (i) => ref
+                          .read(themeControllerProvider.notifier)
+                          .setThemeMode(
+                            const [
+                              ThemeMode.system,
+                              ThemeMode.light,
+                              ThemeMode.dark,
+                            ][i],
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
               context.t('settingsAbout'),
               style: context.type.sectionHeading,
             ),
@@ -343,7 +404,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               label: context.t('settingsHelp'),
               onTap: () => _showInfoDialog(
                 context.t('settingsHelp'),
-                context.t('settingsHelpPlaceholder'),
+                context.t('settingsHelpBody'),
               ),
             ),
             _SettingsTile(
@@ -351,9 +412,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               label: context.t('settingsPrivacy'),
               onTap: () => _showInfoDialog(
                 context.t('settingsPrivacy'),
-                widget.connected
-                    ? context.t('rentalLawPrivacy')
-                    : context.t('settingsPrivacyPlaceholder'),
+                context.t('settingsPrivacyBody'),
               ),
             ),
             const SizedBox(height: 10),
@@ -368,7 +427,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       style: context.type.cardTitleMedium,
                     ),
                   ),
-                  Text('0.1.0 (GP1)', style: context.type.small),
+                  Text('1.0.0', style: context.type.small),
                 ],
               ),
             ),

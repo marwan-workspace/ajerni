@@ -215,8 +215,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AjerniLogo), findsOneWidget);
-      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.visibility_outlined));
+      expect(find.byIcon(Icons.visibility_outlined), findsNWidgets(2));
+      await tester.tap(find.byIcon(Icons.visibility_outlined).first);
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
     },

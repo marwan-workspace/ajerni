@@ -528,6 +528,8 @@ void main() {
     expect(tester.widget<TextField>(fields.first).enabled, isFalse);
     await tester.enterText(fields.at(1), '999999');
     await tester.enterText(fields.at(2), 'abandoned-password');
+    await tester.enterText(fields.at(3), 'abandoned-password');
+    await tester.ensureVisible(find.text('Change email'));
     await tester.tap(find.text('Change email'));
     await tester.pumpAndSettle();
     expect(fields, findsOneWidget);
@@ -537,8 +539,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
     expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(fields.at(3)).controller!.text, isEmpty);
     await tester.enterText(fields.at(1), '١٢٣٤٥٦');
     await tester.enterText(fields.at(2), newPassword);
+    await tester.enterText(fields.at(3), newPassword);
+    await tester.ensureVisible(find.text('Save new password'));
     await tester.tap(find.text('Save new password'));
     await tester.pumpAndSettle();
     expect(recoveryAddresses, [wrongEmail, email]);
