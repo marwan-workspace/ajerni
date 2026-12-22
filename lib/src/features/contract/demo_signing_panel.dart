@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../auth/connected_account_screen.dart';
+import 'verify_contract_code_screen.dart';
 
 const demoSigningEnabled =
     kDebugMode && bool.fromEnvironment('AJERNI_DEMO_SIGNING');
@@ -241,6 +242,20 @@ class _DemoSigningPanelState extends ConsumerState<DemoSigningPanel> {
                   onPressed: _busy ? null : _savePdf,
                   icon: const Icon(Icons.download_outlined),
                   label: Text(context.t('demoDocumentSave')),
+                ),
+              if (status.yours && status.other)
+                TextButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const VerifyContractCodeScreen(
+                              connected: true,
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.verified_outlined),
+                  label: Text(context.t('verifyAContract')),
                 ),
               if (status.yours &&
                   status.other &&

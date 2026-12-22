@@ -8,8 +8,11 @@ import 'fixture_router.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/auth/admin_login_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
+import '../../features/profile/settings_screen.dart';
 import '../../features/verify/identity_demo_screen.dart';
-import '../../features/auth/rental_law_screen.dart';
+import '../../features/copilot/copilot_bubble.dart';
+import '../../features/contract/verify_contract_code_screen.dart';
+import '../../features/listing/search_filters_screen.dart';
 
 import '../../features/admin/connected_admin_screen.dart';
 import '../../features/auth/market_login_screen.dart';
@@ -76,11 +79,33 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(path: 'edit', builder: (_, _) => const _PrivateScreen(child: EditProfileScreen())),
                   if(kDebugMode && const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
                     GoRoute(path: 'identity', builder: (_, _) => const _PrivateScreen(child: IdentityDemoScreen())),
-                  GoRoute(path: 'settings', builder: (_, _) => const _PrivateScreen(child: AccountSettingsScreen())),
-                  GoRoute(path: 'copilot', builder: (_, _) => Consumer(builder: (context, ref, _) {
-                    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
-                    return actor == null ? const ConnectedAccountScreen() : RentalLawScreen(actor:actor);
-                  })),
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const _PrivateScreen(
+                      child: SettingsScreen(connected: true),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'verify-contract',
+                    builder: (_, state) => _PrivateScreen(
+                      child: VerifyContractCodeScreen(
+                        connected: true,
+                        initialCode: state.uri.queryParameters['code'],
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'copilot',
+                    builder: (_, _) => Consumer(
+                      builder: (context, ref, _) {
+                        final actor =
+                            ref.watch(connectedAccountProvider)?.profile?.id;
+                        return actor == null
+                            ? const ConnectedAccountScreen()
+                            : CopilotScreen(actor: actor);
+                      },
+                    ),
+                  ),
                   GoRoute(path: 'admin', builder: (_, _) => const ConnectedAdminScreen()),
                   GoRoute(
                     path: 'tenancy/:area',
@@ -182,6 +207,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ),
                 ],
               ),
+            GoRoute(
+              path: 'filters',
+              builder: (context, state) => SearchFiltersScreen.connected(
+                initialQuery: state.extra is PublicListingQuery
+                    ? state.extra as PublicListingQuery
+                    : const PublicListingQuery(),
+              ),
+            ),
             GoRoute(
               path: 'compare',
               builder: (context, state) => const ListingComparisonScreen(),

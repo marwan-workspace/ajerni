@@ -100,6 +100,7 @@ class ProfileScreen extends ConsumerWidget {
                   _MenuTile(icon:Icons.notifications_none,label:context.t('notificationsTitle'),onTap:()=>context.push('/browse/account/notifications')),
                   _sectionLabel(context,'hubTools'),
                   _MenuTile(icon:Icons.auto_awesome,label:context.t('rentalLawTitle'),onTap:()=>context.push('/browse/account/copilot')),
+                  _MenuTile(icon:Icons.verified_outlined,label:context.t('verifyAContract'),onTap:()=>context.push('/browse/account/verify-contract')),
                   if(kDebugMode && const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
                     _MenuTile(icon:Icons.badge_outlined,label:context.t('demoIdentityTitle'),onTap:()=>context.push('/browse/account/identity')),
                   _MenuTile(icon:Icons.flag_outlined,label:context.t('accountSafety'),onTap:()=>context.push('/browse/account')),

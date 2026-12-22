@@ -26,6 +26,7 @@ import 'listing_area_map.dart';
 import 'listing_detail_summary.dart';
 import 'listing_search_interpreter.dart';
 import 'public_listing_card.dart';
+import 'search_filters_screen.dart';
 
 class PublicDiscoveryScreen extends ConsumerStatefulWidget {
   const PublicDiscoveryScreen({
@@ -137,6 +138,39 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   }
 
   int? _parseOptionalInt(String raw) => OwnedListingSpecs.parseOptionalInt(raw);
+
+  Future<void> _openFullScreenFilters() async {
+    final result = await Navigator.of(context).push<ConnectedFilterResult>(
+      MaterialPageRoute<ConnectedFilterResult>(
+        builder: (_) => SearchFiltersScreen.connected(
+          initialQuery: _draft(),
+          initialPhrase: _phrase.text,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    final q = result.query;
+    setState(() {
+      _phrase.text = result.phrase;
+      _purpose = q.purpose;
+      _city.text = q.city;
+      _neighborhood.text = q.neighborhood;
+      _min.text = q.min;
+      _max.text = q.max;
+      _minArea.text = q.minAreaSqm?.toString() ?? '';
+      _maxArea.text = q.maxAreaSqm?.toString() ?? '';
+      _minBedrooms = q.minBedrooms;
+      _minBathrooms = q.minBathrooms;
+      _propertyType = q.propertyType;
+      _amenities
+        ..clear()
+        ..addAll(q.amenities);
+      _radius = q.radius;
+      _applied = q;
+      _invalid = false;
+    });
+    _load(reset: true);
+  }
 
   PublicListingQuery _draft() => PublicListingQuery(
     purpose: _purpose,
@@ -1076,6 +1110,16 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                         context.t('marketplaceFilters'),
                                       ),
                                     ),
+                                  OutlinedButton.icon(
+                                    key: const ValueKey('open-advanced-filters'),
+                                    style: OutlinedButton.styleFrom(
+                                      shape: const StadiumBorder(),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    onPressed: _openFullScreenFilters,
+                                    icon: const Icon(Icons.tune_rounded, size: 18),
+                                    label: Text(context.t('filtersTitle')),
+                                  ),
                                   if (expanded || activeFilters > 0)
                                     TextButton(
                                       onPressed: _clear,

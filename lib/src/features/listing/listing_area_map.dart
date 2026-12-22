@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart' show DirectionalIcon, ltr;
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../home/listings_map_view.dart';
 import 'listing_prices.dart';
@@ -774,36 +777,40 @@ class _PickListingAreaState extends State<_PickListingArea> {
   late ListingMapPoint? _point = widget.initial;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.t('mapChooseArea'))),
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              context.t(
-                widget.publicPin ? 'mapPublicPinHelp' : 'mapRadiusHelp',
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('mapChooseArea')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.t(
+                  widget.publicPin ? 'mapPublicPinHelp' : 'mapRadiusHelp',
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ListingAreaMap(
-                selected: _point,
-                onSelectArea: (point) => setState(() => _point = point),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListingAreaMap(
+                  selected: _point,
+                  onSelectArea: (point) => setState(() => _point = point),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _point == null
-                  ? null
-                  : () => Navigator.pop(context, _point),
-              child: Text(context.t('mapUseArea')),
-            ),
-          ],
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _point == null
+                    ? null
+                    : () => Navigator.pop(context, _point),
+                child: Text(context.t('mapUseArea')),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

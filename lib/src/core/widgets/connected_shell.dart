@@ -12,9 +12,8 @@ import '../providers/auth_controller.dart';
 import '../../data/models/app_user.dart';
 import '../../features/listing/connected_owner_listings_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/valuation/valuation_screen.dart' as prices;
+import '../../features/valuation/price_estimate_screen.dart' as prices;
 import '../../features/copilot/copilot_bubble.dart';
-import '../../features/auth/rental_law_screen.dart';
 import '../../features/rentals/connected_rentals_screen.dart';
 import 'package:go_router/go_router.dart';
 
@@ -124,12 +123,12 @@ class _ConnectedShellState extends ConsumerState<ConnectedShell> {
           ],
         )),
         if (signedIn && MediaQuery.viewInsetsOf(context).bottom == 0)
-          Positioned.fill(child: CopilotBubbleLayer(
-            key: ValueKey(('copilot',actor)),
-            onOpen: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => RentalLawScreen(actor: actor),
-            )),
-          )),
+          Positioned.fill(
+            child: CopilotBubbleLayer(
+              key: ValueKey(('copilot', actor)),
+              actor: actor,
+            ),
+          ),
         ]),
         bottomNavigationBar: signedIn ? SafeArea(
           top:false,
