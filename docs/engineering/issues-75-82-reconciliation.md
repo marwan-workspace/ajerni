@@ -1,5 +1,7 @@
 # Issues #75–#82 Criterion-by-Criterion Acceptance Register
 
+See [the post-merge results](v3-execution-state.md) and live GitHub checklists for current status. The table below records the earlier 133-operation baseline.
+
 Reconciled against `origin/dev` at `6b1754b` (including merged PRs #115 `c97bc54`, #116 `a50e358`, #117 `cc09305`, #118 `fabc8d7`, #119 `6b1754b`) plus follow-up branch `test/79-full-op-coverage-and-staging-checks`.
 
 > **Closure rule:** An issue is closed only when **every** acceptance criterion is satisfied. At this checkpoint, **all 8 issues (#75–#82) remain OPEN** because physical-device, hosted staging, or external legal/data gates remain open and are explicitly assigned as **Marwan-owned, awaiting results**. Historical attribution (earlier PRs #84–#116, Awni, Bushra, Marwan) is preserved.
