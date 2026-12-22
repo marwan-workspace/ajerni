@@ -117,7 +117,12 @@ class ConnectedAccountRepository {
       'email': email.trim(),
       'password': password,
     });
-    _checkGeneration(generation);
+    if (_generation != generation) {
+      // Logout may have completed before this grant arrived. Revoke just
+      // the abandoned session, leaving any newer sign-in untouched.
+      await _revoke(session);
+      throw const ConnectedApiException(401);
+    }
     _session = session;
     try {
       final profile = await _profile();
@@ -368,15 +373,15 @@ class ConnectedAccountRepository {
     final session = await _requestToken('refresh_token', {
       'refresh_token': refresh,
     });
-    _checkGeneration(generation);
     try {
+      _checkGeneration(generation);
       await _store(generation, session.refresh);
+      _checkGeneration(generation);
     } catch (_) {
       await _revoke(session);
       if (_generation == generation) _session = null;
       rethrow;
     }
-    _checkGeneration(generation);
     return _session = session;
   }
 
