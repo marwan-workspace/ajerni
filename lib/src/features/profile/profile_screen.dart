@@ -147,13 +147,13 @@ class ProfileScreen extends ConsumerWidget {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (dialogContext) => AlertDialog(
-                        title: Text(context.t('logOutConfirmTitle')),
-                        content: Text(context.t('logOutConfirmBody')),
+                        title: Text(dialogContext.t('logOutConfirmTitle')),
+                        content: Text(dialogContext.t('logOutConfirmBody')),
                         actions: [
                           TextButton(
                             onPressed: () =>
                                 Navigator.of(dialogContext).pop(false),
-                            child: Text(context.t('cancel')),
+                            child: Text(dialogContext.t('cancel')),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(
@@ -166,7 +166,7 @@ class ProfileScreen extends ConsumerWidget {
                             ),
                             onPressed: () =>
                                 Navigator.of(dialogContext).pop(true),
-                            child: Text(context.t('logOut')),
+                            child: Text(dialogContext.t('logOut')),
                           ),
                         ],
                       ),

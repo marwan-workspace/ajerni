@@ -224,6 +224,10 @@ void main() {
   testWidgets(
     'Registration validates password length, confirm password match, and RTL back icon without network call',
     (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
       var calls = 0;
       final auth = ConnectedApi(
         _authUrl,
@@ -249,17 +253,18 @@ void main() {
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward), findsNothing);
 
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'newuser@example.test');
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
 
-      final fields = find.byType(TextField);
-      await tester.enterText(fields.at(0), 'newuser@example.test');
       await tester.enterText(fields.at(1), 'short');
       await tester.enterText(fields.at(2), 'short');
       await tester.ensureVisible(find.byType(FilledButton));
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(calls, 0);
+      expect(find.text('استخدم ٨ أحرف على الأقل لكلمة المرور.'), findsOneWidget);
 
       // Mismatched confirm password is also blocked client-side.
       await tester.enterText(fields.at(1), 'LongPassword123');
@@ -268,6 +273,10 @@ void main() {
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(calls, 0);
+      expect(
+        find.text('كلمتا المرور غير متطابقتين. أعد إدخال كلمة المرور نفسها.'),
+        findsOneWidget,
+      );
     },
   );
 
