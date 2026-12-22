@@ -1349,7 +1349,6 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
     final dark = theme.brightness == Brightness.dark;
     final colors = theme.colorScheme;
     final actorId = ref.watch(connectedAccountProvider)?.profile?.id;
-    final existingId = widget.item?.listing.id ?? _createdId;
     if (widget.item != null && actorId != null) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
