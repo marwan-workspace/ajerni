@@ -226,7 +226,10 @@ void main() {
       );
       expect(find.text('Landlord & Tenant Law, Art. 5'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField), 'What about income taxes?');
+      await tester.enterText(
+        find.byType(TextField),
+        'What about income taxes?',
+      );
       await tester.pump();
       await tester.tap(find.byIcon(Icons.send));
       await tester.pumpAndSettle();
@@ -284,7 +287,9 @@ void main() {
         _app(
           dark: true,
           overrides: [
-            connectedAccountProvider.overrideWith(() => _ActorController(actor)),
+            connectedAccountProvider.overrideWith(
+              () => _ActorController(actor),
+            ),
             connectedAccountRepositoryProvider.overrideWithValue(repo),
           ],
           home: const prices.ValuationScreen(actor: 'actor-1'),
@@ -326,7 +331,9 @@ void main() {
         _app(
           dark: true,
           overrides: [
-            connectedAccountProvider.overrideWith(() => _ActorController(actor)),
+            connectedAccountProvider.overrideWith(
+              () => _ActorController(actor),
+            ),
             privateInboxRepositoryProvider.overrideWithValue(inbox),
           ],
           home: const SettingsScreen(connected: true),
@@ -353,14 +360,18 @@ void main() {
   testWidgets(
     'VerifyContractCodeScreen(connected: true) verifies real server digest and rejects invalid or 404 codes',
     (tester) async {
-      const validId = '11111111-2222-3333-4444-555555555555';
+      var bytes = 'abc';
+      const validId = '11111111-2222-4333-8444-555555555555';
       const fakeSha =
-          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+          'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
       final client = MockClient((request) async {
-        if (request.url.path.endsWith('/demo-agreement-verification/$validId')) {
+        if (request.url.path.endsWith(
+          '/demo-agreement-verification/$validId',
+        )) {
           return http.Response(
-            '<html><body>SHA-256: $fakeSha</body></html>',
+            '<form data-digest="$fakeSha"></form>',
             200,
+            headers: {"content-type": "text/html"},
           );
         }
         return http.Response('Not found', 404);
@@ -374,7 +385,11 @@ void main() {
               'https://api.ajerni.test/api/v1',
             ),
           ],
-          home: VerifyContractCodeScreen(connected: true, client: client),
+          home: VerifyContractCodeScreen(
+            connected: true,
+            client: client,
+            pickPdf: () async => bytes.codeUnits,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -395,6 +410,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(fakeSha), findsOneWidget);
       expect(find.byIcon(Icons.verified), findsOneWidget);
+      expect(find.textContaining('authentic and unchanged'), findsNothing);
+      for (final matches in [true, false]) {
+        bytes = matches ? 'abc' : 'abd';
+        await tester.ensureVisible(find.text('Compare PDF'));
+        await tester.tap(find.text('Compare PDF'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(
+            matches ? 'matches the issued' : 'differs from the issued',
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.enterText(
+        find.byType(TextField),
+        '11111111-2222-4333-8444-555555555556',
+      );
+      await tester.ensureVisible(find.byType(ElevatedButton));
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Reference invalid'), findsOneWidget);
+      expect(find.text(fakeSha), findsNothing);
     },
   );
 }

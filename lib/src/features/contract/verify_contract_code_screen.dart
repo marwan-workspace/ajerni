@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
+import '../../data/repositories/agreement_verifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -13,24 +16,21 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../data/models/deal.dart';
 import '../../data/repositories/connected_api.dart';
 
-/// Awni's Verify-a-contract screen.
-///
-/// In connected mode (`connected: true`), checks the entered verification UUID
-/// or QR verification link directly against the live backend
-/// `GET /demo-agreement-verification/:id` endpoint and ONLY displays a verified
-/// outcome when the server confirms HTTP 200 with a real 64-character SHA-256
-/// integrity digest. Never fabricates a valid result client-side.
+/// An issued code identifies a record. Only comparing the selected file
+/// can establish whether the local PDF matches the issued copy.
 class VerifyContractCodeScreen extends ConsumerStatefulWidget {
   const VerifyContractCodeScreen({
     super.key,
     this.connected = false,
     this.initialCode,
     this.client,
+    this.pickPdf,
   });
 
   final bool connected;
   final String? initialCode;
   final http.Client? client;
+  final Future<List<int>?> Function()? pickPdf;
 
   @override
   ConsumerState<VerifyContractCodeScreen> createState() =>
@@ -39,11 +39,6 @@ class VerifyContractCodeScreen extends ConsumerStatefulWidget {
 
 class _VerifyContractCodeScreenState
     extends ConsumerState<VerifyContractCodeScreen> {
-  static final _uuidPattern = RegExp(
-    r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
-  );
-  static final _sha256Pattern = RegExp(r'\b([0-9a-fA-F]{64})\b');
-
   late final TextEditingController _controller;
   bool? _valid;
   bool _busy = false;
@@ -62,10 +57,53 @@ class _VerifyContractCodeScreenState
     super.dispose();
   }
 
-  String? _extractVerificationId(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    return _uuidPattern.firstMatch(trimmed)?.group(0);
+  AgreementVerifier get _verifier => widget.client == null
+      ? ref.read(agreementVerifierProvider)
+      : AgreementVerifier(
+          ConnectedApi(ref.read(connectedApiUrlProvider), widget.client!),
+        );
+
+  Future<List<int>?> _pickPdf() async {
+    final path = await FlutterFileDialog.pickFile(
+      params: const OpenFileDialogParams(
+        fileExtensionsFilter: ['pdf'],
+        mimeTypesFilter: ['application/pdf'],
+        localOnly: true,
+      ),
+    );
+    if (path == null) return null;
+    return File(path)
+        .openRead(0, AgreementVerifier.maxBytes + 1)
+        .fold<List<int>>([], (bytes, chunk) => bytes..addAll(chunk));
+  }
+
+  Future<void> _compare() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _valid = true;
+      _statusMessage = context.t('issuedReference');
+    });
+    try {
+      final bytes = await (widget.pickPdf ?? _pickPdf)();
+      if (!mounted || bytes == null) return;
+      final matches = AgreementVerifier.matchesDigest(bytes, _verifiedDigest!);
+      setState(() {
+        _valid = matches;
+        _statusMessage = context.t(
+          matches ? 'issuedPdfMatches' : 'issuedPdfMismatch',
+        );
+      });
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          _valid = false;
+          _statusMessage = context.t('issuedPdfError');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _verify() async {
@@ -85,20 +123,6 @@ class _VerifyContractCodeScreenState
     }
 
     final raw = _controller.text.trim();
-    final id = _extractVerificationId(raw);
-    final apiBase = ref.read(connectedApiUrlProvider).replaceFirst(
-      RegExp(r'/+$'),
-      '',
-    );
-    if (id == null || apiBase.isEmpty) {
-      setState(() {
-        _valid = false;
-        _verifiedDigest = null;
-        _statusMessage = null;
-      });
-      return;
-    }
-
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -108,26 +132,20 @@ class _VerifyContractCodeScreenState
     });
 
     try {
-      final uri = Uri.parse(
-        '$apiBase/demo-agreement-verification/${Uri.encodeComponent(id)}',
-      );
-      final response = await (widget.client != null
-              ? widget.client!.get(uri)
-              : http.get(uri))
-          .timeout(const Duration(seconds: 10));
+      final digest = await _verifier.issuedDigest(raw);
       if (!mounted) return;
-      if (response.statusCode == 200) {
-        final digest = _sha256Pattern.firstMatch(response.body)?.group(1);
-        setState(() {
-          _valid = digest != null;
-          _verifiedDigest = digest;
-          _statusMessage = null;
-        });
-      } else {
+      setState(() {
+        _valid = digest != null;
+        _verifiedDigest = digest;
+        _statusMessage = context.t(
+          digest == null ? 'unknownReference' : 'issuedReference',
+        );
+      });
+    } on FormatException {
+      if (mounted) {
         setState(() {
           _valid = false;
-          _verifiedDigest = null;
-          _statusMessage = null;
+          _statusMessage = context.t('unknownReference');
         });
       }
     } catch (_) {
@@ -232,6 +250,11 @@ class _VerifyContractCodeScreenState
                       ),
                       if (_verifiedDigest case final String sha) ...[
                         const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : _compare,
+                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          label: Text(context.t('compareIssuedPdf')),
+                        ),
                         Text('SHA-256', style: context.type.eyebrow),
                         const SizedBox(height: 4),
                         SelectableText(
@@ -259,7 +282,11 @@ class _VerifyContractCodeScreenState
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          context.t('verifyContractHint'),
+                          context.t(
+                            widget.connected
+                                ? 'issuedCodeHint'
+                                : 'verifyContractHint',
+                          ),
                           style: context.type.small,
                         ),
                       ),

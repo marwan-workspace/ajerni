@@ -643,6 +643,7 @@ const Map<String, String> enStrings = {
   'savedSearchAlertsOff': 'Alerts off',
   'savedSearchEnableAlerts': 'Enable alerts',
   'savedSearchDisableAlerts': 'Disable alerts',
+  'listingRentAmount': '{amount} JOD',
   'publicRentPrice': '{amount} JOD per month',
   'publicSalePrice': '{amount} JOD sale price',
 
@@ -959,6 +960,13 @@ const Map<String, String> enStrings = {
 
   // Verify a contract
   'verifyContractTitle': 'Verify a contract',
+  'issuedReference': 'Issued reference found. Choose a PDF to check its contents.',
+  'issuedPdfMatches': 'This PDF matches the issued copy.',
+  'issuedPdfMismatch': 'This PDF differs from the issued copy.',
+  'issuedPdfError': 'Choose a readable PDF up to 1 MB.',
+  'unknownReference': 'Reference invalid or not found.',
+  'compareIssuedPdf': 'Compare PDF',
+  'issuedCodeHint': 'Paste the code or QR link from a simulated agreement. The PDF stays on your device.',
   'verifyContractSubtitle': 'Enter the verification code from a signed contract or its QR code.',
   'enterCodeHint': 'Verification code',
   'verifyButton': 'Verify',

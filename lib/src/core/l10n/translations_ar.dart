@@ -641,6 +641,7 @@ const Map<String, String> arStrings = {
   'savedSearchAlertsOff': 'التنبيهات متوقّفة',
   'savedSearchEnableAlerts': 'تفعيل التنبيهات',
   'savedSearchDisableAlerts': 'إيقاف التنبيهات',
+  'listingRentAmount': '{amount} دينار',
   'publicRentPrice': '{amount} دينار شهرياً',
   'publicSalePrice': 'سعر البيع {amount} دينار',
 
@@ -957,6 +958,13 @@ const Map<String, String> arStrings = {
 
   // Verify a contract
   'verifyContractTitle': 'التحقق من عقد',
+  'issuedReference': 'تم العثور على المرجع. اختر ملف PDF للتحقق من محتواه.',
+  'issuedPdfMatches': 'يطابق هذا الملف النسخة الصادرة.',
+  'issuedPdfMismatch': 'يختلف هذا الملف عن النسخة الصادرة.',
+  'issuedPdfError': 'اختر ملف PDF قابلًا للقراءة بحجم لا يتجاوز ١ ميغابايت.',
+  'unknownReference': 'المرجع غير صالح أو غير موجود.',
+  'compareIssuedPdf': 'مقارنة ملف PDF',
+  'issuedCodeHint': 'ألصق الرمز أو رابط الاستجابة السريعة من عقد المحاكاة. يبقى الملف على جهازك.',
   'verifyContractSubtitle': 'أدخل رمز التحقق من عقد موقّع أو من رمز QR الخاص به.',
   'enterCodeHint': 'رمز التحقق',
   'verifyButton': 'تحقق',

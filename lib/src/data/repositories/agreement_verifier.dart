@@ -38,11 +38,18 @@ class AgreementVerifier {
     return null;
   }
 
-  Future<AgreementVerification> verify(String input, List<int> pdf) async {
+  static String _digest(List<int> pdf) {
     if (pdf.isEmpty || pdf.length > maxBytes) {
       throw const FormatException('Invalid agreement file size');
     }
-    final digest = sha256.convert(pdf).toString();
+    return sha256.convert(pdf).toString();
+  }
+
+  static bool matchesDigest(List<int> pdf, String digest) =>
+      _digest(pdf) == digest;
+
+  Future<AgreementVerification> verify(String input, List<int> pdf) async {
+    final digest = _digest(pdf);
     final issued = await issuedDigest(input);
     if (issued == null) return AgreementVerification.notFound;
     return issued == digest
