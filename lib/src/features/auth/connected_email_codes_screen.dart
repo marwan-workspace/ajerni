@@ -251,17 +251,53 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         ),
                       ),
                     const SizedBox(height: 18),
-                    PrimaryButton(
-                      label: context.t(
-                        _verification
-                            ? (widget.recovery
-                                  ? 'emailCodesSavePassword'
-                                  : 'emailCodesConfirm')
-                            : (widget.recovery
-                                  ? 'emailCodesSend'
-                                  : 'emailCodesRegister'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(
+                            AppDimens.buttonRadiusPill,
+                          ),
+                          boxShadow: !_canContinue
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: AppColors.rust.withValues(
+                                      alpha: 0.38,
+                                    ),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 10),
+                                  ),
+                                ],
+                        ),
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.rust,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(
+                              AppDimens.buttonHeight,
+                            ),
+                            shape: const StadiumBorder(),
+                            textStyle: context.type.buttonLabel,
+                          ),
+                          onPressed: _canContinue ? () => _submit() : null,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              context.t(
+                                _verification
+                                    ? (widget.recovery
+                                          ? 'emailCodesSavePassword'
+                                          : 'emailCodesConfirm')
+                                    : (widget.recovery
+                                          ? 'emailCodesSend'
+                                          : 'emailCodesRegister'),
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
                       ),
-                      onPressed: _canContinue ? () => _submit() : null,
                     ),
                     const SizedBox(height: 14),
                     if (_verification) ...[
