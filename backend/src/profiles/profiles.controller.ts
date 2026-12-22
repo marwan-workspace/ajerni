@@ -22,6 +22,7 @@ import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
 import {
+  ProfileDetailsDto,
   ProfileMeResponse,
   ProvisionProfileDto,
   RenameProfileDto,
@@ -35,6 +36,24 @@ import { ProfilesService } from './profiles.service';
 @Controller('profiles')
 export class ProfilesController {
   constructor(private readonly profiles: ProfilesService) {}
+
+  @Get('me/details')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: ProfileDetailsDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
+  details(@Req() { user }: AuthenticatedRequest) {
+    return this.profiles.details(user);
+  }
+
+  @Put('me/details')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({ type: ProfileDetailsDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiNotFoundResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  saveDetails(@Req() { user }: AuthenticatedRequest, @Body() input: ProfileDetailsDto) {
+    return this.profiles.details(user, input);
+  }
 
   @Get('me')
   @Header('Cache-Control', 'no-store')

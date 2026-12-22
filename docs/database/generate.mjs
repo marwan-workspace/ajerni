@@ -191,7 +191,7 @@ const code = (s) =>
   tick + String(s).replaceAll("|", "&#124;").replace(/\s+/g, " ") + tick;
 const short = (t) => t.schema + "." + t.name;
 const cls = (t, f) =>
-  /^(full_name|national_id|phone_number|address_line|latitude|longitude|avatar_url)$/.test(
+  /^(full_name|national_id|phone_number|contact_city|address_line|latitude|longitude|avatar_url)$/.test(
     f.field,
   )
     ? "Personal"

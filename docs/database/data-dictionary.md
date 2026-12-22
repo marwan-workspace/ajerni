@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612210066** · catalogue fingerprint 2cc81eb10683.
+Local PostgreSQL metadata through migration **202612220068** · catalogue fingerprint 91cc9dbdc43e.
 
-374 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+375 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -1048,9 +1048,11 @@ Identity, role and verification fields for one Auth user. See the [authenticatio
 | `is_verified` | `boolean` | No | `false` | — | Account / operational |
 | `created_at` | `timestamp with time zone` | No | `timezone('utc'::text, now())` | — | Account / operational |
 | `updated_at` | `timestamp with time zone` | No | `timezone('utc'::text, now())` | — | Account / operational |
+| `contact_city` | `text` | Yes | — | — | Personal |
 
 **Constraints, indexes and application triggers**
 
+- `profiles_contact_city_check` — `CHECK (contact_city IS NULL OR char_length(contact_city) >= 1 AND char_length(contact_city) <= 80 AND contact_city !~ '[[:cntrl:]]'::text)`
 - `profiles_id_fkey` — `FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE`
 - `profiles_national_id_key` — `UNIQUE (national_id)`
 - `profiles_phone_number_key` — `UNIQUE (phone_number)`

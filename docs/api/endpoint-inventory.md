@@ -4,9 +4,9 @@ Rebuild from the repository root with `node docs/api/inventory.mjs`. Run with `-
 
 ## Scope and checks
 
-- 135 operations across 108 paths and 24 groups.
-- 128 operations declare bearer authentication and have a matching direct Supabase guard. 128 document a 401 response. The remaining 7 routes require no bearer token in the contract.
-- 57 of 57 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
+- 137 operations across 109 paths and 24 groups.
+- 130 operations declare bearer authentication and have a matching direct Supabase guard. 130 document a 401 response. The remaining 7 routes require no bearer token in the contract.
+- 58 of 58 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
 - 21 operations declare a required Idempotency-Key header. Actual replay behavior requires separate database or integration tests.
 - 0 operations have a success status without a declared payload schema, excluding 204 responses.
 
@@ -223,6 +223,8 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | GET | `/api/v1/profiles/me`<br>[ProfilesController_getMe](../../backend/src/profiles/profiles.controller.ts) | Bearer | — | — | 200 `ProfileMeResponse` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/profiles/me`<br>[ProfilesController_provision](../../backend/src/profiles/profiles.controller.ts) | Bearer | `ProvisionProfileDto` | — | 200 `ProfileMeResponse` | 400, 401, 403, 404, 409, 500, 503 | no-store |
 | PATCH | `/api/v1/profiles/me`<br>[ProfilesController_rename](../../backend/src/profiles/profiles.controller.ts) | Bearer | `RenameProfileDto` | — | 200 `ProfileMeResponse` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/profiles/me/details`<br>[ProfilesController_details](../../backend/src/profiles/profiles.controller.ts) | Bearer | — | — | 200 `ProfileDetailsDto` | 400, 401, 404, 500, 503 | no-store |
+| PUT | `/api/v1/profiles/me/details`<br>[ProfilesController_saveDetails](../../backend/src/profiles/profiles.controller.ts) | Bearer | `ProfileDetailsDto` | — | 200 `ProfileDetailsDto` | 400, 401, 404, 409, 500, 503 | no-store |
 
 ### Properties
 

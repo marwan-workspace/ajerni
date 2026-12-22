@@ -1,5 +1,22 @@
 # Database changes
 
+## Private profile and owner covers (#75, #76)
+
+Apply 067 and 068 before deploying the API. Existing profiles start with a null city.
+The regular profile response stays unchanged. GET and PUT `/api/v1/profiles/me/details`
+use the signed-in account only. Both mobile and city are optional personal data.
+An empty string clears the field. A mobile is a contact preference, never an
+authentication method, identity check or grant of access. Avoid logging these bodies.
+The new owner RPC uses the paged ownership check and the owner photo list.
+Only the first photo ID accompanies a listing. Its bytes still require authorization.
+
+Replay with `node tool/verify.mjs database` including the rollback-only
+`g1-private-profile-details.sql` checks. In disposable local integration, confirm
+a private cover is readable only by its owner and profile edits remain isolated.
+For recovery restore the prior API and app together, retaining the additive column
+and functions. Preserve saved data and use a forward migration for corrections.
+
+
 Apply the [baseline schema](../../supabase/schema.sql) followed by the sorted [migrations](../../supabase/migrations/). Install scheduled operations in the approved environment using the [operation files](../../supabase/operations/). For exact versions included here, see the [migration index](migration-index.md).
 
 ## Owner editing and reminders (#76)

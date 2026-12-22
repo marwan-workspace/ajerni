@@ -215,7 +215,7 @@ export class PropertiesService {
   ) {
     const { data, error } = await this.supabase
       .getUserClient(user.accessToken)
-      .rpc('read_owned_properties', {
+      .rpc('read_owned_properties_with_covers', {
         p_cursor: query.cursor ?? null,
         p_id: id,
         p_status: query.status ?? null,

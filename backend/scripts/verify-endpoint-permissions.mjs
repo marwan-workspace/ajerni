@@ -1155,6 +1155,16 @@ await check('Disposable Fresh User: PUT /profiles/me & POST /demo-identity/me (+
   assert.equal(prov.status, 200, 'PUT /profiles/me');
   assertNoStore(prov, 'PUT /profiles/me');
   recordSuccess('PUT /api/v1/profiles/me');
+  const details = { fullName: 'Disposable Matrix Tenant', mobile: '', city: 'Amman' };
+  for (const method of ['PUT', 'GET']) {
+    const route = '/profiles/me/details';
+    assert.equal((await call(method, route, null, method === 'PUT' ? details : undefined)).status, 401);
+    const result = await call(method, route, freshToken, method === 'PUT' ? details : undefined);
+    assert.equal(result.status, 200);
+    assertNoStore(result, route);
+    assert.deepEqual(await result.json(), details);
+    recordSuccess(method + ' /api/v1' + route);
+  }
 
   // POST /demo-identity/me + invalid scenario 400 + real-ID outsider denial + reviewer approval
   const badId = await call('POST', '/demo-identity/me', freshToken, {
