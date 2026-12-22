@@ -2,6 +2,51 @@
 
 Prepared for independent final review and backend/acceptance integration by Codex.
 
+## Final frontend restoration and verification (`5b7a37c`)
+
+22 December 2026. This section records the completed visual restoration, photographic demonstration seeding, full 38-screen EN/AR/dark/accessibility verification, and local CI passes on **PR #122** (`feat/76-connected-design-integration`, final code commit `5b7a37ce1b4e91fe219567683abbdda3616271d0`), starting from Codex's verified checkpoint `9b768032eb7675a7412c213697459b25d74b88e2` against Awni's original visual reference (`PR #121` at `e42c32e340ec9d3c6908d9c19cac7738ae499f2c`). PR #122 remains open and unmerged pending independent Codex review; PR #121, backup branches, `dev`, and `main` remain untouched.
+
+### Scoped Commits Added Since `9b76803`
+- `35a749d` — `feat(fixtures): populate connected demonstration listing galleries (#76)`: Added 9 original watermark-free Amman architectural photos (`backend/scripts/demo-photos/amman_*.jpg` + `PROVENANCE.md`) and idempotent local-only seed script `backend/scripts/seed-demo-photos.mjs` using real authenticated `owner` upload -> quarantine -> finalize -> caption -> order pipeline with unique SHA-256 variants (`14/14` eligible owner listings populated, `48` total unique WebP gallery photos, `0` failed uploads, `0` False Listings Detection duplicate-hash signals; second run confirmed `uploadedNow: 0`, `skippedExistingListings: 14`).
+- `53099d0` — `fix(marketplace): keep Copilot clear of listing text and align details spec row with Awni (#76)`: Anchored `CopilotBubbleLayer` at the bottom-trailing edge (`right` in LTR, `left` in RTL) with `bottomInset` (`80` on Owner Home above `+` FAB) and edge-snapping; removed nested pill borders inside Property Details ivory `GlassSurface` spec bar.
+- `055e497`, `cb4321e`, `ae3a62e` — `fix(owner): restore photo-first listing creation with idempotent upload retry (#76)`: Restored Awni's top photo-first picker on `_OwnerDraftEditor` with local photo queue, cover promotion, remove, injectable test picker, and duplicate-free authenticated upload retry after draft creation; existing-draft gallery mounts inside a top `ExpansionTile` so editing specs avoids unsolicited HTTP calls.
+- `c574961`, `5b7a37c` — `fix(communication)` & `fix(auth)`: Restored 1:1 Awni branding, floating directional back arrow, password visibility toggle, and rust pill `FilledButton` on `ConnectedEmailCodesScreen` (preserving 100% compatibility with `connected_signup_recovery_test.dart`); resolved real property titles & cover thumbnails in `ConnectedMessagesScreen`; restored Awni `Message owner` tonal pill and `Make an offer` stadium pill; added real 16:9 `ListingCover` photos to `ConnectedFavoritesScreen`; unified Account hub Valuation entry onto Awni's `price_estimate_screen.dart`; added focused regression tests in `test/awni_visual_restoration_test.dart`.
+
+### Complete 38-Screen Parity Inventory
+See [docs/engineering/awni-final-parity-matrix.md](awni-final-parity-matrix.md) for the complete 38-screen (`S01`–`S38`) inventory reconciled against `e42c32e`:
+- **14 `VE-FV`** (visually equivalent and functionally verified)
+- **15 `VE-CA`** (visually equivalent with justified connected additions)
+- **9 `ID-BR`** (intentionally different due to approved scope/privacy/backend rules: `S08` approximate map fallback, `S11` Messages/Notifications split, `S23`/`S24` unified participant offer timeline, `S25` decoupled simulated identity, `S26` independent contracts excluded, `S27`/`S28`/`S29` versioned agreement + inline simulated signing/PDF)
+- **0 `PR` / 0 `BL-EXT` / 0 missing / 0 failed**
+
+### Private Visual Evidence & PDF Reports
+Stored privately under `ajerni documents/V3 Overhaul/11 Screenshots/Awni Final Integration/08 Final Gemini Restoration/`:
+- `01 Original Reference/`: **76 PNGs** (38 EN + 38 AR from `e42c32e`)
+- `02 Connected Final/`: **76 PNGs** (38 EN + 38 AR from connected candidate with bundled `DM Sans`, `IBM Plex Sans Arabic`, `MaterialIcons`, and real Amman property photos)
+- `03 English Comparisons/`: **38 PNGs** (`S01`–`S38`)
+- `04 Arabic Comparisons/`: **38 PNGs** (`S01`–`S38`)
+- `05 Dark Mode/`: **31 PNGs**
+- `06 Accessibility/`: **8 PNGs** (`A01`–`A08`: 320px/200% EN & AR, dark mode, keyboard open, 840px large viewport, error state)
+- `07 Live Emulator/`: **8 verified live `Pixel_7` emulator PNGs** (`01_welcome_live.png`–`08_login_live.png` against local `10.0.2.2:3000` API and Supabase Storage; note: authenticated login form typing via `adb shell input text` hit an Android 37 preview AVD IME ANR, so authenticated live multi-actor journeys were verified via `node tool/verify.mjs integration` and physical-device walkthrough remains Marwan-owned)
+- `08 Reports/`:
+  - `Ajerni-Full-38-Screen-Comparison.pdf` (80 pages: cover, TOC, 76 EN/AR comparisons, live emulator gallery)
+  - `Ajerni-Executive-12-Screen-Review.pdf` (20 pages, page-by-page visually inspected)
+- `09 APK/`: `ajerni-connected-5b7a37c-debug.apk` (`234,019,326` bytes, SHA-256 `490E83C9B1EC63A7276BA391FCBF54F337649D0BA407F387D22DCAB168F07A47`)
+
+### Local Verification Results on Final Code Commit `5b7a37c`
+| Suite | Command | Result | Details |
+|---|---|---|---|
+| Static hygiene | `git diff --check` | **PASS** | Clean |
+| Mobile (`analyze` + `test`) | `node tool/verify.mjs mobile` | **PASS** | `flutter analyze`: `0 issues`; `flutter test`: **266 passed, 12 service-gated skips, 0 failed** |
+| Backend | `node tool/verify.mjs backend` | **PASS** | `oxlint`: 0 warnings/errors; **201/201 unit**, **67/67 e2e HTTP**, **135 OpenAPI ops** across 108 paths & 24 groups |
+| AI offline fixtures | `node tool/verify.mjs ai` | **PASS** | **8/8 passed** |
+| Connected integration | `node tool/verify.mjs integration` | **PASS** | **11/11 connected Flutter tests**, **2/2 private photo restores** (`maintenance` + `inspection`), Auth/PostgREST/NestJS/RLS/reminders/appeals/Storage |
+| Seeded bilingual search | `AJERNI_SEARCH_DEMO=1 flutter test test/demo_rental_retrieval_test.dart` | **PASS** | **1/1 passed** (completing all 12/12 conditional Flutter tests) |
+| Demo inventory | `node backend/scripts/check-demo-rentals.mjs` | **PASS** | 12 synthetic rentals, 6 areas, 10 approximate pins, pagination, JOD & combined filters |
+| Connected Android APK | `node tool/verify.mjs demo-android` | **PASS** | `app-debug.apk` built cleanly; SHA-256 `490E83C9B1EC63A7276BA391FCBF54F337649D0BA407F387D22DCAB168F07A47` |
+
+---
+
 ## Connected preview review
 
 22 December 2026. This section supersedes the original restoration claims below. Review #122 at code commit 9ada2b4 against #121 e42c32e. The connected layout differs from the original. No visual sign-off or merge has occurred.
