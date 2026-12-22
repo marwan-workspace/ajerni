@@ -1,6 +1,6 @@
 // Generates docs/api/endpoint-permission-matrix.md directly from docs/api/openapi.json
 // and the latest live verify-endpoint-permissions.mjs JSON output so every single
-// operation (133/133) is reconciled individually without conflating group coverage
+// operation is reconciled individually without conflating group coverage
 // with per-operation coverage.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -34,7 +34,7 @@ const sqlByTag = {
   Health: 'N/A (public probe)',
   Properties: '`g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql`',
   'Listing photos': '`g6-listing-photo-quarantine.sql`, `g6-processed-listing-photos.sql`',
-  Profiles: '`g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`',
+  Profiles: '`g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`, `g1-private-profile-details.sql`',
   Favorites: '`g6-saved-listings.sql`, `g6-favorite-collections.sql`',
   'Saved searches': '`g6-saved-searches.sql`, `g6-saved-search-alerts.sql`',
   Conversations: '`g2a-messaging.sql`, `g2a-message-rate-limit.sql`',

@@ -1,6 +1,10 @@
 # Ajerni Engineering Handoff & Verification Record
 
-## 22 December 2026 · Current integration candidate
+## Merged on dev
+
+See the [post-merge results](v3-execution-state.md) for c39f9c8, the 137-operation matrix and emulator coverage. Both PRs are merged. Previous build and acceptance records below are historical.
+
+## 22 December 2026 · Pre-merge integration candidate
 
 Use [PR #122](https://github.com/marwan-workspace/ajerni/pull/122) for the combined design and connected workflows. [Review notes and test boundaries](pr121-ci-recovery.md) supersede the earlier app, APK and API counts below. Confirm the latest GitHub checks and use a fresh build for device acceptance.
 

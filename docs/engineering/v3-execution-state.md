@@ -1,5 +1,30 @@
 # Ajerni V3 execution record
 
+## 22 December 2026 | dev after #122
+
+GitHub recorded both #121 and #122 as merged. Merge c39f9c8 contains e42c32e
+and 9cd5754. The source tree matched the reviewed APK and the dev checks passed.
+Marwan approved the visual review. No main promotion or hosted migration.
+
+- Replayed the [permission matrix](../api/endpoint-permission-matrix.md)
+  locally with synthetic accounts. All 15 groups passed, 137/137 operations
+  succeeded, and 104/130 private operations also recorded an outsider or role
+  denial. Do not treat the remaining 26 as failed or fully tested denials.
+- Seeded bilingual search passed on the 12-rental subset across six areas and
+  ten approximate pins. Independent relevance judgments are still needed.
+- Android API 36, Medium Phone, read-only emulator. Debug APK SHA-256
+  `654C9D183169AF2177E54B9D14E60B3D52A9C8B96811153CAF7A7818337D45E1`.
+  Streaming installation failed during boot. Non-streaming installation worked.
+  Launch timing timed out before the UI appeared. No startup target claimed.
+  Observed English welcome, Arabic switch, 19 listings, an Arabic detail with
+  three gallery photos, 11 mapped listings, English map and list with photos.
+  This guest walkthrough does not establish signed-in device acceptance.
+- 35 of 44 issue-body checklist items marked complete across #75–82.
+  Nine remain open across eight issues. Physical-device, staging, independent
+  review and permitted-data requirements are preserved in the GitHub issues.
+  Read older records below as historical evidence.
+
+
 ## 22 December 2026 | Bilingual refinements on PR #122
 
 Continue from the current draft head on `feat/76-connected-design-integration`.
