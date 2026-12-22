@@ -10,8 +10,11 @@ class ThemeController extends StateNotifier<ThemeMode> {
     _restore();
   }
 
+  bool _explicitChoice = false;
+
   Future<void> _restore() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted || _explicitChoice) return;
     final saved = prefs.getString(_prefsKey);
     if (saved == null) return;
     state = switch (saved) {
@@ -22,6 +25,7 @@ class ThemeController extends StateNotifier<ThemeMode> {
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    _explicitChoice = true;
     state = mode;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsKey, mode.name);
