@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/l10n/localized_numbers.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
 import '../../core/theme/app_colors.dart';
@@ -11,7 +12,6 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_messages_repository.dart';
 import '../../data/repositories/listing_viewings_repository.dart';
-import '../../data/repositories/owner_listings_repository.dart' show OwnerDraft;
 import '../auth/connected_account_screen.dart';
 
 String _error(Object error) => switch (error) {
@@ -465,7 +465,7 @@ class _RequestViewingFormState extends ConsumerState<_RequestViewingForm> {
     });
     try {
       final start = _startsAt;
-      final duration = int.tryParse(OwnerDraft.normalizePrice(_duration.text));
+      final duration = int.tryParse(normalizeDigits(_duration.text));
       if (start == null || duration == null) {
         throw const FormatException('Viewing date and duration required');
       }

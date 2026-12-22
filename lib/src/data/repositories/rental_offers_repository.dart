@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/l10n/localized_numbers.dart';
 import 'connected_account_repository.dart';
 import 'connected_api.dart';
 import 'jod.dart';
-import 'owner_listings_repository.dart' show OwnerDraft;
 
 enum RentalOfferStatus { pending, countered, accepted, rejected, cancelled }
 
@@ -78,7 +78,7 @@ class RentalOfferTerms {
       '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
   Map<String, Object?> toJson() {
-    final price = OwnerDraft.normalizePrice(monthlyRent);
+    final price = normalizeDecimalInput(monthlyRent);
     final start = calendarDate(startsOn);
     final end = endsOn == null ? null : calendarDate(endsOn!);
     final message = notes.trim();

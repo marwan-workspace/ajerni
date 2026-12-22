@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/l10n/localized_numbers.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -10,7 +11,6 @@ import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/buttons.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/email_codes_repository.dart';
-import '../../data/repositories/owner_listings_repository.dart' show OwnerDraft;
 
 /// Sign-up (email + code) and Forgot-password share this screen, toggled by
 /// [recovery]. Restores Awni's [LoginScreen]-matched layout while keeping real
@@ -75,7 +75,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
     final email = _email.text.trim();
     final password = _password.text;
     final confirmPassword = _confirmPassword.text;
-    final code = OwnerDraft.normalizePrice(_otp.text);
+    final code = normalizeDigits(_otp.text);
     final needsPassword = !resend && _verification == widget.recovery;
     if (!email.contains('@') ||
         email.length > 254 ||
@@ -84,7 +84,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
       setState(() => _message = 'emailCodesInvalid');
       return;
     }
-    if (needsPassword && !widget.recovery && password.length < 8) {
+    if (needsPassword && password.length < 8) {
       setState(() => _message = 'emailCodesPasswordTooShort');
       return;
     }
