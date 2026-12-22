@@ -1103,11 +1103,15 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                         child: Icon(
                                           expanded
                                               ? Icons.expand_less
-                                              : Icons.tune,
+                                              : Icons.expand_more,
                                         ),
                                       ),
                                       label: Text(
-                                        context.t('marketplaceFilters'),
+                                        context.t(
+                                          expanded
+                                              ? 'collapseSearchFields'
+                                              : 'expandSearchFields',
+                                        ),
                                       ),
                                     ),
                                   OutlinedButton.icon(
@@ -1123,7 +1127,9 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                       Icons.tune_rounded,
                                       size: 18,
                                     ),
-                                    label: Text(context.t('filtersTitle')),
+                                    label: Text(
+                                      context.t('advancedSearchFilters'),
+                                    ),
                                   ),
                                   if (expanded || activeFilters > 0)
                                     TextButton(

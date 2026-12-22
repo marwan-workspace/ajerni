@@ -141,6 +141,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('استكشف'), findsOneWidget);
+    expect(find.text('خيارات أكثر'), findsOneWidget);
+    expect(find.text('تصفية متقدمة'), findsOneWidget);
 
     final under400 = find.text('أقل من 400 د.أ');
     await tester.ensureVisible(under400);
