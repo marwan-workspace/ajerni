@@ -23,9 +23,15 @@ const _trashSize = 68.0;
 
 /// The draggable copilot bubble and its trash target, laid over the tab shell.
 class CopilotBubbleLayer extends ConsumerStatefulWidget {
-  const CopilotBubbleLayer({super.key, this.onOpen, this.actor});
+  const CopilotBubbleLayer({
+    super.key,
+    this.onOpen,
+    this.actor,
+    this.bottomInset = 12,
+  });
   final VoidCallback? onOpen;
   final String? actor;
+  final double bottomInset;
 
   @override
   ConsumerState<CopilotBubbleLayer> createState() => _CopilotBubbleLayerState();
@@ -35,10 +41,11 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
   Offset? _pos;
   bool _dragging = false;
 
-  // The connected Scaffold already lays its body above the bottom bar.
+  // The connected Scaffold already lays its body above the bottom bar;
+  // add extra bottomInset so the bubble clears floating FABs and action bars.
   double get _navInset => widget.actor == null
-      ? AppDimens.navBottomOffset + AppDimens.navHeight
-      : 0;
+      ? AppDimens.navBottomOffset + AppDimens.navHeight + widget.bottomInset
+      : widget.bottomInset;
 
   Offset _trashCenter(Size area) => Offset(
     area.width / 2,
@@ -74,7 +81,18 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
       _dragging = false;
       if (hide) _pos = null;
     });
-    if (!hide) return;
+    if (!hide) {
+      // Snap cleanly to the nearest horizontal edge so content stays readable.
+      final current = _pos;
+      if (current != null) {
+        final snapRight = (current.dx + _bubbleSize / 2) >= area.width / 2;
+        final snappedX = snapRight
+            ? area.width - AppDimens.navMargin - _bubbleSize
+            : AppDimens.navMargin;
+        setState(() => _pos = Offset(snappedX, current.dy));
+      }
+      return;
+    }
     ref.read(copilotBubbleVisibleProvider.notifier).state = false;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -106,10 +124,12 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
         if (bottomLimit < 40 || area.width < _bubbleSize) {
           return const SizedBox.shrink();
         }
+        // Default to the bottom-trailing corner so leading titles, prices,
+        // locations, and menu icons are never obscured in LTR or RTL.
         final home = Offset(
           rtl
-              ? area.width - AppDimens.navMargin - _bubbleSize
-              : AppDimens.navMargin,
+              ? AppDimens.navMargin
+              : area.width - AppDimens.navMargin - _bubbleSize,
           bottomLimit - 4,
         );
         Offset clampPos(Offset o) => Offset(

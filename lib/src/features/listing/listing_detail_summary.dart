@@ -126,11 +126,12 @@ class ListingDetailSummary extends StatelessWidget {
           const SizedBox(height: 10),
           GlassSurface(
             tint: surfaces.card,
-            tintOpacity: .85,
-            padding: const EdgeInsets.all(12),
+            tintOpacity: .92,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             child: Wrap(
-              spacing: 8,
-              runSpacing: 6,
+              spacing: 18,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceEvenly,
               children: [
                 if (listing.bedrooms case final int beds)
                   _SpecPill(
@@ -233,30 +234,19 @@ class _SpecPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final surfaces = context.surfaces;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: surfaces.raised,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: surfaces.borderSubtle),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: colors.primary),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.onSurface,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 17, color: colors.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: colors.onSurface,
+            fontWeight: FontWeight.w500,
+          ),
         ),
-      ),
+      ],
     );
   }
 }

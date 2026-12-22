@@ -127,6 +127,7 @@ class _ConnectedShellState extends ConsumerState<ConnectedShell> {
             child: CopilotBubbleLayer(
               key: ValueKey(('copilot', actor)),
               actor: actor,
+              bottomInset: owner && !_explore && _index == 0 ? 80 : 12,
             ),
           ),
         ]),
