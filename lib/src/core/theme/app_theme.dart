@@ -18,7 +18,20 @@ class AppTypography extends ThemeExtension<AppTypography> {
 }
 
 extension AppTypographyContext on BuildContext {
-  AppTextStyles get type => Theme.of(this).extension<AppTypography>()!.styles;
+  AppTextStyles get type {
+    final theme = Theme.of(this);
+    final styles = theme.extension<AppTypography>()?.styles;
+    if (styles != null) return styles;
+    final colors = theme.colorScheme;
+    return AppTextStyles(
+      AppFonts.forLocale(Localizations.localeOf(this)),
+      mainColor: colors.onSurface,
+      bodyColor: colors.onSurface,
+      mutedColor: colors.onSurfaceVariant,
+      eyebrowColor: colors.primary,
+    );
+  }
+
   AppSurfaceTokens get surfaces =>
       Theme.of(this).extension<AppSurfaceTokens>() ??
       (Theme.of(this).brightness == Brightness.dark

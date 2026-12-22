@@ -33,24 +33,23 @@ class ListingDetailSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          purposeLabel,
-          style: theme.textTheme.labelLarge?.copyWith(
+          listing.propertyType == 'apartment' &&
+                  listing.purpose == PublicListingPurpose.rent
+              ? context.t('forRent')
+              : purposeLabel,
+          style: context.type.chip.copyWith(
             color: theme.brightness == Brightness.light
                 ? AppColors.rustText
                 : colors.onSurfaceVariant,
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         Semantics(
           header: true,
           child: Text(
             split.primary,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              fontSize: 29,
-              height: 1.25,
-            ),
+            style: context.type.hero.copyWith(color: colors.onSurface),
           ),
         ),
         if (split.secondary case final String altTitle) ...[
@@ -88,13 +87,8 @@ class ListingDetailSummary extends StatelessWidget {
 
         const SizedBox(height: 10),
         DefaultTextStyle(
-          style: theme.textTheme.headlineSmall!.copyWith(
-            fontSize: 32,
-            color: colors.onSurface,
-            fontWeight: FontWeight.w700,
-            height: 1.2,
-          ),
-          child: ListingPrices(listing: listing),
+          style: context.type.priceLarge.copyWith(color: colors.onSurface),
+          child: ListingPrices(listing: listing, emphasizeAmount: true),
         ),
         const SizedBox(height: 14),
         Wrap(

@@ -61,7 +61,7 @@ class PublicListingCard extends StatelessWidget {
                         PositionedDirectional(
                           end: 10,
                           top: 10,
-                          child: _SaveToCollection(listingId: listing.id),
+                          child: ListingSaveAction(listingId: listing.id),
                         ),
                       ],
                     ),
@@ -76,7 +76,10 @@ class PublicListingCard extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               height: 1.2,
                             ),
-                            child: ListingPrices(listing: listing),
+                            child: ListingPrices(
+                              listing: listing,
+                              emphasizeAmount: true,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -247,8 +250,8 @@ class PublicListingCard extends StatelessWidget {
   }
 }
 
-class _SaveToCollection extends ConsumerWidget {
-  const _SaveToCollection({required this.listingId});
+class ListingSaveAction extends ConsumerWidget {
+  const ListingSaveAction({super.key, required this.listingId});
   final String listingId;
 
   @override
@@ -380,7 +383,10 @@ class FeaturedListingCard extends StatelessWidget {
                                 color: colors.onSurface,
                                 height: 1.1,
                               ),
-                              child: ListingPrices(listing: listing),
+                              child: ListingPrices(
+                                listing: listing,
+                                emphasizeAmount: true,
+                              ),
                             ),
                           ),
                         ),

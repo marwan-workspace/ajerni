@@ -397,17 +397,12 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
     const gutter = AppDimens.screenPadding;
     return Scaffold(
       backgroundColor: dark ? colors.surface : AppColors.sand,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(
-          bottom: AppDimens.navHeight + AppDimens.navBottomOffset,
-        ),
-        child: FloatingActionButton(
-          heroTag: null,
-          tooltip: context.t('ownerNewDraft'),
-          backgroundColor: AppColors.rust,
-          onPressed: () => _open(null),
-          child: const Icon(Icons.add, color: Colors.white),
-        ),
+      floatingActionButton: FloatingActionButton(
+        heroTag: null,
+        tooltip: context.t('ownerNewDraft'),
+        backgroundColor: AppColors.rust,
+        onPressed: () => _open(null),
+        child: const Icon(Icons.add, color: Colors.white),
       ),
       body: RefreshIndicator(
         onRefresh: _refreshHome,

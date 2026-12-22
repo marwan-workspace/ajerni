@@ -1111,13 +1111,18 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                       ),
                                     ),
                                   OutlinedButton.icon(
-                                    key: const ValueKey('open-advanced-filters'),
+                                    key: const ValueKey(
+                                      'open-advanced-filters',
+                                    ),
                                     style: OutlinedButton.styleFrom(
                                       shape: const StadiumBorder(),
                                       visualDensity: VisualDensity.compact,
                                     ),
                                     onPressed: _openFullScreenFilters,
-                                    icon: const Icon(Icons.tune_rounded, size: 18),
+                                    icon: const Icon(
+                                      Icons.tune_rounded,
+                                      size: 18,
+                                    ),
                                     label: Text(context.t('filtersTitle')),
                                   ),
                                   if (expanded || activeFilters > 0)
@@ -1288,7 +1293,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                           ),
                         ] else if (!widget.explore && !_loading && !narrow) ...[
                           _featuredCarousel(context),
-                          _neighborhoodStrip(context),
+                          if (wide) _neighborhoodStrip(context),
                         ],
                         const SizedBox(height: 12),
                       ],
@@ -1325,10 +1330,21 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                 }
                 final first = (index - 1) * (wide ? 2 : 1);
                 if (!wide) {
-                  return PublicListingCard(
+                  final card = PublicListingCard(
                     key: ValueKey(_items[first].id),
                     listing: _items[first],
                   );
+                  if (first == 0 && home && !_showMap && !_loading && !narrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        card,
+                        _neighborhoodStrip(context),
+                        const SizedBox(height: 16),
+                      ],
+                    );
+                  }
+                  return card;
                 }
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1470,60 +1486,69 @@ class PublicListingDetailScreen extends ConsumerWidget {
                   SliverToBoxAdapter(
                     child: SafeArea(
                       bottom: false,
-                      child: Stack(
+                      child: Column(
                         children: [
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 80),
-                            child: Column(
-                              children: [
-                                if (listing.coverPhotoId == null)
-                                  ArchitecturalPatternBand(
-                                    minHeight: 154,
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.apartment_outlined,
-                                        size: 36,
-                                        color: colors.primary,
-                                      ),
+                          ColoredBox(
+                            color: surfaces.card,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppDimens.screenPadding,
+                                8,
+                                AppDimens.screenPadding,
+                                14,
+                              ),
+                              child: Row(
+                                children: [
+                                  GlassCircle(
+                                    tint: surfaces.raised,
+                                    tintOpacity: 1,
+                                    child: const BackButton(),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      context.t('detailsTitle'),
+                                      style: context.type.cardTitleMedium
+                                          .copyWith(
+                                            fontSize: 18,
+                                            color: colors.onSurface,
+                                          ),
                                     ),
                                   ),
-                                PublicListingGallery(listingId: id),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              children: [
-                                GlassCircle(
-                                  tint: surfaces.card,
-                                  tintOpacity: .94,
-                                  child: const BackButton(),
+                          Stack(
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 80,
                                 ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: GlassSurface(
-                                    radius: 28,
-                                    tint: surfaces.card,
-                                    tintOpacity: .94,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 10,
-                                    ),
-                                    child: Text(
-                                      context.t('publicListingDetails'),
-                                      style: context.type.cardTitleMedium
-                                          .copyWith(color: colors.onSurface),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
+                                child: Column(
+                                  children: [
+                                    if (listing.coverPhotoId == null)
+                                      ArchitecturalPatternBand(
+                                        minHeight: 154,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.apartment_outlined,
+                                            size: 36,
+                                            color: colors.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    PublicListingGallery(listingId: id),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              if (account?.profile != null)
+                                PositionedDirectional(
+                                  top: 10,
+                                  end: 10,
+                                  child: ListingSaveAction(listingId: id),
+                                ),
+                            ],
                           ),
                         ],
                       ),

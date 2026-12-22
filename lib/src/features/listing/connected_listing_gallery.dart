@@ -149,57 +149,89 @@ class PublicListingGallery extends ConsumerWidget {
                     itemCount: photos.length,
                     itemBuilder: (context, index) {
                       final photo = photos[index];
-                      return Column(
+                      return Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Semantics(
-                                button: true,
-                                label: context.t('marketplacePhoto'),
-                                child: GestureDetector(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (context) => Scaffold(
-                                        appBar: AppBar(
-                                          title: Text(
-                                            context.t('listingPhotosCounter', {
-                                              'current': index + 1,
-                                              'total': photos.length,
-                                            }),
-                                          ),
+                          Positioned.fill(
+                            child: Semantics(
+                              button: true,
+                              label: context.t('marketplacePhoto'),
+                              child: GestureDetector(
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (context) => Scaffold(
+                                      appBar: AppBar(
+                                        title: Text(
+                                          context.t('listingPhotosCounter', {
+                                            'current': index + 1,
+                                            'total': photos.length,
+                                          }),
                                         ),
-                                        body: InteractiveViewer(
-                                          maxScale: 5,
-                                          child: _PhotoImage(
-                                            listingId: listingId,
-                                            photo: photo,
-                                            fit: BoxFit.contain,
-                                          ),
+                                      ),
+                                      body: InteractiveViewer(
+                                        maxScale: 5,
+                                        child: _PhotoImage(
+                                          listingId: listingId,
+                                          photo: photo,
+                                          fit: BoxFit.contain,
                                         ),
                                       ),
                                     ),
                                   ),
-                                  child: _PhotoImage(
-                                    listingId: listingId,
-                                    photo: photo,
-                                  ),
+                                ),
+                                child: _PhotoImage(
+                                  listingId: listingId,
+                                  photo: photo,
                                 ),
                               ),
                             ),
                           ),
-                          Text(
-                            context.t('listingPhotosCounter', {
-                              'current': index + 1,
-                              'total': photos.length,
-                            }),
-                          ),
-                          if (photo.caption.isNotEmpty)
-                            Text(
-                              photo.caption,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                          PositionedDirectional(
+                            bottom: 12,
+                            start: 16,
+                            end: 16,
+                            child: IgnorePointer(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (photo.caption.isNotEmpty)
+                                    Expanded(
+                                      child: Text(
+                                        photo.caption,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          backgroundColor: Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black54,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      child: Text(
+                                        context.t('listingPhotosCounter', {
+                                          'current': index + 1,
+                                          'total': photos.length,
+                                        }),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          ),
                         ],
                       );
                     },

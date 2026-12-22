@@ -35,11 +35,15 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
   Offset? _pos;
   bool _dragging = false;
 
+  // The connected Scaffold already lays its body above the bottom bar.
+  double get _navInset => widget.actor == null
+      ? AppDimens.navBottomOffset + AppDimens.navHeight
+      : 0;
+
   Offset _trashCenter(Size area) => Offset(
     area.width / 2,
     area.height -
-        AppDimens.navBottomOffset -
-        AppDimens.navHeight -
+        _navInset -
         20 -
         _trashSize / 2,
   );
@@ -96,8 +100,7 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
         final rtl = Directionality.of(context) == TextDirection.rtl;
         final bottomLimit =
             area.height -
-            AppDimens.navBottomOffset -
-            AppDimens.navHeight -
+            _navInset -
             10 -
             _bubbleSize;
         if (bottomLimit < 40 || area.width < _bubbleSize) {

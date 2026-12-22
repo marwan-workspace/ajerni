@@ -103,7 +103,11 @@ class WelcomeScreen extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   Text(
                                     isAr ? 'English' : 'العربية',
-                                    style: const TextStyle(color: AppColors.textMain, fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontFamily: isAr ? 'DM Sans' : 'IBM Plex Sans Arabic',
+                                      color: AppColors.textMain,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
