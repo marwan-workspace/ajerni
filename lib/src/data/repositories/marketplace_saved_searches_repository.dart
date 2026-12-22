@@ -1,4 +1,4 @@
-import 'connected_accounts.dart';
+import 'connected_account_config.dart';
 import 'connected_api.dart';
 
 enum SearchPurpose { all, rent, sale }

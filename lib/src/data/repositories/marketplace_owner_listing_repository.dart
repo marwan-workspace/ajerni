@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'connected_accounts.dart';
+import 'connected_account_config.dart';
 import 'connected_api.dart';
 
 enum OwnerListingStatus { draft, available, reserved, rented, sold, archived }

@@ -15,8 +15,8 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/amenities.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/owner_listing_repository.dart';
-import 'port_connected_listing_gallery.dart';
+import '../../data/repositories/marketplace_owner_listing_repository.dart';
+import 'marketplace_owner_listing_gallery.dart';
 
 /// Create or edit an owner's draft (title/city/address/description/price)
 /// plus its specs (type/bedrooms/bathrooms/area). Publishing and the other

@@ -3,7 +3,7 @@ import {
   predict,
   type Snapshot,
   type MarketInput,
-} from './market';
+} from './property-valuation';
 const s: Snapshot = {
   revision: 'demo',
   models: {

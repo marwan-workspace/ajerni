@@ -12,7 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../data/repositories/port_listing_gallery_repository.dart';
+import '../../data/repositories/marketplace_listing_gallery_repository.dart';
 
 String? _detectImageContentType(Uint8List bytes) {
   if (bytes.length >= 8 &&

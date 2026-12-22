@@ -9,7 +9,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/connected_saved_searches.dart';
+import '../../data/repositories/marketplace_saved_searches_repository.dart';
 
 final _price = RegExp(r'^\d{1,7}(\.\d{1,3})?$');
 

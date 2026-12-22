@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:ajerni_app/src/data/repositories/connected_accounts.dart';
+import 'package:ajerni_app/src/data/repositories/connected_account_config.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
-import 'package:ajerni_app/src/data/repositories/owner_listing_repository.dart';
+import 'package:ajerni_app/src/data/repositories/marketplace_owner_listing_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

@@ -89,7 +89,7 @@ No hard backend blocker prevented completing this frontend pass, and all existin
 |---|---|---|---|
 | Diff hygiene | `git diff --check` | **PASS** | Clean |
 | Static analysis | `flutter analyze --no-pub --no-fatal-infos lib test tool` | **PASS** | **0 issues** |
-| Full Flutter suite | `node tool/verify.mjs mobile` | **PASS** | **272 passed, 12 service-gated skips, 0 failed** (includes 6 new tests in `test/customer_experience_auth_test.dart`, strengthened `test/connected_signup_recovery_test.dart`, `test/connected_account_test.dart`, and `test/awni_visual_restoration_test.dart`) |
+| Full Flutter suite | `node tool/verify.mjs mobile` | **PASS** | **272 passed, 12 service-gated skips, 0 failed** (includes 6 new tests in `test/customer_experience_auth_test.dart`, strengthened `test/connected_signup_recovery_test.dart`, `test/connected_account_test.dart`, and `test/listing_photos_copilot_and_auth_test.dart`) |
 | Hosted CI on PR #122 | `gh pr checks 122` | Verified immediately after push | Watch all required checks (`metadata`, `backend`, `postgres-policies`, `local-backend`, `mobile`) |
 
 *Note: Backend, database, and connected integration suites (`node tool/verify.mjs backend database integration`) remain Codex-owned verification gates; zero backend/database/repository files were modified in this pass.*

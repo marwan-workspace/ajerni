@@ -23,7 +23,7 @@ import {
   MarketArea,
   MarketInput,
   predict,
-} from './market';
+} from './property-valuation';
 
 @ApiTags('Amman apartment asking prices')
 @ApiBearerAuth()

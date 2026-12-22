@@ -13,7 +13,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_skeleton.dart';
-import '../../data/repositories/connected_messaging.dart';
+import '../../data/repositories/marketplace_messaging_repository.dart';
 
 /// Real conversations between tenants and owners about a listing — opened
 /// from "Message owner" on listing details (handoff section 16). This is

@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/app_user.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/connected_accounts.dart';
+import '../../data/repositories/connected_account_config.dart';
 import 'repository_providers.dart';
 import '../../features/auth/connected_account_screen.dart';
 

@@ -710,7 +710,7 @@ All four are keyed by `contractId`. Shared screen: `features/rentals/connected_t
 * `GET /valuation/areas` returns `[{mode, neighborhood, bedrooms…}]`.
 * `POST /valuation/estimate {mode, neighborhood, bedrooms, [condition, areaSqm]}`. Arabic digits are accepted.
 
-**Backend:** `valuation/valuation.controller.ts`, `market.ts`. RPC `ajerni_market_snapshot` (054, a private versioned JSONB snapshot). Training and import scripts are in `backend/scripts/valuation/*` (Python, offline). The service never infers rent from a sale. Missing evidence returns `insufficient_data`. See [amman-valuation.md](docs/engineering/amman-valuation.md).
+**Backend:** `valuation/valuation.controller.ts`, `property-valuation.ts`. RPC `ajerni_market_snapshot` (054, a private versioned JSONB snapshot). Training and import scripts are in `backend/scripts/valuation/*` (Python, offline). The service never infers rent from a sale. Missing evidence returns `insufficient_data`. See [amman-valuation.md](docs/engineering/amman-valuation.md).
 
 **Port:** add a "Price estimate" entry to your profile or owner home, or a card on listing details.
 

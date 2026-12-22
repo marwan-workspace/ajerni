@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:ajerni_app/src/core/providers/auth_controller.dart';
 import 'package:ajerni_app/src/data/models/app_user.dart';
-import 'package:ajerni_app/src/data/repositories/connected_accounts.dart';
+import 'package:ajerni_app/src/data/repositories/connected_account_config.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

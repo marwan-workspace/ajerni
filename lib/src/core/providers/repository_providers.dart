@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/repositories/connected_accounts.dart';
+import '../../data/repositories/connected_account_config.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_listing_repository.dart';
 import '../../data/repositories/listing_repository.dart';
-import '../../data/repositories/owner_listing_repository.dart';
+import '../../data/repositories/marketplace_owner_listing_repository.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../../data/repositories/auth_repository.dart';

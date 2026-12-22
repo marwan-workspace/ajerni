@@ -12,7 +12,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/sticky_action_bar.dart';
-import '../../data/repositories/connected_messaging.dart';
+import '../../data/repositories/marketplace_messaging_repository.dart';
 
 /// One conversation thread: the owner and the prospective tenant trading
 /// real messages about a single listing (handoff section 16).
