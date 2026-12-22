@@ -2,6 +2,19 @@
 
 Prepared for independent final review and backend/acceptance integration by Codex.
 
+## Connected preview review
+
+22 December 2026. This section supersedes the original restoration claims below. Review #122 at code commit 9ada2b4 against #121 e42c32e. The connected layout differs from the original. No visual sign-off or merge has occurred.
+
+- #75 and #76. Connected roles come from the current profile. Only a lessor can choose both marketplace views. Saved searches route lessors to Explore, preserve tenant browsing and cannot transfer another account's filters.
+- #76. The connected preview uses the original detail header structure and price hierarchy, the actual gallery count, a save action, and exact fils. Neighborhood filters follow the first card on phones. The draggable Copilot can still overlap text. The connected editor creates a private draft before adding photographs. The fixture-only lease term predicate, arbitrary ratings, verification labels and independent contract entry were not copied.
+- #78. The code or QR reference checks an issued record. A separate local file comparison checks PDF bytes up to 1 MiB against the public verifier form digest. The client rejects unrelated origins and does not upload the PDF. Do not expose contract or participant identifiers through a new public endpoint. Native file selection still needs physical-device acceptance.
+- Local Flutter suite passed 263 tests after correcting the tenant route and typography fallback. The 12 conditional cases ran separately during integration, including 11 connected tests plus the bilingual search test. Both photo restores passed. These local results do not certify hosted staging, legal accuracy or physical devices.
+- Private evidence under ajerni documents/V3 Overhaul/11 Screenshots/Awni Final Integration/07 Codex Review includes 15 comparisons per language at 412 by 915 with synthetic Flutter widget data. Different account states are identified. No pixel-perfect claim is supported for the full 36-screen inventory. The Messages tab in the original fixture opens Notifications, while connected messages and notifications have distinct entries.
+- Continue with reviewer acceptance for layout differences, matching-state checks on remaining detail screens, the Android device workflow and the outstanding external gates for #75 through #82. Check the latest hosted checks using gh pr checks 122. Leave dev and main unchanged pending review.
+
+## Historical handoff at 8e1fe39
+
 ## 1. Git & Branch Checkpoint
 
 | Field | Value |

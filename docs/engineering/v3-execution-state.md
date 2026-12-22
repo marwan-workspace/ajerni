@@ -1,5 +1,9 @@
 # Ajerni V3 execution record
 
+## 22 December 2026 · Side-by-side review pending
+
+Draft PR #122 includes Awni e42c32e, the connected restoration through 8e1fe39 and Codex preview 9ada2b4. Preserve #121, both backup branches and dev until visual approval. The isolated preview checkout is .ajerni-tools/functional-parity on codex/76-awni-preview. Use git fetch origin and gh pr checks 122 before resuming. See [the review corrections](awni-final-frontend-handoff.md#connected-preview-review) for test evidence and remaining differences.
+
 ## 22 December 2026 · Connected design integration
 
 Review [PR #122](https://github.com/marwan-workspace/ajerni/pull/122), branch `feat/76-connected-design-integration`, based on #121 through e42c32e and dev a6d10d6. [Recovery and evidence](pr121-ci-recovery.md) covers the restored regression suite, connected UI, database through 066 and 135-operation live matrix. Use `git fetch origin` and `gh pr checks 122` to verify current state. #75–82 remain open. No main promotion.
