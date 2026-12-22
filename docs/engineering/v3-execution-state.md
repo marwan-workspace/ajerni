@@ -1,5 +1,58 @@
 # Ajerni V3 execution record
 
+## 22 December 2026 | Integrated review of PR #122
+
+Review candidate `f16539e` combines the customer experience branch at
+`a2745b0` with the independent fixes and naming pass. Recovery worktree
+`.ajerni-tools/review75`, local branch `fix/76-integrated-review`.
+Review the current PR head before resuming. Neither visual approval nor
+promotion to dev has been given. Earlier screenshot exceptions in the
+[baseline review](independent-connected-review.md) describe an older set.
+
+- FR-01 / #75. Password recovery enforces the same eight-character minimum
+  before consuming an OTP. The abandoned grant and disposed theme controller
+  regressions now have tests. Connected staff routing uses the authenticated
+  profile. Server assignments still govern individual operations.
+- #76, #79, #82. Local demo galleries stop on failed slots. Repeated source
+  photos are retained without artificial variations. No existing gallery
+  was reseeded. See the [naming guide](naming.md) for compatibility boundaries.
+- Verified locally with Node 24, Flutter and disposable Supabase. Backend
+  passed 201 unit and 67 HTTP tests, lint, build and OpenAPI validation
+  (135 operations, 108 paths). PostgreSQL replay through 066 and eight
+  concurrency cases passed. Eight AI fixtures and 13 Python tests passed.
+  Two standalone photo-seeding tests passed.
+- Mobile analysis clean with 277 passing tests. The 12 service-dependent
+  skips passed separately (11 connected tests and one bilingual search suite).
+  Both private photo restores passed. The isolated checkout lacks the local
+  Supabase signing files. Ran the same verifyLocalServices entry point with
+  the existing disposable config held in memory and an isolated API port.
+  The separate search check passed on a temporary loopback API after allowing
+  more startup time. It used 12 synthetic rentals and 10 approximate pins.
+- Private evidence under Awni Final Integration/11 Integrated Review contains
+  Ajerni-38-comparisons.pdf. The 76 paired pages use synthetic widget states.
+  S02/S03, S11/S20, S21/S36 and S25/S37 intentionally share destinations.
+  S28 and S29 show the signing component separately. Reference captures
+  include unmatched states and loading failures. This is not visual sign-off.
+- Local emulator debug build SHA-256
+  `D7CFC8F51780BB7E4B20E3BD4F2A37FE4224474BB13A6E9FE8298DDB9EC62C4B`.
+  Built with the existing ignored emulator configuration. No device attached.
+  Rehearse login, private media, PDF and keyboard behaviour on a real device.
+  Recheck the earlier emulator ANR. Hosted staging, legal review, independent
+  AI evaluation and individual rental data remain separate gates.
+
+Recovery commands from the Desktop checkout
+
+```powershell
+. ./tool/desktop.ps1
+Set-Location .ajerni-tools/review75
+git status -sb
+git fetch origin feat/76-connected-design-integration
+gh pr checks 122
+node tool/verify.mjs mobile
+node --test backend/scripts/seed-demo-photos.test.mjs
+```
+
+
 ## Independent review of 542247b, 22 December 2026
 
 Branch `fix/75-connected-acceptance` is separate from the active frontend

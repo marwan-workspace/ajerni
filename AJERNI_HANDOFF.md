@@ -1,5 +1,13 @@
 # Ajerni — current engineering and workspace handoff
 
+## PR #122 | Integrated review checkpoint
+
+Read [the current execution record](docs/engineering/v3-execution-state.md)
+and [the naming guide](docs/engineering/naming.md) first. The integrated
+code checkpoint is f16539e. Review the current draft head and visual evidence
+with Marwan before any merge. The earlier handoffs below are historical.
+
+
 ## 22 December 2026 · Review checkpoint
 
 Start with [the connected frontend integration](docs/engineering/pr121-ci-recovery.md) and PR #122. Check its latest head and merge state before resuming. It incorporates Awni's #121 through e42c32e, restores the connected flows and regression tests and updates the local schema through 066. Earlier APKs, operation counts and merge instructions below predate this branch.
