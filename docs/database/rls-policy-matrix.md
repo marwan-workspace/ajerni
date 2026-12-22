@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612170059** · catalogue fingerprint bf8d6477be3d.
+Local PostgreSQL metadata through migration **202612220068** · catalogue fingerprint 91cc9dbdc43e.
 
 ## Actor boundaries
 
@@ -133,11 +133,13 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `ajerni_internal.discovery_neighborhood_key(text)` | Invoker | — |
 | `ajerni_internal.freeze_agreement_review_copy()` | Definer | — |
 | `ajerni_internal.guard_renewal_revision()` | Definer | — |
+| `ajerni_internal.my_profile_details()` | Definer | — |
 | `ajerni_internal.notify_contract_review()` | Definer | — |
 | `ajerni_internal.notify_listing_message()` | Definer | — |
 | `ajerni_internal.notify_maintenance_event()` | Definer | — |
 | `ajerni_internal.notify_offer_event()` | Definer | — |
 | `ajerni_internal.notify_renewal_change()` | Definer | — |
+| `ajerni_internal.notify_rent_charge_due()` | Definer | — |
 | `ajerni_internal.notify_saved_search_match()` | Definer | — |
 | `ajerni_internal.notify_viewing_event()` | Definer | — |
 | `ajerni_internal.record_rent_demo_event(uuid, uuid, text, text)` | Definer | — |
@@ -145,6 +147,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `ajerni_internal.renewal_window(public.contracts)` | Invoker | — |
 | `ajerni_internal.require_current_demo_signing_version(uuid, uuid, uuid, text)` | Definer | — |
 | `ajerni_internal.require_demo_identity_actor(uuid)` | Invoker | — |
+| `ajerni_internal.save_my_profile_details(text, text, text)` | Definer | — |
 | `ajerni_internal.simulated_deposit_actions(public.contract_status, boolean, text)` | Invoker | — |
 | `ajerni_internal.snapshot_rental_agreement_preview()` | Definer | — |
 | `public.activate_demo_tenancy(uuid, uuid, uuid, text)` | Definer | service_role |
@@ -186,6 +189,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.list_maintenance_photos(uuid)` | Definer | authenticated, service_role |
 | `public.listing_photo_receipt(uuid, uuid)` | Definer | authenticated, service_role |
 | `public.mark_owned_property_rented(uuid)` | Definer | authenticated, service_role |
+| `public.my_profile_details()` | Invoker | authenticated, service_role |
 | `public.open_listing_conversation(uuid)` | Definer | authenticated, service_role |
 | `public.order_listing_photos(uuid, uuid[])` | Definer | authenticated, service_role |
 | `public.prepare_demo_renewal(uuid, uuid, uuid)` | Definer | service_role |
@@ -209,7 +213,9 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.read_notification(uuid)` | Definer | authenticated, service_role |
 | `public.read_notifications_through(uuid)` | Definer | authenticated, service_role |
 | `public.read_owned_listing_discovery(uuid)` | Definer | authenticated, service_role |
+| `public.read_owned_listing_specs(uuid)` | Definer | anon, authenticated, service_role |
 | `public.read_owned_properties(uuid, uuid, public.property_status, integer)` | Definer | authenticated, service_role |
+| `public.read_owned_properties_with_covers(uuid, uuid, public.property_status, integer)` | Invoker | authenticated, service_role |
 | `public.read_property_favorites(uuid, integer)` | Definer | authenticated, service_role |
 | `public.read_saved_searches(uuid, integer)` | Definer | authenticated, service_role |
 | `public.read_simulated_deposit(uuid, integer)` | Definer | authenticated, service_role |
@@ -230,14 +236,18 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.review_demo_identity(uuid, uuid, text)` | Definer | service_role |
 | `public.review_demo_ownership(uuid, uuid, text)` | Definer | service_role |
 | `public.save_favorite_collection(uuid, text)` | Definer | authenticated, service_role |
+| `public.save_my_profile_details(text, text, text)` | Invoker | authenticated, service_role |
 | `public.save_property_favorite(uuid)` | Definer | authenticated, service_role |
 | `public.search_available_properties(uuid, uuid, integer, text, text, numeric, numeric, text, text[], integer, integer, integer)` | Definer | anon, authenticated, service_role |
 | `public.search_listing_cards(uuid, uuid, integer, text, text, numeric, numeric, text, text[], integer, integer, integer)` | Invoker | anon, authenticated, service_role |
+| `public.search_listing_cards_v2(uuid, uuid, integer, text, text, numeric, numeric, text, text[], integer, integer, integer, smallint, smallint, integer, integer, text)` | Definer | anon, authenticated, service_role |
 | `public.send_listing_message(uuid, uuid, text)` | Definer | authenticated, service_role |
 | `public.set_favorite_collection_item(uuid, uuid, boolean)` | Definer | authenticated, service_role |
 | `public.set_listing_photo_caption(uuid, uuid, text)` | Definer | authenticated, service_role |
 | `public.set_my_notification_preferences(boolean, boolean)` | Definer | authenticated, service_role |
+| `public.set_my_notification_preferences(boolean, boolean, boolean)` | Definer | authenticated, service_role |
 | `public.set_owned_listing_discovery(uuid, text, text[], integer, integer)` | Definer | authenticated, service_role |
+| `public.set_owned_listing_specs(uuid, smallint, smallint, integer, text)` | Definer | anon, authenticated, service_role |
 | `public.set_saved_search_alerts(uuid, boolean)` | Definer | authenticated, service_role |
 | `public.store_maintenance_photo(uuid, uuid, uuid, text, text)` | Definer | service_role |
 | `public.submit_conversation_report(uuid, text, uuid, uuid, text, text)` | Definer | authenticated, service_role |
@@ -247,5 +257,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.submit_listing_report(uuid, uuid, text, text)` | Definer | authenticated, service_role |
 | `public.submit_listing_report_appeal(uuid, text)` | Definer | authenticated, service_role |
 | `public.submit_maintenance_request(uuid, uuid, text, text, text)` | Definer | authenticated, service_role |
+| `public.unarchive_owned_property(uuid)` | Definer | authenticated, service_role |
+| `public.unpublish_owned_property(uuid)` | Definer | authenticated, service_role |
 | `public.verify_demo_agreement_document(uuid)` | Definer | service_role |
 | `public.write_rental_offer(uuid, text, uuid, uuid, integer, text, date, date, text)` | Definer | authenticated, service_role |

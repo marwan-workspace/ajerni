@@ -30,6 +30,23 @@ class Listing {
   final bool featured;
   final bool isNew;
 
+  /// Asset path for a real photo (e.g. 'assets/images/listings/l1.jpg').
+  /// Null falls back to the painted [ListingImagePlaceholder] illustration.
+  final String? photoAsset;
+
+  /// Network URL for a backend-served cover photo (e.g.
+  /// `/api/v1/properties/{id}/photos/{photoId}/content`). Takes precedence over
+  /// [photoAsset] when present; falls back cleanly on error.
+  final String? photoUrl;
+
+  /// Coarse coordinates (backend sends a privacy-snapped mapPin). Null when
+  /// the source listing has none; map/radius code falls back to a
+  /// neighborhood centroid lookup in that case.
+  final double? latitude;
+  final double? longitude;
+
+  final String? propertyType;
+
   const Listing({
     required this.id,
     required this.ownerId,
@@ -59,6 +76,11 @@ class Listing {
     this.reviewCount = 0,
     this.featured = false,
     this.isNew = false,
+    this.photoAsset,
+    this.photoUrl,
+    this.latitude,
+    this.longitude,
+    this.propertyType,
   });
 
   Listing copyWith({
@@ -103,12 +125,23 @@ class Listing {
         reviewCount: reviewCount,
         featured: featured,
         isNew: isNew,
+        photoAsset: photoAsset,
+        photoUrl: photoUrl,
+        latitude: latitude,
+        longitude: longitude,
+        propertyType: propertyType,
       );
 
   String title(bool isAr) => isAr ? titleAr : titleEn;
   String area(bool isAr) => isAr ? areaAr : areaEn;
   String city(bool isAr) => isAr ? cityAr : cityEn;
   String description(bool isAr) => isAr ? descriptionAr : descriptionEn;
-  String get locationLine => '$areaEn, $cityEn';
-  String locationLineFor(bool isAr) => isAr ? '$areaAr، $cityAr' : '$areaEn, $cityEn';
+  String get locationLine => locationLineFor(false);
+  String locationLineFor(bool isAr) {
+    final a = area(isAr).trim();
+    final c = city(isAr).trim();
+    if (a.isEmpty) return c;
+    if (c.isEmpty) return a;
+    return isAr ? '$a، $c' : '$a, $c';
+  }
 }

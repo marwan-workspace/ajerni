@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/l10n/localized_numbers.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/deposit_ledger_repository.dart';
-import '../../data/repositories/owner_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
 import 'simulated_deposit_receipt.dart';
 import 'tenancy_forms.dart';
@@ -229,7 +229,7 @@ class _DepositActionState extends ConsumerState<_DepositActionDialog> {
       return;
     }
     final action = widget.action;
-    final amount = OwnerDraft.normalizePrice(_amount.text);
+    final amount = normalizeDecimalInput(_amount.text);
     final note = _note.text.trim();
     if (action.takesAmount && !_money.hasMatch(amount)) {
       setState(() => _error = const ConnectedApiException(400));

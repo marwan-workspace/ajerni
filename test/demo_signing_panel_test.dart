@@ -96,7 +96,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Activate simulated tenancy'));
+    await tester.tap(find.text('Activate tenancy'));
     await tester.pumpAndSettle();
     expect(signing.activations, 1);
     expect(refreshes, 1);
@@ -135,7 +135,7 @@ void main() {
 
       final request = find.widgetWithText(
         OutlinedButton,
-        'Send demo signing code',
+        'Send signing code',
       );
       expect(tester.widget<OutlinedButton>(request).onPressed, isNull);
       await tester.tap(find.byType(CheckboxListTile));
@@ -143,25 +143,29 @@ void main() {
       await tester.tap(request);
       await tester.pumpAndSettle();
       expect(signing.requests, 1);
-      await tester.enterText(find.byType(TextField), '012345');
+      await tester.enterText(find.byType(TextField), '٠١٢٣٤٥');
       await tester.pumpAndSettle();
 
       final confirm = find.widgetWithText(
         FilledButton,
-        'Confirm demo signature',
+        'Confirm signature',
       );
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
       await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(
-        find.text('Both parties signed this demo version.'),
+        find.text('Both parties signed this version. It is not legally binding.'),
         findsOneWidget,
       );
-      expect(find.text('Activate simulated tenancy'), findsNothing);
+      expect(find.text('Activate tenancy'), findsNothing);
     },
   );
 }

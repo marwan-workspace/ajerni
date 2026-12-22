@@ -170,6 +170,7 @@ describe('G1 routing and validation', () => {
         preferences: jest.fn().mockResolvedValue({
           viewingReminders: true,
           savedSearchAlerts: true,
+          paymentDueReminders: true,
         }),
         savePreferences: jest
           .fn()
@@ -597,6 +598,12 @@ describe('G1 routing and validation', () => {
     );
   });
 
+  it.each(['unpublish', 'unarchive'])('requires sign-in for %s', async (action) => {
+    await request(app.getHttpServer())
+      .post('/api/v1/properties/mine/' + draftId + '/' + action)
+      .expect(401);
+  });
+
   it('protects draft read, replacement, and publish routes', async () => {
     const draft = base + '/drafts/' + draftId;
     await request(app.getHttpServer()).get(draft).expect(401);
@@ -895,18 +902,27 @@ describe('G1 routing and validation', () => {
       .expect(204);
   });
 
-  it('requires auth and a complete boolean pair for inbox preferences', async () => {
+  it('validates legacy and current inbox preferences and requires auth', async () => {
     const path = '/api/v1/notifications/preferences';
-    const input = { viewingReminders: false, savedSearchAlerts: true };
+    const legacy = { viewingReminders: false, savedSearchAlerts: true };
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Authorization', 'Bearer ' + token)
+      .send(legacy)
+      .expect(200, legacy);
+    const input = { viewingReminders: false, savedSearchAlerts: true, paymentDueReminders: false };
     await request(app.getHttpServer()).get(path).expect(401);
     await request(app.getHttpServer()).put(path).send(input).expect(401);
     await request(app.getHttpServer())
       .get(path)
       .set('Authorization', 'Bearer ' + token)
       .expect('Cache-Control', 'no-store')
-      .expect(200, { viewingReminders: true, savedSearchAlerts: true });
+      .expect(200, { viewingReminders: true, savedSearchAlerts: true, paymentDueReminders: true });
     for (const body of [
       { viewingReminders: true },
+      { viewingReminders: true, paymentDueReminders: false },
+      { ...input, paymentDueReminders: null },
+      { ...input, paymentDueReminders: 'false' },
       { ...input, savedSearchAlerts: 'false' },
       { ...input, savedSearchAlerts: null },
       { ...input, profileId: owner },

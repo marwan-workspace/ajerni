@@ -12,8 +12,9 @@ class NavTab {
   const NavTab(this.icon, this.labelKey, {this.showDot = false});
 
   static const home = NavTab(Icons.home_outlined, 'navHome');
-  static const messages = NavTab(Icons.chat_bubble_outline, 'navMessages', showDot: true);
+  static const messages = NavTab(Icons.chat_bubble_outline, 'navMessages');
   static const rentals = NavTab(Icons.description_outlined, 'navRentals');
+  static const valuation = NavTab(Icons.insights_outlined, 'navPrices');
   static const profile = NavTab(Icons.person_outline, 'navProfile');
 }
 
@@ -24,12 +25,15 @@ class NavTab {
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
-  const AppBottomNav({super.key, required this.currentIndex, required this.onTap});
+  const AppBottomNav({super.key, required this.currentIndex, required this.onTap, this.connected = false});
+  final bool connected;
 
-  static const tabs = [NavTab.home, NavTab.messages, NavTab.rentals, NavTab.profile];
+  List<NavTab> get tabs => [NavTab.home, NavTab.messages, NavTab.rentals, if (connected) NavTab.valuation, NavTab.profile];
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final compact = MediaQuery.sizeOf(context).width < 380 || MediaQuery.textScalerOf(context).scale(12) > 15;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppDimens.navMargin,
@@ -43,52 +47,62 @@ class AppBottomNav extends StatelessWidget {
         // through and the pill kept reading as invisible. A solid, slightly
         // darker neutral plus a firm border makes it unmistakably a separate
         // floating surface instead of a glass effect on white.
-        tint: const Color(0xFFEDEAE0),
+        tint: dark ? context.surfaces.raised : const Color(0xFFEDEAE0),
         tintOpacity: 1,
         blurSigma: 0,
         padding: EdgeInsets.zero,
-        borderColor: const Color(0xFFCFCBBC),
+        borderColor: dark ? context.surfaces.borderSubtle : const Color(0xFFCFCBBC),
         shadow: [
           BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2)),
           BoxShadow(color: Colors.black.withValues(alpha: 0.20), blurRadius: 30, offset: const Offset(0, 14)),
         ],
-        child: SizedBox(
-          height: AppDimens.navHeight,
-          child: Row(
-            children: List.generate(tabs.length, (i) {
-              final tab = tabs[i];
-              final active = i == currentIndex;
-              return Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppDimens.navRadius),
-                  onTap: () => onTap(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Icon(tab.icon, color: active ? AppColors.green : AppColors.navInactive, size: 22),
-                          if (tab.showDot)
-                            const Positioned(
-                              right: -2,
-                              top: -2,
-                              child: CircleAvatar(radius: 4, backgroundColor: AppColors.badgeDot),
+        child: Material(
+          type: MaterialType.transparency,
+          child: SizedBox(
+            height: AppDimens.navHeight,
+            child: Row(
+              children: List.generate(tabs.length, (i) {
+                final tab = tabs[i];
+                final active = i == currentIndex;
+                return Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: active,
+                    child: Tooltip(
+                      message: context.t(tab == NavTab.profile && connected ? 'connectedAccountTitle' : tab.labelKey),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppDimens.navRadius),
+                        onTap: () => onTap(i),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Icon(tab.icon, color: active ? Theme.of(context).colorScheme.primary : dark ? Theme.of(context).colorScheme.onSurfaceVariant : AppColors.navInactive, size: 22),
+                                if (tab.showDot)
+                                  const PositionedDirectional(
+                                    end: -2,
+                                    top: -2,
+                                    child: CircleAvatar(radius: 4, backgroundColor: AppColors.badgeDot),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.t(tab.labelKey),
-                        style: context.type.navLabel.copyWith(
-                          color: active ? AppColors.green : AppColors.navInactive,
+                            if (!compact) const SizedBox(height: 4),
+                            if (!compact) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(
+                              context.t(tab.labelKey),
+                              style: context.type.navLabel.copyWith(
+                                color: active ? Theme.of(context).colorScheme.primary : dark ? Theme.of(context).colorScheme.onSurfaceVariant : AppColors.navInactive,
+                              ),
+                            ))),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
       ),

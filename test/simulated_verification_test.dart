@@ -171,18 +171,18 @@ void main() {
         });
       },
     );
-    expect(find.text('Demo case approved'), findsOneWidget);
+    expect(find.text('Case approved'), findsOneWidget);
     await tester.tap(find.byType(TextButton));
     await tester.pumpAndSettle();
-    expect(find.textContaining('The demo is unavailable'), findsOneWidget);
-    expect(find.text('Demo case approved'), findsNothing);
+    expect(find.textContaining('This review is unavailable'), findsOneWidget);
+    expect(find.text('Case approved'), findsNothing);
     expect(find.text('Matching synthetic evidence'), findsNothing);
-    expect(find.text('Submit demo evidence'), findsNothing);
+    expect(find.text('Submit for review'), findsNothing);
     await tester.tap(find.text('Refresh status'));
     await tester.pumpAndSettle();
     expect(reads, 3);
-    expect(find.text('Demo case approved'), findsOneWidget);
-    expect(find.textContaining('The demo is unavailable'), findsNothing);
+    expect(find.text('Case approved'), findsOneWidget);
+    expect(find.textContaining('This review is unavailable'), findsNothing);
   });
 
   testWidgets('identity refresh drops cases when an assignment ends', (
@@ -215,17 +215,17 @@ void main() {
     );
     expect(queueReads, 1);
     // Incomplete evidence can only be declined, even by assigned staff.
-    expect(find.text('Approve demo case'), findsNothing);
-    expect(find.text('Decline demo case'), findsOneWidget);
+    expect(find.text('Approve case'), findsNothing);
+    expect(find.text('Decline case'), findsOneWidget);
     assigned = false;
     final refresh = find.text('Refresh status');
     await tester.ensureVisible(refresh);
     await tester.tap(refresh);
     await tester.pumpAndSettle();
-    expect(find.text('Assigned demo review queue'), findsNothing);
-    expect(find.text('Approve demo case'), findsNothing);
-    expect(find.text('Decline demo case'), findsNothing);
-    expect(find.text('Submit demo evidence'), findsOneWidget);
+    expect(find.text('Identity applications'), findsNothing);
+    expect(find.text('Approve case'), findsNothing);
+    expect(find.text('Decline case'), findsNothing);
+    expect(find.text('Submit for review'), findsOneWidget);
     expect(queueReads, 1);
   });
 
@@ -260,12 +260,12 @@ void main() {
       },
     );
 
-    expect(find.text('Simulated ownership review'), findsOneWidget);
+    expect(find.text('Ownership review'), findsOneWidget);
     expect(find.text('Refresh status'), findsOneWidget);
-    await tester.tap(find.text('Submit demo evidence'));
+    await tester.tap(find.text('Submit for review'));
     await tester.pumpAndSettle();
-    expect(find.text('Awaiting demo review'), findsOneWidget);
-    expect(find.text('Approve demo case'), findsNothing);
+    expect(find.text('Awaiting review'), findsOneWidget);
+    expect(find.text('Approve case'), findsNothing);
   });
 
   testWidgets(
@@ -299,13 +299,13 @@ void main() {
         },
       );
 
-      expect(find.text('Ownership review queue'), findsOneWidget);
+      expect(find.text('Ownership applications'), findsOneWidget);
       expect(find.text('Refresh queue'), findsOneWidget);
-      expect(find.text('Submit demo evidence'), findsNothing);
+      expect(find.text('Submit for review'), findsNothing);
       expect(find.text('Listing reference 7c0d04d5'), findsOneWidget);
-      await tester.tap(find.text('Approve demo case'));
+      await tester.tap(find.text('Approve case'));
       await tester.pumpAndSettle();
-      expect(find.text('No demo cases to review.'), findsOneWidget);
+      expect(find.text('No applications awaiting review.'), findsOneWidget);
     },
   );
 }

@@ -126,4 +126,12 @@ do $$ begin
   end;
 end; $$;
 
+reset role;
+do $$ begin
+  if (select count(*) from public.notifications where kind='payment_due_reminder'
+      and resource_id=current_setting('fixture.rent_charge')::uuid
+      and recipient_id='ed180000-0000-4000-8000-000000000002') <> 1 then
+    raise exception 'Expected one tenant reminder after rent charge retry';
+  end if;
+end; $$;
 rollback;

@@ -3,7 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/journey_header.dart';
+import '../../core/widgets/sticky_action_bar.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
@@ -49,7 +55,10 @@ class ConnectedOfferButton extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     return FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppDimens.buttonHeight),
+        shape: const StadiumBorder(),
+      ),
       onPressed: () async {
         final id = await Navigator.of(context).push<String>(
           MaterialPageRoute(
@@ -57,7 +66,7 @@ class ConnectedOfferButton extends ConsumerWidget {
           ),
         );
         if (context.mounted && id != null) {
-          context.push('/browse/account/offers/$id');
+          context.push('/browse/account/offers/${Uri.encodeComponent(id)}');
         }
       },
       child: Text(context.t('makeOfferButton')),
@@ -66,17 +75,27 @@ class ConnectedOfferButton extends ConsumerWidget {
 }
 
 class ConnectedRentalOffersScreen extends ConsumerWidget {
-  const ConnectedRentalOffersScreen({super.key, this.id});
+  const ConnectedRentalOffersScreen({
+    super.key,
+    this.id,
+    this.embedded = false,
+  });
+  final bool embedded;
   final String? id;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
     final profile = account?.profile;
+    final title = context.t(id == null ? 'offersTab' : 'offerDetailsTitle');
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.t(id == null ? 'offersTab' : 'offerDetailsTitle')),
-      ),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: embedded
+          ? null
+          : dark
+          ? AppBar(title: Text(title))
+          : GlassAppBar(title: title),
       body: profile == null
           ? EmptyState(
               icon: Icons.lock_outline,
@@ -149,7 +168,7 @@ class _OfferListState extends ConsumerState<_OfferList> {
         onRefresh: () => _load(reset: true),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 140),
           children: [
             for (final (index, offer) in _items.indexed)
               _OfferSummary(
@@ -224,13 +243,7 @@ class _OfferSummary extends StatelessWidget {
     // the complete revision history only when the participant opens an offer.
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: context.surfaces.card,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: context.surfaces.borderSubtle),
-        ),
+      child: ConnectedSurface(
         child: InkWell(
           onTap: onOpen,
           child: Padding(
@@ -416,9 +429,43 @@ class _OfferDetailState extends ConsumerState<_OfferDetail> {
       }
       final offer = snapshot.requireData;
       final disabled = _busy || _pending != null;
+      final received = offer.mayRespond(widget.actor);
+      final counter = offer.status == RentalOfferStatus.countered;
+      final type = Theme.of(context).extension<AppTypography>()?.styles;
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          if (received &&
+              type != null &&
+              MediaQuery.textScalerOf(context).scale(14) <= 18) ...[
+            Text(
+              context.t(counter ? 'negotiationStep' : 'ownerOfferReceived'),
+              style: type.eyebrow.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.t(
+                counter && offer.bidderId == widget.actor
+                    ? 'ownerRepliedTitle'
+                    : counter
+                    ? 'counterOfferReceived'
+                    : 'someoneWantsHome',
+              ),
+              style: type.hero.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              context.t(counter ? 'counterSubtitle' : 'replyNote'),
+              style: type.heroSubtitle.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(
             context.t('offer_${offer.status.name}'),
             style: Theme.of(context).textTheme.titleLarge,
@@ -494,53 +541,56 @@ class _RevisionCard extends StatelessWidget {
     final dates = MaterialLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      color: current ? colors.surfaceContainerLow : colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: current ? colors.primary : colors.outlineVariant,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.t(own ? 'offerOwnRevision' : 'offerOtherRevision', {
-                'revision': dates.formatDecimal(revision.number),
-              }),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: current ? colors.primary : colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.t('publicRentPrice', {'amount': ltr(terms.monthlyRent)}),
-              style:
-                  (current
-                          ? theme.textTheme.titleLarge
-                          : theme.textTheme.titleMedium)
-                      ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.t('startsOn', {
-                'date': dates.formatShortDate(terms.startsOn),
-              }),
-            ),
-            if (terms.endsOn case final DateTime end)
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassSurface(
+        radius: 22,
+        tint: context.surfaces.card,
+        tintOpacity: .8,
+        blurSigma: 18,
+        borderColor: current ? colors.primary : colors.outlineVariant,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                context.t('offerEndsOn', {'date': dates.formatShortDate(end)}),
+                context.t(own ? 'offerOwnRevision' : 'offerOtherRevision', {
+                  'revision': dates.formatDecimal(revision.number),
+                }),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: current ? colors.primary : colors.onSurfaceVariant,
+                ),
               ),
-            if (terms.notes.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(terms.notes),
+              Text(
+                context.t('publicRentPrice', {
+                  'amount': ltr(terms.monthlyRent),
+                }),
+                style:
+                    (current
+                            ? theme.textTheme.titleLarge
+                            : theme.textTheme.titleMedium)
+                        ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.t('startsOn', {
+                  'date': dates.formatShortDate(terms.startsOn),
+                }),
+              ),
+              if (terms.endsOn case final DateTime end)
+                Text(
+                  context.t('offerEndsOn', {
+                    'date': dates.formatShortDate(end),
+                  }),
+                ),
+              if (terms.notes.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(terms.notes),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -647,20 +697,71 @@ class _OfferEditorState extends ConsumerState<_OfferEditor> {
         : 'counterOfferButton';
     final locked = _busy || _pending != null || _stale;
     final dates = MaterialLocalizations.of(context);
+    final fullHeader =
+        hasProfile &&
+        Theme.of(context).brightness == Brightness.light &&
+        Theme.of(context).extension<AppTypography>() != null &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18 &&
+        MediaQuery.sizeOf(context).height >= 560;
+    final submit = FilledButton(
+      onPressed: _busy || _stale ? null : _submit,
+      child: Text(
+        context.t(
+          _pending != null
+              ? 'offerRetryAction'
+              : widget.offer == null
+              ? 'sendOffer'
+              : 'sendCounterOffer',
+        ),
+      ),
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(context.t(title))),
+      appBar: fullHeader ? null : AppBar(title: Text(context.t(title))),
+      bottomNavigationBar: fullHeader ? StickyActionBar(child: submit) : null,
       body: !hasProfile
           ? EmptyState(
               icon: Icons.lock_outline,
               title: context.t('offerSignInRequired'),
             )
-          : ListView(
-              padding: const EdgeInsets.all(20),
+          : Column(
               children: [
+                if (fullHeader)
+                  JourneyHeader(
+                    title: context.t(title),
+                    eyebrow: context.t(
+                      widget.offer == null ? 'journeyOffer' : 'negotiationStep',
+                    ),
+                    heroTitle: context.t(
+                      widget.offer == null
+                          ? 'homeOnYourTermsTitle'
+                          : 'sendCounterOffer',
+                    ),
+                    subtitle: widget.offer == null
+                        ? context.t('offerSubtitle')
+                        : null,
+                  ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
                 if (widget.listing case final PublicListing listing) ...[
-                  Text(
-                    listing.title,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  ConnectedSurface(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            listing.title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          Text(
+                            listing.city,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 20),
                 ],
@@ -721,20 +822,12 @@ class _OfferEditorState extends ConsumerState<_OfferEditor> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _busy || _stale ? null : _submit,
-                  child: Text(
-                    context.t(
-                      _pending != null
-                          ? 'offerRetryAction'
-                          : widget.offer == null
-                          ? 'sendOffer'
-                          : 'sendCounterOffer',
-                    ),
-                  ),
-                ),
+                if (!fullHeader) submit,
                 if (_busy) const Center(child: CircularProgressIndicator()),
                 if (_error case final String key) Text(context.t(key)),
+                    ],
+                  ),
+                ),
               ],
             ),
     );

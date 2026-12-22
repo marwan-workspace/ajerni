@@ -13,6 +13,7 @@ import '../../core/widgets/badges.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_surface.dart';
+import '../../core/widgets/favorite_button.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/models/app_user.dart';
@@ -130,7 +131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             sliver: SliverList.separated(
                               itemCount: listings.length,
                               separatorBuilder: (context, i) => const SizedBox(height: 16),
-                              itemBuilder: (context, i) => _ListingCard(listing: listings[i], isAr: isAr),
+                              itemBuilder: (context, i) => ListingCard(listing: listings[i], isAr: isAr),
                             ),
                           ),
                     loading: () => SliverPadding(
@@ -630,10 +631,10 @@ class _RatingRow extends StatelessWidget {
   }
 }
 
-class _ListingCard extends StatelessWidget {
+class ListingCard extends StatelessWidget {
   final Listing listing;
   final bool isAr;
-  const _ListingCard({required this.listing, required this.isAr});
+  const ListingCard({super.key, required this.listing, required this.isAr});
 
   @override
   Widget build(BuildContext context) {
@@ -651,7 +652,12 @@ class _ListingCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                ListingImagePlaceholder(variant: listing.archVariant, height: 180),
+                ListingImagePlaceholder(
+                  variant: listing.archVariant,
+                  height: 180,
+                  photoAsset: listing.photoAsset,
+                  photoUrl: listing.photoUrl,
+                ),
                 PositionedDirectional(
                   top: 12,
                   start: 12,
@@ -668,7 +674,7 @@ class _ListingCard extends StatelessWidget {
                 PositionedDirectional(
                   top: 12,
                   end: 12,
-                  child: _FavoriteButton(label: context.t('save')),
+                  child: FavoriteButton(listingId: listing.id),
                 ),
               ],
             ),
@@ -706,13 +712,13 @@ class _ListingCard extends StatelessWidget {
                     ],
                   ),
                   const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1)),
-                  Row(
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 6,
                     children: [
-                      SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
-                      const SizedBox(width: 16),
-                      SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
-                      const SizedBox(width: 16),
-                      SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
+                      if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
+                      if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                      if (listing.areaSqm > 0) SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
                     ],
                   ),
                 ],

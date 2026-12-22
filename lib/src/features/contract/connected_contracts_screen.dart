@@ -4,6 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
@@ -75,21 +79,24 @@ class _OpenAcceptedOfferDraftState
 }
 
 class ConnectedContractsScreen extends ConsumerWidget {
-  const ConnectedContractsScreen({super.key, this.id});
+  const ConnectedContractsScreen({super.key, this.id, this.pastRentals});
+  // Null keeps the all-agreements account route, including pending revisions.
+  final bool? pastRentals;
   final String? id;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
     final actor = account?.profile?.id;
+    final title = context.t(
+      id == null ? 'connectedContracts' : 'connectedContractDetail',
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          context.t(
-            id == null ? 'connectedContracts' : 'connectedContractDetail',
-          ),
-        ),
-      ),
+      appBar: pastRentals != null
+          ? null
+          : Theme.of(context).brightness == Brightness.light
+          ? GlassAppBar(title: title)
+          : AppBar(title: Text(title)),
       body: actor == null
           ? EmptyState(
               icon: Icons.lock_outline,
@@ -100,14 +107,15 @@ class ConnectedContractsScreen extends ConsumerWidget {
               ),
             )
           : id == null
-          ? _Contracts(key: ObjectKey(account))
+          ? _Contracts(key: ObjectKey(account), pastRentals: pastRentals)
           : _Contract(key: ValueKey((account, id)), id: id!, actor: actor),
     );
   }
 }
 
 class _Contracts extends ConsumerStatefulWidget {
-  const _Contracts({super.key});
+  const _Contracts({super.key, required this.pastRentals});
+  final bool? pastRentals;
   @override
   ConsumerState<_Contracts> createState() => _ContractsState();
 }
@@ -150,53 +158,233 @@ class _ContractsState extends ConsumerState<_Contracts> {
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 760),
-      child: RefreshIndicator(
-        onRefresh: () => _load(reset: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          children: [
-            for (final contract in _items)
-              _AgreementSummary(
-                contract: contract,
-                onOpen: () async {
-                  await context.push(_path(contract.id));
-                  if (mounted) await _load(reset: true);
-                },
-              ),
-            if (_loading && _items.isEmpty)
-              const ConnectedCardListSkeleton()
-            else if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (_error case final Object error)
-              ErrorState(
-                message: context.t(_label(error)),
-                onRetry: () => _load(reset: false),
-              ),
-            if (!_loading && _error == null && _items.isEmpty)
-              EmptyState(
-                icon: Icons.description_outlined,
-                title: context.t('contractListEmpty'),
-              ),
-            if (!_loading && _error == null && _cursor != null)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
+  Widget build(BuildContext context) {
+    final past = widget.pastRentals;
+    final visible = _items.where((c) {
+      if (past == null) return true;
+      final ended =
+          c.status == ContractStatus.completed ||
+          c.status == ContractStatus.terminated;
+      return c.agreementType == 'rent' &&
+          (past
+              ? ended
+              : c.status == ContractStatus.active ||
+                    c.status == ContractStatus.disputed);
+    }).toList();
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: RefreshIndicator(
+          onRefresh: () => _load(reset: true),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, past == null ? 28 : 140),
+            children: [
+              if (past == false)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.description_outlined),
+                    label: Text(context.t('connectedContracts')),
+                    onPressed: () => context.push('/browse/account/contracts'),
+                  ),
                 ),
-                onPressed: () => _load(reset: false),
-                child: Text(context.t('publicLoadMore')),
-              ),
-          ],
+              for (final contract in visible)
+                if (past != null)
+                  _RentalCard(
+                    contract: contract,
+                    onOpen: () async {
+                      await context.push(_path(contract.id));
+                      if (mounted) await _load(reset: true);
+                    },
+                  )
+                else
+                  _AgreementSummary(
+                    contract: contract,
+                    onOpen: () async {
+                      await context.push(_path(contract.id));
+                      if (mounted) await _load(reset: true);
+                    },
+                  ),
+              if (_loading && _items.isEmpty)
+                const ConnectedCardListSkeleton()
+              else if (_loading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_error case final Object error)
+                ErrorState(
+                  message: context.t(_label(error)),
+                  onRetry: () => _load(reset: false),
+                ),
+              if (!_loading &&
+                  _error == null &&
+                  visible.isEmpty &&
+                  _cursor == null)
+                EmptyState(
+                  icon: Icons.description_outlined,
+                  title: context.t(
+                    past == null
+                        ? 'contractListEmpty'
+                        : past
+                        ? 'noPastRentals'
+                        : 'noActiveRentals',
+                  ),
+                ),
+              if (!_loading && _error == null && _cursor != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _load(reset: false),
+                  child: Text(context.t('publicLoadMore')),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _RentalCard extends StatelessWidget {
+  const _RentalCard({required this.contract, required this.onOpen});
+  final RentalContract contract;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = Theme.of(context).colorScheme;
+    final active = contract.status == ContractStatus.active;
+    final dates = MaterialLocalizations.of(context);
+    Widget stat(String label, String value) => Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: dark ? colors.surfaceContainerHighest : AppColors.segmentBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: context.type.small.copyWith(color: colors.onSurfaceVariant),
+          ),
+          Text(
+            value,
+            style: context.type.cardTitleMedium.copyWith(
+              color: colors.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: ConnectedSurface(
+        child: InkWell(
+          onTap: onOpen,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  const ListingImagePlaceholder(height: 140),
+                  PositionedDirectional(
+                    top: 12,
+                    start: 12,
+                    end: 12,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: switch (contract.status) {
+                            ContractStatus.disputed => colors.error,
+                            ContractStatus.completed ||
+                            ContractStatus.terminated => colors.secondary,
+                            _ => AppColors.green,
+                          },
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            context.t(
+                              'contractStatus_${contract.status.wireName}',
+                            ),
+                            style: context.type.chip.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (contract.monthlyRent case final String rent)
+                      Text(
+                        context.t('publicRentPrice', {'amount': ltr(rent)}),
+                        style: context.type.cardTitle.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        stat(
+                          context.t('startsLabel'),
+                          dates.formatShortDate(contract.startsOn),
+                        ),
+                        if (contract.endsOn case final DateTime end)
+                          stat(
+                            context.t('endsLabel'),
+                            dates.formatShortDate(end),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: onOpen,
+                          child: Text(context.t('viewContract')),
+                        ),
+                        if (active)
+                          FilledButton(
+                            onPressed: () => context.push(
+                              tenancyPath(
+                                TenancyArea.inspections,
+                                contract: contract.id,
+                              ),
+                            ),
+                            child: Text(context.t('tenancy_inspections')),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AgreementSummary extends StatelessWidget {
@@ -221,13 +409,7 @@ class _AgreementSummary extends StatelessWidget {
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Material(
-        color: context.surfaces.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: context.surfaces.borderSubtle),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: ConnectedSurface(
         child: InkWell(
           onTap: onOpen,
           child: Padding(
@@ -356,6 +538,32 @@ class _ContractState extends ConsumerState<_Contract> {
       return ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          if (Theme.of(context).extension<AppTypography>()
+              case final AppTypography typography
+              when chosen == latest &&
+                  contract.status == ContractStatus.draft) ...[
+            Text(
+              context.t('reviewStep'),
+              style: typography.styles.eyebrow.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              context.t('contractReadyTitle'),
+              style: typography.styles.hero.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              context.t('reviewSubtitle'),
+              style: typography.styles.heroSubtitle.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           _AgreementSummary(contract: contract, version: chosen),
           if (chosen != latest)
             Text(context.t('contractHistoryNotice'))
@@ -602,6 +810,14 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
           if (reviews.frozenSha256 case final String digest
               when demoSigningEnabled)
             DemoSigningPanel(
+              key: ValueKey((
+                widget.actor,
+                widget.id,
+                widget.version.id,
+                digest,
+              )),
+              number: widget.version.number,
+              rent: widget.version.monthlyRent,
               contract: widget.id,
               version: widget.version.id,
               digest: digest,

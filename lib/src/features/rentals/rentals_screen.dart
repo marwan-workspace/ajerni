@@ -101,7 +101,12 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
                 children: [
                   Stack(
                     children: [
-                      ListingImagePlaceholder(variant: deal.listing.archVariant, height: 140),
+                      ListingImagePlaceholder(
+                        variant: deal.listing.archVariant,
+                        height: 140,
+                        photoAsset: deal.listing.photoAsset,
+                        photoUrl: deal.listing.photoUrl,
+                      ),
                       PositionedDirectional(
                         top: 12,
                         start: 12,

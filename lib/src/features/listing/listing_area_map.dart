@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart' show DirectionalIcon, ltr;
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/public_listings_repository.dart';
+import '../home/listings_map_view.dart';
 import 'listing_prices.dart';
 
 // Natural Earth 1:110m Jordan outline, via the world.geo.json distribution.
@@ -277,6 +281,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
   Size? _lastSize;
   String? _highlight;
   bool _centerOnLayout = true;
+  bool _native = false;
 
   Iterable<PublicListing> get _publicPins =>
       widget.listings.where((listing) => listing.hasPublicPin);
@@ -558,6 +563,42 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
 
   @override
   Widget build(BuildContext context) {
+    const nativeEnabled = bool.fromEnvironment('AJERNI_NATIVE_MAP');
+    if (nativeEnabled && widget.onSearchViewport != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: _native
+                  ? ListingsMapView(
+                      listings: _publicPins.toList(),
+                      radius: widget.radius,
+                      onOpen: _openListings,
+                      onSearch: widget.onSearchViewport,
+                    )
+                  : _offline(context),
+            ),
+            Positioned(
+              top: _native ? 8 : 164,
+              right: 8,
+              child: IconButton.filledTonal(
+                tooltip: context.t(_native ? 'mapShowJordan' : 'mapShowMap'),
+                icon: Icon(_native ? Icons.public : Icons.layers_outlined),
+                onPressed: () => setState(() {
+                  _native = !_native;
+                  _centerOnLayout = true;
+                }),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return _offline(context);
+  }
+
+  Widget _offline(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -736,36 +777,40 @@ class _PickListingAreaState extends State<_PickListingArea> {
   late ListingMapPoint? _point = widget.initial;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.t('mapChooseArea'))),
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              context.t(
-                widget.publicPin ? 'mapPublicPinHelp' : 'mapRadiusHelp',
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('mapChooseArea')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.t(
+                  widget.publicPin ? 'mapPublicPinHelp' : 'mapRadiusHelp',
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ListingAreaMap(
-                selected: _point,
-                onSelectArea: (point) => setState(() => _point = point),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListingAreaMap(
+                  selected: _point,
+                  onSelectArea: (point) => setState(() => _point = point),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _point == null
-                  ? null
-                  : () => Navigator.pop(context, _point),
-              child: Text(context.t('mapUseArea')),
-            ),
-          ],
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _point == null
+                    ? null
+                    : () => Navigator.pop(context, _point),
+                child: Text(context.t('mapUseArea')),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

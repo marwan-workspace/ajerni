@@ -11,6 +11,7 @@ import type {
   NotificationDto,
   NotificationPageDto,
   NotificationPreferencesDto,
+  SaveNotificationPreferencesDto,
   NotificationsQueryDto,
 } from './notifications.dto';
 
@@ -72,13 +73,16 @@ export class NotificationsService {
 
   async savePreferences(
     user: AuthenticatedUser,
-    preferences: NotificationPreferencesDto,
+    preferences: SaveNotificationPreferencesDto,
   ): Promise<NotificationPreferencesDto> {
     const { data, error } = await this.supabase
       .getUserClient(user.accessToken)
       .rpc('set_my_notification_preferences', {
         p_viewing_reminders: preferences.viewingReminders,
         p_saved_search_alerts: preferences.savedSearchAlerts,
+        ...(preferences.paymentDueReminders === undefined
+          ? {}
+          : { p_payment_due_reminders: preferences.paymentDueReminders }),
       })
       .overrideTypes<unknown, { merge: false }>();
     if (error || !data) throwDataApiError(error);

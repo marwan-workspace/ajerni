@@ -77,18 +77,23 @@ class SecondaryButton extends StatelessWidget {
 class TextLinkButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
-  final Color color;
+  final Color? color;
 
-  const TextLinkButton({super.key, required this.label, required this.onPressed, this.color = AppColors.rustText});
+  const TextLinkButton({super.key, required this.label, required this.onPressed, this.color});
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final resolved = color ??
+        (colors.brightness == Brightness.dark
+            ? colors.primary
+            : AppColors.rustText);
     return TextButton(
       onPressed: onPressed,
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: resolved,
           fontWeight: FontWeight.w600,
           decoration: TextDecoration.underline,
           fontFamily: context.type.body.fontFamily,

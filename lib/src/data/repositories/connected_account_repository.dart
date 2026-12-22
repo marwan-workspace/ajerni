@@ -50,6 +50,8 @@ final connectedAuthConfigProvider = Provider<ConnectedAuthConfig>(
   ),
 );
 
+typedef PrivateDetails = ({String fullName, String mobile, String city});
+
 class ConnectedProfile {
   const ConnectedProfile(this.id, this.fullName, this.role, this.isVerified);
   factory ConnectedProfile.fromJson(Map<String, dynamic> json) =>
@@ -117,7 +119,12 @@ class ConnectedAccountRepository {
       'email': email.trim(),
       'password': password,
     });
-    _checkGeneration(generation);
+    if (_generation != generation) {
+      // Logout may have completed before this grant arrived. Revoke just
+      // the abandoned session, leaving any newer sign-in untouched.
+      await _revoke(session);
+      throw const ConnectedApiException(401);
+    }
     _session = session;
     try {
       final profile = await _profile();
@@ -201,6 +208,26 @@ class ConnectedAccountRepository {
       body: {'fullName': fullName.trim()},
     );
     return ConnectedProfile.fromJson(readApiObject(response));
+  }
+
+  Future<PrivateDetails> details([PrivateDetails? changes]) async {
+    final response = await sendAuthenticated(
+      changes == null ? 'GET' : 'PUT',
+      ['profiles', 'me', 'details'],
+      body: changes == null
+          ? null
+          : {
+              'fullName': changes.fullName,
+              'mobile': changes.mobile,
+              'city': changes.city,
+            },
+    );
+    final data = readApiObject(response);
+    return (
+      fullName: data['fullName'] as String,
+      mobile: data['mobile'] as String,
+      city: data['city'] as String,
+    );
   }
 
   Future<ConnectedProfile> rename(String fullName) async {
@@ -368,15 +395,15 @@ class ConnectedAccountRepository {
     final session = await _requestToken('refresh_token', {
       'refresh_token': refresh,
     });
-    _checkGeneration(generation);
     try {
+      _checkGeneration(generation);
       await _store(generation, session.refresh);
+      _checkGeneration(generation);
     } catch (_) {
       await _revoke(session);
       if (_generation == generation) _session = null;
       rethrow;
     }
-    _checkGeneration(generation);
     return _session = session;
   }
 
@@ -392,6 +419,31 @@ class ConnectedAccountRepository {
       body: body,
     );
     return _Session(readApiObject(response), _now());
+  }
+
+  /// Uploads raw bytes to a Supabase Storage object (same project as auth).
+  /// The object path is only writable by its reserving owner, enforced by
+  /// storage RLS (see listing photo quarantine uploads).
+  Future<void> uploadStorageObject({
+    required String bucket,
+    required String objectPath,
+    required List<int> bytes,
+    required String contentType,
+  }) async {
+    final generation = _generation;
+    final session = await _activeSession();
+    if (_generation != generation) throw const ConnectedApiException(401);
+    final response = await _auth.send(
+      'POST',
+      ['storage', 'v1', 'object', bucket, ...objectPath.split('/')],
+      token: session.access,
+      publicKey: _publicKey,
+      upload: (data: bytes, contentType: contentType),
+    );
+    if (_generation != generation) throw const ConnectedApiException(401);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ConnectedApiException(response.statusCode);
+    }
   }
 }
 

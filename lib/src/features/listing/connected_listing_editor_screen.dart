@@ -1,0 +1,354 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/locale_controller.dart';
+import '../../core/providers/auth_controller.dart';
+import '../../core/providers/repository_providers.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/buttons.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/logo_loader.dart';
+import '../../data/amenities.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/marketplace_owner_listing_repository.dart';
+import 'marketplace_owner_listing_gallery.dart';
+
+/// Create or edit an owner's draft (title/city/address/description/price)
+/// plus its specs (type/bedrooms/bathrooms/area). Publishing and the other
+/// lifecycle actions live on [ConnectedMyListingsScreen], not here, since
+/// they apply to listings regardless of whether this editor is open.
+class ConnectedListingEditorScreen extends ConsumerStatefulWidget {
+  final String? listingId;
+  const ConnectedListingEditorScreen({super.key, this.listingId});
+
+  bool get isEditing => listingId != null;
+
+  @override
+  ConsumerState<ConnectedListingEditorScreen> createState() => _ConnectedListingEditorScreenState();
+}
+
+class _ConnectedListingEditorScreenState extends ConsumerState<ConnectedListingEditorScreen> {
+  final _title = TextEditingController();
+  final _city = TextEditingController();
+  final _address = TextEditingController();
+  final _description = TextEditingController();
+  final _price = TextEditingController();
+  final _area = TextEditingController();
+  String? _propertyType;
+  int? _bedrooms;
+  int? _bathrooms;
+  Set<String> _amenities = {};
+  OwnedDiscovery? _existingDiscovery;
+
+  /// Remember a newly created draft id so if saving specs fails and the owner
+  /// retries, we update the existing draft instead of creating a duplicate.
+  String? _createdId;
+  bool _loading = false;
+  bool _saving = false;
+  Object? _loadFailed;
+
+  String? get _effectiveId => widget.listingId ?? _createdId;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isEditing) _loadExisting();
+  }
+
+  Future<void> _loadExisting() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = null;
+    });
+    try {
+      final auth = ref.read(authControllerProvider.notifier);
+      final (listing, specs, discovery) = await auth.authenticated((account) async {
+        final repo = OwnerListingRepository(account);
+        final listing = await repo.get(widget.listingId!);
+        final specs = await repo.readSpecs(widget.listingId!);
+        final discovery = await repo.readDiscovery(widget.listingId!);
+        return (listing, specs, discovery);
+      });
+      if (!mounted) return;
+      _title.text = listing.title;
+      _city.text = listing.city;
+      _address.text = listing.addressLine;
+      _description.text = listing.description;
+      _price.text = listing.priceJod?.toString() ?? '';
+      setState(() {
+        _propertyType = specs.propertyType;
+        _bedrooms = specs.bedrooms;
+        _bathrooms = specs.bathrooms;
+        _area.text = specs.areaSqm?.toString() ?? '';
+        _existingDiscovery = discovery;
+        _amenities = discovery.amenities.toSet();
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _city, _address, _description, _price, _area]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final price = parseArabicInt(_price.text);
+    if (price == null || price < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('invalidPrice'))));
+      return;
+    }
+    final rawArea = _area.text.trim();
+    int? areaSqm;
+    if (rawArea.isNotEmpty) {
+      areaSqm = parseArabicInt(rawArea);
+      if (areaSqm == null || areaSqm < 10 || areaSqm > 10000) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('invalidArea'))));
+        return;
+      }
+    }
+
+    final draft = OwnerDraft(
+      title: _title.text,
+      city: _city.text,
+      addressLine: _address.text,
+      description: _description.text,
+      priceJod: price,
+    );
+    final specs = OwnedSpecs(
+      bedrooms: _bedrooms,
+      bathrooms: _bathrooms,
+      areaSqm: areaSqm,
+      propertyType: _propertyType,
+    );
+
+    setState(() => _saving = true);
+    try {
+      final auth = ref.read(authControllerProvider.notifier);
+      await auth.authenticated((account) async {
+        final repo = OwnerListingRepository(account);
+        final existingId = _effectiveId;
+        final String id;
+        if (existingId == null) {
+          id = await repo.create(draft);
+          _createdId = id;
+        } else {
+          id = existingId;
+          await repo.update(id, draft);
+        }
+        await repo.saveSpecs(id, specs);
+        await repo.saveDiscovery(id, (_existingDiscovery ?? const OwnedDiscovery(amenities: [])).withAmenities(_amenities.toList()));
+      });
+      ref.invalidate(ownedListingsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('draftSaved'))));
+      context.pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ConnectedApiException && error.status == 403
+          ? context.t('ownerForbidden')
+          : error is FormatException
+              ? error.message
+              : context.t('ownerActionFailed');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
+    return Scaffold(
+      backgroundColor: AppColors.sand,
+      appBar: GlassAppBar(title: context.t(widget.isEditing ? 'editListingTitle' : 'createListingTitle')),
+      body: SafeArea(
+        child: _loading
+            ? const LogoLoadingView()
+            : _loadFailed != null
+                ? ErrorState(message: '$_loadFailed', onRetry: _loadExisting)
+                : _form(context, isAr),
+      ),
+    );
+  }
+
+  Widget _form(BuildContext context, bool isAr) {
+    return ListView(
+      padding: const EdgeInsets.all(AppDimens.screenPadding),
+      children: [
+        Text(context.t('detailsStep'), style: context.type.cardTitleMedium),
+        const SizedBox(height: 10),
+        _field(context.t('titleLabel'), _title, icon: Icons.title_outlined),
+        _field(context.t('cityLabel'), _city, icon: Icons.location_city_outlined),
+        _field(context.t('addressLabel'), _address, icon: Icons.home_outlined, hint: context.t('addressLabelHint')),
+        _field(context.t('descriptionLabel'), _description, maxLines: 4, icon: Icons.notes_outlined),
+        const SizedBox(height: 20),
+        Text(context.t('pricingStep'), style: context.type.cardTitleMedium),
+        const SizedBox(height: 10),
+        _field(context.t('priceLabelField'), _price, keyboardType: TextInputType.number, icon: Icons.payments_outlined),
+        const SizedBox(height: 10),
+        Text(context.t('specsSection'), style: context.type.cardTitleMedium),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: propertyTypes.map((t) {
+            final selected = _propertyType == t;
+            return _Chip(
+              label: isAr ? propertyTypeLabelsAr[t]! : propertyTypeLabelsEn[t]!,
+              selected: selected,
+              onTap: () => setState(() => _propertyType = selected ? null : t),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.t('bedroomsLabel'), style: context.type.small),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [0, 1, 2, 3, 4].map((n) {
+                      final selected = _bedrooms == n;
+                      return _Chip(label: '$n', selected: selected, onTap: () => setState(() => _bedrooms = selected ? null : n));
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(context.t('bathroomsLabel'), style: context.type.small),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [1, 2, 3, 4].map((n) {
+            final selected = _bathrooms == n;
+            return _Chip(label: '$n', selected: selected, onTap: () => setState(() => _bathrooms = selected ? null : n));
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+        _field(context.t('areaLabelField'), _area, keyboardType: TextInputType.number, icon: Icons.square_foot_outlined),
+        const SizedBox(height: 6),
+        Text(context.t('amenitiesFilter'), style: context.type.cardTitleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: filterableAmenityKeys.map((key) {
+            final selected = _amenities.contains(key);
+            return _Chip(
+              label: isAr ? amenityLabelsAr[key]! : amenityLabelsEn[key]!,
+              selected: selected,
+              onTap: () => setState(() {
+                if (selected) {
+                  _amenities.remove(key);
+                } else {
+                  _amenities.add(key);
+                }
+              }),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 20),
+        Text(context.t('photosSection'), style: context.type.cardTitleMedium),
+        const SizedBox(height: 8),
+        if (widget.listingId == null)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Text(context.t('photosSaveDraftFirstHint'), style: context.type.small),
+          )
+        else
+          OwnerListingGallery(propertyId: widget.listingId!),
+        const SizedBox(height: 10),
+        AnimatedBuilder(
+          animation: Listenable.merge([_title, _city, _address, _price]),
+          builder: (context, _) => PrimaryButton(
+            label: context.t('saveDraft'),
+            onPressed: _saving ||
+                    _title.text.trim().isEmpty ||
+                    _city.text.trim().isEmpty ||
+                    _address.text.trim().isEmpty ||
+                    _price.text.trim().isEmpty
+                ? null
+                : _save,
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    TextInputType? keyboardType,
+    String? hint,
+    int maxLines = 1,
+    IconData? icon,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: icon == null ? null : Icon(icon),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Chip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.green : AppColors.card,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? AppColors.green : AppColors.border),
+        ),
+        child: Text(label, style: context.type.chip.copyWith(fontSize: 14, color: selected ? Colors.white : AppColors.textMain)),
+      ),
+    );
+  }
+}

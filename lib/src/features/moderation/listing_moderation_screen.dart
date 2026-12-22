@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_moderation_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -17,7 +20,8 @@ final _moderationAccess = FutureProvider.autoDispose<bool>((ref) async {
 });
 
 class ListingModerationTile extends ConsumerWidget {
-  const ListingModerationTile({super.key});
+  const ListingModerationTile({super.key, this.staff = false});
+  final bool staff;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,6 +32,8 @@ class ListingModerationTile extends ConsumerWidget {
     return ListTile(
       leading: const Icon(Icons.gavel_outlined),
       title: Text(context.t('moderationTitle')),
+      subtitle: staff ? Text(context.t('staffListingHelp')) : null,
+      trailing: staff ? const Icon(Icons.chevron_right) : null,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ListingModerationScreen(actorId: actor),
@@ -54,8 +60,10 @@ class _ModerationScreenState extends ConsumerState<ListingModerationScreen> {
   @override
   Widget build(BuildContext context) {
     final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('moderationTitle'))),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('moderationTitle')),
       body: actor != widget.actorId
           ? Center(child: Text(context.t('connectedSignIn')))
           : Column(

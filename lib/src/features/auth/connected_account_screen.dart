@@ -1,15 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show TextInput;
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_logo.dart';
-import 'rental_law_screen.dart';
-import 'demo_source_screen.dart' show isLocalSourceDemo;
-import '../valuation/valuation_screen.dart';
+import '../valuation/price_estimate_screen.dart' as prices;
+import '../listing/connected_listing_gallery.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../listing/connected_listing_reports.dart';
 import '../../data/repositories/connected_api.dart';
@@ -75,6 +78,30 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
       () => _repository.provision(fullName),
     );
     if (generation == _generation) state = ConnectedAccount(profile);
+  }
+
+  Future<PrivateDetails> details(
+    String actorId, [
+    PrivateDetails? changes,
+  ]) async {
+    final profile = state?.profile;
+    if (profile == null || actorId != profile.id) {
+      throw const ConnectedApiException(401);
+    }
+    final result = await runAuthenticated(() => _repository.details(changes));
+    if (state?.profile?.id != actorId) throw const ConnectedApiException(401);
+    if (changes != null) {
+      final current = state!.profile!;
+      state = ConnectedAccount(
+        ConnectedProfile(
+          actorId,
+          result.fullName,
+          current.role,
+          current.isVerified,
+        ),
+      );
+    }
+    return result;
   }
 
   Future<void> rename(String actorId, String fullName) async {
@@ -404,12 +431,14 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
     final emailCodes = ref.watch(connectedEmailCodesProvider);
     final actions = ref.read(connectedAccountProvider.notifier);
     final profile = account?.profile;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
         leading: widget.onReturnHome == null
             ? null
             : BackButton(onPressed: widget.onReturnHome),
-        title: Text(context.t('connectedAccountTitle')),
+        title: context.t('connectedAccountTitle'),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -525,27 +554,29 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                         title: Text(context.t('marketTitle')),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => ValuationScreen(actor: profile.id),
+                            builder: (_) =>
+                                prices.ValuationScreen(actor: profile.id),
                           ),
                         ),
                       ),
-                      if (kDebugMode &&
-                          isLocalSourceDemo(ref.watch(connectedApiUrlProvider)))
-                        ListTile(
-                          leading: const Icon(Icons.balance_outlined),
-                          title: Text(context.t('rentalLawTitle')),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  RentalLawScreen(actor: profile.id),
-                            ),
-                          ),
-                        ),
+                      ListTile(
+                        leading: const Icon(Icons.auto_awesome),
+                        title: Text(context.t('rentalLawTitle')),
+                        onTap: () => context.push('/browse/account/copilot'),
+                      ),
                     ],
                   ),
                   _heading('accountSafety'),
                   _AccountGroupCard(
                     children: [
+                      if (profile.role == 'admin')
+                        ListTile(
+                          leading: const Icon(
+                            Icons.admin_panel_settings_outlined,
+                          ),
+                          title: Text(context.t('adminArea')),
+                          onTap: () => context.push('/browse/account/admin'),
+                        ),
                       if (kDebugMode &&
                           const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
                         ListTile(
@@ -630,13 +661,13 @@ class ConnectedFavoritesScreen extends ConsumerWidget {
     final actorId = account?.profile?.id;
     final canOpen =
         actorId != null && (collection == null || actorId == collectionActorId);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          canOpen && collection != null
-              ? collection!.name
-              : context.t('connectedFavoritesTitle'),
-        ),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
+        title: canOpen && collection != null
+            ? collection!.name
+            : context.t('connectedFavoritesTitle'),
         actions: [
           if (canOpen && collection == null)
             IconButton(
@@ -795,29 +826,57 @@ class _ConnectedFavoritesScreenState
                         onTap: () => context.push(
                           '/browse/${Uri.encodeComponent(item.id)}',
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (item.coverPhotoId case final String photoId)
+                              AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: ListingCover(
+                                  listingId: item.id,
+                                  photoId: photoId,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              DefaultTextStyle(
-                                style: theme.textTheme.bodyMedium!.copyWith(
-                                  color: colors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                child: ListingPrices(listing: item),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  if (item.neighborhood != null ||
+                                      item.city.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      [
+                                        item.neighborhood,
+                                        item.city,
+                                      ].nonNulls.join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  DefaultTextStyle(
+                                    style: theme.textTheme.bodyMedium!.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    child: ListingPrices(listing: item),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       Padding(
@@ -1121,16 +1180,7 @@ class _AccountGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(children: children),
-    );
+    return ConnectedSurface(child: Column(children: children));
   }
 }
 

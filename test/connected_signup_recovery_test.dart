@@ -57,6 +57,9 @@ Future<void> _open(
     ),
   );
   await tester.pumpAndSettle();
+  await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+  await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip(ar ? 'الحساب' : 'Account'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).first, _email);
@@ -105,7 +108,13 @@ void main() {
       final notice = find.byType(Checkbox);
       await tester.tap(notice);
       await tester.pumpAndSettle();
-      await tester.enterText(fields.last, 'SyntheticPassword90');
+      await tester.enterText(fields.at(1), 'SyntheticPassword90');
+      await tester.enterText(fields.at(2), 'MismatchedPassword1');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(requests, isEmpty);
+      await tester.enterText(fields.at(2), 'SyntheticPassword90');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pumpAndSettle();
@@ -120,7 +129,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.widget<Checkbox>(notice).value, isFalse);
-      expect(tester.widget<TextField>(fields.last).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(fields.at(1)).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(fields.at(2)).controller!.text, isEmpty);
       await tester.tap(notice);
       await tester.pumpAndSettle();
       await tester.ensureVisible(resume);
@@ -147,6 +157,7 @@ void main() {
               case 'recover':
                 return http.Response('{}', 200);
               case 'verify':
+                expect(jsonDecode(request.body)['token'], '123456');
                 return http.Response('{"access_token":"temporary"}', 200);
               case 'user':
                 if (lost) throw http.ClientException('response lost');
@@ -166,6 +177,24 @@ void main() {
         final fields = find.byType(TextField);
         await tester.enterText(fields.at(1), '123456');
         await tester.enterText(fields.at(2), 'short');
+        await tester.enterText(fields.at(3), 'short');
+        await tester.ensureVisible(find.byType(FilledButton));
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(calls, [
+          'recover',
+        ], reason: 'Do not spend an OTP on a short password');
+        expect(
+          find.text('Use at least 8 characters for your password.'),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          fields.at(1),
+          '\u0661\u0662\u0663\u0664\u0665\u0666',
+        );
+        await tester.enterText(fields.at(2), 'LongEnough!42');
+        await tester.enterText(fields.at(3), 'LongEnough!42');
+        await tester.ensureVisible(find.byType(FilledButton));
         await tester.tap(find.byType(FilledButton));
         await tester.pumpAndSettle();
         expect(calls, ['recover', 'verify', 'user', 'logout']);
@@ -185,6 +214,10 @@ void main() {
         );
         expect(
           tester.widget<TextField>(fields.at(2)).controller!.text,
+          isEmpty,
+        );
+        expect(
+          tester.widget<TextField>(fields.at(3)).controller!.text,
           isEmpty,
         );
       },

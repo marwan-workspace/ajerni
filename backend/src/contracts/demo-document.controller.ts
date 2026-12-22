@@ -74,7 +74,7 @@ export class DemoDocumentController {
       await this.documents.download(req.user, contract, version),
       {
         type: 'application/pdf',
-        disposition: 'attachment; filename="ajerni-demo-agreement.pdf"',
+        disposition: 'attachment; filename="ajerni-agreement.pdf"',
       },
     );
   }

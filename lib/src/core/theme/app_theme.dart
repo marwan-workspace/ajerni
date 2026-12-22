@@ -18,7 +18,20 @@ class AppTypography extends ThemeExtension<AppTypography> {
 }
 
 extension AppTypographyContext on BuildContext {
-  AppTextStyles get type => Theme.of(this).extension<AppTypography>()!.styles;
+  AppTextStyles get type {
+    final theme = Theme.of(this);
+    final styles = theme.extension<AppTypography>()?.styles;
+    if (styles != null) return styles;
+    final colors = theme.colorScheme;
+    return AppTextStyles(
+      AppFonts.forLocale(Localizations.localeOf(this)),
+      mainColor: colors.onSurface,
+      bodyColor: colors.onSurface,
+      mutedColor: colors.onSurfaceVariant,
+      eyebrowColor: colors.primary,
+    );
+  }
+
   AppSurfaceTokens get surfaces =>
       Theme.of(this).extension<AppSurfaceTokens>() ??
       (Theme.of(this).brightness == Brightness.dark
@@ -148,7 +161,34 @@ class AppTheme {
           color: scheme.onSurface,
         ),
       ),
-      extensions: [AppTypography(AppTextStyles(family)), AppSurfaceTokens.dark],
+      extensions: [
+        AppTypography(
+          AppTextStyles(
+            family,
+            mainColor: scheme.onSurface,
+            bodyColor: scheme.onSurface,
+            mutedColor: scheme.onSurfaceVariant,
+            eyebrowColor: scheme.primary,
+          ),
+        ),
+        AppSurfaceTokens.dark,
+      ],
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          minimumSize: const Size.fromHeight(50),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          elevation: 0,
+          textStyle: TextStyle(
+            fontFamily: family,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppSurfaceTokens.dark.card,

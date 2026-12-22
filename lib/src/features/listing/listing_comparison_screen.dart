@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart' show ltr;
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
 
@@ -102,9 +105,11 @@ class ListingComparisonScreen extends ConsumerWidget {
           ],
         );
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.t('listingCompareTitle')),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
+        title: context.t('listingCompareTitle'),
         actions: [
           if (ids.isNotEmpty)
             IconButton(

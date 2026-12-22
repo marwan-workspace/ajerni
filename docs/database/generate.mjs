@@ -39,6 +39,19 @@ const {
   triggers,
   enums,
 } = JSON.parse(raw);
+// Keep physical identifiers consistent with the names in the dictionary.
+// SQL API names are compatibility boundaries. Report drift without changing data.
+for (const [kind, names] of [
+  ["table", tables.map((table) => table.name)],
+  ["column", fields.map((column) => column.field)],
+  ["routine", routines.map((routine) => routine.name)],
+]) {
+  for (const name of names) {
+    if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(name)) {
+      throw Error(`Unexpected ${kind} identifier: ${name}. Expected lower_snake_case.`);
+    }
+  }
+}
 const migrations = [
   "schema.sql",
   ...readdirSync("supabase/migrations")
@@ -178,7 +191,7 @@ const code = (s) =>
   tick + String(s).replaceAll("|", "&#124;").replace(/\s+/g, " ") + tick;
 const short = (t) => t.schema + "." + t.name;
 const cls = (t, f) =>
-  /^(full_name|national_id|phone_number|address_line|latitude|longitude|avatar_url)$/.test(
+  /^(full_name|national_id|phone_number|contact_city|address_line|latitude|longitude|avatar_url)$/.test(
     f.field,
   )
     ? "Personal"

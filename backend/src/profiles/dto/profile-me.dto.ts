@@ -19,6 +19,19 @@ export class RenameProfileDto {
   fullName!: string;
 }
 
+export class ProfileDetailsDto extends RenameProfileDto {
+  @ApiProperty({ pattern: '^(?:[+]9627[789][0-9]{7})?$' })
+  @IsString()
+  @Matches(/^(?:[+]9627[789][0-9]{7})?$/)
+  mobile!: string;
+
+  @ApiProperty({ maxLength: 80 })
+  @IsString()
+  @Length(0, 80)
+  @Matches(/^\P{Cc}*$/u)
+  city!: string;
+}
+
 export class ProfileMeResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;

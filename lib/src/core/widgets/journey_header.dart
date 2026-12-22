@@ -33,8 +33,10 @@ class JourneyHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     return Container(
-      color: AppColors.card,
+      color: dark ? context.surfaces.card : AppColors.card,
       padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 8, bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,18 +46,19 @@ class JourneyHeader extends StatelessWidget {
             child: Row(
               children: [
                 _HeaderIconButton(
-                  icon: useCloseIcon
-                      ? Icons.close
-                      : (Directionality.of(context) == TextDirection.rtl
-                          ? Icons.arrow_forward
-                          : Icons.arrow_back),
+                  icon: useCloseIcon ? Icons.close : Icons.arrow_back,
                   onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
-                    style: TextStyle(color: AppColors.textMain, fontSize: 18, fontWeight: FontWeight.w600, fontFamily: context.type.body.fontFamily),
+                    style: TextStyle(
+                      color: dark ? colors.onSurface : AppColors.textMain,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: context.type.body.fontFamily,
+                    ),
                   ),
                 ),
                 if (trailing != null) ...trailing!,

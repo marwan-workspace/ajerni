@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_colors.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_gallery_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -40,16 +42,18 @@ class ListingCover extends ConsumerWidget {
     super.key,
     required this.listingId,
     required this.photoId,
+    this.actorId,
   });
   final String listingId;
   final String photoId;
+  final String? actorId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final image = _photoBytes((
       listingId: listingId,
       photoId: photoId,
-      actorId: null,
+      actorId: actorId,
     ));
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -67,7 +71,7 @@ class ListingCover extends ConsumerWidget {
             data: (bytes) => Image.memory(
               bytes,
               fit: BoxFit.cover,
-              cacheWidth: 960,
+              cacheWidth: actorId == null ? 960 : 256,
               semanticLabel: context.t('listingPhotosTitle'),
               errorBuilder: (_, _, _) =>
                   const Center(child: Icon(Icons.apartment_outlined, size: 44)),
@@ -147,57 +151,89 @@ class PublicListingGallery extends ConsumerWidget {
                     itemCount: photos.length,
                     itemBuilder: (context, index) {
                       final photo = photos[index];
-                      return Column(
+                      return Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Semantics(
-                                button: true,
-                                label: context.t('marketplacePhoto'),
-                                child: GestureDetector(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (context) => Scaffold(
-                                        appBar: AppBar(
-                                          title: Text(
-                                            context.t('listingPhotosCounter', {
-                                              'current': index + 1,
-                                              'total': photos.length,
-                                            }),
-                                          ),
+                          Positioned.fill(
+                            child: Semantics(
+                              button: true,
+                              label: context.t('marketplacePhoto'),
+                              child: GestureDetector(
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (context) => Scaffold(
+                                      appBar: AppBar(
+                                        title: Text(
+                                          context.t('listingPhotosCounter', {
+                                            'current': index + 1,
+                                            'total': photos.length,
+                                          }),
                                         ),
-                                        body: InteractiveViewer(
-                                          maxScale: 5,
-                                          child: _PhotoImage(
-                                            listingId: listingId,
-                                            photo: photo,
-                                            fit: BoxFit.contain,
-                                          ),
+                                      ),
+                                      body: InteractiveViewer(
+                                        maxScale: 5,
+                                        child: _PhotoImage(
+                                          listingId: listingId,
+                                          photo: photo,
+                                          fit: BoxFit.contain,
                                         ),
                                       ),
                                     ),
                                   ),
-                                  child: _PhotoImage(
-                                    listingId: listingId,
-                                    photo: photo,
-                                  ),
+                                ),
+                                child: _PhotoImage(
+                                  listingId: listingId,
+                                  photo: photo,
                                 ),
                               ),
                             ),
                           ),
-                          Text(
-                            context.t('listingPhotosCounter', {
-                              'current': index + 1,
-                              'total': photos.length,
-                            }),
-                          ),
-                          if (photo.caption.isNotEmpty)
-                            Text(
-                              photo.caption,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                          PositionedDirectional(
+                            bottom: 12,
+                            start: 16,
+                            end: 16,
+                            child: IgnorePointer(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (photo.caption.isNotEmpty)
+                                    Expanded(
+                                      child: Text(
+                                        photo.caption,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          backgroundColor: Colors.black87,
+                                        ),
+                                      ),
+                                    ),
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black54,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      child: Text(
+                                        context.t('listingPhotosCounter', {
+                                          'current': index + 1,
+                                          'total': photos.length,
+                                        }),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          ),
                         ],
                       );
                     },
@@ -213,26 +249,38 @@ class OwnerListingGallery extends ConsumerWidget {
     required this.actorId,
     required this.listingId,
     required this.canUpload,
+    this.inline = false,
   });
   final String actorId;
   final String listingId;
   final bool canUpload;
+  final bool inline;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: Text(context.t('listingPhotosTitle'))),
-    body: ref.watch(connectedAccountProvider)?.profile?.id == actorId
+  Widget build(BuildContext context, WidgetRef ref) {
+    final body = ref.watch(connectedAccountProvider)?.profile?.id == actorId
         ? _OwnerPhotos(
+            key: ValueKey((actorId, listingId)),
             actorId: actorId,
             listingId: listingId,
             canUpload: canUpload,
           )
-        : Center(child: Text(context.t('connectedSignIn'))),
-  );
+        : Center(child: Text(context.t('connectedSignIn')));
+    return inline
+        ? body
+        : Scaffold(
+            appBar: AppBar(title: Text(context.t('listingPhotosTitle'))),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: body,
+            ),
+          );
+  }
 }
 
 class _OwnerPhotos extends ConsumerStatefulWidget {
   const _OwnerPhotos({
+    super.key,
     required this.actorId,
     required this.listingId,
     required this.canUpload,
@@ -457,21 +505,12 @@ class _OwnerPhotosState extends ConsumerState<_OwnerPhotos> {
         );
       }
       final photos = snapshot.requireData;
-      return ListView(
-        padding: const EdgeInsets.all(16),
+      final colors = Theme.of(context).colorScheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_busy) const LinearProgressIndicator(),
           if (_error != null) Text(context.t(_error!)),
-          if (widget.canUpload && photos.length < 8)
-            FilledButton.icon(
-              onPressed: _busy ? null : _add,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: Text(
-                context.t(
-                  _pending == null ? 'listingPhotosAdd' : 'listingPhotosRetry',
-                ),
-              ),
-            ),
           if (_pending != null && !_busy)
             TextButton(
               onPressed: () => setState(() {
@@ -480,58 +519,160 @@ class _OwnerPhotosState extends ConsumerState<_OwnerPhotos> {
               }),
               child: Text(context.t('cancel')),
             ),
-          if (photos.isEmpty) Text(context.t('listingPhotosEmpty')),
-          for (var index = 0; index < photos.length; index++)
-            ListTile(
-              leading: SizedBox(
-                width: 54,
-                height: 54,
-                child: _PhotoImage(
-                  listingId: widget.listingId,
-                  photo: photos[index],
-                  actorId: widget.actorId,
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (var index = 0; index < photos.length; index++)
+                SizedBox(
+                  width: 96,
+                  child: Column(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          AppDimens.inputRadiusLarge,
+                        ),
+                        child: SizedBox.square(
+                          dimension: 96,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _PhotoImage(
+                                listingId: widget.listingId,
+                                photo: photos[index],
+                                actorId: widget.actorId,
+                              ),
+                              PositionedDirectional(
+                                end: 0,
+                                top: 0,
+                                child: Material(
+                                  shape: const CircleBorder(),
+                                  color: Colors.black54,
+                                  child: PopupMenuButton<_PhotoAction>(
+                                    iconColor: Colors.white,
+                                    enabled: !_busy,
+                                    onSelected: (action) =>
+                                        _perform(action, photos, index),
+                                    itemBuilder: (context) => [
+                                      PopupMenuItem(
+                                        value: _PhotoAction.caption,
+                                        child: Text(
+                                          context.t('listingPhotosCaption'),
+                                        ),
+                                      ),
+                                      if (index > 0) ...[
+                                        PopupMenuItem(
+                                          value: _PhotoAction.cover,
+                                          child: Text(
+                                            context.t('listingPhotosSetCover'),
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          value: _PhotoAction.up,
+                                          child: Text(
+                                            context.t('listingPhotosUp'),
+                                          ),
+                                        ),
+                                      ],
+                                      if (index + 1 < photos.length)
+                                        PopupMenuItem(
+                                          value: _PhotoAction.down,
+                                          child: Text(
+                                            context.t('listingPhotosDown'),
+                                          ),
+                                        ),
+                                      PopupMenuItem(
+                                        value: _PhotoAction.remove,
+                                        child: Text(
+                                          context.t('listingPhotosRemove'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (index == 0)
+                                PositionedDirectional(
+                                  start: 0,
+                                  end: 0,
+                                  bottom: 0,
+                                  child: ColoredBox(
+                                    color: AppColors.green,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(3),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          context.t('listingPhotosCover'),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        photos[index].caption.isEmpty
+                            ? context.t('listingPhotosPosition', {
+                                'position': index + 1,
+                              })
+                            : photos[index].caption,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              title: Text(
-                photos[index].caption.isEmpty
-                    ? context.t('listingPhotosPosition', {
-                        'position': index + 1,
-                      })
-                    : photos[index].caption,
-              ),
-              subtitle: index == 0
-                  ? Text(context.t('listingPhotosCover'))
-                  : null,
-              trailing: PopupMenuButton<_PhotoAction>(
-                enabled: !_busy,
-                onSelected: (action) => _perform(action, photos, index),
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: _PhotoAction.caption,
-                    child: Text(context.t('listingPhotosCaption')),
+              if (widget.canUpload && photos.length < 8)
+                SizedBox(
+                  width: 96,
+                  child: Column(
+                    children: [
+                      SizedBox.square(
+                        dimension: 96,
+                        child: Material(
+                          color: colors.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(
+                            AppDimens.inputRadiusLarge,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: IconButton(
+                            onPressed: _busy ? null : _add,
+                            tooltip: context.t(
+                              _pending == null
+                                  ? 'listingPhotosAdd'
+                                  : 'listingPhotosRetry',
+                            ),
+                            icon: Icon(
+                              _pending == null
+                                  ? Icons.add_photo_alternate_outlined
+                                  : Icons.refresh,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        context.t(
+                          _pending == null
+                              ? 'listingPhotosAdd'
+                              : 'listingPhotosRetry',
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
-                  if (index > 0) ...[
-                    PopupMenuItem(
-                      value: _PhotoAction.cover,
-                      child: Text(context.t('listingPhotosSetCover')),
-                    ),
-                    PopupMenuItem(
-                      value: _PhotoAction.up,
-                      child: Text(context.t('listingPhotosUp')),
-                    ),
-                  ],
-                  if (index + 1 < photos.length)
-                    PopupMenuItem(
-                      value: _PhotoAction.down,
-                      child: Text(context.t('listingPhotosDown')),
-                    ),
-                  PopupMenuItem(
-                    value: _PhotoAction.remove,
-                    child: Text(context.t('listingPhotosRemove')),
-                  ),
-                ],
-              ),
-            ),
+                ),
+            ],
+          ),
+          if (photos.isEmpty && !widget.canUpload)
+            Text(context.t('listingPhotosEmpty')),
         ],
       );
     },

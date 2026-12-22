@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/l10n/localized_numbers.dart';
 import 'connected_account_repository.dart';
 import 'connected_api.dart';
 import 'jod.dart';
@@ -49,20 +50,13 @@ class OwnerDraft {
   final String rent;
   final String sale;
 
-  static String normalizePrice(String value) =>
-      value.trim().replaceAllMapped(RegExp(r'[٠-٩۰-۹٫]'), (match) {
-        final character = match[0]!;
-        if (character == '٫') return '.';
-        return ('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(character) % 10).toString();
-      });
-
   Map<String, Object?> toJson() {
     final title = this.title.trim();
     final city = this.city.trim();
     final address = this.address.trim();
     final description = this.description.trim();
-    final rent = normalizePrice(this.rent);
-    final sale = normalizePrice(this.sale);
+    final rent = normalizeDecimalInput(this.rent);
+    final sale = normalizeDecimalInput(this.sale);
     final needsRent = purpose != PublicListingPurpose.sale;
     final needsSale = purpose != PublicListingPurpose.rent;
     if (title.isEmpty ||
@@ -137,6 +131,12 @@ class OwnerListingsRepository {
 
   Future<void> archive(String id) =>
       _transition(['properties', 'mine', id, 'archive']);
+
+  Future<void> unpublish(String id) =>
+      _transition(['properties', 'mine', id, 'unpublish']);
+
+  Future<void> unarchive(String id) =>
+      _transition(['properties', 'mine', id, 'unarchive']);
 
   Future<void> markRented(String id) =>
       _transition(['properties', 'mine', id, 'mark-rented']);

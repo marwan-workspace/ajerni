@@ -14,6 +14,10 @@ erDiagram
         text_array amenities
         integer latitude_e2
         integer longitude_e2
+        smallint bedrooms
+        smallint bathrooms
+        integer area_sqm
+        text property_type
     }
     listing_photo_uploads["public.listing_photo_uploads"] {
         uuid id PK
@@ -55,6 +59,7 @@ erDiagram
         boolean is_verified
         timestamptz created_at
         timestamptz updated_at
+        text contact_city
     }
     properties["public.properties"] {
         uuid id PK

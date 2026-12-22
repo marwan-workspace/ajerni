@@ -48,20 +48,24 @@ class InboxPreferences {
   const InboxPreferences({
     required this.viewingReminders,
     required this.savedSearchAlerts,
+    required this.paymentDueReminders,
   });
 
   factory InboxPreferences.fromJson(Map<String, dynamic> json) =>
       InboxPreferences(
         viewingReminders: json['viewingReminders'] as bool,
         savedSearchAlerts: json['savedSearchAlerts'] as bool,
+        paymentDueReminders: json['paymentDueReminders'] as bool,
       );
 
   final bool viewingReminders;
   final bool savedSearchAlerts;
+  final bool paymentDueReminders;
 
   Map<String, bool> toJson() => {
     'viewingReminders': viewingReminders,
     'savedSearchAlerts': savedSearchAlerts,
+    'paymentDueReminders': paymentDueReminders,
   };
 }
 

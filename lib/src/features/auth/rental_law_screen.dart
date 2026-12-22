@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
+import '../copilot/copilot_bubble.dart';
 import 'connected_account_screen.dart';
 
 class RentalLawScreen extends ConsumerWidget {
@@ -154,13 +157,31 @@ class _SessionState extends ConsumerState<_Session> {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     final failed = _message == 'rentalLawError';
+    final bubbleShown = ref.watch(copilotBubbleVisibleProvider);
     return Scaffold(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
       appBar: AppBar(
+        backgroundColor: (dark ? colors.surface : AppColors.card).withValues(
+          alpha: dark ? 0.94 : 0.92,
+        ),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         title: Text(context.t('rentalLawTitle'), maxLines: 2),
         toolbarHeight: MediaQuery.textScalerOf(context).scale(20) > 28
             ? 112
             : null,
+        actions: [
+          if (!bubbleShown)
+            IconButton(
+              tooltip: context.t('copilotShowBubble'),
+              icon: const Icon(Icons.auto_awesome),
+              onPressed: () {
+                ref.read(copilotBubbleVisibleProvider.notifier).state = true;
+              },
+            ),
+        ],
       ),
       body: SafeArea(
         child: Align(

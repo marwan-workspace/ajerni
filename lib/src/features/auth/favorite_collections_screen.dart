@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/favorite_collections_repository.dart';
 import 'connected_account_screen.dart';
@@ -17,18 +20,20 @@ class FavoriteCollectionsScreen extends ConsumerWidget {
   final String? listingId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        context.t(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
+        title: context.t(
           listingId == null ? 'collectionsTitle' : 'collectionsOrganize',
         ),
       ),
-    ),
-    body: ref.watch(connectedAccountProvider)?.profile?.id == actorId
-        ? _Collections(actorId: actorId, listingId: listingId)
-        : Center(child: Text(context.t('connectedSignIn'))),
-  );
+      body: ref.watch(connectedAccountProvider)?.profile?.id == actorId
+          ? _Collections(actorId: actorId, listingId: listingId)
+          : Center(child: Text(context.t('connectedSignIn'))),
+    );
+  }
 }
 
 class _Collections extends ConsumerStatefulWidget {

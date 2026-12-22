@@ -215,7 +215,7 @@ export class PropertiesService {
   ) {
     const { data, error } = await this.supabase
       .getUserClient(user.accessToken)
-      .rpc('read_owned_properties', {
+      .rpc('read_owned_properties_with_covers', {
         p_cursor: query.cursor ?? null,
         p_id: id,
         p_status: query.status ?? null,
@@ -262,6 +262,20 @@ export class PropertiesService {
     const { error } = await this.supabase
       .getUserClient(user.accessToken)
       .rpc('mark_owned_property_rented', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
+
+  async unpublish(user: AuthenticatedUser, id: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('unpublish_owned_property', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
+
+  async unarchive(user: AuthenticatedUser, id: string): Promise<void> {
+    const { error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('unarchive_owned_property', { p_id: id });
     if (error) throwDataApiError(error);
   }
 

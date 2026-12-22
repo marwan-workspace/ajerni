@@ -14,24 +14,14 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    if (colors.brightness == Brightness.dark) {
-      return Container(
-        width: double.infinity,
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
-          color: colors.surfaceContainer,
-        ),
-        child: child,
-      );
-    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: double.infinity,
       child: GlassSurface(
         radius: AppDimens.cardRadiusLarge,
-        tint: AppColors.card,
-        tintOpacity: 0.62,
+        tint: dark ? context.surfaces.card : AppColors.card,
+        tintOpacity: dark ? 0.94 : 0.62,
+        borderColor: dark ? context.surfaces.borderSubtle : null,
         blurSigma: 18,
         padding: padding,
         child: child,
@@ -60,7 +50,15 @@ class KeyValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final valueStyle = bold ? context.type.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.textMain) : context.type.body;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final valueStyle = bold
+        ? context.type.body.copyWith(
+            fontWeight: FontWeight.w700,
+            color: dark
+                ? Theme.of(context).colorScheme.onSurface
+                : AppColors.textMain,
+          )
+        : context.type.body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -92,7 +90,9 @@ class DirectionalIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final child = Icon(icon, color: color, size: size);
-    return isRtl ? Transform.flip(flipX: true, child: child) : child;
+    return isRtl && !icon.matchTextDirection
+        ? Transform.flip(flipX: true, child: child)
+        : child;
   }
 }
 
@@ -181,35 +181,49 @@ class SegmentedToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final trackColor = dark ? context.surfaces.raised : backgroundOnLight;
+    final activeBg = dark ? colors.primary : AppColors.green;
+    final activeFg = dark ? colors.onPrimary : Colors.white;
+    final inactiveFg = dark ? colors.onSurface : AppColors.textMain;
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: backgroundOnLight, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(labels.length, (i) {
-          final selected = i == selectedIndex;
-          return GestureDetector(
-            onTap: () => onChanged(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: selected ? AppColors.green : Colors.transparent,
+      decoration: BoxDecoration(color: trackColor, borderRadius: BorderRadius.circular(999)),
+      child: Material(
+        color: Colors.transparent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(labels.length, (i) {
+            final selected = i == selectedIndex;
+            return Semantics(
+              button: true,
+              selected: selected,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(999),
-                boxShadow: selected
-                    ? [BoxShadow(color: AppColors.green.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
-                    : null,
-              ),
-              child: Text(
-                labels[i],
-                style: context.type.chip.copyWith(
-                  color: selected ? Colors.white : AppColors.textMain,
-                  fontSize: 14,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: selected ? activeBg : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: selected && !dark
+                        ? [BoxShadow(color: AppColors.green.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
+                        : null,
+                  ),
+                  child: Text(
+                    labels[i],
+                    style: context.type.chip.copyWith(
+                      color: selected ? activeFg : inactiveFg,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -227,18 +241,19 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(icon, size: 48, color: colors.onSurfaceVariant),
             const SizedBox(height: 14),
-            Text(title, style: context.type.cardTitleMedium.copyWith(color: Theme.of(context).colorScheme.onSurface), textAlign: TextAlign.center),
+            Text(title, style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             if (body != null) ...[
               const SizedBox(height: 6),
-              Text(body!, style: context.type.small.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+              Text(body!, style: context.type.small, textAlign: TextAlign.center),
             ],
             if (action != null) ...[
               const SizedBox(height: 16),
@@ -261,17 +276,18 @@ class ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+            Icon(Icons.error_outline, size: 48, color: colors.error),
             const SizedBox(height: 14),
-            Text(context.t('somethingWentWrong'), style: context.type.cardTitleMedium.copyWith(color: Theme.of(context).colorScheme.onSurface), textAlign: TextAlign.center),
+            Text(context.t('somethingWentWrong'), style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             const SizedBox(height: 6),
-            Text(message, style: context.type.small.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant), textAlign: TextAlign.center),
+            Text(message, style: context.type.small, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               SecondaryButton(label: context.t('retry'), expand: false, onPressed: onRetry),

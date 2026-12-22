@@ -1,6 +1,29 @@
 # Database changes
 
+## Private profile and owner covers (#75, #76)
+
+Apply 067 and 068 before deploying the API. Existing profiles start with a null city.
+The regular profile response stays unchanged. GET and PUT `/api/v1/profiles/me/details`
+use the signed-in account only. Both mobile and city are optional personal data.
+An empty string clears the field. A mobile is a contact preference, never an
+authentication method, identity check or grant of access. Avoid logging these bodies.
+The new owner RPC uses the paged ownership check and the owner photo list.
+Only the first photo ID accompanies a listing. Its bytes still require authorization.
+
+Replay with `node tool/verify.mjs database` including the rollback-only
+`g1-private-profile-details.sql` checks. In disposable local integration, confirm
+a private cover is readable only by its owner and profile edits remain isolated.
+For recovery restore the prior API and app together, retaining the additive column
+and functions. Preserve saved data and use a forward migration for corrections.
+
+
 Apply the [baseline schema](../../supabase/schema.sql) followed by the sorted [migrations](../../supabase/migrations/). Install scheduled operations in the approved environment using the [operation files](../../supabase/operations/). For exact versions included here, see the [migration index](migration-index.md).
+
+## Owner editing and reminders (#76)
+
+Apply 062–066 in order after 061 before releasing the new API. The generated catalogue now includes 062 through 066. Migrations 062 and 063 return eligible owner listings to private draft status. Migration 064 defaults existing profiles to payment reminders enabled. Migration 065 creates an inbox notice when a simulated rent charge is created. This does not dispatch payments. Migration 066 restores the older two-argument preference RPC and preserves the third setting atomically when an older client saves preferences.
+
+Schedule the sequence as one maintenance window because 064 temporarily removes the old function signature. Back up before rollout. Verify with the owned listing lifecycle, inbox preferences and simulated rent ledger fixtures in a disposable database. Check both signatures via `to_regprocedure('public.set_my_notification_preferences(boolean,boolean)')` and `to_regprocedure('public.set_my_notification_preferences(boolean,boolean,boolean)')` after deployment. On failure hold traffic, retain preference rows and listings, and complete the sequence or roll forward with a corrective migration. Verify backups separately before any approved restore.
 
 ## Find a record
 

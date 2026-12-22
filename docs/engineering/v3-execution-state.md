@@ -1,5 +1,119 @@
 # Ajerni V3 execution record
 
+## 22 December 2026 | Bilingual refinements on PR #122
+
+Continue from the current draft head on `feat/76-connected-design-integration`.
+The earlier integrated review below is historical. Do not merge without Marwan's
+visual approval. The refreshed private report is under Awni Final Integration /
+12 Refined Review / Ajerni-38-comparisons.pdf. It contains 38 pairs per language,
+including earlier unchanged captures. S28 is the real signing panel in isolation
+with synthetic inputs. It uses inbox delivery and consent, not a fake SMS flow.
+
+- #75, #76, API checkpoint `fb41ea1`. Deploy migrations 067 and 068 before the
+  updated server. Optional phone and city stay private. The owner inventory
+  uses authorized cover bytes even for non-public listings. No gallery was seeded.
+- #78, #79, #80. Signing, evidence and ledger actions retain their existing
+  restrictions. Labels describe effects in both languages. Personal listing
+  reports are separate from the staff queues. Existing documents remain intact.
+- Local checks passed on the candidate. PostgreSQL 18 replay through 068, backend
+  201 unit and 67 HTTP tests, OpenAPI (137 operations, 109 paths), Flutter
+  analysis, 279 standard tests, 11 separate connected tests and both private
+  photo restores. The standard run skips 12 environment-dependent cases.
+  The separate seeded search was last verified at the previous review.
+- The full permission matrix has not been remeasured for 137 operations.
+  New private details checks ran in the disposable integration suite. Hosted CI,
+  physical device, hosted migrations and staging are separate gates.
+
+
+## 22 December 2026 | Integrated review of PR #122
+
+Review candidate `f16539e` combines the customer experience branch at
+`a2745b0` with the independent fixes and naming pass. Recovery worktree
+`.ajerni-tools/review75`, local branch `fix/76-integrated-review`.
+Review the current PR head before resuming. Neither visual approval nor
+promotion to dev has been given. Earlier screenshot exceptions in the
+[baseline review](independent-connected-review.md) describe an older set.
+
+- FR-01 / #75. Password recovery enforces the same eight-character minimum
+  before consuming an OTP. The abandoned grant and disposed theme controller
+  regressions now have tests. Connected staff routing uses the authenticated
+  profile. Server assignments still govern individual operations.
+- #76, #79, #82. Local demo galleries stop on failed slots. Repeated source
+  photos are retained without artificial variations. No existing gallery
+  was reseeded. See the [naming guide](naming.md) for compatibility boundaries.
+- Verified locally with Node 24, Flutter and disposable Supabase. Backend
+  passed 201 unit and 67 HTTP tests, lint, build and OpenAPI validation
+  (135 operations, 108 paths). PostgreSQL replay through 066 and eight
+  concurrency cases passed. Eight AI fixtures and 13 Python tests passed.
+  Two standalone photo-seeding tests passed.
+- Mobile analysis clean with 277 passing tests. The 12 service-dependent
+  skips passed separately (11 connected tests and one bilingual search suite).
+  Both private photo restores passed. The isolated checkout lacks the local
+  Supabase signing files. Ran the same verifyLocalServices entry point with
+  the existing disposable config held in memory and an isolated API port.
+  The separate search check passed on a temporary loopback API after allowing
+  more startup time. It used 12 synthetic rentals and 10 approximate pins.
+- Private evidence under Awni Final Integration/11 Integrated Review contains
+  Ajerni-38-comparisons.pdf. The 76 paired pages use synthetic widget states.
+  S02/S03, S11/S20, S21/S36 and S25/S37 intentionally share destinations.
+  S28 and S29 show the signing component separately. Reference captures
+  include unmatched states and loading failures. This is not visual sign-off.
+- Local emulator debug build SHA-256
+  `D7CFC8F51780BB7E4B20E3BD4F2A37FE4224474BB13A6E9FE8298DDB9EC62C4B`.
+  Built with the existing ignored emulator configuration. No device attached.
+  Rehearse login, private media, PDF and keyboard behaviour on a real device.
+  Recheck the earlier emulator ANR. Hosted staging, legal review, independent
+  AI evaluation and individual rental data remain separate gates.
+
+Recovery commands from the Desktop checkout
+
+```powershell
+. ./tool/desktop.ps1
+Set-Location .ajerni-tools/review75
+git status -sb
+git fetch origin feat/76-connected-design-integration
+gh pr checks 122
+node tool/verify.mjs mobile
+node --test backend/scripts/seed-demo-photos.test.mjs
+```
+
+
+## Independent review of 542247b, 22 December 2026
+
+Branch `fix/75-connected-acceptance` is separate from the active frontend
+worktree. See [all 38 review notes](independent-connected-review.md).
+No visual sign-off or merge. After the next frontend handoff, compare the new
+SHA, retest the combined candidate and show Marwan every pair before merge.
+
+- aea1fba (#76, #82) fixes local fixture retry order and stops manufacturing
+  unique photo variants. Two Node tests passed. The shared galleries were
+  not reseeded. No schema or OpenAPI changes.
+- cae92ce (#75) revokes late grants on logout. The regression failed before
+  the fix. Twenty account tests and focused analysis passed afterward. Three
+  baseline restoration tests also passed. Backend build, lint and OpenAPI
+  check passed (135 operations, 108 paths).
+- The integration wrapper failed at Supabase status in the isolated checkout.
+  Ran its verifyLocalServices entry with withMobile enabled, a temporary API
+  port and the existing disposable stack configuration in memory. All 11
+  connected tests and two private photo restores passed, including the local
+  inbox recovery journey. This is local evidence only.
+- The private viewer is in Awni Final Integration/10 Codex Independent Review.
+  It covers the supplied 76 image pairs. S15 and Arabic S32 require new captures.
+  No new physical device, staging, independent AI or final combined CI result.
+
+
+## 22 December 2026 · Final frontend restoration & photographic inventory (PR #122)
+
+Draft [PR #122](https://github.com/marwan-workspace/ajerni/pull/122) (`feat/76-connected-design-integration`) advanced from Codex's `9b76803` through final code commit `5b7a37ce1b4e91fe219567683abbdda3616271d0`. See [awni-final-parity-matrix.md](awni-final-parity-matrix.md) (all 38 unique original screens `S01`–`S38`: 14 `VE-FV`, 15 `VE-CA`, 9 `ID-BR`, 0 missing/failed) and [awni-final-frontend-handoff.md](awni-final-frontend-handoff.md) for the scoped commits (`35a749d`..`5b7a37c`), 48-photo idempotent demonstration gallery seed (`14/14` eligible owner listings, `0` False Listings Detection signals), private EN/AR/dark/a11y/live-emulator screenshots & PDFs, and final APK (`ajerni-connected-5b7a37c-debug.apk`, SHA-256 `490E83C9B1EC63A7276BA391FCBF54F337649D0BA407F387D22DCAB168F07A47`). Local verification on `5b7a37c` passed `mobile` (`0` analyzer issues, `266` passed / `12` service-gated skips), `backend` (`201` unit, `67` e2e, `135` OpenAPI ops), `ai` (`8/8`), `integration` (`11/11` connected Flutter tests + `2/2` private photo restores), seeded bilingual search (`1/1`), `check-demo-rentals.mjs`, and `demo-android`. PR #122 remains open for independent Codex review; PR #121, backup branches, `dev`, `main`, and issues #75–82 remain unchanged. Physical-device acceptance, hosted staging, qualified legal review, independent human evaluation, and permitted individual rental observations remain pending external gates.
+
+## 22 December 2026 · Side-by-side review pending
+
+Draft PR #122 includes Awni e42c32e, the connected restoration through 8e1fe39 and Codex preview 9ada2b4. Preserve #121, both backup branches and dev until visual approval. The isolated preview checkout is .ajerni-tools/functional-parity on codex/76-awni-preview. Use git fetch origin and gh pr checks 122 before resuming. See [the review corrections](awni-final-frontend-handoff.md#connected-preview-review) for test evidence and remaining differences.
+
+## 22 December 2026 · Connected design integration
+
+Review [PR #122](https://github.com/marwan-workspace/ajerni/pull/122), branch `feat/76-connected-design-integration`, based on #121 through e42c32e and dev a6d10d6. [Recovery and evidence](pr121-ci-recovery.md) covers the restored regression suite, connected UI, database through 066 and 135-operation live matrix. Use `git fetch origin` and `gh pr checks 122` to verify current state. #75–82 remain open. No main promotion.
+
 17–18 December 2026 · engineering checkpoints, independent of published versions.
 
 ## Recovery

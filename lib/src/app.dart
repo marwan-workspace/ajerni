@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/l10n/locale_controller.dart';
 import 'core/router/app_router.dart';
-import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'data/repositories/connected_account_repository.dart';
 import 'data/repositories/connected_api.dart';
 import 'features/auth/connected_account_screen.dart';
@@ -43,9 +43,10 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
     if (_switching || locale == _appliedLocale) return;
     _switching = true;
     await _localeFade.animateTo(0, curve: Curves.easeIn);
+    if (!mounted) return;
     setState(() => _appliedLocale = locale);
     await _localeFade.animateTo(1, curve: Curves.easeOut);
-    _switching = false;
+    if (mounted) _switching = false;
   }
 
   @override
@@ -57,12 +58,16 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
       ref.watch(connectedSessionRestoreProvider);
     }
 
+    final themeMode = ref.watch(connectedApiUrlProvider).isEmpty
+        ? ThemeMode.light
+        : ref.watch(themeControllerProvider);
+
     return MaterialApp.router(
       title: 'Ajerni',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(_appliedLocale),
       darkTheme: AppTheme.dark(_appliedLocale),
-      themeMode: ref.watch(connectedApiUrlProvider).isEmpty ? ThemeMode.light : ThemeMode.system,
+      themeMode: themeMode,
       locale: _appliedLocale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -78,7 +83,7 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
         // window's raw black clear color for a frame instead of the app's
         // own background.
         return ColoredBox(
-          color: AppColors.sand,
+          color: Theme.of(context).scaffoldBackgroundColor,
           child: FadeTransition(
             opacity: _localeFade,
             child: child,

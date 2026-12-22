@@ -31,6 +31,7 @@ final List<Listing> mockListings = [
     rating: 4.8,
     reviewCount: 34,
     featured: true,
+    photoAsset: 'assets/images/listings/l1.jpg',
   ),
   const Listing(
     id: 'l2',
@@ -59,6 +60,7 @@ final List<Listing> mockListings = [
     archVariant: 1,
     rating: 4.3,
     reviewCount: 12,
+    photoAsset: 'assets/images/listings/l2.jpg',
   ),
   const Listing(
     id: 'l3',
@@ -88,6 +90,7 @@ final List<Listing> mockListings = [
     rating: 4.9,
     reviewCount: 58,
     featured: true,
+    photoAsset: 'assets/images/listings/l3.jpg',
   ),
   const Listing(
     id: 'l4',
@@ -117,6 +120,7 @@ final List<Listing> mockListings = [
     rating: 4.5,
     reviewCount: 21,
     isNew: true,
+    photoAsset: 'assets/images/listings/l4.jpg',
   ),
   const Listing(
     id: 'l5',
@@ -147,6 +151,7 @@ final List<Listing> mockListings = [
     reviewCount: 9,
     featured: true,
     isNew: true,
+    photoAsset: 'assets/images/listings/l5.jpg',
   ),
   const Listing(
     id: 'l6',
@@ -175,6 +180,7 @@ final List<Listing> mockListings = [
     archVariant: 2,
     rating: 4.1,
     reviewCount: 17,
+    photoAsset: 'assets/images/listings/l6.jpg',
   ),
   const Listing(
     id: 'l7',
@@ -203,6 +209,7 @@ final List<Listing> mockListings = [
     archVariant: 0,
     rating: 4.7,
     reviewCount: 6,
+    photoAsset: 'assets/images/listings/l7.jpg',
   ),
   const Listing(
     id: 'l8',
@@ -232,5 +239,6 @@ final List<Listing> mockListings = [
     rating: 4.6,
     reviewCount: 28,
     isNew: true,
+    photoAsset: 'assets/images/listings/l8.jpg',
   ),
 ];

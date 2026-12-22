@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/providers/auth_controller.dart';
 import '../../core/providers/repository_providers.dart';
+import '../../data/repositories/marketplace_messaging_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,36 +14,33 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
+import '../../core/widgets/favorite_button.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../core/widgets/sticky_action_bar.dart';
+import '../../data/amenities.dart';
 import '../../data/models/listing.dart';
 
-const _amenityIcons = {
-  'parking': Icons.local_parking_outlined,
-  'elevator': Icons.elevator_outlined,
-  'balcony': Icons.balcony_outlined,
-  'storage': Icons.inventory_2_outlined,
-  'furnished': Icons.chair_outlined,
-  'garden': Icons.yard_outlined,
-};
+const _amenityIcons = amenityIcons;
+const _amenityLabelsEn = amenityLabelsEn;
+const _amenityLabelsAr = amenityLabelsAr;
 
-const _amenityLabelsEn = {
-  'parking': 'Parking',
-  'elevator': 'Elevator',
-  'balcony': 'Balcony',
-  'storage': 'Storage',
-  'furnished': 'Furnished',
-  'garden': 'Garden',
-};
-
-const _amenityLabelsAr = {
-  'parking': 'موقف سيارات',
-  'elevator': 'مصعد',
-  'balcony': 'شرفة',
-  'storage': 'مخزن',
-  'furnished': 'مفروشة',
-  'garden': 'حديقة',
-};
+/// Opens (or resumes) the real conversation with this listing's owner; in
+/// mock mode there is no backend to talk to, so it just explains that.
+Future<void> _messageOwner(BuildContext context, WidgetRef ref, String listingId) async {
+  final auth = ref.read(authControllerProvider.notifier);
+  if (!auth.isConnected) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('messagingPlaceholder'))));
+    return;
+  }
+  try {
+    final conversation = await auth.authenticated((account) => MessagingRepository(account).open(listingId));
+    if (!context.mounted) return;
+    context.push('/conversation/${conversation.id}');
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('conversationOpenFailed'))));
+  }
+}
 
 class ListingDetailsScreen extends ConsumerWidget {
   final String listingId;
@@ -80,19 +79,21 @@ class ListingDetailsScreen extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Text(listing.locationLineFor(isAr), style: context.type.body.copyWith(color: AppColors.rustText)),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Icon(Icons.star_rounded, color: AppColors.star, size: 18),
-                              const SizedBox(width: 4),
-                              Text(
-                                listing.reviewCount > 0
-                                    ? context.t('ratingReviews', {'rating': listing.rating.toStringAsFixed(1), 'count': listing.reviewCount})
-                                    : listing.rating.toStringAsFixed(1),
-                                style: context.type.body.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
+                          if (listing.rating > 0) ...[
+                            Row(
+                              children: [
+                                const Icon(Icons.star_rounded, color: AppColors.star, size: 18),
+                                const SizedBox(width: 4),
+                                Text(
+                                  listing.reviewCount > 0
+                                      ? context.t('ratingReviews', {'rating': listing.rating.toStringAsFixed(1), 'count': listing.reviewCount})
+                                      : listing.rating.toStringAsFixed(1),
+                                  style: context.type.body.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           RichText(
                             text: TextSpan(
                               children: [
@@ -111,16 +112,17 @@ class ListingDetailsScreen extends ConsumerWidget {
                             ],
                           ),
                           const SizedBox(height: 18),
-                          InfoCard(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              children: [
-                                SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
-                                SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
-                                SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
-                              ],
+                          if (listing.beds > 0 || listing.baths > 0 || listing.areaSqm > 0)
+                            InfoCard(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                children: [
+                                  if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
+                                  if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                                  if (listing.areaSqm > 0) SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
+                                ],
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 22),
                           Text(context.t('aboutThisHome'), style: context.type.sectionHeading),
                           const SizedBox(height: 8),
@@ -205,9 +207,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                       Expanded(
                         child: SecondaryButton(
                           label: context.t('messageOwner'),
-                          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(context.t('messagingPlaceholder'))),
-                          ),
+                          onPressed: () => _messageOwner(context, ref, listing.id),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -229,13 +229,30 @@ class ListingDetailsScreen extends ConsumerWidget {
   }
 }
 
-class _ImageHeader extends StatelessWidget {
+class _ImageHeader extends ConsumerStatefulWidget {
   final Listing listing;
   const _ImageHeader({required this.listing});
 
   @override
+  ConsumerState<_ImageHeader> createState() => _ImageHeaderState();
+}
+
+class _ImageHeaderState extends ConsumerState<_ImageHeader> {
+  int _page = 0;
+
+  @override
   Widget build(BuildContext context) {
+    final listing = widget.listing;
     final isAr = Directionality.of(context) == TextDirection.rtl;
+    final galleryUrls = ref.watch(listingPhotoUrlsProvider(listing.id)).value ?? const <String>[];
+    final photoUrls = galleryUrls.isNotEmpty
+        ? galleryUrls
+        : [if (listing.photoUrl != null && listing.photoUrl!.isNotEmpty) listing.photoUrl!];
+    final pageIndex = _page.clamp(0, photoUrls.isEmpty ? 0 : photoUrls.length - 1);
+    final counterLabel = photoUrls.length > 1
+        ? '${pageIndex + 1} / ${photoUrls.length}'
+        : (photoUrls.isEmpty && listing.photoAsset != null ? '1 / 6' : null);
+
     return Column(
       children: [
         Container(
@@ -264,7 +281,28 @@ class _ImageHeader extends StatelessWidget {
         ),
         Stack(
           children: [
-            ListingImagePlaceholder(variant: listing.archVariant, height: 260),
+            if (photoUrls.length > 1)
+              SizedBox(
+                height: 260,
+                width: double.infinity,
+                child: PageView.builder(
+                  itemCount: photoUrls.length,
+                  onPageChanged: (index) => setState(() => _page = index),
+                  itemBuilder: (context, index) => ListingImagePlaceholder(
+                    variant: listing.archVariant,
+                    height: 260,
+                    photoAsset: listing.photoAsset,
+                    photoUrl: photoUrls[index],
+                  ),
+                ),
+              )
+            else
+              ListingImagePlaceholder(
+                variant: listing.archVariant,
+                height: 260,
+                photoAsset: listing.photoAsset,
+                photoUrl: photoUrls.isNotEmpty ? photoUrls.first : listing.photoUrl,
+              ),
             PositionedDirectional(
               top: 14,
               start: 14,
@@ -275,33 +313,25 @@ class _ImageHeader extends StatelessWidget {
             PositionedDirectional(
               top: 14,
               end: 14,
-              child: Semantics(
-                button: true,
-                label: context.t('save'),
-                child: GlassCircle(
-                  size: AppDimens.iconButtonSize,
-                  tint: Colors.white,
-                  tintOpacity: 0.45,
-                  child: const Icon(Icons.favorite_border, color: AppColors.green),
+              child: FavoriteButton(listingId: listing.id),
+            ),
+            if (counterLabel != null)
+              PositionedDirectional(
+                bottom: 14,
+                end: 14,
+                child: GlassSurface(
+                  radius: 999,
+                  tint: Colors.black,
+                  tintOpacity: 0.35,
+                  blurSigma: 12,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  showRim: false,
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(counterLabel, style: context.type.chip.copyWith(color: Colors.white, fontSize: 12)),
+                  ),
                 ),
               ),
-            ),
-            PositionedDirectional(
-              bottom: 14,
-              end: 14,
-              child: GlassSurface(
-                radius: 999,
-                tint: Colors.black,
-                tintOpacity: 0.35,
-                blurSigma: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                showRim: false,
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text('1 / 6', style: context.type.chip.copyWith(color: Colors.white, fontSize: 12)),
-                ),
-              ),
-            ),
           ],
         ),
       ],

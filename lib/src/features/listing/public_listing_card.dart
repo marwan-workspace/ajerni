@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
+import '../../core/widgets/glass_surface.dart';
+import '../auth/connected_account_screen.dart';
 import '../../core/widgets/ajerni_primitives.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import 'connected_listing_gallery.dart';
@@ -27,21 +32,15 @@ class PublicListingCard extends StatelessWidget {
     void open() => context.push('/browse/${Uri.encodeComponent(listing.id)}');
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.045),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
+      child: GlassSurface(
+        radius: AppDimens.cardRadiusLarge,
+        tint: surfaces.card,
+        tintOpacity: dark ? 0.95 : 0.6,
+        borderColor: surfaces.borderSubtle,
+        blurSigma: 16,
+        padding: EdgeInsets.zero,
         child: Material(
-          color: surfaces.card,
+          color: Colors.transparent,
           clipBehavior: Clip.antiAlias,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -56,7 +55,16 @@ class PublicListingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ListingCardCover(listing: listing),
+                    Stack(
+                      children: [
+                        ListingCardCover(listing: listing),
+                        PositionedDirectional(
+                          end: 10,
+                          top: 10,
+                          child: ListingSaveAction(listingId: listing.id),
+                        ),
+                      ],
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
                       child: Column(
@@ -68,7 +76,10 @@ class PublicListingCard extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               height: 1.2,
                             ),
-                            child: ListingPrices(listing: listing),
+                            child: ListingPrices(
+                              listing: listing,
+                              emphasizeAmount: true,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -88,7 +99,9 @@ class PublicListingCard extends StatelessWidget {
                                 Icon(
                                   Icons.location_on_outlined,
                                   size: 17,
-                                  color: colors.onSurfaceVariant,
+                                  color: dark
+                                      ? colors.onSurfaceVariant
+                                      : AppColors.rustText,
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(
@@ -97,7 +110,9 @@ class PublicListingCard extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant,
+                                      color: dark
+                                          ? colors.onSurfaceVariant
+                                          : AppColors.rustText,
                                     ),
                                   ),
                                 ),
@@ -108,7 +123,10 @@ class PublicListingCard extends StatelessWidget {
                               listing.bedrooms != null ||
                               listing.bathrooms != null ||
                               listing.areaSqm != null) ...[
-                            const SizedBox(height: 8),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Divider(height: 1),
+                            ),
                             Wrap(
                               spacing: 10,
                               runSpacing: 4,
@@ -123,36 +141,75 @@ class PublicListingCard extends StatelessWidget {
                                         ),
                                   ),
                                 if (listing.bedrooms case final int beds)
-                                  Text(
-                                    beds == 0
-                                        ? context.t('specStudio')
-                                        : context.t('specBedroomsCount', {
-                                            'count': beds,
-                                          }),
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: colors.onSurfaceVariant,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.bed_outlined,
+                                        size: 16,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          beds == 0
+                                              ? context.t('specStudio')
+                                              : context.t('specBedroomsCount', {
+                                                  'count': beds,
+                                                }),
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
                                         ),
+                                      ),
+                                    ],
                                   ),
                                 if (listing.bathrooms case final int baths)
-                                  Text(
-                                    context.t('specBathroomsCount', {
-                                      'count': baths,
-                                    }),
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: colors.onSurfaceVariant,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.bathtub_outlined,
+                                        size: 16,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          context.t('specBathroomsCount', {
+                                            'count': baths,
+                                          }),
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
                                         ),
+                                      ),
+                                    ],
                                   ),
                                 if (listing.areaSqm case final int sqm)
-                                  Text(
-                                    context.t('specAreaSqmValue', {
-                                      'area': sqm,
-                                    }),
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: colors.onSurfaceVariant,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.square_foot_outlined,
+                                        size: 16,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          context.t('specAreaSqmValue', {
+                                            'area': sqm,
+                                          }),
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
                                         ),
+                                      ),
+                                    ],
                                   ),
                               ],
                             ),
@@ -193,6 +250,32 @@ class PublicListingCard extends StatelessWidget {
   }
 }
 
+class ListingSaveAction extends ConsumerWidget {
+  const ListingSaveAction({super.key, required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(connectedAccountProvider)?.profile == null) {
+      return const SizedBox.shrink();
+    }
+    return IconButton.filledTonal(
+      tooltip: context.t('connectedSaveListing'),
+      icon: const Icon(Icons.favorite_border),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConnectedSaveListingButton(listingId: listingId),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Compact horizontal showcase card used in Home's featured carousel.
 class FeaturedListingCard extends StatelessWidget {
   const FeaturedListingCard({super.key, required this.listing});
@@ -207,83 +290,112 @@ class FeaturedListingCard extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final title = splitBilingualTitle(listing.title, locale).primary;
     final location = [listing.neighborhood, listing.city].nonNulls.join(' · ');
-    final width = (MediaQuery.sizeOf(context).width - 48).clamp(240.0, 292.0);
-    void open() => context.push('/browse/${Uri.encodeComponent(listing.id)}');
-
-    return SizedBox(
-      width: width,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
-        child: Material(
-          color: surfaces.card,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: surfaces.borderSubtle),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: InkWell(
-            onTap: open,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListingCardCover(listing: listing, compact: true),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        DefaultTextStyle(
-                          style: theme.textTheme.titleMedium!.copyWith(
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
+      onTap: () => context.push('/browse/${Uri.encodeComponent(listing.id)}'),
+      child: GlassSurface(
+        radius: AppDimens.cardRadiusLarge,
+        tint: surfaces.card,
+        tintOpacity: dark ? .95 : .6,
+        blurSigma: 16,
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: 210,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 128,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (listing.coverPhotoId case final photo?)
+                      ListingCover(listingId: listing.id, photoId: photo)
+                    else
+                      ArchitecturalPatternBand(
+                        minHeight: 128,
+                        child: Center(
+                          child: Icon(
+                            Icons.apartment_outlined,
                             color: colors.primary,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                          ),
-                          child: ListingPrices(listing: listing),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
+                            size: 32,
                           ),
                         ),
-                        if (location.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                      ),
+                    PositionedDirectional(
+                      top: 10,
+                      start: 10,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.rust,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            context.t('featuredBadge'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: Colors.white,
                             ),
                           ),
-                        ],
-                        const Spacer(),
-                        if (listing.amenities.isNotEmpty)
-                          ListingFacts(
-                            amenities: listing.amenities.take(2).toList(),
-                          ),
-                      ],
+                        ),
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(text: title),
+                        style: context.type.cardTitleMedium.copyWith(
+                          color: colors.onSurface,
+                          height: 1.15,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.type.small.copyWith(
+                          color: colors.onSurfaceVariant,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: DefaultTextStyle(
+                              style: context.type.cardTitleMedium.copyWith(
+                                color: colors.onSurface,
+                                height: 1.1,
+                              ),
+                              child: ListingPrices(
+                                listing: listing,
+                                emphasizeAmount: true,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -317,8 +429,8 @@ class ListingCardCover extends StatelessWidget {
     final photoId = listing.coverPhotoId;
     final purposeLabel = _purposeLabel(context);
     if (photoId != null) {
-      return AspectRatio(
-        aspectRatio: compact ? 16 / 10 : 16 / 9,
+      return SizedBox(
+        height: compact ? 128 : 180,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -356,9 +468,11 @@ class ListingCardCover extends StatelessWidget {
       child: ArchitecturalPatternBand(
         minHeight: compact ? 84 : 96,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 14 : 16,
-            vertical: compact ? 12 : 14,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            compact ? 14 : 16,
+            compact ? 12 : 14,
+            compact ? 14 : 58,
+            compact ? 12 : 14,
           ),
           child: Row(
             children: [

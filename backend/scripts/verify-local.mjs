@@ -327,6 +327,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     assert.deepEqual(await request(publicGallery, 200), { items: [] });
     await request(`${publicGallery}/${photo.id}/content`, 404);
+    const privateListing = '/properties/mine/' + propertyId;
+    assert.equal((await request(privateListing, 200, owner.token)).coverPhotoId, photo.id);
+    await request(privateListing, 404, outsider.token);
     await request(`${ownerGallery}/${photo.id}/content`, 404, outsider.token);
     const preview = await fetch(
       `${await app.getUrl()}/api/v1${ownerGallery}/${photo.id}/content`,
@@ -417,6 +420,18 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     }
     await request('/profiles/me', 401);
     const originalTenant = await request('/profiles/me', 200, tenant.token);
+    const privatePath = '/profiles/me/details';
+    await request(privatePath, 401);
+    const oldDetails = await request(privatePath, 200, tenant.token);
+    const ownerDetails = await request(privatePath, 200, lessor.token);
+    const changes = { fullName: 'Private profile', mobile: '+962790000068', city: 'Irbid' };
+    for (const extra of [{ role: 'admin' }, { id: lessor.id }, { mobile: '123' }]) {
+      await request(privatePath, 400, tenant.token, { ...changes, ...extra }, undefined, 'PUT');
+    }
+    assert.deepEqual(await request(privatePath, 200, tenant.token, changes, undefined, 'PUT'), changes);
+    assert.deepEqual(await request(privatePath, 200, tenant.token), changes);
+    assert.deepEqual(await request(privatePath, 200, lessor.token), ownerDetails);
+    await request(privatePath, 200, tenant.token, oldDetails, undefined, 'PUT');
     const renamed = await request(
       '/profiles/me',
       200,
@@ -1247,8 +1262,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       'POST',
     );
     const preferencesPath = '/notifications/preferences';
-    const defaults = { viewingReminders: true, savedSearchAlerts: true };
-    const muted = { ...defaults, viewingReminders: false };
+    const defaults = { viewingReminders: true, savedSearchAlerts: true, paymentDueReminders: true };
+    const muted = { ...defaults, viewingReminders: false, paymentDueReminders: false };
     assert.deepEqual(
       await request(preferencesPath, 200, lessor.token),
       defaults,
@@ -1265,6 +1280,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       muted,
     );
     assert.deepEqual(await request(preferencesPath, 200, lessor.token), muted);
+    assert.deepEqual(
+      await request(preferencesPath, 200, lessor.token,
+        { viewingReminders: false, savedSearchAlerts: true }, undefined, 'PUT'),
+      muted,
+    );
     assert.deepEqual(
       await request(preferencesPath, 200, tenant.token),
       defaults,

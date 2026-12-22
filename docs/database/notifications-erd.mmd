@@ -32,6 +32,7 @@ erDiagram
         uuid profile_id PK, FK
         boolean viewing_reminders
         boolean saved_search_alerts
+        boolean payment_due_reminders
     }
     notifications["public.notifications"] {
         uuid id PK
@@ -54,6 +55,7 @@ erDiagram
         boolean is_verified
         timestamptz created_at
         timestamptz updated_at
+        text contact_city
     }
     profiles ||..o{ contracts : "lessor_id"
     profiles ||..o{ contracts : "tenant_id"

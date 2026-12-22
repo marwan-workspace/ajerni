@@ -11,6 +11,7 @@ do $$
 begin
   if has_function_privilege('anon', 'public.read_my_notification_preferences()', 'execute')
      or has_function_privilege('anon', 'public.set_my_notification_preferences(boolean,boolean)', 'execute')
+     or has_function_privilege('anon','public.set_my_notification_preferences(boolean,boolean,boolean)','execute')
      or has_table_privilege('authenticated', 'ajerni_internal.notification_preferences', 'select,insert,update') then
     raise exception 'Preference access bypasses the self-scoped functions';
   end if;
@@ -24,7 +25,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','be370000-0000-4000-8000-000000000001',true);
 do $$
 begin
-  if public.read_my_notification_preferences() is distinct from '{"viewingReminders":true,"savedSearchAlerts":true}'::jsonb then
+  if public.read_my_notification_preferences() is distinct from '{"viewingReminders":true,"savedSearchAlerts":true,"paymentDueReminders":true}'::jsonb then
     raise exception 'Existing accounts do not default to opted in';
   end if;
   begin
@@ -34,12 +35,18 @@ begin
   end;
 end;
 $$;
+select public.set_my_notification_preferences(false, false, false);
 select public.set_my_notification_preferences(false, false);
+do $$ begin
+  if public.read_my_notification_preferences() is distinct from '{"viewingReminders":false,"savedSearchAlerts":false,"paymentDueReminders":false}'::jsonb then
+    raise exception 'Legacy update changed payment reminders';
+  end if;
+end; $$;
 
 select set_config('request.jwt.claim.sub','be370000-0000-4000-8000-000000000002',true);
 do $$
 begin
-  if public.read_my_notification_preferences() is distinct from '{"viewingReminders":true,"savedSearchAlerts":true}'::jsonb then
+  if public.read_my_notification_preferences() is distinct from '{"viewingReminders":true,"savedSearchAlerts":true,"paymentDueReminders":true}'::jsonb then
     raise exception 'Another account inherited the first account preferences';
   end if;
 end;
@@ -47,6 +54,7 @@ $$;
 reset role;
 
 insert into public.notifications (recipient_id, event_key, kind, resource_id) values
+  ('be370000-0000-4000-8000-000000000001', 'prefs:muted-payment', 'payment_due_reminder', gen_random_uuid()),
   ('be370000-0000-4000-8000-000000000001', 'prefs:muted-reminder', 'viewing_reminder', gen_random_uuid()),
   ('be370000-0000-4000-8000-000000000001', 'prefs:muted-search', 'saved_search_match', gen_random_uuid()),
   ('be370000-0000-4000-8000-000000000001', 'prefs:mandatory', 'viewing_confirmed', gen_random_uuid()),

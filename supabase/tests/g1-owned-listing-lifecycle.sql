@@ -12,6 +12,8 @@ insert into public.properties(id,owner_id,title,city,address_line,listing_purpos
 set local role anon;
 do $$ begin
   if has_function_privilege(current_user,'public.read_owned_properties(uuid,uuid,public.property_status,integer)','execute')
+    or has_function_privilege(current_user,'public.unpublish_owned_property(uuid)','execute')
+    or has_function_privilege(current_user,'public.unarchive_owned_property(uuid)','execute')
     or has_function_privilege(current_user,'public.archive_owned_property(uuid)','execute') then
     raise exception 'Anonymous users can manage ownership';
   end if;
@@ -29,6 +31,16 @@ do $$ begin
     raise exception 'Non-owner archived a listing' using errcode='XX000';
   exception when no_data_found then null;
   end;
+  begin
+    perform public.unpublish_owned_property('ed120000-0000-4000-8000-000000000001');
+    raise exception 'Non-owner unpublished a listing' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
+  begin
+    perform public.unarchive_owned_property('ed120000-0000-4000-8000-000000000001');
+    raise exception 'Non-owner unarchived a listing' using errcode='XX000';
+  exception when no_data_found then null;
+  end;
 end; $$;
 
 select set_config('request.jwt.claim.sub','ed110000-0000-4000-8000-000000000001',true);
@@ -43,8 +55,18 @@ do $$ begin
   exception when raise_exception then null;
   end;
   begin
+    perform public.unpublish_owned_property('ed120000-0000-4000-8000-000000000001');
+    raise exception 'A future appointment did not block unpublish' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  begin
     perform public.archive_owned_property('ed120000-0000-4000-8000-000000000003');
     raise exception 'A reservation did not block archive' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  begin
+    perform public.unpublish_owned_property('ed120000-0000-4000-8000-000000000003');
+    raise exception 'A reservation did not block unpublish' using errcode='XX000';
   exception when raise_exception then null;
   end;
 end; $$;
@@ -58,6 +80,11 @@ do $$ begin
   begin
     perform public.archive_owned_property('ed120000-0000-4000-8000-000000000001');
     raise exception 'An open offer did not block archive' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  begin
+    perform public.unpublish_owned_property('ed120000-0000-4000-8000-000000000001');
+    raise exception 'An open offer did not block unpublish' using errcode='XX000';
   exception when raise_exception then null;
   end;
 end; $$;
@@ -85,4 +112,17 @@ do $$ begin
   end;
 end; $$;
 
+select set_config('request.jwt.claim.sub','ed110000-0000-4000-8000-000000000001',true);
+select public.unarchive_owned_property('ed120000-0000-4000-8000-000000000001');
+select public.unarchive_owned_property('ed120000-0000-4000-8000-000000000001');
+reset role;
+update public.properties set status='available' where id='ed120000-0000-4000-8000-000000000002';
+set local role authenticated;
+select public.unpublish_owned_property('ed120000-0000-4000-8000-000000000002');
+select public.unpublish_owned_property('ed120000-0000-4000-8000-000000000002');
+do $$ begin
+  if (select count(*) from public.read_owned_properties(null,null,'draft',10)) <> 2 then
+    raise exception 'Reopened listings must stay private drafts';
+  end if;
+end; $$;
 rollback;

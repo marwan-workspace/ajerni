@@ -28,6 +28,7 @@ import {
   NotificationAcknowledgementDto,
   NotificationPageDto,
   NotificationPreferencesDto,
+  SaveNotificationPreferencesDto,
   NotificationsQueryDto,
   ReadNotificationsDto,
 } from './notifications.dto';
@@ -66,7 +67,7 @@ export class NotificationsController {
   @ApiNotFoundResponse({ type: ApiErrorResponse })
   savePreferences(
     @Req() req: AuthenticatedRequest,
-    @Body() body: NotificationPreferencesDto,
+    @Body() body: SaveNotificationPreferencesDto,
   ) {
     return this.notifications.savePreferences(req.user, body);
   }

@@ -47,7 +47,7 @@ function pageMarkup(document: ReservedDemoDocument, locale: 'en' | 'ar') {
   const arabic = locale === 'ar';
   const labels = arabic
     ? [
-        'عقد إيجار تجريبي موقّع',
+        'عقد إيجار موقّع · غير ملزم قانونيًا',
         'النسخة',
         'مرجع العقار',
         'المؤجر',
@@ -56,12 +56,12 @@ function pageMarkup(document: ReservedDemoDocument, locale: 'en' | 'ar') {
         'تاريخ البدء',
         'تاريخ الانتهاء',
         'غير محدد',
-        'التوقيع التجريبي للمؤجر',
-        'التوقيع التجريبي للمستأجر',
-        'امسح الرمز لمقارنة ملفك بنسخة أجرني التجريبية.',
+        'توقيع المؤجر',
+        'توقيع المستأجر',
+        'امسح الرمز لمقارنة ملفك بنسخة أجرني الصادرة.',
       ]
     : [
-        'Signed demo rental agreement',
+        'Signed rental agreement · Not legally binding',
         'Version',
         'Property reference',
         'Landlord',
@@ -70,9 +70,9 @@ function pageMarkup(document: ReservedDemoDocument, locale: 'en' | 'ar') {
         'Start date',
         'End date',
         'Open ended',
-        'Landlord demo signature',
-        'Tenant demo signature',
-        'Scan the QR to compare your PDF with the issued demo copy.',
+        'Landlord signature',
+        'Tenant signature',
+        'Scan the QR to compare your PDF with the issued copy.',
       ];
   const [
     title,
@@ -120,7 +120,7 @@ export async function renderDemoAgreementPdf(
   verificationBaseUrl?: string,
 ) {
   const pdf = await PDFDocument.create();
-  pdf.setTitle('Ajerni signed demo rental agreement');
+  pdf.setTitle('Ajerni rental agreement · Not legally binding');
   pdf.setCreator('Ajerni');
   const qr = await pdf.embedPng(
     await QRCode.toBuffer(

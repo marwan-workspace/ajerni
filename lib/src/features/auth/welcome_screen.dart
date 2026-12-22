@@ -17,7 +17,8 @@ import '../../data/models/app_user.dart';
 /// there. Picking a role hands it to the (separately clean) login screen
 /// rather than signing the user in itself.
 class WelcomeScreen extends ConsumerWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.connected = false});
+  final bool connected;
 
   /// A smooth, many-stop fade from transparent to the page background,
   /// with the alpha eased rather than ramped linearly — the hand-tuned
@@ -72,7 +73,9 @@ class WelcomeScreen extends ConsumerWidget {
             ),
           ),
           SafeArea(
-            child: Column(
+            child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(
+ child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
+ child: IntrinsicHeight(child: Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -80,7 +83,7 @@ class WelcomeScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       AjerniLogo(width: 86, color: AppColors.green),
-                      GlassSurface(
+                      Flexible(child: FittedBox(fit: BoxFit.scaleDown,child:GlassSurface(
                         radius: 999,
                         tint: Colors.white,
                         tintOpacity: 0.85,
@@ -100,14 +103,18 @@ class WelcomeScreen extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   Text(
                                     isAr ? 'English' : 'العربية',
-                                    style: const TextStyle(color: AppColors.textMain, fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontFamily: isAr ? 'DM Sans' : 'IBM Plex Sans Arabic',
+                                      color: AppColors.textMain,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
                         ),
-                      ),
+                      ))),
                     ],
                   ),
                 ),
@@ -143,11 +150,17 @@ class WelcomeScreen extends ConsumerWidget {
                         label: context.t('continueAsOwner'),
                         onPressed: () => context.push('/login', extra: UserRole.owner),
                       ),
+                      if (connected)
+                        Center(child: TextButton(
+                          key: const ValueKey('browse-as-guest'),
+                          onPressed: () => context.go('/browse'),
+                          child: Text(context.t('publicDiscoveryTitle')),
+                        )),
                     ],
                   ),
                 ),
               ],
-            ),
+            ))))),
           ),
         ],
       ),

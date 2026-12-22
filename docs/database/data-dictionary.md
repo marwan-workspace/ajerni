@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612170059** · catalogue fingerprint bf8d6477be3d.
+Local PostgreSQL metadata through migration **202612220068** · catalogue fingerprint 91cc9dbdc43e.
 
-369 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+375 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -614,17 +614,29 @@ Optional coarse map pin and structured discovery filters. See the [listings mode
 | `amenities` | `text[]` | No | `'{}'::text[]` | — | Account / operational |
 | `latitude_e2` | `integer` | Yes | — | — | Account / operational |
 | `longitude_e2` | `integer` | Yes | — | — | Account / operational |
+| `bedrooms` | `smallint` | Yes | — | — | Account / operational |
+| `bathrooms` | `smallint` | Yes | — | — | Account / operational |
+| `area_sqm` | `integer` | Yes | — | — | Account / operational |
+| `property_type` | `text` | Yes | — | — | Account / operational |
 
 **Constraints, indexes and application triggers**
 
 - `listing_discovery_amenities_check` — `CHECK (cardinality(amenities) <= 5 AND array_position(amenities, NULL::text) IS NULL AND amenities <@ ARRAY['parking'::text, 'elevator'::text, 'furnished'::text, 'balcony'::text, 'air_conditioning'::text])`
+- `listing_discovery_area_sqm_check` — `CHECK (area_sqm IS NULL OR area_sqm >= 10 AND area_sqm <= 10000)`
+- `listing_discovery_bathrooms_check` — `CHECK (bathrooms IS NULL OR bathrooms >= 0 AND bathrooms <= 20)`
+- `listing_discovery_bedrooms_check` — `CHECK (bedrooms IS NULL OR bedrooms >= 0 AND bedrooms <= 20)`
 - `listing_discovery_check` — `CHECK (latitude_e2 IS NULL AND longitude_e2 IS NULL OR latitude_e2 IS NOT NULL AND longitude_e2 IS NOT NULL AND latitude_e2 >= 2900 AND latitude_e2 <= 3360 AND longitude_e2 >= 3480 AND longitude_e2 <= 3960 AND (latitude_e2 % 2) = 0 AND (longitude_e2 % 2) = 0)`
 - `listing_discovery_neighborhood_check` — `CHECK (char_length(neighborhood) >= 1 AND char_length(neighborhood) <= 80)`
 - `listing_discovery_pkey` — `PRIMARY KEY (property_id)`
 - `listing_discovery_property_id_fkey` — `FOREIGN KEY (property_id) REFERENCES public.properties(id) ON DELETE CASCADE`
+- `listing_discovery_property_type_check` — `CHECK (property_type IS NULL OR (property_type = ANY (ARRAY['apartment'::text, 'studio'::text, 'villa'::text, 'house'::text, 'duplex'::text, 'penthouse'::text, 'office'::text, 'commercial'::text])))`
 - `CREATE INDEX listing_discovery_amenities_idx ON ajerni_internal.listing_discovery USING gin (amenities)`
+- `CREATE INDEX listing_discovery_area_sqm_idx ON ajerni_internal.listing_discovery USING btree (area_sqm) WHERE (area_sqm IS NOT NULL)`
+- `CREATE INDEX listing_discovery_bathrooms_idx ON ajerni_internal.listing_discovery USING btree (bathrooms) WHERE (bathrooms IS NOT NULL)`
+- `CREATE INDEX listing_discovery_bedrooms_idx ON ajerni_internal.listing_discovery USING btree (bedrooms) WHERE (bedrooms IS NOT NULL)`
 - `CREATE INDEX listing_discovery_neighborhood_idx ON ajerni_internal.listing_discovery USING btree (lower(neighborhood))`
 - `CREATE INDEX listing_discovery_neighborhood_key_idx ON ajerni_internal.listing_discovery USING btree (ajerni_internal.discovery_neighborhood_key(neighborhood))`
+- `CREATE INDEX listing_discovery_property_type_idx ON ajerni_internal.listing_discovery USING btree (property_type) WHERE (property_type IS NOT NULL)`
 - `CREATE INDEX listing_discovery_public_pin_idx ON ajerni_internal.listing_discovery USING btree (latitude_e2, longitude_e2) WHERE (latitude_e2 IS NOT NULL)`
 
 ## public.listing_messages
@@ -941,6 +953,7 @@ Account-level choices for eligible reminders and alerts. See the [notifications 
 | `profile_id` | `uuid` | No | — | PK, FK | Account / operational |
 | `viewing_reminders` | `boolean` | No | — | — | Account / operational |
 | `saved_search_alerts` | `boolean` | No | — | — | Account / operational |
+| `payment_due_reminders` | `boolean` | No | `true` | — | Account / operational |
 
 **Constraints, indexes and application triggers**
 
@@ -965,9 +978,9 @@ Private inbox records with event deduplication. See the [notifications model](no
 
 **Constraints, indexes and application triggers**
 
-- `CREATE TRIGGER inbox_optional_delivery BEFORE INSERT ON public.notifications FOR EACH ROW WHEN (new.kind = ANY (ARRAY['viewing_reminder'::text, 'saved_search_match'::text])) EXECUTE FUNCTION ajerni_internal.apply_notification_preferences()`
+- `CREATE TRIGGER inbox_optional_delivery BEFORE INSERT ON public.notifications FOR EACH ROW WHEN (new.kind = ANY (ARRAY['viewing_reminder'::text, 'saved_search_match'::text, 'payment_due_reminder'::text])) EXECUTE FUNCTION ajerni_internal.apply_notification_preferences()`
 - `notifications_event_key_key` — `UNIQUE (event_key)`
-- `notifications_kind_check` — `CHECK (kind = ANY (ARRAY['offer_received'::text, 'offer_countered'::text, 'offer_accepted'::text, 'offer_rejected'::text, 'offer_withdrawn'::text, 'message_received'::text, 'viewing_requested'::text, 'viewing_confirmed'::text, 'viewing_declined'::text, 'viewing_cancelled'::text, 'viewing_reminder'::text, 'contract_version_reviewed'::text, 'maintenance_requested'::text, 'maintenance_acknowledged'::text, 'maintenance_scheduled'::text, 'maintenance_completed'::text, 'saved_search_match'::text, 'lease_expiry_reminder'::text, 'demo_tenancy_active'::text, 'demo_renewal_draft'::text, 'renewal_proposed'::text, 'renewal_responded'::text]))`
+- `notifications_kind_check` — `CHECK (kind = ANY (ARRAY['offer_received'::text, 'offer_countered'::text, 'offer_accepted'::text, 'offer_rejected'::text, 'offer_withdrawn'::text, 'message_received'::text, 'viewing_requested'::text, 'viewing_confirmed'::text, 'viewing_declined'::text, 'viewing_cancelled'::text, 'viewing_reminder'::text, 'contract_version_reviewed'::text, 'maintenance_requested'::text, 'maintenance_acknowledged'::text, 'maintenance_scheduled'::text, 'maintenance_completed'::text, 'saved_search_match'::text, 'lease_expiry_reminder'::text, 'demo_tenancy_active'::text, 'demo_renewal_draft'::text, 'renewal_proposed'::text, 'renewal_responded'::text, 'payment_due_reminder'::text]))`
 - `notifications_pkey` — `PRIMARY KEY (id)`
 - `notifications_recipient_id_fkey` — `FOREIGN KEY (recipient_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
 - `CREATE INDEX notifications_inbox_idx ON public.notifications USING btree (recipient_id, notification_no DESC)`
@@ -1035,9 +1048,11 @@ Identity, role and verification fields for one Auth user. See the [authenticatio
 | `is_verified` | `boolean` | No | `false` | — | Account / operational |
 | `created_at` | `timestamp with time zone` | No | `timezone('utc'::text, now())` | — | Account / operational |
 | `updated_at` | `timestamp with time zone` | No | `timezone('utc'::text, now())` | — | Account / operational |
+| `contact_city` | `text` | Yes | — | — | Personal |
 
 **Constraints, indexes and application triggers**
 
+- `profiles_contact_city_check` — `CHECK (contact_city IS NULL OR char_length(contact_city) >= 1 AND char_length(contact_city) <= 80 AND contact_city !~ '[[:cntrl:]]'::text)`
 - `profiles_id_fkey` — `FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE`
 - `profiles_national_id_key` — `UNIQUE (national_id)`
 - `profiles_phone_number_key` — `UNIQUE (phone_number)`
@@ -1145,6 +1160,7 @@ Simulated monthly obligation and due date. See the [payments model](payments-erd
 
 **Constraints, indexes and application triggers**
 
+- `CREATE TRIGGER inbox_rent_charge_due AFTER INSERT ON public.rent_charges FOR EACH ROW EXECUTE FUNCTION ajerni_internal.notify_rent_charge_due()`
 - `rent_charges_amount_fils` — `CHECK (amount_jod < '10000000000'::bigint::numeric AND scale(amount_jod) <= 3)`
 - `rent_charges_amount_jod_check` — `CHECK (amount_jod > 0::numeric)`
 - `rent_charges_contract_id_due_month_key` — `UNIQUE (contract_id, due_month)`

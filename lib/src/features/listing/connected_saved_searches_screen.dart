@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/public_listings_repository.dart';
 import '../../data/repositories/saved_searches_repository.dart';
@@ -149,8 +152,10 @@ class ConnectedSavedSearchesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final owner = ref.watch(connectedAccountProvider)?.profile?.id;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('savedSearchesTitle'))),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('savedSearchesTitle')),
       body: owner == null
           ? Center(child: Text(context.t('connectedSignIn')))
           : _SearchPages(key: ValueKey(owner), owner: owner),

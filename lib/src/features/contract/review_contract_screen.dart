@@ -12,6 +12,9 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_header.dart';
 import '../../core/widgets/sticky_action_bar.dart';
+import '../../core/services/contract_pdf_service.dart';
+import '../../data/mock/contract_clauses.dart';
+import '../../data/models/deal.dart';
 
 class ReviewContractScreen extends ConsumerStatefulWidget {
   const ReviewContractScreen({super.key});
@@ -21,14 +24,8 @@ class ReviewContractScreen extends ConsumerStatefulWidget {
 }
 
 class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
-  bool _showArabic = false;
+  bool _showArabic = true;
   bool _agreed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _showArabic = false;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,15 +39,7 @@ class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
       );
     }
     final listing = deal.listing;
-
-    final sections = [
-      context.t('sectionParties'),
-      context.t('sectionRentPayment'),
-      context.t('sectionUtilitiesMeter'),
-      context.t('sectionMaintenance'),
-      context.t('sectionEndingRenewing'),
-      context.t('sectionGoverningLaw'),
-    ];
+    final clauses = buildContractClauses(deal);
 
     return Scaffold(
       backgroundColor: AppColors.sand,
@@ -167,7 +156,8 @@ class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
                       InfoCard(
                         padding: EdgeInsets.zero,
                         child: Column(
-                          children: List.generate(sections.length, (i) {
+                          children: List.generate(clauses.length, (i) {
+                            final clause = clauses[i];
                             return Column(
                               children: [
                                 ExpansionTile(
@@ -176,18 +166,17 @@ class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
                                   iconColor: AppColors.green,
                                   collapsedIconColor: AppColors.textMuted,
                                   tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                                  title: Text(sections[i], style: context.type.body.copyWith(fontWeight: FontWeight.w600)),
+                                  title: Text(contractIsAr ? clause.titleAr : clause.titleEn, style: context.type.body.copyWith(fontWeight: FontWeight.w600)),
                                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                                   children: [
                                     Text(
-                                      contractIsAr
-                                          ? 'هذا النص هو نموذج عقد للعرض التجريبي فقط.'
-                                          : 'This is placeholder contract text for the demo.',
+                                      contractIsAr ? clause.bodyAr : clause.bodyEn,
                                       style: context.type.small,
+                                      textAlign: contractIsAr ? TextAlign.right : TextAlign.left,
                                     ),
                                   ],
                                 ),
-                                if (i != sections.length - 1) const Divider(height: 1, indent: 16, endIndent: 16),
+                                if (i != clauses.length - 1) const Divider(height: 1, indent: 16, endIndent: 16),
                               ],
                             );
                           }),
@@ -222,9 +211,7 @@ class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
                   Expanded(
                     child: SecondaryButton(
                       label: context.t('downloadPdf'),
-                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(context.t('downloadPdfPlaceholder'))),
-                      ),
+                      onPressed: () => _downloadPdf(context, deal),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -246,6 +233,16 @@ class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
         ],
       ),
     );
+  }
+}
+
+Future<void> _downloadPdf(BuildContext context, Deal deal) async {
+  try {
+    await ContractPdfService.shareContractPdf(deal, isAr: true);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('somethingWentWrong'))));
+    }
   }
 }
 

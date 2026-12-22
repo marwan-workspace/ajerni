@@ -32,10 +32,19 @@ class ConnectedApi {
   final Uri _base;
   final http.Client _client;
 
+  Uri resolve(List<String> path, {Map<String, String>? query}) => _base.replace(
+    pathSegments: [
+      ..._base.pathSegments.where((segment) => segment.isNotEmpty),
+      ...path,
+    ],
+    queryParameters: query,
+  );
+
   Future<http.Response> send(
     String method,
     List<String> path, {
     Map<String, String>? query,
+    String accept = 'application/json',
     String? token,
     String? publicKey,
     String? commandKey,
@@ -46,16 +55,10 @@ class ConnectedApi {
     final abort = Completer<void>();
     final request = http.AbortableRequest(
       method,
-      _base.replace(
-        pathSegments: [
-          ..._base.pathSegments.where((segment) => segment.isNotEmpty),
-          ...path,
-        ],
-        queryParameters: query,
-      ),
+      resolve(path, query: query),
       abortTrigger: abort.future,
     )..followRedirects = false;
-    request.headers['Accept'] = 'application/json';
+    request.headers['Accept'] = accept;
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (publicKey != null) request.headers['apikey'] = publicKey;
     if (commandKey != null) request.headers['Idempotency-Key'] = commandKey;

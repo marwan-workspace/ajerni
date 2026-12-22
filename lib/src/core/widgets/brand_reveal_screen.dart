@@ -1,24 +1,27 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../l10n/app_localizations.dart';
+import '../../features/auth/connected_account_screen.dart';
 import 'ajerni_logo.dart';
 
 /// The brand-reveal moment shown right after signing in: the mark scales
 /// in with a soft overshoot, a light sweeps once across it, and a welcome
-/// line fades in underneath — then it hands off to Home on its own.
+/// line fades in underneath — then it hands off to Home (or Staff Workspace
+/// for server-verified staff accounts) on its own.
 /// Deliberately a one-shot entrance (not a looping loader): this is the
 /// "wow" beat, [LogoLoader] is the quiet one used elsewhere.
-class BrandRevealScreen extends StatefulWidget {
+class BrandRevealScreen extends ConsumerStatefulWidget {
   const BrandRevealScreen({super.key});
 
   @override
-  State<BrandRevealScreen> createState() => _BrandRevealScreenState();
+  ConsumerState<BrandRevealScreen> createState() => _BrandRevealScreenState();
 }
 
-class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTickerProviderStateMixin {
+class _BrandRevealScreenState extends ConsumerState<BrandRevealScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scale;
   late final Animation<double> _fade;
@@ -26,6 +29,7 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
   late final Animation<double> _glow;
   late final Animation<double> _captionFade;
   late final Animation<Offset> _captionSlide;
+  Timer? _navTimer;
 
   @override
   void initState() {
@@ -49,8 +53,10 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
     _controller.forward();
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        Timer(const Duration(milliseconds: 450), () {
-          if (mounted) context.go('/home');
+        _navTimer = Timer(const Duration(milliseconds: 450), () {
+          if (!mounted) return;
+          final role = ref.read(connectedAccountProvider)?.profile?.role;
+          context.go(role == 'admin' ? '/browse/account/admin' : '/home');
         });
       }
     });
@@ -58,14 +64,16 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
 
   @override
   void dispose() {
+    _navTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: AppColors.card,
+      backgroundColor: dark ? context.surfaces.page : AppColors.card,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,

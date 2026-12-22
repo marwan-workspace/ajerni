@@ -61,6 +61,7 @@ erDiagram
         boolean is_verified
         timestamptz created_at
         timestamptz updated_at
+        text contact_city
     }
     profiles ||--o| conversation_report_reviewers : "profile_id"
     profiles ||--o| demo_identity_reviewers : "profile_id"

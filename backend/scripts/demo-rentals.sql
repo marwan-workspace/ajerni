@@ -31,6 +31,6 @@ with samples(code, district, title_en, title_ar, sqm, rent, features, lat, lon) 
   returning id
 )
 insert into ajerni_internal.listing_discovery
-  (property_id, neighborhood, amenities, latitude_e2, longitude_e2)
-select id, district, features, lat, lon
+  (property_id, neighborhood, amenities, latitude_e2, longitude_e2, property_type, area_sqm)
+select id, district, features, lat, lon, 'apartment', sqm
 from catalog join added using (id);

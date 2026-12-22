@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/private_inbox_repository.dart';
 import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
@@ -32,6 +35,7 @@ String _kindLabel(String kind) => switch (kind) {
   'demo_renewal_draft' ||
   'renewal_proposed' ||
   'renewal_responded' ||
+  'payment_due_reminder' ||
   'lease_expiry_reminder' => 'inbox_$kind',
   _ => 'inboxUnknown',
 };
@@ -52,9 +56,11 @@ class ConnectedInboxScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(connectedAccountProvider);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.t('notificationsTitle')),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(
+        title: context.t('notificationsTitle'),
         actions: [
           if (account?.profile != null)
             IconButton(
@@ -132,8 +138,10 @@ class _InboxPreferencesScreenState
   Widget build(BuildContext context) {
     final account = ref.watch(connectedAccountProvider);
     final draft = _draft;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(context.t('inboxPreferencesTitle'))),
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
+      appBar: GlassAppBar(title: context.t('inboxPreferencesTitle')),
       body: !identical(account, widget.account)
           ? Center(child: Text(context.t('inboxSignInRequired')))
           : Center(
@@ -177,6 +185,24 @@ class _InboxPreferencesScreenState
                         child: Column(
                           children: [
                             SwitchListTile(
+                              title: Text(
+                                context.t('inboxPaymentDueReminders'),
+                              ),
+                              value: draft.paymentDueReminders,
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(() {
+                                      _draft = InboxPreferences(
+                                        viewingReminders:
+                                            draft.viewingReminders,
+                                        savedSearchAlerts:
+                                            draft.savedSearchAlerts,
+                                        paymentDueReminders: value,
+                                      );
+                                    }),
+                            ),
+                            const Divider(height: 1),
+                            SwitchListTile(
                               title: Text(context.t('inboxViewingReminders')),
                               value: draft.viewingReminders,
                               onChanged: _busy
@@ -184,6 +210,8 @@ class _InboxPreferencesScreenState
                                   : (value) => setState(() {
                                       _draft = InboxPreferences(
                                         viewingReminders: value,
+                                        paymentDueReminders:
+                                            draft.paymentDueReminders,
                                         savedSearchAlerts:
                                             draft.savedSearchAlerts,
                                       );
@@ -200,6 +228,8 @@ class _InboxPreferencesScreenState
                                         viewingReminders:
                                             draft.viewingReminders,
                                         savedSearchAlerts: value,
+                                        paymentDueReminders:
+                                            draft.paymentDueReminders,
                                       );
                                     }),
                             ),
@@ -226,7 +256,9 @@ class _InboxPreferencesScreenState
                         ),
                         onPressed:
                             _busy ||
-                                (draft.viewingReminders ==
+                                (draft.paymentDueReminders ==
+                                        _saved?.paymentDueReminders &&
+                                    draft.viewingReminders ==
                                         _saved?.viewingReminders &&
                                     draft.savedSearchAlerts ==
                                         _saved?.savedSearchAlerts)
@@ -494,11 +526,25 @@ class _InboxState extends ConsumerState<_Inbox> {
     if (item.kind == 'saved_search_match') {
       return () => context.push('/browse/$id');
     }
+    if (item.kind == 'payment_due_reminder') {
+      return () =>
+          context.push(tenancyPath(TenancyArea.rent, item: item.resourceId));
+    }
     if (item.kind.startsWith('maintenance_')) {
       return () => context.push(
         tenancyPath(TenancyArea.maintenance, item: item.resourceId),
       );
     }
     return null;
+  }
+}
+
+class AccountSettingsScreen extends ConsumerWidget {
+  const AccountSettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(connectedAccountProvider);
+    if (account?.profile == null) return const ConnectedAccountScreen();
+    return _InboxPreferencesScreen(account: account!);
   }
 }

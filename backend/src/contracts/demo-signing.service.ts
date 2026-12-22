@@ -156,8 +156,8 @@ export class DemoSigningService {
         body: JSON.stringify({
           From: { Email: 'signing@example.test' },
           To: [{ Email: email }],
-          Subject: 'Ajerni demo agreement signing code',
-          Text: 'Your demo signing code: ' + code + '\nRequest: ' + challengeId,
+          Subject: 'Ajerni agreement signing code',
+          Text: 'Your signing code: ' + code + '\nThis signature is not legally binding.\nرمز التوقيع أعلاه صالح لخمس دقائق. التوقيع غير ملزم قانونيًا.\nRequest: ' + challengeId,
         }),
         redirect: 'error',
         signal: AbortSignal.timeout(3000),

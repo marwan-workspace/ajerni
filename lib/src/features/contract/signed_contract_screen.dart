@@ -12,6 +12,8 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/sticky_action_bar.dart';
+import '../../core/services/contract_pdf_service.dart';
+import '../../data/models/deal.dart';
 
 class SignedContractScreen extends ConsumerWidget {
   const SignedContractScreen({super.key});
@@ -245,9 +247,7 @@ class SignedContractScreen extends ConsumerWidget {
                   Expanded(
                     child: SecondaryButton(
                       label: context.t('downloadPdf'),
-                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(context.t('downloadPdfPlaceholder'))),
-                      ),
+                      onPressed: () => _downloadPdf(context, deal),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -264,6 +264,16 @@ class SignedContractScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+Future<void> _downloadPdf(BuildContext context, Deal deal) async {
+  try {
+    await ContractPdfService.shareContractPdf(deal, isAr: true);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('somethingWentWrong'))));
+    }
   }
 }
 

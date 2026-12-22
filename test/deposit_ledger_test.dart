@@ -116,7 +116,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(reads, 0);
-      await tester.tap(find.text('Simulated deposit'));
+      await tester.tap(find.text('Security deposit'));
       await tester.pumpAndSettle();
       expect(reads, 1);
       await tester.tap(find.text('Propose a deposit hold'));
