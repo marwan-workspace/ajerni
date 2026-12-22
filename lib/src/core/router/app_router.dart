@@ -60,10 +60,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             }
             return Consumer(
               builder: (context, ref, _) {
-                final owner = ref.watch(connectedAccountProvider)?.profile?.id;
-                return owner == selection.owner
+                final profile = ref.watch(connectedAccountProvider)?.profile;
+                return profile != null && profile.id == selection.owner
                     ? ConnectedShell(
                         key: ObjectKey(selection.filters),
+                        // A lessor may have the owner dashboard as their Home.
+                        explore: profile.isLessor,
                         initialQuery: selection.filters,
                       )
                     : const ConnectedShell();
