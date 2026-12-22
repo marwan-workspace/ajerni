@@ -76,7 +76,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const ValueKey('browse-as-guest')));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('browse-as-guest')),
+        );
         await tester.tap(find.byKey(const ValueKey('browse-as-guest')));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip(ar ? 'الحساب' : 'Account'));
@@ -232,6 +234,7 @@ void main() {
     };
     Map<String, Object?>? collection;
     var inCollection = false;
+    var details = {'fullName': 'Synthetic tenant', 'mobile': '', 'city': ''};
     final auth = ConnectedApi(
       _auth,
       MockClient((request) async {
@@ -249,6 +252,20 @@ void main() {
           return http.Response('{"items":[],"nextCursor":null}', 200);
         }
         expect(request.headers['authorization'], 'Bearer access-first');
+        if (request.url.path.endsWith('/profiles/me/details')) {
+          if (request.method == 'PUT') {
+            final body = jsonDecode(request.body);
+            expect(body, {
+              'fullName': 'Renamed tenant',
+              'mobile': '+962790000067',
+              'city': 'Amman',
+            });
+            details = Map<String, String>.from(body as Map);
+          } else {
+            expect(request.method, 'GET');
+          }
+          return http.Response(jsonEncode(details), 200);
+        }
         if (request.url.path.endsWith('/profiles/me')) {
           if (request.method == 'GET') return http.Response('{}', 404);
           if (request.method == 'PATCH') {
@@ -365,11 +382,20 @@ void main() {
     expect(find.text('My listings'), findsNothing);
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '  Renamed tenant  ');
+    expect(formFields, findsNWidgets(3));
+    await tester.enterText(formFields.at(0), '  Renamed tenant  ');
+    await tester.enterText(formFields.at(1), '0790000067');
+    await tester.enterText(formFields.at(2), 'Amman');
+    await tester.ensureVisible(find.text('Save'));
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed tenant'), findsOneWidget);
+    expect(find.text('+962790000067'), findsOneWidget);
+    expect(find.text('Amman'), findsOneWidget);
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Renamed tenant'), findsOneWidget);
     await tester.tap(find.text('Notifications'));
