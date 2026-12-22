@@ -810,6 +810,14 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
           if (reviews.frozenSha256 case final String digest
               when demoSigningEnabled)
             DemoSigningPanel(
+              key: ValueKey((
+                widget.actor,
+                widget.id,
+                widget.version.id,
+                digest,
+              )),
+              number: widget.version.number,
+              rent: widget.version.monthlyRent,
               contract: widget.id,
               version: widget.version.id,
               digest: digest,

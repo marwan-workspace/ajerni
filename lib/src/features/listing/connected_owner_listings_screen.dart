@@ -294,20 +294,20 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
     if (mounted) await _refreshHome();
   }
 
-  String? _cover(OwnedListing item) {
+  Widget _cover(OwnedListing item, double size) {
     final photo = item.listing.coverPhotoId;
-    if (item.status != OwnerListingStatus.available ||
-        photo == null ||
-        photo.isEmpty) {
-      return null;
+    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
+    if (actor == null || photo == null || photo.isEmpty) {
+      return ListingImagePlaceholder(
+        height: size,
+        variant: item.listing.id.codeUnits.fold<int>(0, (a, b) => a + b),
+      );
     }
-    return ref.watch(connectedApiProvider).resolve([
-      'properties',
-      item.listing.id,
-      'photos',
-      photo,
-      'content',
-    ]).toString();
+    return ListingCover(
+      listingId: item.listing.id,
+      photoId: photo,
+      actorId: actor,
+    );
   }
 
   Widget _badge(OwnedListing item) {
@@ -340,14 +340,7 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
-          child: SizedBox.square(
-            dimension: 52,
-            child: ListingImagePlaceholder(
-              height: 52,
-              variant: listing.id.codeUnits.fold<int>(0, (a, b) => a + b),
-              photoUrl: _cover(item),
-            ),
-          ),
+          child: SizedBox.square(dimension: 52, child: _cover(item, 52)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -669,12 +662,7 @@ class _OwnerListingsPageState extends ConsumerState<_OwnerListingsPage> {
                                       ),
                                       child: SizedBox.square(
                                         dimension: 76,
-                                        child: ListingImagePlaceholder(
-                                          height: 76,
-                                          variant: item.listing.id.codeUnits
-                                              .fold<int>(0, (a, b) => a + b),
-                                          photoUrl: _cover(item),
-                                        ),
+                                        child: _cover(item, 76),
                                       ),
                                     ),
                                     const SizedBox(width: 14),
@@ -1997,9 +1985,7 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
                       ),
                       const SizedBox(height: 12),
                     ] else ...[
-                      Text(
-                        [_title.text.trim(), _city.text.trim()].join(' · '),
-                      ),
+                      Text([_title.text.trim(), _city.text.trim()].join(' · ')),
                       const SizedBox(height: 18),
                       DropdownButtonFormField<PublicListingPurpose>(
                         initialValue: _purpose,

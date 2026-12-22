@@ -829,12 +829,12 @@ void main() {
             'GET',
             ['view', 'latest.txt'],
             query: {
-              'query': 'to:$email subject:"Ajerni demo agreement signing code"',
+              'query': 'to:$email subject:"Ajerni agreement signing code"',
             },
           );
           if (reply.statusCode == 200 && reply.body.contains(challenge)) {
             final value = RegExp(
-              r'Your demo signing code:\s*([0-9]{6})',
+              r'Your signing code:\s*([0-9]{6})',
             ).firstMatch(reply.body)?.group(1);
             if (value != null) return value;
           }

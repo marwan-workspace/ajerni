@@ -1,5 +1,30 @@
 # Ajerni V3 execution record
 
+## 22 December 2026 | Bilingual refinements on PR #122
+
+Continue from the current draft head on `feat/76-connected-design-integration`.
+The earlier integrated review below is historical. Do not merge without Marwan's
+visual approval. The refreshed private report is under Awni Final Integration /
+12 Refined Review / Ajerni-38-comparisons.pdf. It contains 38 pairs per language,
+including earlier unchanged captures. S28 is the real signing panel in isolation
+with synthetic inputs. It uses inbox delivery and consent, not a fake SMS flow.
+
+- #75, #76, API checkpoint `fb41ea1`. Deploy migrations 067 and 068 before the
+  updated server. Optional phone and city stay private. The owner inventory
+  uses authorized cover bytes even for non-public listings. No gallery was seeded.
+- #78, #79, #80. Signing, evidence and ledger actions retain their existing
+  restrictions. Labels describe effects in both languages. Personal listing
+  reports are separate from the staff queues. Existing documents remain intact.
+- Local checks passed on the candidate. PostgreSQL 18 replay through 068, backend
+  201 unit and 67 HTTP tests, OpenAPI (137 operations, 109 paths), Flutter
+  analysis, 279 standard tests, 11 separate connected tests and both private
+  photo restores. The standard run skips 12 environment-dependent cases.
+  The separate seeded search was last verified at the previous review.
+- The full permission matrix has not been remeasured for 137 operations.
+  New private details checks ran in the disposable integration suite. Hosted CI,
+  physical device, hosted migrations and staging are separate gates.
+
+
 ## 22 December 2026 | Integrated review of PR #122
 
 Review candidate `f16539e` combines the customer experience branch at

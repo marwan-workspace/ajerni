@@ -80,6 +80,30 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
     if (generation == _generation) state = ConnectedAccount(profile);
   }
 
+  Future<PrivateDetails> details(
+    String actorId, [
+    PrivateDetails? changes,
+  ]) async {
+    final profile = state?.profile;
+    if (profile == null || actorId != profile.id) {
+      throw const ConnectedApiException(401);
+    }
+    final result = await runAuthenticated(() => _repository.details(changes));
+    if (state?.profile?.id != actorId) throw const ConnectedApiException(401);
+    if (changes != null) {
+      final current = state!.profile!;
+      state = ConnectedAccount(
+        ConnectedProfile(
+          actorId,
+          result.fullName,
+          current.role,
+          current.isVerified,
+        ),
+      );
+    }
+    return result;
+  }
+
   Future<void> rename(String actorId, String fullName) async {
     if (state?.profile?.id != actorId) throw const ConnectedApiException(401);
     final generation = _generation;
@@ -547,7 +571,9 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                     children: [
                       if (profile.role == 'admin')
                         ListTile(
-                          leading: const Icon(Icons.admin_panel_settings_outlined),
+                          leading: const Icon(
+                            Icons.admin_panel_settings_outlined,
+                          ),
                           title: Text(context.t('adminArea')),
                           onTap: () => context.push('/browse/account/admin'),
                         ),
@@ -1154,9 +1180,7 @@ class _AccountGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConnectedSurface(
-      child: Column(children: children),
-    );
+    return ConnectedSurface(child: Column(children: children));
   }
 }
 

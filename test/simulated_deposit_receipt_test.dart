@@ -41,7 +41,7 @@ void main() {
           home: Scaffold(body: SimulatedDepositReceipt(ledger: ledger)),
         ),
       );
-      final receipt = find.text('Simulated deposit receipt');
+      final receipt = find.text('Deposit receipt');
       await open(
         _ledger(
           state: 'settlement_pending',
@@ -76,7 +76,7 @@ void main() {
       expect(find.textContaining('345.126'), findsOneWidget);
       expect(find.textContaining('340.005'), findsOneWidget);
       expect(find.textContaining('5.121'), findsOneWidget);
-      expect(find.text('Simulation only. No money moves.'), findsOneWidget);
+      expect(find.text('Record only. No money moves.'), findsOneWidget);
 
       await open(
         _ledger(

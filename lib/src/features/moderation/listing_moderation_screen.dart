@@ -20,7 +20,8 @@ final _moderationAccess = FutureProvider.autoDispose<bool>((ref) async {
 });
 
 class ListingModerationTile extends ConsumerWidget {
-  const ListingModerationTile({super.key});
+  const ListingModerationTile({super.key, this.staff = false});
+  final bool staff;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,6 +32,8 @@ class ListingModerationTile extends ConsumerWidget {
     return ListTile(
       leading: const Icon(Icons.gavel_outlined),
       title: Text(context.t('moderationTitle')),
+      subtitle: staff ? Text(context.t('staffListingHelp')) : null,
+      trailing: staff ? const Icon(Icons.chevron_right) : null,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ListingModerationScreen(actorId: actor),

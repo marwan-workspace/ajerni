@@ -42,16 +42,18 @@ class ListingCover extends ConsumerWidget {
     super.key,
     required this.listingId,
     required this.photoId,
+    this.actorId,
   });
   final String listingId;
   final String photoId;
+  final String? actorId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final image = _photoBytes((
       listingId: listingId,
       photoId: photoId,
-      actorId: null,
+      actorId: actorId,
     ));
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -69,7 +71,7 @@ class ListingCover extends ConsumerWidget {
             data: (bytes) => Image.memory(
               bytes,
               fit: BoxFit.cover,
-              cacheWidth: 960,
+              cacheWidth: actorId == null ? 960 : 256,
               semanticLabel: context.t('listingPhotosTitle'),
               errorBuilder: (_, _, _) =>
                   const Center(child: Icon(Icons.apartment_outlined, size: 44)),

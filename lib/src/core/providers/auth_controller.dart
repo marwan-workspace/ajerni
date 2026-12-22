@@ -94,8 +94,7 @@ class AuthController extends StateNotifier<AppUser> {
     state = _userFrom(profile);
   }
 
-  /// Saves the display name on the backend. The phone number has no backend
-  /// field, so it stays a local-only detail.
+  /// Name-only updates leave private contact details unchanged.
   Future<void> renameProfile(String fullName) =>
       _ref.read(connectedAccountProvider.notifier).rename(state.id, fullName);
 

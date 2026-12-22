@@ -42,9 +42,7 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
             onPressed: () =>
                 context.go(profile == null ? '/welcome' : '/browse'),
             child: Text(
-              context.t(
-                profile == null ? 'backToLogin' : 'browseMarketplace',
-              ),
+              context.t(profile == null ? 'backToLogin' : 'browseMarketplace'),
             ),
           ),
         ),
@@ -53,17 +51,18 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
     final colors = Theme.of(context).colorScheme;
     final dark = colors.brightness == Brightness.dark;
     final queues = <Widget>[
-      const ConnectedListingReportsTile(),
+      const ListingModerationTile(staff: true),
       ListTile(
         leading: const Icon(Icons.forum_outlined),
         title: Text(context.t('conversationReportsTitle')),
+        subtitle: Text(context.t('conversationReportReviewQueue')),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ConversationReportsScreen(actor: profile.id),
           ),
         ),
       ),
-      const ListingModerationTile(),
     ];
     final checks = <Widget>[
       if (_identity)
@@ -127,6 +126,24 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
               key: ValueKey(profile.id),
               padding: const EdgeInsets.all(AppDimens.screenPadding),
               children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: colors.primaryContainer,
+                      foregroundColor: colors.onPrimaryContainer,
+                      child: const Icon(Icons.admin_panel_settings_outlined),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        profile.fullName,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
                 if (checks.isNotEmpty) ...[
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -141,17 +158,39 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
                   ),
                   const SizedBox(height: 16),
                 ],
+                Text(
+                  context.t(_tab == 0 ? 'staffIntro' : 'staffChecks'),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 16),
                 GlassSurface(
                   tint: dark ? colors.surfaceContainer : AppColors.card,
                   tintOpacity: .7,
                   blurSigma: 18,
                   child: Material(
                     color: Colors.transparent,
-                    child: Column(
-                      children: _tab == 0 || checks.isEmpty ? queues : checks,
+                    child: ListTileTheme(
+                      data: ListTileThemeData(
+                        iconColor: colors.primary,
+                        minVerticalPadding: 18,
+                      ),
+                      child: Column(
+                        children: ListTile.divideTiles(
+                          context: context,
+                          tiles: _tab == 0 || checks.isEmpty ? queues : checks,
+                        ).toList(),
+                      ),
                     ),
                   ),
                 ),
+                if (_tab == 0) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    context.t('personalActivity'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const ConnectedListingReportsTile(),
+                ],
               ],
             ),
           ),

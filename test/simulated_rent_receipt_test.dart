@@ -40,18 +40,18 @@ void main() {
     );
     await open(_charge('payment_simulated', reconciled: false));
     await tester.pumpAndSettle();
-    expect(find.text('Simulated rent receipt'), findsNothing);
+    expect(find.text('Rent receipt'), findsNothing);
 
     await open(_charge('reconciled', reconciled: true));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Simulated rent receipt'));
+    await tester.tap(find.text('Rent receipt'));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('receipt-reference', findRichText: true),
       findsOneWidget,
     );
     expect(find.textContaining('350.250'), findsOneWidget);
-    expect(find.text('CliQ demo payment'), findsOneWidget);
-    expect(find.text('Simulation only. No money moves.'), findsOneWidget);
+    expect(find.text('CliQ entry'), findsOneWidget);
+    expect(find.text('Record only. No money moves.'), findsOneWidget);
   });
 }

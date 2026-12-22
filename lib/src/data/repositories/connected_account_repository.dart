@@ -50,6 +50,8 @@ final connectedAuthConfigProvider = Provider<ConnectedAuthConfig>(
   ),
 );
 
+typedef PrivateDetails = ({String fullName, String mobile, String city});
+
 class ConnectedProfile {
   const ConnectedProfile(this.id, this.fullName, this.role, this.isVerified);
   factory ConnectedProfile.fromJson(Map<String, dynamic> json) =>
@@ -206,6 +208,26 @@ class ConnectedAccountRepository {
       body: {'fullName': fullName.trim()},
     );
     return ConnectedProfile.fromJson(readApiObject(response));
+  }
+
+  Future<PrivateDetails> details([PrivateDetails? changes]) async {
+    final response = await sendAuthenticated(
+      changes == null ? 'GET' : 'PUT',
+      ['profiles', 'me', 'details'],
+      body: changes == null
+          ? null
+          : {
+              'fullName': changes.fullName,
+              'mobile': changes.mobile,
+              'city': changes.city,
+            },
+    );
+    final data = readApiObject(response);
+    return (
+      fullName: data['fullName'] as String,
+      mobile: data['mobile'] as String,
+      city: data['city'] as String,
+    );
   }
 
   Future<ConnectedProfile> rename(String fullName) async {

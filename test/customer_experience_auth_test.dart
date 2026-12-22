@@ -1,11 +1,12 @@
 import 'dart:convert';
+import 'package:ajerni_app/src/features/profile/edit_profile_screen.dart';
+import 'package:ajerni_app/src/data/repositories/connected_account_config.dart';
 
 import 'package:ajerni_app/src/app.dart';
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
 import 'package:ajerni_app/src/core/theme/app_theme.dart';
 import 'package:ajerni_app/src/core/theme/theme_controller.dart';
 import 'package:ajerni_app/src/data/models/app_user.dart';
-import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
 import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
@@ -76,7 +77,61 @@ Widget _wrap(
   ),
 );
 
+class _EditorActor extends _StaticActor {
+  _EditorActor()
+    : super(const ConnectedProfile('actor', 'Lina', 'tenant', false));
+  PrivateDetails? saved;
+  @override
+  Future<PrivateDetails> details(
+    String actorId, [
+    PrivateDetails? changes,
+  ]) async {
+    expect(actorId, 'actor');
+    saved = changes;
+    return changes ?? (fullName: 'Lina', mobile: '', city: 'Amman');
+  }
+}
+
 void main() {
+  for (final lang in ['ar', 'en']) {
+    testWidgets(
+      'Private profile validates Jordanian mobile and saves city in $lang',
+      (tester) async {
+        final actor = _EditorActor();
+        await tester.pumpWidget(
+          _wrap(
+            const EditProfileScreen(),
+            locale: Locale(lang),
+            overrides: [
+              connectedAccountsEnabledProvider.overrideWithValue(true),
+              connectedAccountProvider.overrideWith(() => actor),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Amman'), findsOneWidget);
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(1), '123');
+        await tester.pumpAndSettle();
+        final save = find.text(tester.element(fields.first).t('save'));
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(actor.saved, isNull);
+        await tester.enterText(fields.at(1), '٠٧٩ ٠٠٠ ٠٠٦٧');
+        await tester.enterText(fields.at(2), 'Irbid');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(actor.saved, (
+          fullName: 'Lina',
+          mobile: '+962790000067',
+          city: 'Irbid',
+        ));
+      },
+    );
+  }
   setUp(() {
     SharedPreferences.setMockInitialValues({'ajerni_locale': 'en'});
   });
@@ -169,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ConnectedAdminScreen), findsOneWidget);
-      expect(find.text('Admin panel'), findsOneWidget);
+      expect(find.text('Staff workspace'), findsOneWidget);
     },
   );
 
@@ -196,7 +251,12 @@ void main() {
           overrides: [
             connectedAccountProvider.overrideWith(
               () => _StaticActor(
-                const ConnectedProfile('t-1', 'Ordinary Tenant', 'tenant', true),
+                const ConnectedProfile(
+                  't-1',
+                  'Ordinary Tenant',
+                  'tenant',
+                  true,
+                ),
               ),
             ),
           ],
@@ -264,7 +324,10 @@ void main() {
       await tester.tap(find.byType(FilledButton));
       await tester.pumpAndSettle();
       expect(calls, 0);
-      expect(find.text('استخدم ٨ أحرف على الأقل لكلمة المرور.'), findsOneWidget);
+      expect(
+        find.text('استخدم ٨ أحرف على الأقل لكلمة المرور.'),
+        findsOneWidget,
+      );
 
       // Mismatched confirm password is also blocked client-side.
       await tester.enterText(fields.at(1), 'LongPassword123');
