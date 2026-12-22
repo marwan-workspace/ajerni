@@ -497,9 +497,11 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                   const SizedBox(height: 12),
                   _AccountGroupCard(
                     children: [
-                      _ConnectedProfileEditor(
-                        key: ValueKey(profile.id),
-                        profile: profile,
+                      ListTile(
+                        leading: const Icon(Icons.edit_outlined),
+                        title: Text(context.t('editProfile')),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/browse/account/edit'),
                       ),
                     ],
                   ),
@@ -946,85 +948,6 @@ class _ConnectedFavoritesScreenState
       ),
     );
   }
-}
-
-class _ConnectedProfileEditor extends ConsumerStatefulWidget {
-  const _ConnectedProfileEditor({super.key, required this.profile});
-  final ConnectedProfile profile;
-
-  @override
-  ConsumerState<_ConnectedProfileEditor> createState() =>
-      _ConnectedProfileEditorState();
-}
-
-class _ConnectedProfileEditorState
-    extends ConsumerState<_ConnectedProfileEditor> {
-  late final _name = TextEditingController(text: widget.profile.fullName);
-  bool _saving = false;
-  bool _failed = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _failed = false;
-    });
-    try {
-      await ref
-          .read(connectedAccountProvider.notifier)
-          .rename(widget.profile.id, _name.text);
-      if (!mounted) return;
-      _name.text = _name.text.trim();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.t('profileUpdated'))));
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ExpansionTile(
-    leading: const Icon(Icons.edit_outlined),
-    title: Text(context.t('editProfile')),
-    maintainState: true,
-    shape: const Border(),
-    collapsedShape: const Border(),
-    childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-    children: [
-      TextField(
-        controller: _name,
-        maxLength: 150,
-        enabled: !_saving,
-        onChanged: (_) => setState(() => _failed = false),
-        decoration: InputDecoration(
-          labelText: context.t('connectedFullName'),
-          errorText: _failed ? context.t('connectedAccountError') : null,
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          onPressed:
-              _saving ||
-                  _name.text.trim().isEmpty ||
-                  _name.text.trim() == widget.profile.fullName
-              ? null
-              : _save,
-          child: Text(context.t('save')),
-        ),
-      ),
-    ],
-  );
 }
 
 // Positive confirmations only. A missing entry may be on another page or
