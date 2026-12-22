@@ -113,15 +113,35 @@ class ProfileScreen extends ConsumerWidget {
                 ],
                 const SizedBox(height: 10),
                 InfoCard(
-                  child: Row(
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(Icons.language, color: AppColors.green),
-                      const SizedBox(width: 14),
-                      Expanded(child: Text(context.t('language'), style: context.type.cardTitleMedium)),
-                      SegmentedToggle(
-                        labels: [context.t('englishLabel'), context.t('arabicLabel')],
-                        selectedIndex: isAr ? 1 : 0,
-                        onChanged: (i) => ref.read(localeControllerProvider.notifier).setLocale(Locale(i == 1 ? 'ar' : 'en')),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.language, color: AppColors.green),
+                          const SizedBox(width: 14),
+                          Text(
+                            context.t('language'),
+                            style: context.type.cardTitleMedium,
+                          ),
+                        ],
+                      ),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SegmentedToggle(
+                          labels: [
+                            context.t('englishLabel'),
+                            context.t('arabicLabel'),
+                          ],
+                          selectedIndex: isAr ? 1 : 0,
+                          onChanged: (i) => ref
+                              .read(localeControllerProvider.notifier)
+                              .setLocale(Locale(i == 1 ? 'ar' : 'en')),
+                        ),
                       ),
                     ],
                   ),
