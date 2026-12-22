@@ -4,7 +4,8 @@ import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import 'rental_law_screen.dart';
 import 'demo_source_screen.dart' show isLocalSourceDemo;
-import '../valuation/valuation_screen.dart';
+import '../valuation/price_estimate_screen.dart' as prices;
+import '../listing/connected_listing_gallery.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -531,7 +532,8 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                         title: Text(context.t('marketTitle')),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => ValuationScreen(actor: profile.id),
+                            builder: (_) =>
+                                prices.ValuationScreen(actor: profile.id),
                           ),
                         ),
                       ),
@@ -801,29 +803,57 @@ class _ConnectedFavoritesScreenState
                         onTap: () => context.push(
                           '/browse/${Uri.encodeComponent(item.id)}',
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (item.coverPhotoId case final String photoId)
+                              AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: ListingCover(
+                                  listingId: item.id,
+                                  photoId: photoId,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              DefaultTextStyle(
-                                style: theme.textTheme.bodyMedium!.copyWith(
-                                  color: colors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                child: ListingPrices(listing: item),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  if (item.neighborhood != null ||
+                                      item.city.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      [
+                                        item.neighborhood,
+                                        item.city,
+                                      ].nonNulls.join(' · '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  DefaultTextStyle(
+                                    style: theme.textTheme.bodyMedium!.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    child: ListingPrices(listing: item),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                       Padding(

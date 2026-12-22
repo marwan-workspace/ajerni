@@ -13,7 +13,9 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_messages_repository.dart';
+import '../../data/repositories/public_listings_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../listing/connected_listing_gallery.dart';
 import 'connected_conversation_reports.dart';
 
 String _threadPath(String id) =>
@@ -62,11 +64,20 @@ class _ConnectedContactButtonState
   }
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-    onPressed: _busy ? null : _open,
-    child: Text(context.t('chatContactOwner')),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return FilledButton.tonal(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppDimens.buttonHeight),
+        backgroundColor: dark ? context.surfaces.raised : AppColors.segmentBg,
+        foregroundColor: dark ? theme.colorScheme.onSurface : AppColors.green,
+        shape: const StadiumBorder(),
+      ),
+      onPressed: _busy ? null : _open,
+      child: Text(context.t('chatContactOwner')),
+    );
+  }
 }
 
 class ConnectedMessagesScreen extends ConsumerWidget {
@@ -155,7 +166,6 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final type = theme.extension<AppTypography>()?.styles;
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -176,76 +186,11 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
                 for (final (index, thread) in _items.indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: InkWell(
+                    child: _ConversationTile(
+                      thread: thread,
+                      index: index,
+                      actor: widget.actor,
                       onTap: () => context.push(_threadPath(thread.id)),
-                      borderRadius: BorderRadius.circular(
-                        AppDimens.cardRadiusLarge,
-                      ),
-                      child: GlassSurface(
-                        radius: AppDimens.cardRadiusLarge,
-                        tint: dark ? context.surfaces.card : AppColors.card,
-                        tintOpacity: dark ? .95 : .6,
-                        blurSigma: 16,
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: dark
-                                  ? theme.colorScheme.primaryContainer
-                                  : AppColors.segmentBg,
-                              child: Icon(
-                                Icons.chat_bubble_outline,
-                                color: dark
-                                    ? theme.colorScheme.onPrimaryContainer
-                                    : AppColors.green,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    context.t(
-                                      thread.ownerId == widget.actor
-                                          ? 'chatWithInquirer'
-                                          : 'chatWithOwner',
-                                    ),
-                                    style: dark
-                                        ? theme.textTheme.titleMedium
-                                        : type?.cardTitleMedium ??
-                                              theme.textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    [
-                                      context.t('chatConversationNumber', {
-                                        'number': MaterialLocalizations.of(
-                                          context,
-                                        ).formatDecimal(index + 1),
-                                      }),
-                                      if (thread.createdAt
-                                          case final DateTime started)
-                                        context.t('chatStarted', {
-                                          'when': formatConnectedLocalTime(
-                                            context,
-                                            started,
-                                          ),
-                                        }),
-                                    ].join(' · '),
-                                    style: dark
-                                        ? theme.textTheme.bodySmall
-                                        : type?.small ??
-                                              theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const DirectionalIcon(Icons.chevron_right),
-                          ],
-                        ),
-                      ),
                     ),
                   ),
                 if (_loading && _items.isEmpty)
@@ -276,6 +221,110 @@ class _ConversationListState extends ConsumerState<_ConversationList> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationTile extends ConsumerWidget {
+  const _ConversationTile({
+    required this.thread,
+    required this.index,
+    required this.actor,
+    required this.onTap,
+  });
+  final ListingConversation thread;
+  final int index;
+  final String actor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final type = theme.extension<AppTypography>()?.styles;
+    final listing = ref.watch(publicListingProvider(thread.propertyId)).asData?.value;
+    final roleLabel = context.t(
+      thread.ownerId == actor ? 'chatWithInquirer' : 'chatWithOwner',
+    );
+    final headline = listing != null && listing.title.trim().isNotEmpty
+        ? listing.title.trim()
+        : roleLabel;
+    final subtitleParts = <String>[
+      if (listing != null && listing.title.trim().isNotEmpty) roleLabel,
+      context.t('chatConversationNumber', {
+        'number': MaterialLocalizations.of(context).formatDecimal(index + 1),
+      }),
+      if (thread.createdAt case final DateTime started)
+        context.t('chatStarted', {
+          'when': formatConnectedLocalTime(context, started),
+        }),
+    ];
+    final photoId = listing?.coverPhotoId;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
+      child: GlassSurface(
+        radius: AppDimens.cardRadiusLarge,
+        tint: dark ? context.surfaces.card : AppColors.card,
+        tintOpacity: dark ? .95 : .6,
+        blurSigma: 16,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            if (photoId != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: ListingCover(
+                    listingId: thread.propertyId,
+                    photoId: photoId,
+                  ),
+                ),
+              )
+            else
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: dark
+                    ? theme.colorScheme.primaryContainer
+                    : AppColors.segmentBg,
+                child: Icon(
+                  Icons.chat_bubble_outline,
+                  color: dark
+                      ? theme.colorScheme.onPrimaryContainer
+                      : AppColors.green,
+                ),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    headline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: dark
+                        ? theme.textTheme.titleMedium
+                        : type?.cardTitleMedium ?? theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitleParts.join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: dark
+                        ? theme.textTheme.bodySmall
+                        : type?.small ?? theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const DirectionalIcon(Icons.chevron_right),
+          ],
         ),
       ),
     );

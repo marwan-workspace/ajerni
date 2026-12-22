@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/glass_app_bar.dart';
@@ -53,7 +55,10 @@ class ConnectedOfferButton extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     return FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(AppDimens.buttonHeight),
+        shape: const StadiumBorder(),
+      ),
       onPressed: () async {
         final id = await Navigator.of(context).push<String>(
           MaterialPageRoute(
@@ -83,10 +88,12 @@ class ConnectedRentalOffersScreen extends ConsumerWidget {
     final account = ref.watch(connectedAccountProvider);
     final profile = account?.profile;
     final title = context.t(id == null ? 'offersTab' : 'offerDetailsTitle');
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: dark ? context.surfaces.page : AppColors.sand,
       appBar: embedded
           ? null
-          : Theme.of(context).brightness == Brightness.dark
+          : dark
           ? AppBar(title: Text(title))
           : GlassAppBar(title: title),
       body: profile == null
