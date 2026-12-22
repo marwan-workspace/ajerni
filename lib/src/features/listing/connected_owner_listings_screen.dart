@@ -1506,16 +1506,6 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
               context.t(err),
               style: context.type.small.copyWith(color: colors.error),
             ),
-          )
-        else if (existingId == null && _pendingPhotos.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              context.t('addPhoto'),
-              style: context.type.small.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
           ),
         const SizedBox(height: 18),
       ],
