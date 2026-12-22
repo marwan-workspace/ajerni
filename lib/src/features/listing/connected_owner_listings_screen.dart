@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,6 +19,7 @@ import '../../core/widgets/listing_image_placeholder.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/listing_discovery_repository.dart';
+import '../../data/repositories/listing_gallery_repository.dart';
 import '../../data/repositories/owner_listings_repository.dart';
 import '../../data/repositories/jod.dart';
 import '../../data/repositories/public_listings_repository.dart';
@@ -1211,6 +1215,63 @@ Widget _editor(OwnedListing? item, String owner) => _LessorPage(
   builder: (profile) => _OwnerDraftEditor(key: ObjectKey(profile), item: item),
 );
 
+typedef PickedDraftPhoto = ({Uint8List bytes, String contentType});
+
+const _maxDraftPhotoBytes = 5 * 1024 * 1024;
+
+String? _detectDraftPhotoType(Uint8List bytes) {
+  if (bytes.length < 8) return null;
+  if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+    return 'image/jpeg';
+  }
+  if (bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4E &&
+      bytes[3] == 0x47 &&
+      bytes[4] == 0x0D &&
+      bytes[5] == 0x0A &&
+      bytes[6] == 0x1A &&
+      bytes[7] == 0x0A) {
+    return 'image/png';
+  }
+  return null;
+}
+
+/// Injectable photo picker used by photo-first listing creation.
+final draftPhotoPickerProvider = Provider<Future<PickedDraftPhoto?> Function()>(
+  (_) => () async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      requestFullMetadata: false,
+      maxWidth: 2400,
+      maxHeight: 2400,
+      imageQuality: 92,
+    );
+    if (file == null) return null;
+    if (await file.length() > _maxDraftPhotoBytes) {
+      throw const FormatException();
+    }
+    final bytes = await file.readAsBytes();
+    final type = _detectDraftPhotoType(bytes);
+    if (bytes.length > _maxDraftPhotoBytes || type == null) {
+      throw const FormatException();
+    }
+    return (bytes: bytes, contentType: type);
+  },
+);
+
+class _PendingDraftPhoto {
+  _PendingDraftPhoto({
+    required this.bytes,
+    required this.contentType,
+    required this.key,
+  });
+  final Uint8List bytes;
+  final String contentType;
+  final String key;
+  String? uploadedId;
+}
+
 class _OwnerDraftEditor extends ConsumerStatefulWidget {
   const _OwnerDraftEditor({super.key, this.item});
   final OwnedListing? item;
@@ -1245,6 +1306,221 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
   bool _amenitiesFailed = false;
   OwnedListingDiscovery? _discovery;
   final _amenities = <String>{};
+  final _pendingPhotos = <_PendingDraftPhoto>[];
+  String? _photoErrorKey;
+
+  Future<void> _pickLocalPhoto() async {
+    if (_busy || _createUncertain || _pendingPhotos.length >= 10) return;
+    setState(() => _photoErrorKey = null);
+    try {
+      final picked = await ref.read(draftPhotoPickerProvider)();
+      if (picked == null || !mounted) return;
+      setState(() {
+        _pendingPhotos.add(
+          _PendingDraftPhoto(
+            bytes: picked.bytes,
+            contentType: picked.contentType,
+            key: newConnectedCommandKey(),
+          ),
+        );
+      });
+    } on FormatException {
+      if (mounted) setState(() => _photoErrorKey = 'listingPhotosInvalid');
+    } catch (_) {
+      if (mounted) setState(() => _photoErrorKey = 'connectedAccountError');
+    }
+  }
+
+  void _makePendingCover(int index) {
+    if (_busy || index <= 0 || index >= _pendingPhotos.length) return;
+    setState(() {
+      final chosen = _pendingPhotos.removeAt(index);
+      _pendingPhotos.insert(0, chosen);
+    });
+  }
+
+  void _removePendingPhoto(int index) {
+    if (_busy || index < 0 || index >= _pendingPhotos.length) return;
+    setState(() => _pendingPhotos.removeAt(index));
+  }
+
+  Widget _photoFirstSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
+    final actorId = ref.watch(connectedAccountProvider)?.profile?.id;
+    final existingId = widget.item?.listing.id ?? _createdId;
+    if (widget.item != null && actorId != null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          maintainState: false,
+          leading: Icon(Icons.photo_library_outlined, color: colors.primary),
+          title: Text(
+            context.t('photosSection'),
+            style: context.type.cardTitleMedium.copyWith(
+              color: colors.onSurface,
+            ),
+          ),
+          children: [
+            OwnerListingGallery(
+              actorId: actorId,
+              listingId: widget.item!.listing.id,
+              canUpload: true,
+              inline: true,
+            ),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.t('photosSection'),
+          style: context.type.cardTitleMedium.copyWith(color: colors.onSurface),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 104,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              if (_pendingPhotos.length < 10)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 10),
+                  child: InkWell(
+                    key: const ValueKey('owner-draft-add-photo'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _busy || _createUncertain ? null : _pickLocalPhoto,
+                    child: Container(
+                      width: 104,
+                      height: 104,
+                      decoration: BoxDecoration(
+                        color: dark ? context.surfaces.card : AppColors.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: dark
+                              ? context.surfaces.borderSubtle
+                              : AppColors.border,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text(
+                              context.t('addPhoto'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.type.small.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              for (final (index, photo) in _pendingPhotos.indexed)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 10),
+                  child: Stack(
+                    children: [
+                      InkWell(
+                        onTap: () => _makePendingCover(index),
+                        borderRadius: BorderRadius.circular(16),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.memory(
+                            photo.bytes,
+                            width: 104,
+                            height: 104,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      if (index == 0)
+                        PositionedDirectional(
+                          start: 6,
+                          bottom: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.green.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              context.t('listingPhotosCover'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      PositionedDirectional(
+                        top: 4,
+                        end: 4,
+                        child: Material(
+                          color: Colors.black54,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: _busy || photo.uploadedId != null
+                                ? null
+                                : () => _removePendingPhoto(index),
+                            child: const Padding(
+                              padding: EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.close,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (_photoErrorKey case final String err)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              context.t(err),
+              style: context.type.small.copyWith(color: colors.error),
+            ),
+          )
+        else if (existingId == null && _pendingPhotos.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              context.t('addPhoto'),
+              style: context.type.small.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
 
   Future<void> _loadAmenities() async {
     final id = widget.item?.listing.id;
@@ -1425,6 +1701,32 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
             .read(connectedAccountProvider.notifier)
             .runAuthenticated(() => repo.save(savedId, details));
       }
+      if (mounted && _pendingPhotos.isNotEmpty) {
+        final gallery = ref.read(listingGalleryRepositoryProvider);
+        for (final photo in _pendingPhotos) {
+          if (photo.uploadedId != null) continue;
+          final uploaded = await ref
+              .read(connectedAccountProvider.notifier)
+              .runAuthenticated(
+                () => gallery.add(
+                  savedId,
+                  photo.bytes,
+                  photo.contentType,
+                  photo.key,
+                ),
+              );
+          photo.uploadedId = uploaded.id;
+        }
+        final orderedIds = _pendingPhotos
+            .map((p) => p.uploadedId)
+            .whereType<String>()
+            .toList(growable: false);
+        if (orderedIds.length > 1) {
+          await ref
+              .read(connectedAccountProvider.notifier)
+              .runAuthenticated(() => gallery.order(savedId, orderedIds));
+        }
+      }
       if (mounted) Navigator.of(context).pop(savedId);
     } catch (error) {
       if (!mounted) return;
@@ -1525,7 +1827,13 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
       if (!popped && _pricing) _step(false);
     },
     child: Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? context.surfaces.page
+          : AppColors.sand,
       appBar: AppBar(
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? context.surfaces.card
+            : AppColors.card,
         title: Text(
           context.t(widget.item == null ? 'ownerNewDraft' : 'editListingTitle'),
         ),
@@ -1571,6 +1879,7 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
                     ),
                     const SizedBox(height: 20),
                     if (!_pricing) ...[
+                      _photoFirstSection(context),
                       _field(_title, 'titleLabel', 200),
                       _field(_city, 'publicCity', 100),
                       _field(_address, 'ownerPrivateAddress', 500),
@@ -1696,32 +2005,6 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
                             ),
                         ],
                       ),
-                      if (widget.item case final listing?)
-                        if (ref.watch(connectedAccountProvider)?.profile?.id
-                            case final actorId?)
-                          ExpansionTile(
-                            tilePadding: EdgeInsets.zero,
-                            title: Text(context.t('photosSection')),
-                            maintainState: false,
-                            children: [
-                              OwnerListingGallery(
-                                actorId: actorId,
-                                listingId: listing.listing.id,
-                                canUpload: true,
-                                inline: true,
-                              ),
-                            ],
-                          )
-                        else
-                          const SizedBox.shrink()
-                      else
-                        InfoCard(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(
-                            context.t('photosSaveDraftFirstHint'),
-                            style: context.type.body,
-                          ),
-                        ),
                       const SizedBox(height: 12),
                     ] else ...[
                       Text(
