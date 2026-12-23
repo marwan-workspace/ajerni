@@ -14,7 +14,7 @@ import statistics as stats
 
 import numpy as np
 
-from rental_import import collect
+from rental_import import clean, collect
 
 AGES = {'0 - 11 months': 'new', '1 - 5 years': '1-5', '6 - 9 years': '6-9',
         '10 - 19 years': '10-19', '20+ years': '20+'}
@@ -39,18 +39,24 @@ def read_rows(path, kind):
     counts = Counter()
     rows = []
     seen = set()
+    names = {}
     with path.open(encoding='utf-8-sig', newline='') as f:
         reader = csv.DictReader(f)
         needed = {'property_type', 'price', 'neighborhood', 'surface_area',
                   'building_age', 'bedrooms', 'scraped_at'}
         if not needed.issubset(reader.fieldnames or []):
             raise ValueError(f'Wrong input for {kind}. Missing {sorted(needed-set(reader.fieldnames or []))}')
+        if len(set(reader.fieldnames)) != len(reader.fieldnames):
+            raise ValueError('Duplicate sale column')
         for r in reader:
             counts['rows'] += 1
             try:
                 if r['property_type'] != 'Apartments for Sale':
                     counts['other_type'] += 1
                     continue
+                if (None in r or clean(r.get('city', 'Amman')).casefold() not in ('amman', 'عمان')
+                        or clean(r.get('currency', 'JOD')).upper() not in ('JOD', 'JD', 'دينار أردني')):
+                    raise ValueError()
                 if not re.fullmatch(r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)', r['price']):
                     raise ValueError()
                 price = int(r['price'].replace(',', ''))
@@ -58,7 +64,10 @@ def read_rows(path, kind):
                 feature = AGES[r['building_age']]
                 day = date.fromisoformat(r['scraped_at'][:10])
                 beds = int(r['bedrooms'])
-                name = ' '.join(r['neighborhood'].split())
+                name = clean(r['neighborhood'])
+                if (re.search(r'[@:/\\]|\d{4}|\b(?:unit|building|عمارة|بناية)\b', name, re.I)
+                        or (re.search(r'\d', name) and re.search(r'\b(?:street|road|شارع)\b', name, re.I))):
+                    raise ValueError()
                 if not name or len(name) > 60 or not 1 <= beds <= 5 or not 40 <= area <= 500:
                     raise ValueError()
                 if not 10000 <= price <= 1500000:
@@ -66,6 +75,7 @@ def read_rows(path, kind):
             except (ValueError, KeyError, TypeError, AttributeError):
                 counts['missing_or_outside_scope'] += 1
                 continue
+            name = names.setdefault(name.casefold(), name)
             key = (name, beds, area, feature, price)
             if key in seen:
                 counts['duplicate'] += 1
@@ -84,14 +94,14 @@ def features(row):
             'rooms:' + str(beds): 1, 'condition:' + feature: 1}
 
 
-def fit(rows):
+def fit(rows, *, robust=True):
     labels = sorted({k for row in rows for k in features(row)})
     x = np.array([[v.get(k, 0) for k in labels] for v in map(features, rows)])
     y = np.log([r[4] / r[1] for r in rows])
     # Penalize sparse categories. Clip influence of atypical residuals at 0.18 log units.
     penalty = np.diag([0 if k == 'bias' else 1.5 for k in labels])
     weights = np.ones(len(y))
-    for _ in range(12):
+    for _ in range(12 if robust else 1):
         xtw = x.T * weights
         coef = np.linalg.solve(xtw @ x + penalty, xtw @ y)
         weights = 0.18 / np.maximum(0.18, np.abs(x @ coef - y))
@@ -123,6 +133,8 @@ def summarize(errors, total, radius):
                 medianAbsoluteErrorJod=round(stats.median(r[0] for r in errors), 2),
                 rmseJod=round(math.sqrt(stats.mean(r[0] ** 2 for r in errors)), 2),
                 baselineMaeJod=round(stats.mean(r[1] for r in errors), 2),
+                ridgeMaeJod=round(stats.mean(r[5] for r in errors), 2),
+                meanAbsolutePercent=round(100 * stats.mean(r[3] for r in errors), 1),
                 medianAbsolutePercent=round(100 * stats.median(r[3] for r in errors), 1),
                 coveragePercent=round(100 * stats.mean(r[2] <= radius for r in errors), 1))
 
@@ -147,6 +159,8 @@ def train(path, kind, *, later_path=None):
     if len(training) < 100:
         raise ValueError('Insufficient training examples or distinct dates')
     weights = fit(training)
+    # Fixed comparator only. Never select coefficients from the holdout.
+    ridge = fit(training, robust=False)
     neighborhoods = defaultdict(list)
     for r in training:
         neighborhoods[r[0]].append(r)
@@ -162,24 +176,35 @@ def train(path, kind, *, later_path=None):
 
     def evaluate(sample):
         results = []
+        abstentions = Counter()
         for r in sample:
             name, area, beds, feature, price = r[:5]
             s = segments.get(name)
-            if (not s or not s['minArea'] <= area <= s['maxArea']
-                    or beds not in s['rooms'] or feature not in s['conditions']):
+            if not s:
+                abstentions['district'] += 1
                 continue
-            estimate = area * math.exp(sum(weights[k] * v for k, v in features(r).items()))
+            if not s['minArea'] <= area <= s['maxArea']:
+                abstentions['area'] += 1
+                continue
+            if beds not in s['rooms'] or feature not in s['conditions']:
+                abstentions['rooms' if beds not in s['rooms'] else 'condition'] += 1
+                continue
+            terms = features(r)
+            estimate = area * math.exp(sum(weights[k] * v for k, v in terms.items()))
+            comparator = area * math.exp(sum(ridge[k] * v for k, v in terms.items()))
             baseline = area * median_sqm[name]
             results.append((abs(estimate - price), abs(baseline - price),
-                            abs(math.log(price / estimate)), abs(estimate - price) / price, name))
+                            abs(math.log(price / estimate)), abs(estimate - price) / price, name,
+                            abs(comparator - price)))
         if len(results) < 20:
             raise ValueError('Insufficient supported holdout examples')
-        return results
-    cal = evaluate(calibration)
+        return results, dict(abstentions)
+    cal, _ = evaluate(calibration)
     radius = sorted(r[2] for r in cal)[math.ceil(0.8 * (len(cal) + 1)) - 1]
     def report(sample):
-        errors = evaluate(sample)
+        errors, reasons = evaluate(sample)
         metrics = summarize(errors, len(sample), radius)
+        metrics['abstentionReasons'] = reasons
         totals = Counter(row[0] for row in sample)
         grouped = defaultdict(list)
         for row in errors:
