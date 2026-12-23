@@ -121,6 +121,7 @@ describe('Jordanian rental copilot', () => {
   // Separate from the fictional handbook. These assertions evaluate source
   // routing and refusal only. No external provider or legal review is implied.
   it.each([
+    ['en', 'What condition must the landlord hand over the property in?', [677]],
     ['en', 'Who pays for repairs in a rented apartment?', [681, 695]],
     ['ar', 'مين عليه صيانة الشقة بالإيجار؟', [681, 695]],
     ['en', 'When does my lease begin?', [669]],
@@ -165,6 +166,9 @@ describe('Jordanian rental copilot', () => {
   );
 
   it.each([
+    ['en', 'When must the landlord deliver the rented property?'],
+    ['en', 'When must the landlord hand over the rented property?'],
+    ['ar', 'متى يسلم المؤجر المأجور للمستأجر؟'],
     ['en', 'When does the rent payment start?'],
     ['ar', 'متى يبدأ دفع الإيجار؟'],
     ['en', 'Who pays for repairs in a rented car?'],
