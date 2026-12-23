@@ -16,7 +16,7 @@ class AgreementVerifier {
   final ConnectedApi _api;
 
   static const maxBytes = 1048576;
-  static const _route = 'demo-agreement-verification';
+  static const _route = 'agreement-verification';
   static final _uuid = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
     caseSensitive: false,
@@ -27,13 +27,16 @@ class AgreementVerifier {
     final value = input.trim();
     final id = value.split('/').last;
     if (!_uuid.hasMatch(id)) return null;
-    final url = _api.resolve([_route, id]);
-    if (value == id || value == url.toString()) return id;
-    // The emulator reaches the same loopback server through its host alias.
-    if (url.scheme == 'http' &&
-        url.host == '10.0.2.2' &&
-        value == url.replace(host: '127.0.0.1').toString()) {
-      return id;
+    if (value == id) return id;
+    // Earlier issued PDFs are immutable. Accept their exact trusted URL too.
+    for (final route in const [_route, 'demo-agreement-verification']) {
+      final url = _api.resolve([route, id]);
+      if (value == url.toString()) return id;
+      if (url.scheme == 'http' &&
+          url.host == '10.0.2.2' &&
+          value == url.replace(host: '127.0.0.1').toString()) {
+        return id;
+      }
     }
     return null;
   }

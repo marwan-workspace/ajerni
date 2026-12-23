@@ -17,11 +17,11 @@ import { ListingReportsModule } from './listing-reports/listing-reports.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { RentLedgerModule } from './rent-ledger/rent-ledger.module';
 import { SavedSearchesModule } from './saved-searches/saved-searches.module';
-import { DemoCopilotController } from './legal-copilot/demo-copilot.controller';
+import { SimulatedCopilotController } from './legal-copilot/simulated-copilot.controller';
 
 @Module({
   controllers: [
-    DemoCopilotController,
+    SimulatedCopilotController,
     ValuationController,
     RentalCopilotController,
   ],

@@ -31,7 +31,7 @@ import {
   idempotencyHeader,
 } from '../http/idempotency-key.decorator';
 import { ContractsService } from './contracts.service';
-import { DemoSigningService } from './demo-signing.service';
+import { SimulatedSigningService } from './simulated-signing.service';
 import { PropertyHistoryDto } from './dto/property-history.dto';
 import {
   ContractDetailDto,
@@ -56,10 +56,10 @@ import {
 export class ContractsController {
   constructor(
     private readonly contracts: ContractsService,
-    private readonly signing: DemoSigningService,
+    private readonly signing: SimulatedSigningService,
   ) {}
 
-  @Post(':id/renewal/:proposal/demo-draft')
+  @Post(':id/renewal/:proposal/renewal-draft')
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: LeaseRenewalReceiptDto })
   @ApiConflictResponse({ type: ApiErrorResponse })

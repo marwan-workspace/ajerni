@@ -7,7 +7,7 @@ import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import 'connected_account_screen.dart';
 
-const demoOwnershipEnabled =
+const simulatedOwnershipEnabled =
     kDebugMode && bool.fromEnvironment('AJERNI_DEMO_OWNERSHIP');
 
 enum _VerificationMode { identity, ownership, ownershipQueue }
@@ -77,8 +77,8 @@ class _SimulatedVerificationScreenState
 
   bool get _reviewOnly => widget.mode == _VerificationMode.ownershipQueue;
   String get _resource => widget.mode == _VerificationMode.identity
-      ? 'demo-identity'
-      : 'demo-ownership';
+      ? 'identity-checks'
+      : 'ownership-checks';
   List<String> get _applicationPath => switch (widget.listingId) {
     final String id => ['listings', id],
     null => ['me'],
@@ -156,16 +156,16 @@ class _SimulatedVerificationScreenState
     final own = _request;
     final (title, details) = switch (widget.mode) {
       _VerificationMode.identity => (
-        'demoIdentityTitle',
-        'demoIdentityDetails',
+        'simulatedIdentityTitle',
+        'simulatedIdentityDetails',
       ),
       _VerificationMode.ownership => (
-        'demoOwnershipTitle',
-        'demoOwnershipDetails',
+        'simulatedOwnershipTitle',
+        'simulatedOwnershipDetails',
       ),
       _VerificationMode.ownershipQueue => (
-        'demoOwnershipQueue',
-        'demoOwnershipQueueDetails',
+        'simulatedOwnershipQueue',
+        'simulatedOwnershipQueueDetails',
       ),
     };
     return Scaffold(
@@ -175,11 +175,11 @@ class _SimulatedVerificationScreenState
         children: [
           Text(context.t(details)),
           if (_busy) const LinearProgressIndicator(),
-          if (_failed) Text(context.t('demoIdentityLoadFailed')),
+          if (_failed) Text(context.t('simulatedIdentityLoadFailed')),
           if (own != null) ...[
             ListTile(
-              title: Text(context.t('demoIdentity_${own['status']}')),
-              subtitle: Text(context.t('demoIdentity_${own['scenario']}')),
+              title: Text(context.t('simulatedIdentity_${own['status']}')),
+              subtitle: Text(context.t('simulatedIdentity_${own['scenario']}')),
             ),
           ] else if (!_reviewOnly && !_busy && !_failed) ...[
             DropdownButton<String>(
@@ -189,7 +189,7 @@ class _SimulatedVerificationScreenState
                 for (final scenario in ['sample_match', 'sample_incomplete'])
                   DropdownMenuItem(
                     value: scenario,
-                    child: Text(context.t('demoIdentity_$scenario')),
+                    child: Text(context.t('simulatedIdentity_$scenario')),
                   ),
               ],
               onChanged: (value) {
@@ -198,29 +198,29 @@ class _SimulatedVerificationScreenState
             ),
             FilledButton(
               onPressed: () => _refresh(scenario: _scenario),
-              child: Text(context.t('demoIdentitySubmit')),
+              child: Text(context.t('simulatedIdentitySubmit')),
             ),
           ],
           if (_canReview && !_failed) ...[
             if (!_reviewOnly) ...[
               const Divider(),
               Text(
-                context.t('demoIdentityQueue'),
+                context.t('simulatedIdentityQueue'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
-            if (_queue.isEmpty && !_busy) Text(context.t('demoIdentityEmpty')),
+            if (_queue.isEmpty && !_busy) Text(context.t('simulatedIdentityEmpty')),
             for (final item in _queue)
               Card(
                 child: ListTile(
-                  title: Text(context.t('demoIdentity_${item['scenario']}')),
+                  title: Text(context.t('simulatedIdentity_${item['scenario']}')),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text((item['id'] as String).substring(0, 8)),
                       if (item['listingId'] case final String listing)
                         Text(
-                          context.t('demoOwnershipListing', {
+                          context.t('simulatedOwnershipListing', {
                             'reference': listing.split('-').first,
                           }),
                         ),
@@ -235,7 +235,7 @@ class _SimulatedVerificationScreenState
                                       reviewId: item['id'] as String,
                                       decision: 'demo_approved',
                                     ),
-                              child: Text(context.t('demoIdentityApprove')),
+                              child: Text(context.t('simulatedIdentityApprove')),
                             ),
                           OutlinedButton(
                             onPressed: _busy
@@ -244,7 +244,7 @@ class _SimulatedVerificationScreenState
                                     reviewId: item['id'] as String,
                                     decision: 'demo_declined',
                                   ),
-                            child: Text(context.t('demoIdentityDecline')),
+                            child: Text(context.t('simulatedIdentityDecline')),
                           ),
                         ],
                       ),

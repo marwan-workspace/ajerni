@@ -234,8 +234,8 @@ try {
       break;
     }
     case 'seed': {
-      const { seedDemo } = await import('./seed-demo.mjs');
-      await seedDemo(configuration(), project);
+      const { seedFixtures } = await import('./seed-fixtures.mjs');
+      await seedFixtures(configuration(), project);
       break;
     }
     case 'android-config': {

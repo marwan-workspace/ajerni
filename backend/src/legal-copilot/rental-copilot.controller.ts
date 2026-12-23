@@ -21,7 +21,7 @@ import {
   type AuthenticatedRequest,
 } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
-import { requireLocalDemo } from '../supabase/local-demo';
+import { requireLocalSimulation } from '../supabase/local-simulated';
 import { SupabaseService } from '../supabase/supabase.service';
 import { matchTopic } from './rental-scope';
 import { citation, passages, type Language } from './rental-sources';
@@ -70,7 +70,7 @@ export class RentalCopilotController {
     @Req() req: AuthenticatedRequest,
     @Body() input: RentalQuestion,
   ): Promise<RentalAnswer> {
-    requireLocalDemo(this.config, 'handbook');
+    requireLocalSimulation(this.config, 'handbook');
     const notice =
       input.language === 'ar'
         ? 'معلومات عامة من المصادر المذكورة فقط. قد تنطبق تعديلات أو قوانين خاصة. استشر محامياً أردنياً بشأن حالتك.'

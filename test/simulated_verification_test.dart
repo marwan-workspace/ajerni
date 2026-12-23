@@ -5,7 +5,7 @@ import 'package:ajerni_app/src/data/repositories/connected_account_repository.da
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
 import 'package:ajerni_app/src/features/auth/simulated_verification_screen.dart';
-import 'package:ajerni_app/src/features/auth/demo_source_screen.dart';
+import 'package:ajerni_app/src/features/auth/sample_source_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,8 +88,8 @@ void main() {
   testWidgets(
     'fictional lookup cites a passage then clears it for an unsupported question',
     (tester) async {
-      await _mount(tester, const DemoSourceScreen(actorId: _actor), (request) {
-        expect(request.url.path, '/api/v1/demo-copilot/lookup');
+      await _mount(tester, const SimulatedSourceScreen(actorId: _actor), (request) {
+        expect(request.url.path, '/api/v1/sample-copilot/lookup');
         expect(request.method, 'POST');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         if (body['language'] == 'ar') {
@@ -122,9 +122,9 @@ void main() {
   );
 
   test('fixture entry only permits a local HTTP debug API', () {
-    expect(isLocalSourceDemo('http://10.0.2.2:3000/api/v1'), isTrue);
-    expect(isLocalSourceDemo('https://api.example.com'), isFalse);
-    expect(isLocalSourceDemo('http://localhost.example.com'), isFalse);
+    expect(isSampleSource('http://10.0.2.2:3000/api/v1'), isTrue);
+    expect(isSampleSource('https://api.example.com'), isFalse);
+    expect(isSampleSource('http://localhost.example.com'), isFalse);
   });
 
   testWidgets('Arabic review screens distinguish status and queue refresh', (
@@ -197,10 +197,10 @@ void main() {
       const SimulatedVerificationScreen.identity(actor: _actor),
       (request) {
         expect(request.method, 'GET');
-        if (request.url.path == '/api/v1/demo-identity/me') {
+        if (request.url.path == '/api/v1/identity-checks/me') {
           return _json({'request': null, 'canReview': assigned});
         }
-        expect(request.url.path, '/api/v1/demo-identity/reviews');
+        expect(request.url.path, '/api/v1/identity-checks/reviews');
         queueReads++;
         return _json({
           'items': [
@@ -240,7 +240,7 @@ void main() {
         listingId: _listing,
       ),
       (request) {
-        expect(request.url.path, '/api/v1/demo-ownership/listings/$_listing');
+        expect(request.url.path, '/api/v1/ownership-checks/listings/$_listing');
         if (request.method == 'GET') {
           return _json({
             'request': submitted
@@ -276,7 +276,7 @@ void main() {
         tester,
         const SimulatedVerificationScreen.ownershipQueue(actor: _actor),
         (request) {
-          const queue = '/api/v1/demo-ownership/reviews';
+          const queue = '/api/v1/ownership-checks/reviews';
           if (request.method == 'GET') {
             expect(request.url.path, queue);
             return _json({

@@ -190,7 +190,7 @@ class ContractReviews {
   final List<RecordedContractReview> items;
 }
 
-typedef DemoSigningStatus = ({bool yours, bool other});
+typedef SimulatedSigningStatus = ({bool yours, bool other});
 
 class PropertyHistoryEvent {
   PropertyHistoryEvent.fromJson(Map<String, dynamic> json)
@@ -310,20 +310,20 @@ class ContractReviewRepository {
     }
   }
 
-  Future<String> prepareDemoRenewal(String id, String proposal) async {
+  Future<String> prepareSimulatedRenewal(String id, String proposal) async {
     final reply = readApiObject(
       await _account.sendAuthenticated('POST', [
         'contracts',
         id,
         'renewal',
         proposal,
-        'demo-draft',
+        'renewal-draft',
       ]),
     );
     return reply['id'] as String;
   }
 
-  Future<void> activateDemoTenancy(
+  Future<void> activateSimulatedTenancy(
     String id,
     String version,
     String digest,
@@ -354,15 +354,15 @@ class ContractReviewRepository {
     contract,
     'versions',
     version,
-    'demo-signing',
+    'signing',
   ];
 
-  DemoSigningStatus _signingStatus(Map<String, dynamic> reply) => (
+  SimulatedSigningStatus _signingStatus(Map<String, dynamic> reply) => (
     yours: reply['yourSignedAt'] != null,
     other: reply['otherSignedAt'] != null,
   );
 
-  Future<DemoSigningStatus> demoSigningStatus(
+  Future<SimulatedSigningStatus> simulatedSigningStatus(
     String contract,
     String version,
   ) async => _signingStatus(
@@ -371,7 +371,7 @@ class ContractReviewRepository {
     ),
   );
 
-  Future<String> requestDemoCode(
+  Future<String> requestSimulatedCode(
     String contract,
     String version,
     String digest,
@@ -386,7 +386,7 @@ class ContractReviewRepository {
     return reply['challengeId'] as String;
   }
 
-  Future<DemoSigningStatus> confirmDemoSignature(
+  Future<SimulatedSigningStatus> confirmSimulatedSignature(
     String contract,
     String version,
     String digest,
@@ -407,7 +407,7 @@ class ContractReviewRepository {
     ),
   );
 
-  Future<({String id, String sha256})> issueDemoPdf(
+  Future<({String id, String sha256})> issueSimulatedPdf(
     String contract,
     String version,
     String digest,
@@ -415,14 +415,14 @@ class ContractReviewRepository {
     final response = readApiObject(
       await _account.sendAuthenticated(
         'POST',
-        ['contracts', contract, 'versions', version, 'demo-document'],
+        ['contracts', contract, 'versions', version, 'document'],
         body: {'expectedSha256': digest},
       ),
     );
     return (id: response['id'] as String, sha256: response['sha256'] as String);
   }
 
-  Future<Uint8List> downloadDemoPdf(
+  Future<Uint8List> downloadSimulatedPdf(
     String contract,
     String version, {
     String? expectedPdfSha256,
@@ -432,7 +432,7 @@ class ContractReviewRepository {
       contract,
       'versions',
       version,
-      'demo-document',
+      'document',
       'content',
     ]);
     if (response.statusCode != 200) {
@@ -446,7 +446,7 @@ class ContractReviewRepository {
         String.fromCharCodes(bytes.take(5)) != '%PDF-' ||
         (expectedPdfSha256 != null &&
             sha256.convert(bytes).toString() != expectedPdfSha256)) {
-      throw const FormatException('Invalid issued demo PDF');
+      throw const FormatException('Invalid issued agreement PDF');
     }
     return bytes;
   }

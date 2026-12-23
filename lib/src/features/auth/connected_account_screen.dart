@@ -583,7 +583,7 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                           const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
                         ListTile(
                           leading: const Icon(Icons.badge_outlined),
-                          title: Text(context.t('demoIdentityTitle')),
+                          title: Text(context.t('simulatedIdentityTitle')),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) =>
@@ -593,10 +593,10 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                             ),
                           ),
                         ),
-                      if (demoOwnershipEnabled && profile.role == 'admin')
+                      if (simulatedOwnershipEnabled && profile.role == 'admin')
                         ListTile(
                           leading: const Icon(Icons.rule_folder_outlined),
-                          title: Text(context.t('demoOwnershipQueue')),
+                          title: Text(context.t('simulatedOwnershipQueue')),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) =>

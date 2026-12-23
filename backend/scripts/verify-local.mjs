@@ -1433,7 +1433,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       undo.unshift(() =>
         localFixtureSql(`
           begin;
-          delete from ajerni_internal.demo_tenancy_activations where contract_id in (
+          delete from ajerni_internal.tenancy_activations where contract_id in (
             select id from public.contracts where property_id = '${negotiationListing}'
           );
           delete from public.contract_version_reviews where version_id in (
@@ -1609,21 +1609,21 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
 
     const rentedOwner = await createVerifiedLessor('rented listing owner');
     {
-      const demoIdentityReviewer = await createAccount(
-        'demo identity reviewer',
+      const simulatedIdentityReviewer = await createAccount(
+        'identity reviewer',
       );
       await localFixtureSql(`
       begin;
-      update public.profiles set role = 'admin' where id = '${demoIdentityReviewer.id}';
-      insert into ajerni_internal.demo_identity_reviewers(profile_id) values ('${demoIdentityReviewer.id}');
+      update public.profiles set role = 'admin' where id = '${simulatedIdentityReviewer.id}';
+      insert into ajerni_internal.identity_reviewers(profile_id) values ('${simulatedIdentityReviewer.id}');
       commit;
     `);
       undo.unshift(() =>
         localFixtureSql(
-          `delete from ajerni_internal.demo_identity_cases where actor_id = '${tenant.id}'`,
+          `delete from ajerni_internal.identity_cases where actor_id = '${tenant.id}'`,
         ),
       );
-      const identity = '/demo-identity';
+      const identity = '/identity-checks';
       await request(identity + '/me', 401);
       assert.deepEqual(await request(identity + '/me', 200, tenant.token), {
         canReview: false,
@@ -1648,7 +1648,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       const identityQueue = await request(
         identity + '/reviews',
         200,
-        demoIdentityReviewer.token,
+        simulatedIdentityReviewer.token,
       );
       assert.deepEqual(identityQueue.items, [evidence]);
       const reviewPath = identity + '/reviews/' + evidence.id;
@@ -1664,7 +1664,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       const reviewed = await request(
         reviewPath,
         200,
-        demoIdentityReviewer.token,
+        simulatedIdentityReviewer.token,
         decision,
         undefined,
         'PUT',
@@ -1681,12 +1681,12 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     }
 
     {
-      const reviewer = await createAccount('demo ownership reviewer');
+      const reviewer = await createAccount('ownership reviewer');
       const listing = randomUUID();
       await localFixtureSql(`
         begin;
         update public.profiles set role = 'admin' where id = '${reviewer.id}';
-        insert into ajerni_internal.demo_ownership_reviewers(profile_id) values ('${reviewer.id}');
+        insert into ajerni_internal.ownership_reviewers(profile_id) values ('${reviewer.id}');
         insert into public.properties(id, owner_id, title, city, address_line, listing_purpose, rental_price_monthly, status)
         values ('${listing}', '${rentedOwner.id}', 'Synthetic ownership request', 'Amman', 'Synthetic private address', 'rent', 350, 'draft');
         commit;
@@ -1696,8 +1696,8 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
           `delete from public.properties where id = '${listing}'`,
         ),
       );
-      const endpoint = '/demo-ownership/listings/' + listing;
-      const queue = '/demo-ownership/reviews';
+      const endpoint = '/ownership-checks/listings/' + listing;
+      const queue = '/ownership-checks/reviews';
       const scenario = { scenario: 'sample_match' };
       await request(endpoint, 401);
       await request(endpoint, 404, tenant.token);

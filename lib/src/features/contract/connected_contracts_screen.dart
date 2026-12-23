@@ -17,7 +17,7 @@ import '../auth/connected_account_screen.dart';
 import '../rentals/connected_tenancy_screen.dart';
 import 'agreement_preview_panel.dart';
 import 'contract_revision_editor.dart';
-import 'demo_signing_panel.dart';
+import 'simulated_signing_panel.dart';
 import 'lease_renewal_panel.dart';
 import 'property_history_screen.dart';
 
@@ -808,8 +808,8 @@ class _ReviewPanelState extends ConsumerState<_ReviewPanel> {
               ],
             ),
           if (reviews.frozenSha256 case final String digest
-              when demoSigningEnabled)
-            DemoSigningPanel(
+              when simulatedSigningEnabled)
+            SimulatedSigningPanel(
               key: ValueKey((
                 widget.actor,
                 widget.id,

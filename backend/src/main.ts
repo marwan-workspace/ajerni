@@ -1,3 +1,4 @@
+import { normalizeRentalRoute } from './http/rental-route';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -6,7 +7,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
-import { resolveDemoVerificationRuntime } from './contracts/demo-verification-origin';
+import { resolveSimulatedVerificationRuntime } from './contracts/simulated-verification-origin';
 import { configureApp, createOpenApi } from './http/configure-app';
 
 import { runtimePolicy } from './http/runtime-policy';
@@ -20,7 +21,9 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter(),
+    new FastifyAdapter({
+      rewriteUrl: (request: { url?: string }) => normalizeRentalRoute(request.url ?? '/'),
+    }),
     { abortOnError: false },
   );
   try {
@@ -29,7 +32,7 @@ async function bootstrap() {
     if (policy.swagger) {
       SwaggerModule.setup('api/docs', app, createOpenApi(app));
     }
-    const { host } = resolveDemoVerificationRuntime(process.env);
+    const { host } = resolveSimulatedVerificationRuntime(process.env);
     await app.listen(port, host);
   } catch (error) {
     await app.close();

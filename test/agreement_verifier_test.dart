@@ -6,7 +6,7 @@ import 'package:http/testing.dart';
 
 const id = 'd69308c8-b999-42c0-a78c-1e9434def844';
 const base = 'https://api.ajerni.test/api/v1';
-const path = 'demo-agreement-verification/$id';
+const path = 'agreement-verification/$id';
 const digest =
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 const form = '<form data-digest="$digest">';
@@ -27,6 +27,7 @@ void main() {
         return http.Response('<body>$form</form></body>', 200, headers: html);
       });
       final verifier = AgreementVerifier(ConnectedApi(base, client));
+      expect(verifier.documentId('$base/demo-agreement-verification/$id'), id);
       expect(
         await verifier.verify(id, 'abc'.codeUnits),
         AgreementVerification.matches,

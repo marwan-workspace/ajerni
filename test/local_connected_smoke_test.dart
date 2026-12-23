@@ -844,18 +844,18 @@ void main() {
       }
 
       await expectLater(
-        outsiderContracts.demoSigningStatus(draft.id, signingVersion),
+        outsiderContracts.simulatedSigningStatus(draft.id, signingVersion),
         missing,
       );
       await expectLater(
-        outsiderContracts.requestDemoCode(draft.id, signingVersion, digest),
+        outsiderContracts.requestSimulatedCode(draft.id, signingVersion, digest),
         missing,
       );
-      expect(await ownerContracts.demoSigningStatus(draft.id, signingVersion), (
+      expect(await ownerContracts.simulatedSigningStatus(draft.id, signingVersion), (
         yours: false,
         other: false,
       ));
-      final ownerChallenge = await ownerContracts.requestDemoCode(
+      final ownerChallenge = await ownerContracts.requestSimulatedCode(
         draft.id,
         signingVersion,
         digest,
@@ -872,7 +872,7 @@ void main() {
         ),
       );
       await expectLater(
-        bidderContracts.confirmDemoSignature(
+        bidderContracts.confirmSimulatedSignature(
           draft.id,
           signingVersion,
           digest,
@@ -881,7 +881,7 @@ void main() {
         ),
         invalid,
       );
-      final ownerReceipt = await ownerContracts.confirmDemoSignature(
+      final ownerReceipt = await ownerContracts.confirmSimulatedSignature(
         draft.id,
         signingVersion,
         digest,
@@ -890,7 +890,7 @@ void main() {
       );
       expect(ownerReceipt, (yours: true, other: false));
       expect(
-        await ownerContracts.confirmDemoSignature(
+        await ownerContracts.confirmSimulatedSignature(
           draft.id,
           signingVersion,
           digest,
@@ -899,7 +899,7 @@ void main() {
         ),
         ownerReceipt,
       );
-      final bidderChallenge = await bidderContracts.requestDemoCode(
+      final bidderChallenge = await bidderContracts.requestSimulatedCode(
         draft.id,
         signingVersion,
         digest,
@@ -910,7 +910,7 @@ void main() {
         bidderChallenge,
       );
       expect(
-        await bidderContracts.confirmDemoSignature(
+        await bidderContracts.confirmSimulatedSignature(
           draft.id,
           signingVersion,
           digest,
@@ -919,36 +919,36 @@ void main() {
         ),
         (yours: true, other: true),
       );
-      expect(await ownerContracts.demoSigningStatus(draft.id, signingVersion), (
+      expect(await ownerContracts.simulatedSigningStatus(draft.id, signingVersion), (
         yours: true,
         other: true,
       ));
       expect((await ownerContracts.get(draft.id)).status, ContractStatus.draft);
 
       await expectLater(
-        outsiderContracts.issueDemoPdf(draft.id, signingVersion, digest),
+        outsiderContracts.issueSimulatedPdf(draft.id, signingVersion, digest),
         missing,
       );
       final issued = await Future.wait([
-        ownerContracts.issueDemoPdf(draft.id, signingVersion, digest),
-        bidderContracts.issueDemoPdf(draft.id, signingVersion, digest),
+        ownerContracts.issueSimulatedPdf(draft.id, signingVersion, digest),
+        bidderContracts.issueSimulatedPdf(draft.id, signingVersion, digest),
       ]);
       expect(issued.first, issued.last);
-      final bytes = await ownerContracts.downloadDemoPdf(
+      final bytes = await ownerContracts.downloadSimulatedPdf(
         draft.id,
         signingVersion,
         expectedPdfSha256: issued.first.sha256,
       );
       expect(
-        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        await bidderContracts.downloadSimulatedPdf(draft.id, signingVersion),
         bytes,
       );
       await expectLater(
-        outsiderContracts.downloadDemoPdf(draft.id, signingVersion),
+        outsiderContracts.downloadSimulatedPdf(draft.id, signingVersion),
         missing,
       );
       await expectLater(
-        ownerContracts.downloadDemoPdf(
+        ownerContracts.downloadSimulatedPdf(
           draft.id,
           signingVersion,
           expectedPdfSha256: '0' * 64,
@@ -957,7 +957,7 @@ void main() {
       );
 
       final proof = await api.send('GET', [
-        'demo-agreement-verification',
+        'agreement-verification',
         issued.first.id,
       ]);
       expect(proof.statusCode, 200);
@@ -967,12 +967,12 @@ void main() {
       expect(proof.body, isNot(contains(draft.lessorId)));
       expect(proof.body, isNot(contains('359.750')));
       await expectLater(
-        outsiderContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+        outsiderContracts.activateSimulatedTenancy(draft.id, signingVersion, digest),
         missing,
       );
       await Future.wait([
-        ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
-        ownerContracts.activateDemoTenancy(draft.id, signingVersion, digest),
+        ownerContracts.activateSimulatedTenancy(draft.id, signingVersion, digest),
+        ownerContracts.activateSimulatedTenancy(draft.id, signingVersion, digest),
       ]);
       for (final participant in [ownerContracts, bidderContracts]) {
         final detail = await participant.get(draft.id);
@@ -987,7 +987,7 @@ void main() {
         }
       }
       expect(
-        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        await bidderContracts.downloadSimulatedPdf(draft.id, signingVersion),
         bytes,
       );
 
@@ -1028,15 +1028,15 @@ void main() {
       await ownerContracts.respondToRenewal(draft.id, proposal.id, true);
       await ownerContracts.respondToRenewal(draft.id, proposal.id, true);
       await expectLater(
-        outsiderContracts.prepareDemoRenewal(draft.id, proposal.id),
+        outsiderContracts.prepareSimulatedRenewal(draft.id, proposal.id),
         missing,
       );
-      final nextId = await ownerContracts.prepareDemoRenewal(
+      final nextId = await ownerContracts.prepareSimulatedRenewal(
         draft.id,
         proposal.id,
       );
       expect(
-        await bidderContracts.prepareDemoRenewal(draft.id, proposal.id),
+        await bidderContracts.prepareSimulatedRenewal(draft.id, proposal.id),
         nextId,
       );
       expect(nextId, isNot(draft.id));
@@ -1066,7 +1066,7 @@ void main() {
       // agreements. Respect the real window before signing the successor.
       if (signingCooldown.elapsed < const Duration(seconds: 45)) {
         await expectLater(
-          bidderContracts.requestDemoCode(
+          bidderContracts.requestSimulatedCode(
             nextId,
             termsVersion.id,
             renewalDigest,
@@ -1086,12 +1086,12 @@ void main() {
         (ownerContracts, 'OWNER_EMAIL'),
         (bidderContracts, 'SECOND_EMAIL'),
       ]) {
-        final challenge = await participant.requestDemoCode(
+        final challenge = await participant.requestSimulatedCode(
           nextId,
           termsVersion.id,
           renewalDigest,
         );
-        await participant.confirmDemoSignature(
+        await participant.confirmSimulatedSignature(
           nextId,
           termsVersion.id,
           renewalDigest,
@@ -1099,13 +1099,13 @@ void main() {
           await signingCode(_fixture(mailbox), challenge),
         );
       }
-      final renewed = await ownerContracts.issueDemoPdf(
+      final renewed = await ownerContracts.issueSimulatedPdf(
         nextId,
         termsVersion.id,
         renewalDigest,
       );
       expect(
-        await bidderContracts.issueDemoPdf(
+        await bidderContracts.issueSimulatedPdf(
           nextId,
           termsVersion.id,
           renewalDigest,
@@ -1114,18 +1114,18 @@ void main() {
       );
       expect(renewed.id, isNot(issued.first.id));
       expect(renewed.sha256, isNot(issued.first.sha256));
-      await bidderContracts.downloadDemoPdf(
+      await bidderContracts.downloadSimulatedPdf(
         nextId,
         termsVersion.id,
         expectedPdfSha256: renewed.sha256,
       );
       await expectLater(
-        outsiderContracts.downloadDemoPdf(nextId, termsVersion.id),
+        outsiderContracts.downloadSimulatedPdf(nextId, termsVersion.id),
         missing,
       );
       // Signing a future-period lease must not take over today's tenancy.
       await expectLater(
-        ownerContracts.activateDemoTenancy(
+        ownerContracts.activateSimulatedTenancy(
           nextId,
           termsVersion.id,
           renewalDigest,
@@ -1140,7 +1140,7 @@ void main() {
       expect(unchanged.endsOn, end);
       expect(unchanged.monthlyRent, current.monthlyRent);
       expect(
-        await bidderContracts.downloadDemoPdf(draft.id, signingVersion),
+        await bidderContracts.downloadSimulatedPdf(draft.id, signingVersion),
         bytes,
       );
     },

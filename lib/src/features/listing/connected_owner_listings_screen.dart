@@ -1123,7 +1123,7 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
                 icon: const Icon(Icons.photo_library_outlined),
                 label: Text(context.t('listingPhotosTitle')),
               ),
-              if (demoOwnershipEnabled &&
+              if (simulatedOwnershipEnabled &&
                   item.status != OwnerListingStatus.archived)
                 OutlinedButton.icon(
                   onPressed: _busy
@@ -1138,7 +1138,7 @@ class _OwnerDetailState extends ConsumerState<_OwnerDetail> {
                           ),
                         ),
                   icon: const Icon(Icons.fact_check_outlined),
-                  label: Text(context.t('demoOwnershipTitle')),
+                  label: Text(context.t('simulatedOwnershipTitle')),
                 ),
             ],
             if (item.status == OwnerListingStatus.available)

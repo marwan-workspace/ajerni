@@ -2,7 +2,7 @@ import '../models/deal.dart';
 
 /// A single numbered clause of the lease, with bilingual title and body.
 /// Content is a realistic *generic* residential tenancy template for the
-/// demo — not drafted or reviewed by a lawyer, and not tied to any specific
+/// example — not drafted or reviewed by a lawyer, and not tied to any specific
 /// jurisdiction's statute. It exists so the review screen and the exported
 /// PDF show real contract language instead of a one-line stand-in.
 class ContractClause {

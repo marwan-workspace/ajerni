@@ -41,7 +41,7 @@ const sqlByTag = {
   Viewings: '`g2a-viewings.sql`, `g2b-viewing-reminders.sql`',
   Offers: '`g2a-offers.sql`',
   Contracts: '`g2b-contract-drafts.sql`, `g2b-contract-reviews.sql`, `g5-lease-renewal-requests.sql`, `gp1-reviewer-and-history-boundaries.sql`',
-  'Local Demo Signing': '`g2b-contract-reviews.sql`, `g5-demo-tenancy.sql`',
+  'Agreement signing (simulation)': '`g2b-contract-reviews.sql`, `g5-simulated-tenancy.sql`',
   Inspections: '`g2b-inspections.sql`, `g2b-inspection-evidence.sql`, `g2b-inspection-reviews.sql`',
   Maintenance: '`g5-maintenance-requests.sql`',
   'Simulated rent ledger': '`g5-simulated-rent-ledger.sql`',
@@ -54,7 +54,7 @@ const sqlByTag = {
   'Local ownership simulation': '`g3-simulated-ownership-review.sql`',
   'Amman apartment asking prices': '`gp1-market-snapshots.sql`',
   'Jordan rental information pilot': '`gp1-copilot-limits.sql`',
-  'Fictional source lookup': 'Stateless fictional fixture (`demo-copilot.controller.spec.ts`)',
+  'Fictional source lookup': 'Stateless fictional fixture (`simulated-copilot.controller.spec.ts`)',
 };
 
 const rows = [];
@@ -81,7 +81,7 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
     const l3Cell = l3Parts.length ? l3Parts.join(' · ') : 'Not in L3';
     const l4 = sqlByTag[tag] ?? '—';
 
-    let gap = 'None (live L3 + PG 18 RLS)';
+    let gap = 'None (live L3 + SQL RLS)';
     if (!isBearer) {
       gap = hasSuccess
         ? 'None (public route — role denial N/A, verified in L3)'
@@ -131,7 +131,7 @@ const lines = [
   '',
   `Generated from [openapi.json](openapi.json) (**${totalOps} operations** across **${groupCount} groups**: **${bearerOps} Bearer-protected**, **${publicOps} public**) and live 5-actor execution of \`backend/scripts/verify-endpoint-permissions.mjs\`.`,
   '',
-  `> **Accounting honesty:** Group coverage (${groupCount}/${groupCount} groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL 18 RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).`,
+  `> **Accounting honesty:** Group coverage (${groupCount}/${groupCount} groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).`,
   '',
   '## Exact Operation Counts',
   '',
@@ -139,15 +139,15 @@ const lines = [
   '| --- | ---: | ---: | --- |',
   `| **L1 — Anonymous & invalid-Bearer 401 sweep** (\`auth-boundaries.e2e-spec.ts\`) | **${bearerOps}** | ${bearerOps} private ops | No (NestJS + real \`SupabaseAuthGuard\`) |`,
   `| **L2 — Mocked ES256 authenticated e2e** (\`property-history-permissions\`, \`owner-listing-specs\`) | **${l2AuthOps.size}** | ${bearerOps} private ops | No (signed ES256 JWT + mocked RPC) |`,
-  `| **L3 — Live 5-actor API matrix (any check: success or denial)** | **${l3AnyCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
-  `| **L3 — Live authorized HTTP success (200/201/204)** | **${l3SuccessCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
-  `| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **${l3DeniedCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
-  `| **L3 — Both live authorized success AND live outsider/role denial** | **${l3BothCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PG 18 RLS)** |`,
+  `| **L3 — Live 5-actor API matrix (any check: success or denial)** | **${l3AnyCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
+  `| **L3 — Live authorized HTTP success (200/201/204)** | **${l3SuccessCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
+  `| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **${l3DeniedCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
+  `| **L3 — Both live authorized success AND live outsider/role denial** | **${l3BothCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
   `| **Operations not yet executed in L3** (${l3UncoveredPrivate} private covered by L1 401 + L4 SQL RLS/L5; ${l3UncoveredPublic} public covered by L5/unit) | **${l3Uncovered}** | ${totalOps} ops | L4 SQL RLS is real PG 18 |`,
   '',
   `## Operation-by-Operation Register (All ${totalOps} Operations)`,
   '',
-  '| Group | Operation | L1 (Auth Guard) | L2 (Mocked Auth e2e) | L3 (Live 5-Actor Real PG 18 RLS) | L4 (Real PG 18 SQL RLS) | Remaining Gap |',
+  '| Group | Operation | L1 (Auth Guard) | L2 (Mocked Auth e2e) | L3 (Live 5-Actor PostgreSQL RLS) | L4 (Real PG 18 SQL RLS) | Remaining Gap |',
   '| --- | --- | --- | --- | --- | --- | --- |',
   ...rows.map(
     (r) => `| ${r.tag} | \`${r.key}\` | ${r.l1} | ${r.l2} | ${r.l3Cell} | ${r.l4} | ${r.gap} |`,

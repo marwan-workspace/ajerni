@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.0",
   "paths": {
-    "/api/v1/demo-copilot/lookup": {
+    "/api/v1/sample-copilot/lookup": {
       "post": {
-        "operationId": "DemoCopilotController_lookup",
+        "operationId": "SimulatedCopilotController_lookup",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -1372,9 +1372,9 @@
         ]
       }
     },
-    "/api/v1/demo-identity/me": {
+    "/api/v1/identity-checks/me": {
       "get": {
-        "operationId": "DemoIdentityController_status",
+        "operationId": "SimulatedIdentityController_status",
         "parameters": [],
         "responses": {
           "200": {
@@ -1382,7 +1382,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoIdentityStateDto"
+                  "$ref": "#/components/schemas/SimulatedIdentityStateDto"
                 }
               }
             }
@@ -1448,14 +1448,14 @@
         ]
       },
       "post": {
-        "operationId": "DemoIdentityController_submit",
+        "operationId": "SimulatedIdentityController_submit",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubmitDemoIdentityDto"
+                "$ref": "#/components/schemas/SubmitSimulatedIdentityDto"
               }
             }
           }
@@ -1466,7 +1466,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoIdentityCaseDto"
+                  "$ref": "#/components/schemas/SimulatedIdentityCaseDto"
                 }
               }
             }
@@ -1532,9 +1532,9 @@
         ]
       }
     },
-    "/api/v1/demo-identity/reviews": {
+    "/api/v1/identity-checks/reviews": {
       "get": {
-        "operationId": "DemoIdentityController_queue",
+        "operationId": "SimulatedIdentityController_queue",
         "parameters": [],
         "responses": {
           "200": {
@@ -1542,7 +1542,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoIdentityQueueDto"
+                  "$ref": "#/components/schemas/SimulatedIdentityQueueDto"
                 }
               }
             }
@@ -1608,9 +1608,9 @@
         ]
       }
     },
-    "/api/v1/demo-identity/reviews/{id}": {
+    "/api/v1/identity-checks/reviews/{id}": {
       "put": {
-        "operationId": "DemoIdentityController_decision",
+        "operationId": "SimulatedIdentityController_decision",
         "parameters": [
           {
             "name": "id",
@@ -1626,7 +1626,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecideDemoIdentityDto"
+                "$ref": "#/components/schemas/DecideSimulatedIdentityDto"
               }
             }
           }
@@ -1637,7 +1637,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoIdentityCaseDto"
+                  "$ref": "#/components/schemas/SimulatedIdentityCaseDto"
                 }
               }
             }
@@ -4954,9 +4954,9 @@
         ]
       }
     },
-    "/api/v1/demo-ownership/listings/{id}": {
+    "/api/v1/ownership-checks/listings/{id}": {
       "get": {
-        "operationId": "DemoOwnershipController_status",
+        "operationId": "SimulatedOwnershipController_status",
         "parameters": [
           {
             "name": "id",
@@ -4973,7 +4973,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoOwnershipStateDto"
+                  "$ref": "#/components/schemas/SimulatedOwnershipStateDto"
                 }
               }
             }
@@ -5039,7 +5039,7 @@
         ]
       },
       "post": {
-        "operationId": "DemoOwnershipController_submit",
+        "operationId": "SimulatedOwnershipController_submit",
         "parameters": [
           {
             "name": "id",
@@ -5055,7 +5055,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubmitDemoOwnershipDto"
+                "$ref": "#/components/schemas/SubmitSimulatedOwnershipDto"
               }
             }
           }
@@ -5066,7 +5066,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoOwnershipCaseDto"
+                  "$ref": "#/components/schemas/SimulatedOwnershipCaseDto"
                 }
               }
             }
@@ -5132,9 +5132,9 @@
         ]
       }
     },
-    "/api/v1/demo-ownership/reviews": {
+    "/api/v1/ownership-checks/reviews": {
       "get": {
-        "operationId": "DemoOwnershipController_queue",
+        "operationId": "SimulatedOwnershipController_queue",
         "parameters": [],
         "responses": {
           "200": {
@@ -5142,7 +5142,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoOwnershipQueueDto"
+                  "$ref": "#/components/schemas/SimulatedOwnershipQueueDto"
                 }
               }
             }
@@ -5208,9 +5208,9 @@
         ]
       }
     },
-    "/api/v1/demo-ownership/reviews/{id}": {
+    "/api/v1/ownership-checks/reviews/{id}": {
       "put": {
-        "operationId": "DemoOwnershipController_decision",
+        "operationId": "SimulatedOwnershipController_decision",
         "parameters": [
           {
             "name": "id",
@@ -5226,7 +5226,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecideDemoOwnershipDto"
+                "$ref": "#/components/schemas/DecideSimulatedOwnershipDto"
               }
             }
           }
@@ -5237,7 +5237,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoOwnershipCaseDto"
+                  "$ref": "#/components/schemas/SimulatedOwnershipCaseDto"
                 }
               }
             }
@@ -6807,7 +6807,7 @@
         ]
       }
     },
-    "/api/v1/contracts/{id}/renewal/{proposal}/demo-draft": {
+    "/api/v1/contracts/{id}/renewal/{proposal}/renewal-draft": {
       "post": {
         "operationId": "ContractsController_prepareRenewal",
         "parameters": [
@@ -7894,9 +7894,9 @@
         ]
       }
     },
-    "/api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate": {
+    "/api/v1/contracts/{id}/versions/{versionId}/signing/activate": {
       "post": {
-        "operationId": "DemoSigningController_activate",
+        "operationId": "SimulatedSigningController_activate",
         "parameters": [
           {
             "name": "id",
@@ -8006,13 +8006,13 @@
           }
         ],
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
-    "/api/v1/contracts/{id}/versions/{versionId}/demo-signing": {
+    "/api/v1/contracts/{id}/versions/{versionId}/signing": {
       "get": {
-        "operationId": "DemoSigningController_status",
+        "operationId": "SimulatedSigningController_status",
         "parameters": [
           {
             "name": "id",
@@ -8037,7 +8037,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoSigningStatusDto"
+                  "$ref": "#/components/schemas/SimulatedSigningStatusDto"
                 }
               }
             }
@@ -8109,13 +8109,13 @@
           }
         ],
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
-    "/api/v1/contracts/{id}/versions/{versionId}/demo-signing/challenges": {
+    "/api/v1/contracts/{id}/versions/{versionId}/signing/challenges": {
       "post": {
-        "operationId": "DemoSigningController_issue",
+        "operationId": "SimulatedSigningController_issue",
         "parameters": [
           {
             "name": "id",
@@ -8150,7 +8150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoSigningChallengeDto"
+                  "$ref": "#/components/schemas/SimulatedSigningChallengeDto"
                 }
               }
             }
@@ -8242,13 +8242,13 @@
           }
         ],
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
-    "/api/v1/contracts/{id}/versions/{versionId}/demo-signing/confirm": {
+    "/api/v1/contracts/{id}/versions/{versionId}/signing/confirm": {
       "post": {
-        "operationId": "DemoSigningController_confirm",
+        "operationId": "SimulatedSigningController_confirm",
         "parameters": [
           {
             "name": "id",
@@ -8272,7 +8272,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmDemoSignatureDto"
+                "$ref": "#/components/schemas/ConfirmSimulatedSignatureDto"
               }
             }
           }
@@ -8283,7 +8283,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoSigningStatusDto"
+                  "$ref": "#/components/schemas/SimulatedSigningStatusDto"
                 }
               }
             }
@@ -8355,13 +8355,13 @@
           }
         ],
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
-    "/api/v1/contracts/{id}/versions/{versionId}/demo-document": {
+    "/api/v1/contracts/{id}/versions/{versionId}/document": {
       "post": {
-        "operationId": "DemoDocumentController_issue",
+        "operationId": "SimulatedDocumentController_issue",
         "parameters": [
           {
             "name": "id",
@@ -8396,7 +8396,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoDocumentDto"
+                  "$ref": "#/components/schemas/SimulatedDocumentDto"
                 }
               }
             }
@@ -8458,13 +8458,13 @@
           }
         ],
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
-    "/api/v1/contracts/{id}/versions/{versionId}/demo-document/content": {
+    "/api/v1/contracts/{id}/versions/{versionId}/document/content": {
       "get": {
-        "operationId": "DemoDocumentController_read",
+        "operationId": "SimulatedDocumentController_read",
         "parameters": [
           {
             "name": "id",
@@ -8552,13 +8552,13 @@
           }
         ],
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
-    "/api/v1/demo-agreement-verification/{id}": {
+    "/api/v1/agreement-verification/{id}": {
       "get": {
-        "operationId": "DemoDocumentVerificationController_verify",
+        "operationId": "SimulatedDocumentVerificationController_verify",
         "parameters": [
           {
             "name": "id",
@@ -8622,7 +8622,7 @@
           }
         },
         "tags": [
-          "Local Demo Signing"
+          "Agreement signing (simulation)"
         ]
       }
     },
@@ -13749,7 +13749,7 @@
           "fullName"
         ]
       },
-      "DemoIdentityCaseDto": {
+      "SimulatedIdentityCaseDto": {
         "type": "object",
         "properties": {
           "scenario": {
@@ -13778,7 +13778,7 @@
           "status"
         ]
       },
-      "DemoIdentityStateDto": {
+      "SimulatedIdentityStateDto": {
         "type": "object",
         "properties": {
           "canReview": {
@@ -13789,7 +13789,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/DemoIdentityCaseDto"
+                "$ref": "#/components/schemas/SimulatedIdentityCaseDto"
               }
             ]
           }
@@ -13799,7 +13799,7 @@
           "request"
         ]
       },
-      "SubmitDemoIdentityDto": {
+      "SubmitSimulatedIdentityDto": {
         "type": "object",
         "properties": {
           "scenario": {
@@ -13814,13 +13814,13 @@
           "scenario"
         ]
       },
-      "DemoIdentityQueueDto": {
+      "SimulatedIdentityQueueDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DemoIdentityCaseDto"
+              "$ref": "#/components/schemas/SimulatedIdentityCaseDto"
             }
           }
         },
@@ -13828,7 +13828,7 @@
           "items"
         ]
       },
-      "DecideDemoIdentityDto": {
+      "DecideSimulatedIdentityDto": {
         "type": "object",
         "properties": {
           "decision": {
@@ -14579,7 +14579,7 @@
           "ids"
         ]
       },
-      "DemoOwnershipCaseDto": {
+      "SimulatedOwnershipCaseDto": {
         "type": "object",
         "properties": {
           "scenario": {
@@ -14613,7 +14613,7 @@
           "status"
         ]
       },
-      "DemoOwnershipStateDto": {
+      "SimulatedOwnershipStateDto": {
         "type": "object",
         "properties": {
           "request": {
@@ -14621,7 +14621,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/DemoOwnershipCaseDto"
+                "$ref": "#/components/schemas/SimulatedOwnershipCaseDto"
               }
             ]
           }
@@ -14630,7 +14630,7 @@
           "request"
         ]
       },
-      "SubmitDemoOwnershipDto": {
+      "SubmitSimulatedOwnershipDto": {
         "type": "object",
         "properties": {
           "scenario": {
@@ -14645,13 +14645,13 @@
           "scenario"
         ]
       },
-      "DemoOwnershipQueueDto": {
+      "SimulatedOwnershipQueueDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DemoOwnershipCaseDto"
+              "$ref": "#/components/schemas/SimulatedOwnershipCaseDto"
             }
           }
         },
@@ -14659,7 +14659,7 @@
           "items"
         ]
       },
-      "DecideDemoOwnershipDto": {
+      "DecideSimulatedOwnershipDto": {
         "type": "object",
         "properties": {
           "decision": {
@@ -15796,7 +15796,7 @@
           "expectedSha256"
         ]
       },
-      "DemoSigningStatusDto": {
+      "SimulatedSigningStatusDto": {
         "type": "object",
         "properties": {
           "yourSignedAt": {
@@ -15815,7 +15815,7 @@
           "otherSignedAt"
         ]
       },
-      "DemoSigningChallengeDto": {
+      "SimulatedSigningChallengeDto": {
         "type": "object",
         "properties": {
           "challengeId": {
@@ -15827,7 +15827,7 @@
           "challengeId"
         ]
       },
-      "ConfirmDemoSignatureDto": {
+      "ConfirmSimulatedSignatureDto": {
         "type": "object",
         "properties": {
           "expectedSha256": {
@@ -15856,7 +15856,7 @@
           "consent"
         ]
       },
-      "DemoDocumentDto": {
+      "SimulatedDocumentDto": {
         "type": "object",
         "properties": {
           "id": {

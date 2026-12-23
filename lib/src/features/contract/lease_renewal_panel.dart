@@ -8,7 +8,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../auth/connected_account_screen.dart';
 import 'contract_revision_editor.dart';
-import 'demo_signing_panel.dart' show demoSigningEnabled;
+import 'simulated_signing_panel.dart' show simulatedSigningEnabled;
 
 class LeaseRenewalPanel extends ConsumerStatefulWidget {
   const LeaseRenewalPanel({
@@ -82,7 +82,7 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
       final id = await ref
           .read(connectedAccountProvider.notifier)
           .runAuthenticated(
-            () => repository.prepareDemoRenewal(widget.contract.id, proposal),
+            () => repository.prepareSimulatedRenewal(widget.contract.id, proposal),
           );
       if (mounted && _sameActor) {
         await context.push(
@@ -91,7 +91,7 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
       }
     } on Exception {
       if (mounted && _sameActor) {
-        setState(() => _error = 'demoRenewalUnavailable');
+        setState(() => _error = 'simulatedRenewalUnavailable');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -142,10 +142,10 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
             ],
             if (proposal != null) ...[
               Text(context.t('leaseRenewal_${proposal.status}')),
-              if (demoSigningEnabled && proposal.status == 'agreed')
+              if (simulatedSigningEnabled && proposal.status == 'agreed')
                 OutlinedButton(
                   onPressed: _busy ? null : () => _prepare(proposal.id),
-                  child: Text(context.t('demoPrepareRenewal')),
+                  child: Text(context.t('simulatedPrepareRenewal')),
                 ),
               Text(
                 context.t('publicRentPrice', {

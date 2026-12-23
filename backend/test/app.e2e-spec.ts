@@ -763,8 +763,8 @@ describe('G1 routing and validation', () => {
 
   it('guards demo-only activation and renewal preparation on hosted APIs', async () => {
     const base = '/api/v1/contracts/' + draftId;
-    const activate = base + '/versions/' + owner + '/demo-signing/activate';
-    const renewal = base + '/renewal/' + owner + '/demo-draft';
+    const activate = base + '/versions/' + owner + '/signing/activate';
+    const renewal = base + '/renewal/' + owner + '/renewal-draft';
     for (const path of [activate, renewal]) {
       await request(app.getHttpServer()).post(path).expect(401);
       await request(app.getHttpServer())
@@ -780,9 +780,9 @@ describe('G1 routing and validation', () => {
       .expect(400);
   });
 
-  it('guards demo signing, requires explicit consent, and disables it for the hosted API', async () => {
+  it('guards simulated signing, requires explicit consent, and disables it for the hosted API', async () => {
     const base =
-      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-signing';
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/signing';
     const payload = {
       expectedSha256: 'a'.repeat(64),
       challengeId: draftId,
@@ -808,7 +808,7 @@ describe('G1 routing and validation', () => {
 
   it('requires authentication for the private PDF and disables demo verification on hosted APIs', async () => {
     const doc =
-      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/demo-document';
+      '/api/v1/contracts/' + draftId + '/versions/' + owner + '/document';
     await request(app.getHttpServer())
       .get(doc + '/content')
       .expect(401);
@@ -817,12 +817,12 @@ describe('G1 routing and validation', () => {
       .set('Authorization', 'Bearer ' + token)
       .expect(404);
     await request(app.getHttpServer())
-      .get('/api/v1/demo-agreement-verification/' + draftId)
+      .get('/api/v1/agreement-verification/' + draftId)
       .expect(404);
   });
 
   it('keeps simulated identity unavailable on hosted APIs and rejects unexpected evidence fields', async () => {
-    const endpoint = '/api/v1/demo-identity/me';
+    const endpoint = '/api/v1/identity-checks/me';
     await request(app.getHttpServer()).get(endpoint).expect(401);
     await request(app.getHttpServer())
       .get(endpoint)
@@ -836,7 +836,7 @@ describe('G1 routing and validation', () => {
   });
 
   it('requires authentication and keeps ownership simulation unavailable on hosted APIs', async () => {
-    const endpoint = '/api/v1/demo-ownership/listings/' + draftId;
+    const endpoint = '/api/v1/ownership-checks/listings/' + draftId;
     await request(app.getHttpServer()).get(endpoint).expect(401);
     await request(app.getHttpServer())
       .get(endpoint)

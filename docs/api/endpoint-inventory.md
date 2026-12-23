@@ -14,7 +14,7 @@ The [authentication test](../../backend/test/auth-boundaries.e2e-spec.ts) sends 
 
 ## Routes without a bearer token
 
-- `GET /api/v1/demo-agreement-verification/{id}`
+- `GET /api/v1/agreement-verification/{id}`
 - `GET /api/v1/health`
 - `GET /api/v1/health/ready`
 - `GET /api/v1/properties`
@@ -22,11 +22,23 @@ The [authentication test](../../backend/test/auth-boundaries.e2e-spec.ts) sends 
 - `GET /api/v1/properties/{propertyId}/photos`
 - `GET /api/v1/properties/{propertyId}/photos/{photoId}/content`
 
-Public listing reads are limited to published projections. The demo verifier requires the local signing configuration. Its HTML supports digest comparison, while agreement downloads require participant access. The health endpoints report process and public data API state separately.
+Public listing reads are limited to published projections. The simulation verifier requires the local signing configuration. Its HTML supports digest comparison, while agreement downloads require participant access. The health endpoints report process and public data API state separately.
 
 ## Reading the tables
 
 The input column lists the JSON body type and query names. An asterisk marks a required query parameter. Braces in paths indicate path parameters. The key column marks the required idempotency header. Error codes include globally declared responses and do not imply every status is reachable for every operation.
+
+### Agreement signing (simulation)
+
+| Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| GET | `/api/v1/agreement-verification/{id}`<br>[SimulatedDocumentVerificationController_verify](../../backend/src/contracts/simulated-document.controller.ts) | Public | — | — | 200 `text/html` | 400, 404, 500, 503 | no-store |
+| POST | `/api/v1/contracts/{id}/versions/{versionId}/document`<br>[SimulatedDocumentController_issue](../../backend/src/contracts/simulated-document.controller.ts) | Bearer | `FrozenVersionDigestDto` | — | 201 `SimulatedDocumentDto` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/contracts/{id}/versions/{versionId}/document/content`<br>[SimulatedDocumentController_read](../../backend/src/contracts/simulated-document.controller.ts) | Bearer | — | — | 200 `application/pdf` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/contracts/{id}/versions/{versionId}/signing`<br>[SimulatedSigningController_status](../../backend/src/contracts/simulated-signing.controller.ts) | Bearer | — | — | 200 `SimulatedSigningStatusDto` | 400, 401, 404, 409, 500, 503 | no-store |
+| POST | `/api/v1/contracts/{id}/versions/{versionId}/signing/activate`<br>[SimulatedSigningController_activate](../../backend/src/contracts/simulated-signing.controller.ts) | Bearer | `FrozenVersionDigestDto` | — | 204 no body | 400, 401, 403, 404, 409, 500, 503 | no-store |
+| POST | `/api/v1/contracts/{id}/versions/{versionId}/signing/challenges`<br>[SimulatedSigningController_issue](../../backend/src/contracts/simulated-signing.controller.ts) | Bearer | `FrozenVersionDigestDto` | — | 201 `SimulatedSigningChallengeDto` | 400, 401, 403, 404, 409, 429, 500, 503 | no-store |
+| POST | `/api/v1/contracts/{id}/versions/{versionId}/signing/confirm`<br>[SimulatedSigningController_confirm](../../backend/src/contracts/simulated-signing.controller.ts) | Bearer | `ConfirmSimulatedSignatureDto` | — | 200 `SimulatedSigningStatusDto` | 400, 401, 404, 409, 500, 503 | no-store |
 
 ### Amman apartment asking prices
 
@@ -46,7 +58,7 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | GET | `/api/v1/contracts/{id}/renewal`<br>[ContractsController_renewal](../../backend/src/contracts/contracts.controller.ts) | Bearer | — | — | 200 `LeaseRenewalStateDto` | 400, 401, 404, 500, 503 | no-store |
 | POST | `/api/v1/contracts/{id}/renewal`<br>[ContractsController_proposeRenewal](../../backend/src/contracts/contracts.controller.ts) | Bearer | `ProposeLeaseRenewalDto` | Yes | 201 `LeaseRenewalReceiptDto` | 400, 401, 404, 409, 500, 503 | no-store |
 | PUT | `/api/v1/contracts/{id}/renewal/{proposal}`<br>[ContractsController_respondToRenewal](../../backend/src/contracts/contracts.controller.ts) | Bearer | `RespondToLeaseRenewalDto` | — | 204 no body | 400, 401, 404, 409, 500, 503 | no-store |
-| POST | `/api/v1/contracts/{id}/renewal/{proposal}/demo-draft`<br>[ContractsController_prepareRenewal](../../backend/src/contracts/contracts.controller.ts) | Bearer | — | — | 201 `LeaseRenewalReceiptDto` | 400, 401, 404, 409, 500, 503 | no-store |
+| POST | `/api/v1/contracts/{id}/renewal/{proposal}/renewal-draft`<br>[ContractsController_prepareRenewal](../../backend/src/contracts/contracts.controller.ts) | Bearer | — | — | 201 `LeaseRenewalReceiptDto` | 400, 401, 404, 409, 500, 503 | no-store |
 | POST | `/api/v1/contracts/{id}/versions`<br>[ContractsController_proposeVersion](../../backend/src/contracts/contracts.controller.ts) | Bearer | `ProposeContractVersionDto` | Yes | 201 `ContractVersionDto` | 400, 401, 404, 409, 500, 503 | no-store |
 | GET | `/api/v1/contracts/{id}/versions/{versionId}/reviews`<br>[ContractReviewsController_list](../../backend/src/contracts/contract-reviews.controller.ts) | Bearer | — | — | 200 `VersionReviewsDto` | 400, 401, 404, 500, 503 | no-store |
 | POST | `/api/v1/contracts/{id}/versions/{versionId}/reviews`<br>[ContractReviewsController_record](../../backend/src/contracts/contract-reviews.controller.ts) | Bearer | `RecordVersionReviewDto` | — | 201 `VersionReviewDto` | 400, 401, 404, 409, 500, 503 | — |
@@ -89,7 +101,7 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 
 | Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | `/api/v1/demo-copilot/lookup`<br>[DemoCopilotController_lookup](../../backend/src/legal-copilot/demo-copilot.controller.ts) | Bearer | `QuestionDto` | — | 200 `LookupDto` | 400, 401, 404, 500, 503 | no-store |
+| POST | `/api/v1/sample-copilot/lookup`<br>[SimulatedCopilotController_lookup](../../backend/src/legal-copilot/simulated-copilot.controller.ts) | Bearer | `QuestionDto` | — | 200 `LookupDto` | 400, 401, 404, 500, 503 | no-store |
 
 ### Health
 
@@ -152,35 +164,23 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | GET | `/api/v1/listing-reports/{reportId}/appeal`<br>[ListingReportAppealsController_findMine](../../backend/src/listing-reports/listing-report-appeals.controller.ts) | Bearer | — | — | 200 `ListingReportAppealDto` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/listing-reports/{reportId}/appeal`<br>[ListingReportAppealsController_submit](../../backend/src/listing-reports/listing-report-appeals.controller.ts) | Bearer | `SubmitListingReportAppealDto` | — | 200 `ListingReportAppealDto` | 400, 401, 404, 409, 500, 503 | no-store |
 
-### Local Demo Signing
-
-| Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| POST | `/api/v1/contracts/{id}/versions/{versionId}/demo-document`<br>[DemoDocumentController_issue](../../backend/src/contracts/demo-document.controller.ts) | Bearer | `FrozenVersionDigestDto` | — | 201 `DemoDocumentDto` | 400, 401, 404, 500, 503 | no-store |
-| GET | `/api/v1/contracts/{id}/versions/{versionId}/demo-document/content`<br>[DemoDocumentController_read](../../backend/src/contracts/demo-document.controller.ts) | Bearer | — | — | 200 `application/pdf` | 400, 401, 404, 500, 503 | no-store |
-| GET | `/api/v1/contracts/{id}/versions/{versionId}/demo-signing`<br>[DemoSigningController_status](../../backend/src/contracts/demo-signing.controller.ts) | Bearer | — | — | 200 `DemoSigningStatusDto` | 400, 401, 404, 409, 500, 503 | no-store |
-| POST | `/api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate`<br>[DemoSigningController_activate](../../backend/src/contracts/demo-signing.controller.ts) | Bearer | `FrozenVersionDigestDto` | — | 204 no body | 400, 401, 403, 404, 409, 500, 503 | no-store |
-| POST | `/api/v1/contracts/{id}/versions/{versionId}/demo-signing/challenges`<br>[DemoSigningController_issue](../../backend/src/contracts/demo-signing.controller.ts) | Bearer | `FrozenVersionDigestDto` | — | 201 `DemoSigningChallengeDto` | 400, 401, 403, 404, 409, 429, 500, 503 | no-store |
-| POST | `/api/v1/contracts/{id}/versions/{versionId}/demo-signing/confirm`<br>[DemoSigningController_confirm](../../backend/src/contracts/demo-signing.controller.ts) | Bearer | `ConfirmDemoSignatureDto` | — | 200 `DemoSigningStatusDto` | 400, 401, 404, 409, 500, 503 | no-store |
-| GET | `/api/v1/demo-agreement-verification/{id}`<br>[DemoDocumentVerificationController_verify](../../backend/src/contracts/demo-document.controller.ts) | Public | — | — | 200 `text/html` | 400, 404, 500, 503 | no-store |
-
 ### Local identity simulation
 
 | Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/demo-identity/me`<br>[DemoIdentityController_status](../../backend/src/profiles/demo-identity.controller.ts) | Bearer | — | — | 200 `DemoIdentityStateDto` | 400, 401, 404, 500, 503 | no-store |
-| POST | `/api/v1/demo-identity/me`<br>[DemoIdentityController_submit](../../backend/src/profiles/demo-identity.controller.ts) | Bearer | `SubmitDemoIdentityDto` | — | 201 `DemoIdentityCaseDto` | 400, 401, 404, 500, 503 | no-store |
-| GET | `/api/v1/demo-identity/reviews`<br>[DemoIdentityController_queue](../../backend/src/profiles/demo-identity.controller.ts) | Bearer | — | — | 200 `DemoIdentityQueueDto` | 400, 401, 404, 500, 503 | no-store |
-| PUT | `/api/v1/demo-identity/reviews/{id}`<br>[DemoIdentityController_decision](../../backend/src/profiles/demo-identity.controller.ts) | Bearer | `DecideDemoIdentityDto` | — | 200 `DemoIdentityCaseDto` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/identity-checks/me`<br>[SimulatedIdentityController_status](../../backend/src/profiles/simulated-identity.controller.ts) | Bearer | — | — | 200 `SimulatedIdentityStateDto` | 400, 401, 404, 500, 503 | no-store |
+| POST | `/api/v1/identity-checks/me`<br>[SimulatedIdentityController_submit](../../backend/src/profiles/simulated-identity.controller.ts) | Bearer | `SubmitSimulatedIdentityDto` | — | 201 `SimulatedIdentityCaseDto` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/identity-checks/reviews`<br>[SimulatedIdentityController_queue](../../backend/src/profiles/simulated-identity.controller.ts) | Bearer | — | — | 200 `SimulatedIdentityQueueDto` | 400, 401, 404, 500, 503 | no-store |
+| PUT | `/api/v1/identity-checks/reviews/{id}`<br>[SimulatedIdentityController_decision](../../backend/src/profiles/simulated-identity.controller.ts) | Bearer | `DecideSimulatedIdentityDto` | — | 200 `SimulatedIdentityCaseDto` | 400, 401, 404, 500, 503 | no-store |
 
 ### Local ownership simulation
 
 | Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/demo-ownership/listings/{id}`<br>[DemoOwnershipController_status](../../backend/src/properties/demo-ownership.controller.ts) | Bearer | — | — | 200 `DemoOwnershipStateDto` | 400, 401, 404, 500, 503 | no-store |
-| POST | `/api/v1/demo-ownership/listings/{id}`<br>[DemoOwnershipController_submit](../../backend/src/properties/demo-ownership.controller.ts) | Bearer | `SubmitDemoOwnershipDto` | — | 201 `DemoOwnershipCaseDto` | 400, 401, 404, 500, 503 | no-store |
-| GET | `/api/v1/demo-ownership/reviews`<br>[DemoOwnershipController_queue](../../backend/src/properties/demo-ownership.controller.ts) | Bearer | — | — | 200 `DemoOwnershipQueueDto` | 400, 401, 404, 500, 503 | no-store |
-| PUT | `/api/v1/demo-ownership/reviews/{id}`<br>[DemoOwnershipController_decision](../../backend/src/properties/demo-ownership.controller.ts) | Bearer | `DecideDemoOwnershipDto` | — | 200 `DemoOwnershipCaseDto` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/ownership-checks/listings/{id}`<br>[SimulatedOwnershipController_status](../../backend/src/properties/simulated-ownership.controller.ts) | Bearer | — | — | 200 `SimulatedOwnershipStateDto` | 400, 401, 404, 500, 503 | no-store |
+| POST | `/api/v1/ownership-checks/listings/{id}`<br>[SimulatedOwnershipController_submit](../../backend/src/properties/simulated-ownership.controller.ts) | Bearer | `SubmitSimulatedOwnershipDto` | — | 201 `SimulatedOwnershipCaseDto` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/ownership-checks/reviews`<br>[SimulatedOwnershipController_queue](../../backend/src/properties/simulated-ownership.controller.ts) | Bearer | — | — | 200 `SimulatedOwnershipQueueDto` | 400, 401, 404, 500, 503 | no-store |
+| PUT | `/api/v1/ownership-checks/reviews/{id}`<br>[SimulatedOwnershipController_decision](../../backend/src/properties/simulated-ownership.controller.ts) | Bearer | `DecideSimulatedOwnershipDto` | — | 200 `SimulatedOwnershipCaseDto` | 400, 401, 404, 500, 503 | no-store |
 
 ### Maintenance
 

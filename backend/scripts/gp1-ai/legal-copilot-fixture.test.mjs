@@ -9,7 +9,7 @@ const passages = [
     section: 'Example A',
     language: 'en',
     excerpt:
-      'A sample rent receipt appears in the demo ledger after the mock confirmation.',
+      'A sample rent receipt appears in the simulated ledger after the mock confirmation.',
     synthetic: true,
   },
   {
