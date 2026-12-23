@@ -12,7 +12,10 @@ reviews remain separate release evidence. No production deployment.
 - Found a corrupted synthetic renter name. The permission script read fullName
   instead of full_name and ignored its failed cleanup. Restored the seed name
   through the local API. The focused five-actor profile check passed with
-  read-back after rename and restoration. Full matrix counts remain historical.
+  read-back after rename and restoration. Full live rerun passed
+  15/15 groups with 137 successes and 104 role or outsider denials. A rapid
+  repeat returned 429 on signing. Allow a full minute between runs. No
+  corrupted profile names remained after the successful rerun.
 - Backend verifier passed (201 unit, 67 HTTP, build, lint and OpenAPI).
   Python valuation tests passed 13/13. Prices tab shows the rental limitation.
 - Local sale CSV evaluation on 1,327 sale ads from one date reproduced the
