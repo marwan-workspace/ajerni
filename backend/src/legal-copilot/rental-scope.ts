@@ -11,7 +11,8 @@ function normalize(v: string) {
     .replace(/ة/gu, 'ه')
     .replace(/[?؟.,،!]/gu, ' ')
     .trim()
-    .replace(/ +/g, ' ');
+    .replace(/ +/g, ' ')
+    .replace(/\b(landlord|lessor) hand over\b/gu, '$1 deliver');
 }
 
 function words(text: string) {
@@ -94,6 +95,9 @@ export function matchTopic(question: string): Query | undefined {
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
+  // The indexed handover passage describes condition, not delivery deadlines.
+  if (topic === 'handover' && includes(/^(when|date|dates|متي|موعد|تاريخ)$/u))
+    return;
   if (
     !municipal &&
     (topic === 'addendum' || topic === 'certificate' || topic === 'portal')
