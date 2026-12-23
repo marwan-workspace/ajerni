@@ -21,3 +21,15 @@ The second cohort runs the real queue as an assigned reviewer and compares an **
 Precision counts warranted referrals among flagged pairs. Recall counts flagged pairs among warranted referrals. F1 is their harmonic mean. Workload counts flagged pairs among the preselected cases. These fractions do not estimate marketplace prevalence, reviewer time or performance above the queue limits.
 
 The city rule flags the authorized banner and regional brochure. It misses a copied same-city interior and an altered image. The offline comparison finds the copied interior and avoids the banner, but flags an approved courtyard photo and still flags the regional brochure. It also misses the altered image. The additional referral and changed false positives need evaluation with independently reviewed, permitted examples. An owner may legitimately represent several properties or share advertising material with others. Keep the operational rule unchanged until a larger holdout includes these cases, mixed-language city names, edits and high-volume queue behavior.
+
+## Additional 20 synthetic pairs
+
+The [additional SQL fixture](../../supabase/tests/gp1-signal-additional.sql) runs the live reviewer function in a disposable transaction. These authored scenarios are regression examples, without independent labels. The offline alias comparison treats Amman and عمان as one city. The owner comparison uses internal identifiers only inside the fixture.
+
+| Rule | TP | FP | TN | FN | Precision | Recall | F1 | False positive rate | Referrals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current city | 5 | 4 | 8 | 3 | 55.6% | 62.5% | 58.8% | 33.3% | 9/20 |
+| Offline different owners | 6 | 3 | 9 | 2 | 66.7% | 75% | 70.6% | 25% | 9/20 |
+| Offline city alias | 4 | 3 | 9 | 4 | 57.1% | 50% | 53.3% | 25% | 7/20 |
+
+The owner comparison misses changed imagery and a misleading same-owner repost. Shared covers and authorized common areas can still generate false referrals. Keep reviewer decisions manual and collect independently labeled examples before changing the operational rule.
