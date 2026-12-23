@@ -1,6 +1,6 @@
 # GP1 rehearsal on the disposable stack
 
-Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). For V3 use the forward migration history through 059. Confirm the API readiness endpoint before launching. Keep an existing disposable project and its backup separate from other histories. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
+Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). For V3 use the forward migration history through 069. Confirm the API readiness endpoint before launching. Keep an existing disposable project and its backup separate from other histories. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
 
 ## Prepare the host
 
@@ -33,7 +33,7 @@ The Android emulator uses 10.0.2.2 for host ports 3000 and 54321. The Android bu
 
 The disposable seed adds 12 bilingual apartments in Jubeiha, Shmeisani, Khalda, Abdoun, Sweifieh and Jabal Amman. Titles start with [Demo]. These examples are fictional. Keep them out of all valuation training sets. Ten examples have approximate pins and two are list-only. Running seed again leaves edits and reservations intact.
 
-With the API running, use `node backend/scripts/check-demo-rentals.mjs` before using these listings for negotiations. The check expects all 12 to be available and walks several pages. Select furnished rentals in Amman up to 350 JOD to find four examples including one exactly at 350. Parking plus an elevator in Khalda up to 400 JOD returns one example at 375. Other existing listings may also match. The check considers the reserved fixture IDs only.
+With the API running, use `node backend/scripts/check-fixture-rentals.mjs` before using these listings for negotiations. The check expects all 12 to be available and walks several pages. Select furnished rentals in Amman up to 350 JOD to find four examples including one exactly at 350. Parking plus an elevator in Khalda up to 400 JOD returns one example at 375. Other existing listings may also match. The check considers the reserved fixture IDs only.
 
 ## Demonstrate with synthetic participants
 
@@ -41,8 +41,8 @@ Use Profile to sign in. Home shares search state with Explore. Use Messages for 
 
 1. As owner, publish an available rental in Amman. As renter, browse, open it, send a message and offer rent. As owner, counter. As renter, accept that exact offer.
 2. Open My Contracts. Propose a revision and compare the rent and dates on both accounts. Approve the same current version. Old approvals cannot carry over.
-3. Give demo consent and confirm a separate code for each account via [local Mailpit](http://127.0.0.1:54324). Save the issued bilingual PDF twice. Compare the file hashes and open its QR destination. Select the original, then a copy with a changed byte. Expect a match and a mismatch respectively.
-4. Explicitly activate the issued demo agreement. Check the active tenancy, a private maintenance photo and a simulated receipt. A renewal proposal must leave its predecessor intact. Check the new version separately before activation.
+3. Give simulation consent and confirm a separate code for each account via [local Mailpit](http://127.0.0.1:54324). Save the issued bilingual PDF twice. Compare the file hashes and open its QR destination. Select the original, then a copy with a changed byte. Expect a match and a mismatch respectively.
+4. Explicitly activate the issued simulation agreement. Check the active tenancy, a private maintenance photo and a simulated receipt. A renewal proposal must leave its predecessor intact. Check the new version separately before activation.
 5. As outsider, confirm no private conversation, agreement, PDF or inspection photo is accessible. As a designated reviewer, check only the permitted queues. Use the second reviewer for an independent appeal.
 6. Repeat in Arabic and English. Record the device, OS, build SHA, actor role, step and observed result. Keep codes, private files and screenshots out of Git.
 

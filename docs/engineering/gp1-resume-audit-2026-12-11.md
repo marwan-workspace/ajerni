@@ -7,7 +7,7 @@
 | Git state | Started on `feat/gp1-valuation-fixtures` at `93a2e7c26bf1e5dff0167120421e0e587332bdbd`; tracked work clean; `dev` and `main` unchanged. |
 | Git identity | Configured author name `marwanshashtari`; private email not copied here. |
 | GitHub CLI | **Blocked:** both stored accounts failed authentication. No remote writes attempted. |
-| Local stack | Docker Engine 29.10.1, Supabase CLI 3.5.0. Six disposable local services running: five reported healthy and PostgREST was running without a health status; demo API health responded. |
+| Local stack | Docker Engine 29.10.1, Supabase CLI 3.5.0. Six disposable local services running: five reported healthy and PostgREST was running without a health status; simulation API health responded. |
 | APK/device | Existing ignored APK installed on emulator `emulator-5558`, Android API 36. |
 | Owner and renter | Both synthetic accounts opened contract `4375c4ad` from My Contracts. Both saw version 2, accepted revision 2, 352.750 JOD/month, both approvals and demo-signature confirmations. |
 | Workflow coverage | This resume was a read-only check of an already reserved/signed fixture, not a new publish/offer/revise/sign run. Prior Android evidence covers listing/offer entry; prior API/connected tests cover revisions, stale approval rejection, signing codes, retries and outsider denial. |
@@ -15,7 +15,7 @@
 | QR browser | **Not verified in current run:** Chrome was initialized without a personal account, but did not render a readable verifier result. Earlier local automated verifier checks are separate. |
 | Physical device/staging/CI | Not tested this session. |
 
-A transient Google Play services/System UI ANR appeared; waiting restored the emulator. The API and emulator were left running for review. The PDF embeds `127.0.0.1`, which points to the scanning phone itself; the host laptop can use its loopback. Confirm the intended public/LAN demo origin before a physical scan.
+A transient Google Play services/System UI ANR appeared; waiting restored the emulator. The API and emulator were left running for review. The PDF embeds `127.0.0.1`, which points to the scanning phone itself; the host laptop can use its loopback. Confirm the intended public/LAN simulation origin before a physical scan.
 
 ## Prior automated evidence (not rerun)
 

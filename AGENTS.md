@@ -10,7 +10,7 @@ See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17
 - Preserve branches, tags, PRs and authorship. Never rewrite history or push until GitHub identity and destination are verified. Don't tag features before accepted integration.
 - Inspect status before editing. Run the smallest applicable `node tool/verify.mjs` group and `git diff --check`. Don't claim staging, hosted CI, physical-device or real-world AI evidence from local tests.
 - Never commit `.env`, `.ajerni-tools/`, Supabase signing/JWT/service keys, private PDFs, emulator state, or personal source material. Essential docs belong in tracked `docs/`; `ajerni documents/` is locally excluded.
-- PR #84 merged into dev. Read the [integration record](docs/engineering/execution-state.md), the [feature matrix](docs/engineering/feature-status-matrix.md) and the [Pixel setup](docs/engineering/gp1-demo.md) before resuming. The local SDK may be visible under a Windows short name. Analyze lib, test and tool together.
+- PR #84 merged into dev. Read the [integration record](docs/engineering/execution-state.md), the [feature matrix](docs/engineering/feature-status-matrix.md) and the [Pixel setup](docs/engineering/gp1-rehearsal.md) before resuming. The local SDK may be visible under a Windows short name. Analyze lib, test and tool together.
 
 ## Review and verification
 

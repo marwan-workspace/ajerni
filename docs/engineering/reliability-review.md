@@ -6,7 +6,7 @@ Base 6b5c9b4 on the integration PR [#84](https://github.com/marwan-workspace/aje
 | --- | --- | --- |
 | P0 | A public repository with no protected integration or release branch, no push protection and first-time-only fork approval | Protect both branches including administrators. Read back the rules and review the status of every open PR. |
 | P1 | Test tooling resolves older minimatch releases. Obsolete DTOs keep a wildcard root dependency. | Verify actual imports, remove unused scaffolds and isolate patched dependencies. Verify a clean install, coverage, tests, build and OpenAPI. |
-| P1 | Private mobile requests use a future timeout that leaves the transport running. Demo policy is repeated across several controllers and services. | Bound work through the body read, preserve identity boundaries and verify cancellation, retry and local-only rules. |
+| P1 | Private mobile requests use a future timeout that leaves the transport running. Simulation policy is repeated across several controllers and services. | Bound work through the body read, preserve identity boundaries and verify cancellation, retry and local-only rules. |
 | P1 | Activation and renewal change the agreement lifecycle. | Exercise previous and new SQL under synthetic permissions, locking and retry tests. Verify a normal connected journey. Inspect database read plans before adding any indexes. |
 | P2 | Money formatting, mapping and service errors are repeated across endpoint families. | Preserve scale and status semantics. Verify with endpoint tests and compare the generated contract. |
 | P2 | Release assurance depends on CI, emulator coverage, device checks and approved data. | Record local and hosted results separately. Keep prototype simulations explicit. Do not promote main or mark unverified acceptance complete. |
@@ -27,7 +27,7 @@ Inventory all tracked paths and changed modules, read the high-impact execution 
 | Session isolation | A late success could reach a caller after an account change. The controller now invalidates that result. A late 401 cannot clear the next session. The emulator also exposed a retained email on sign-out. A regression test reproduced it. The account screen now clears private form fields at the session boundary and preserves the email on failed sign-in for retry. | [Actor boundary tests](../../test/connected_account_boundary_test.dart) |
 | Mobile transport | The ten-second deadline now cancels the active request through the response body. It preserves the client for explicit retry. A client timeout cannot undo work already committed by the service. Keep idempotency keys on retries. | [Header and body stalls](../../test/connected_api_timeout_test.dart) |
 | HTTP | Oversize and malformed inputs preserved 413 and 400. Unsupported content returned 415 with a generic code. It now returns `UNSUPPORTED_MEDIA_TYPE`. All three cases check the safe error envelope. | [Fastify request tests](../../backend/test/app.e2e-spec.ts) |
-| Service boundaries | Consolidated local-only simulation checks. Identity, ownership and signing each need their own switch. The fictional handbook still requires explicit local development. | [Configuration matrix](../../backend/src/supabase/local-demo.spec.ts) |
+| Service boundaries | Consolidated local-only simulation checks. Identity, ownership and signing each need their own switch. The fictional handbook still requires explicit local development. | [Configuration matrix](../../backend/src/supabase/local-simulated.spec.ts) |
 | Money and lifecycle | Shared JOD formatter for existing scale-two columns, explicit payment-before-reconciliation order, consistent database error handling and explicit Dart contract values. | [JOD](../../backend/src/http/jod.spec.ts), [API names](../../test/contract_wire_names_test.dart), [connected flow](../../test/local_connected_smoke_test.dart) |
 | Staff review | Stored the digest of each processed listing image in the private schema and preserved the exact same reviewer projection. No automatic listing decision. | [Migration 053](../../supabase/migrations/202612120053_listing_photo_fingerprints.sql), [permission and freshness tests](../../supabase/tests/g3-false-listing-signals.sql) |
 
@@ -39,7 +39,7 @@ Migration 053 follows 052. PostgreSQL computes the generated column for existing
 
 ## Verification and remaining work
 
-Run the following from the repository root with the [local toolchain](local-ci.md) and [disposable stack](gp1-demo.md).
+Run the following from the repository root with the [local toolchain](local-ci.md) and [disposable stack](gp1-rehearsal.md).
 
 ```powershell
 . ./tool/desktop.ps1

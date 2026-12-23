@@ -33,7 +33,7 @@ Use [PR #122](https://github.com/marwan-workspace/ajerni/pull/122) for the combi
 | PR | Merge SHA | Summary | Hosted CI |
 | --- | --- | --- | --- |
 | [#115](https://github.com/marwan-workspace/ajerni/pull/115) | `c97bc54` | Backend Property History `{kind, recordedAt}` redaction + `expectedVersionId` contract revision concurrency | All required checks PASS |
-| [#116](https://github.com/marwan-workspace/ajerni/pull/116) | `a50e358` | Connected Flutter frontend overhaul (`AppSurfaceTokens`, RTL/320px/200% fixes, skeleton loaders, `FR-07` map radius shortcut), UUID-based demo inventory checker | All 5 checks PASS |
+| [#116](https://github.com/marwan-workspace/ajerni/pull/116) | `a50e358` | Connected Flutter frontend overhaul (`AppSurfaceTokens`, RTL/320px/200% fixes, skeleton loaders, `FR-07` map radius shortcut), UUID-based simulation inventory checker | All 5 checks PASS |
 | [#117](https://github.com/marwan-workspace/ajerni/pull/117) | `cc09305` | Initial live 5-actor permission matrix, 60s / 92,811-request local sustained-load benchmark, issues #75–#82 reconciliation | All 5 checks PASS |
 | [#118](https://github.com/marwan-workspace/ajerni/pull/118) | `fabc8d7` | `FR-10` / `AI-05` search predicates end-to-end (migration `060`, API/OpenAPI, bilingual interpreter, editable UI filters), `FR-07` `Search this map area` viewport sync, external acceptance kit | All 5 checks PASS |
 | [#119](https://github.com/marwan-workspace/ajerni/pull/119) | `6b1754b` | Owner property specification editor end-to-end (migration `061`, `GET/PUT /properties/mine/:id/specs`, owner forms + public card/detail display) & 133-row operation-by-operation permission matrix | All 5 checks PASS |
@@ -49,7 +49,7 @@ Use [PR #122](https://github.com/marwan-workspace/ajerni/pull/122) for the combi
 | **Isolated disposable PG 18 backup & restore drill** | `Test-LocalMigrations.ps1 -VerifyRestore` | `6b1754b` (19 Dec) | **PASS** (65s) | Full `001–061` dump restored into isolated disposable PG 18 target; actor isolation + 7 restored fixture suites passed |
 | **Standard Flutter analysis & tests** | `node tool/verify.mjs mobile` | `a7b750a` / `6b1754b` (19 Dec) | **PASS** (75.4s) | 0 analyzer issues; **213/213** passed, 12 service-gated skips (verified separately below) |
 | **Connected Flutter integration & private photo restore** | `node tool/verify.mjs integration` | `5f710c3` (merged in `#116`, 18 Dec) | **PASS** (161.9s) | **11/11** connected Flutter tests (`local_connected_smoke_test.dart`) + **2/2** private inspection/maintenance Storage WebP restore checks |
-| **Seeded bilingual retrieval (skip 12/12)** | `AJERNI_SEARCH_DEMO=1 flutter test test/demo_rental_retrieval_test.dart` | `5f710c3` (merged in `#116`, 18 Dec) | **PASS** | **1/1** passed — all 12/12 service-gated skips verified |
+| **Seeded bilingual retrieval (skip 12/12)** | `AJERNI_SEARCH_DEMO=1 flutter test test/fixture_rental_retrieval_test.dart` | `5f710c3` (merged in `#116`, 18 Dec) | **PASS** | **1/1** passed — all 12/12 service-gated skips verified |
 | **Offline AI & Python valuation** | `node tool/verify.mjs ai` + `py -B -m unittest discover -s backend/scripts/valuation` | `80efb38` (merged in `#116`, 18 Dec) | **PASS** | **8/8** JS AI fixtures + **13/13** Python valuation tests |
 | **Local 60s sustained-load & PG 18 lock-wait benchmark** | `node tool/benchmark-sustained-load.mjs --duration=60 --concurrency=20 --warmup=5 --sample-interval=10` | `a50e358` + `d2cc574` (19 Dec) | **PASS** (local loopback only) | **92,811** steady-state reqs (**1,546.57 req/s**), **0 errors**, p50 `13.21 ms`, p95 `20.43 ms`, p99 `26.47 ms`, PG 18 peak `22/100` conns, **0 waiting locks**, **0 deadlocks**, `100%` buffer cache hit |
 | **Live 5-actor 133-operation permission suite** | `node backend/scripts/verify-endpoint-permissions.mjs` + `generate-permission-matrix.mjs` | `6b1754b` + `test/79-full-op-coverage-and-staging-checks` (19 Dec) | **PASS** (15/15) | **133/133** ops executed live (`0` uncovered): **133/133** authorized success, **102/126** private ops live outsider/role denial (`24` self-scoped/utility routes covered by L1 401 + L4 42 PG 18 SQL RLS suites; `7` public routes role denial N/A). See [endpoint-permission-matrix.md](../api/endpoint-permission-matrix.md) |
@@ -82,7 +82,7 @@ cd "C:\Users\user\Desktop\marwan-workplace (github)\ajerni"
 
 # 1. Start local Supabase (preserves existing data) & check health
 node backend/scripts/local.mjs start
-# 2. Start local demo API in a dedicated terminal
+# 2. Start local simulation API in a dedicated terminal
 node backend/scripts/local.mjs api --with-demo-signing --with-demo-identity --with-demo-ownership
 
 # 3. Plug in Android phone with USB debugging enabled and verify device

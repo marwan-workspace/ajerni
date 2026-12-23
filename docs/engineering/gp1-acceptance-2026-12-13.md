@@ -8,7 +8,7 @@ The development team can merge a current PR into `dev` once all five required ch
 
 ## Prototype decisions and limitations
 
-The demo uses test email accounts. Signup and code resumption require acknowledgment of the synthetic data boundary in English or Arabic. The app clears that acknowledgment on an email change. It does not record legal consent. If the password update fails after successful code verification, the app discards the spent code and password. A lost response prompts a sign-in check before another reset. See the [account regressions](../../test/connected_signup_recovery_test.dart).
+The simulation uses test email accounts. Signup and code resumption require acknowledgment of the synthetic data boundary in English or Arabic. The app clears that acknowledgment on an email change. It does not record legal consent. If the password update fails after successful code verification, the app discards the spent code and password. A lost response prompts a sign-in check before another reset. See the [account regressions](../../test/connected_signup_recovery_test.dart).
 
 Use rental offers, private text conversations and in-app alerts for GP1. Sale price research does not enable sale offers. Keep SMS, native push, attachments and automatic contact sharing out of the rehearsal. Marwan coordinates test incidents. Keep private evidence in the disposable environment and defer any production deletion schedule until retention is approved.
 
@@ -41,7 +41,7 @@ node tool/verify.mjs mobile
 node tool/verify.mjs demo-android
 ```
 
-The account, discovery and AI changes passed local Flutter analysis, 123 Flutter tests with the optional demo retrieval fixture enabled, 124 backend unit tests, 45 HTTP tests, OpenAPI consistency and eight AI fixture tests before the final branch update. The final combined code then passed all 11 connected scenarios, the debug APK build and GitHub PR checks. The ordinary Flutter suite skips connected cases without local fixtures. The integration command runs them with temporary users. The second signing step needs about one minute because each participant can request only one code per minute across contracts.
+The account, discovery and AI changes passed local Flutter analysis, 123 Flutter tests with the optional simulation retrieval fixture enabled, 124 backend unit tests, 45 HTTP tests, OpenAPI consistency and eight AI fixture tests before the final branch update. The final combined code then passed all 11 connected scenarios, the debug APK build and GitHub PR checks. The ordinary Flutter suite skips connected cases without local fixtures. The integration command runs them with temporary users. The second signing step needs about one minute because each participant can request only one code per minute across contracts.
 
 [Migration 056](../../supabase/migrations/202612130056_renewal_pending_permissions.sql) replaces the participant read function and preserves its grants. A pending decision previously produced JSON null and failed Flutter's boolean conversion. Both users now receive false for permission to propose and only the counterparty can respond. The [SQL checks](../../supabase/tests/g5-lease-renewal-requests.sql) and [mobile repository rehearsal](../../test/local_connected_smoke_test.dart) cover this path. The [migration index](../database/migration-index.md) was generated after local upgrade. No hosted database was changed.
 

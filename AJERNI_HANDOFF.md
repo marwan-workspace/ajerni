@@ -1,5 +1,24 @@
 # Ajerni — current engineering and workspace handoff
 
+## Rental record naming · #79 · migration 069
+
+Branch `refactor/79-rental-naming` starts at `ddd9b74`. Use the matching backend
+after the database upgrade. See the [rollout and recovery guide](docs/database/README.md).
+Local verification passed 217 unit tests, 67 HTTP tests, 280 Flutter tests,
+11 connected tests, one bilingual seeded search, 8 AI fixtures, 13 Python
+valuation tests and 8 listing-script checks. The 12 environment-dependent
+Flutter tests ran separately. Disposable PostgreSQL 18 replay, concurrency
+and isolated restore passed. The five-account local matrix recorded success
+for 137 operations and separate denial evidence for 104 of 130 private operations.
+Both debug APK builds passed. Hosted rollout, physical-device testing and
+the remaining 26 denial cases are outside this evidence.
+
+The API now publishes identity-checks, ownership-checks, sample-copilot,
+renewal-draft, signing, document and agreement-verification paths. Historical
+migrations, stored decisions, consent versions, RPC names, local environment
+flags and legacy URL readers retain compatibility strings. Simulated signing,
+identity, ownership and payments remain explicitly identified.
+
 ## 23 December 2026 · GP emulator review
 
 Read the [execution record](docs/engineering/v3-execution-state.md) and
@@ -25,7 +44,7 @@ Start with [the connected frontend integration](docs/engineering/pr121-ci-recove
 
 Start with the [active execution record](docs/engineering/v3-execution-state.md). The authoritative checkout is the consolidated Desktop folder. Keep the Documents copy for recovery. Fetch origin and compare the named branches and PR heads before editing. The December 13 release and earlier setup below describe past work. Do not restore a previous snapshot over newer local data.
 
-Use the connected Android build and migrations through 059 together. Local synthetic records were preserved during forward upgrade. Check the [rollout notes](docs/engineering/jod-fils.md) before running older code. The standard app no longer falls back to the fixture router. Keep the credential-bearing development APK private. [Local demonstration](docs/engineering/gp1-demo.md) · [Release gates](docs/deployment/runtime.md) · [Current API](docs/api/endpoint-inventory.md)
+Use the connected Android build and migrations through 059 together. Local synthetic records were preserved during forward upgrade. Check the [rollout notes](docs/engineering/jod-fils.md) before running older code. The standard app no longer falls back to the fixture router. Keep the credential-bearing development APK private. [Local demonstration](docs/engineering/gp1-rehearsal.md) · [Release gates](docs/deployment/runtime.md) · [Current API](docs/api/endpoint-inventory.md)
 
 See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
 
@@ -37,7 +56,7 @@ This handoff supersedes the historical Phase A instructions in the file's Git hi
 
 [PR #96](https://github.com/marwan-workspace/ajerni/pull/96) brought the verified `dev` tree to `main` at [7bc1e26](https://github.com/marwan-workspace/ajerni/commit/7bc1e264d89e3dd5afd562a206d6b9fa7e8e361d) on 13 December 2026. The [post-merge build](https://github.com/marwan-workspace/ajerni/actions/runs/49092319123) passed. GitHub marked all 25 tracked Dependabot alerts fixed and showed zero open at verification. No release tag or deployment was created.
 
-Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). Read the [GP1 acceptance record](docs/engineering/gp1-acceptance-2026-12-13.md) first. [#87](https://github.com/marwan-workspace/ajerni/pull/87) and [#88](https://github.com/marwan-workspace/ajerni/pull/88) integrated the [Amman market pilot](docs/engineering/amman-valuation.md) and the [Jordan rental copilot](docs/engineering/jordan-copilot.md). The model snapshot and optional backend-only Gemini key are provisioned separately. Migration 056 fixes pending renewal permissions. The current demo still uses simulated signing, identity, ownership and payments. Follow local setup on a disposable database only.
+Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). Read the [GP1 acceptance record](docs/engineering/gp1-acceptance-2026-12-13.md) first. [#87](https://github.com/marwan-workspace/ajerni/pull/87) and [#88](https://github.com/marwan-workspace/ajerni/pull/88) integrated the [Amman market pilot](docs/engineering/amman-valuation.md) and the [Jordan rental copilot](docs/engineering/jordan-copilot.md). The model snapshot and optional backend-only Gemini key are provisioned separately. Migration 056 fixes pending renewal permissions. The current simulation still uses simulated signing, identity, ownership and payments. Follow local setup on a disposable database only.
 
 ### Earlier checkpoints
 
@@ -55,21 +74,21 @@ Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-wo
 | `feat/gp1-false-listings-detection` · `343d2f6e0b4e11dd67867918f8a7af85a3e44593` | Human-reviewed exact-photo reuse rule; not an AI model. |
 | `feat/gp1-legal-copilot-fixtures` · `991effe45497e330025fb71de8a15a3c9a8822e8` | Four offline tests with fictional bilingual fixtures; not Jordanian legal sources or app integration. |
 | `feat/gp1-valuation-fixtures` · `93a2e7c26bf1e5dff0167120421e0e587332bdbd` | Four synthetic estimate/holdout tests; not a deployed valuation feature or real-market result. |
-| `fix/gp1-qr-lan-verification` · `a5e940d8b3419a4e814d24de35bab4a09e5ef2d0` | Configurable demo PDF QR origin; initial LAN mode superseded by 48f1763. |
+| `fix/gp1-qr-lan-verification` · `a5e940d8b3419a4e814d24de35bab4a09e5ef2d0` | Configurable simulation PDF QR origin; initial LAN mode superseded by 48f1763. |
 
 Earlier ancestors include `2436c88a61a9685161e1505cde7cb0577f7be1de`, `ab1ce574ddeb030d9576efc2a4acbf7c1a05092b`, and `3666295d1866e6a0c0451be4b7bc8b96c92d6ef1` for local setup, account recovery UI, and Android plugin registration/agreement wording.
 
-The approved merge contains all three PR heads. Keep credentials and ignored demonstration files local. Verify the Git author and GitHub account before publishing. Start the local services using [demo commands](docs/engineering/gp1-demo.md).
+The approved merge contains all three PR heads. Keep credentials and ignored demonstration files local. Verify the Git author and GitHub account before publishing. Start the local services using [demo commands](docs/engineering/gp1-rehearsal.md).
 
 ## Latest connected rehearsal on 12 December 2026
 
 The [Pixel 7 rehearsal](https://github.com/marwan-workspace/ajerni/blob/408c61b2173640744b48e026bbce19dfeed119ab/docs/engineering/pixel-rehearsal-2026-12-12.md) used two builds from [#85](https://github.com/marwan-workspace/ajerni/pull/85) with the disposable database through 053. Owner and renter completed a counteroffer, an exact-version revision to 363.250 JOD, two simulated signatures and two identical native saves. The host browser verified the QR and rejected a changed file. The rental starts on 22 December. Keep the activation guard in place. Use a separate eligible synthetic agreement for an earlier activation rehearsal.
 
-The renter and owner also saw their respective simulated review outcomes. The applicant and staff refresh fixes are in [#86](https://github.com/marwan-workspace/ajerni/pull/86). Combining 4712c37 and 408c61b locally passed analysis, 115 Flutter tests, the Android demo build and 11 separate connected tests. The combined Pixel build reopened the owner's listing and refreshed the decision. The full journey used the earlier two builds. Check the live PR heads and required reviews before integration. Continue at the next unverified step below.
+The renter and owner also saw their respective simulated review outcomes. The applicant and staff refresh fixes are in [#86](https://github.com/marwan-workspace/ajerni/pull/86). Combining 4712c37 and 408c61b locally passed analysis, 115 Flutter tests, the Android simulation build and 11 separate connected tests. The combined Pixel build reopened the owner's listing and refreshed the decision. The full journey used the earlier two builds. Check the live PR heads and required reviews before integration. Continue at the next unverified step below.
 
 ## Prior emulator evidence before migration 051
 
-Docker Desktop/Engine `29.10.1`, Supabase CLI `3.5.0`, the six-service disposable stack, and the demo API were restarted. Five services reported healthy; PostgREST was running without a reported health status. Host `GET /api/v1/health` passed. Android emulator `emulator-5558` (API 36) installed the existing ignored APK.
+Docker Desktop/Engine `29.10.1`, Supabase CLI `3.5.0`, the six-service disposable stack, and the simulation API were restarted. Five services reported healthy; PostgREST was running without a reported health status. Host `GET /api/v1/health` passed. Android emulator `emulator-5558` (API 36) installed the existing ignored APK.
 
 - Synthetic owner signed in and opened the existing reserved listing and My Contracts.
 - Synthetic renter signed in separately on the same emulator and opened the **same** contract `4375c4ad`.
@@ -92,7 +111,7 @@ Prior results on this feature code: backend lint/build/OpenAPI, 22 unit + 39 HTT
 - Manual inspections remain. YOLO, independent contracts, AI Contract Studio and AI negotiation assistant were removed.
 - Rename FraudShield to **False Listings Detection**. Current exact-photo rule is deterministic and staff-reviewed, not a model or automatic enforcement.
 - Rename Property Passport to **Property History**: a private participant timeline, not AI or cross-tenancy sharing. Sharing policy needs approval.
-- Natural-language search is deterministic. The original fictional source demo remains isolated from the local Jordan rental information pilot. The experimental sale model and monthly area benchmarks are separate. A property-level rent model still needs authorized observations.
+- Natural-language search is deterministic. The original fictional source simulation remains isolated from the local Jordan rental information pilot. The experimental sale model and monthly area benchmarks are separate. A property-level rent model still needs authorized observations.
 - The resumed PDF was issued before the QR-origin fix and embeds `127.0.0.1`, which points to the scanning device. Host browser verification can use laptop loopback. For a phone, use adb reverse for an existing PDF or a trusted verifier-only HTTPS proxy before issuing a new PDF; repeat-safe issuance will not rewrite an already-issued PDF.
 
 ## Tracked source-of-truth docs
@@ -120,7 +139,7 @@ node backend/scripts/local.mjs api --with-demo-signing --with-demo-identity --wi
 # Stop the API before stopping the stack when finished.
 ```
 
-Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpit: `127.0.0.1:54324`. Use the ignored .ajerni-local-supabase/gp1-fixture-users.json for generated accounts. Keep it out of commits. Use the demo guide for startup and emulator state.
+Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpit: `127.0.0.1:54324`. Use the ignored .ajerni-local-supabase/gp1-fixture-users.json for generated accounts. Keep it out of commits. Use the simulation guide for startup and emulator state.
 
 ## Remaining steps, in order
 
@@ -134,7 +153,7 @@ Host API/Auth aliases: `127.0.0.1`; Android emulator aliases: `10.0.2.2`; Mailpi
 ## Fresh-session start
 
 1. Open this Desktop checkout in VS Code. Run `git status -sb`, `git log --oneline --decorate -10`, `git branch --contains HEAD`, `git diff --check`.
-2. Read [AGENTS.md](AGENTS.md), this file, and tracked docs above. Preserve `.ajerni-tools/` and ignored demo artifacts locally; don't copy credentials to Business.
+2. Read [AGENTS.md](AGENTS.md), this file, and tracked docs above. Preserve `.ajerni-tools/` and ignored simulation artifacts locally; don't copy credentials to Business.
 3. Use the execution record above to resume at the first unverified step. Check active account and destination before remote actions.
 
 ## Team

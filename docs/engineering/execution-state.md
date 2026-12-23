@@ -16,7 +16,7 @@ The Desktop checkout started clean at `1595798`, sixteen commits above dev `326d
 | e84cd31 | Local fictional lookup and bilingual discovery. See [evaluation](gp1-intelligence-evaluation.md). |
 | d32740c | [30 architecture views](../architecture/README.md) and [14 schema views](../database/database-overview.md). Two ignored PDF atlases confirmed at 30 and 14 pages. |
 | e7e0ff8 | The new widget test reproduced a Future returned by a setState callback. Block callbacks fixed retries in seven screens. Tests cover history and reviewer visibility on account changes. |
-| 03aee0d | [Rehearsal setup](gp1-demo.md), five generated synthetic accounts and APK. Two seed runs reused fixtures. |
+| 03aee0d | [Rehearsal setup](gp1-rehearsal.md), five generated synthetic accounts and APK. Two seed runs reused fixtures. |
 | b2eb782, 851a3d7 | Scoped analysis and portable exclusions for local tools and private artifacts. |
 
 ## Evidence by environment
@@ -39,8 +39,8 @@ After the visibility change, the [integration checks](https://github.com/marwan-
 
 ### Connected journey
 
-- Passed through the API or connected Dart repositories — account access and recovery, publication, public discovery, private messaging and repeat-safe sends, counteroffer, acceptance, revision, exact review, stale rejection, both demo codes, protected PDF, retry and unrelated account denials.
-- Passed in the disposable environment — explicit demo activation, private tenancy operations, photo and simulated ledger checks. Some checks use distinct fixtures. A single uninterrupted mobile journey from new listing through renewal remains open.
+- Passed through the API or connected Dart repositories — account access and recovery, publication, public discovery, private messaging and repeat-safe sends, counteroffer, acceptance, revision, exact review, stale rejection, both simulation codes, protected PDF, retry and unrelated account denials.
+- Passed in the disposable environment — explicit simulation activation, private tenancy operations, photo and simulated ledger checks. Some checks use distinct fixtures. A single uninterrupted mobile journey from new listing through renewal remains open.
 - The host browser file comparison and earlier Android native save are separate observations. Keep the existing PDF unchanged.
 
 ### Next assignments

@@ -2,7 +2,7 @@ flowchart TB
     Start[Ajerni app] --> Config{Configured API?}
     Config -->|Yes| Shell[GoRouter connected shell]
     Config -->|No| Fixture{Explicit debug fixtures?}
-    Fixture -->|Yes| Demo[Isolated fixture router]
+    Fixture -->|Yes| Scenario[Isolated fixture router]
     Fixture -->|No| Offline[Configuration unavailable]
     Shell --> Browse[Home and Explore share filters]
     Shell --> Account[Profile and protected actions]

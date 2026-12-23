@@ -1,5 +1,7 @@
 # Feature status and evidence matrix
 
+Migration 069 renames the frozen review copy and eight protected records. See the [database rollout](../database/README.md) and [local verification](v3-execution-state.md).
+
 For the V3 changes after the following baseline see [the execution record](v3-execution-state.md), [connected routes](v3-connected.md), [JOD rollout](jod-fils.md) and [API inventory](../api/endpoint-inventory.md).
 
 Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-workspace/ajerni/pull/93) at [1e9dd7b](https://github.com/marwan-workspace/ajerni/commit/1e9dd7bc2a7e983c3027cc7336f5a7e3abf2b739). See the [GP1 acceptance record](gp1-acceptance-2026-12-13.md) for environments and limits.
@@ -25,7 +27,7 @@ Development checkpoint · 13 December 2026 · [#93](https://github.com/marwan-wo
 | FR-17 | My Contracts | Connected; both resumed participant sessions opened the same contract. | Physical-device flow and lifecycle links. |
 | FR-18 | Consent/demo signing | Each participant completed a separate simulated Mailpit challenge on the emulator. | Physical consent flow. No live signature claim. |
 | FR-19 | PDF and QR | Two identical Android saves. The local browser accepted the original and rejected a changed byte. | Physical camera scan with approved networking. |
-| FR-20 | Rental lifecycle | Local activation, retry-safe renewal, exact successor approvals, demo signing and distinct PDFs passed. Early activation returned 409. | Eligible-date transition on device and staging schedule. |
+| FR-20 | Rental lifecycle | Local activation, retry-safe renewal, exact successor approvals, simulated signing and distinct PDFs passed. Early activation returned 409. | Eligible-date transition on device and staging schedule. |
 | FR-21 | Manual inspections | Findings, photos/review/comparison in prior history. | Physical picker and retention acceptance. |
 | FR-22 | YOLO damage detection | Removed. | None. |
 | FR-23 | Rent/deposit ledger | Simulated connected flows in prior history. | Device receipt presentation; real funds excluded. |

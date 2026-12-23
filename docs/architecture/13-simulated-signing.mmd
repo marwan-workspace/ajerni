@@ -9,7 +9,7 @@ sequenceDiagram
       API->>Mail: Synthetic one-time code
       Party->>API: Confirm code
       API->>DB: Validate attempts, expiry and digest
-      DB-->>API: Record demo signature or reject
+      DB-->>API: Record simulated signature or reject
       API-->>Party: Confirmation or retry guidance
     end
     Note over Party,DB: PDF issuance requires both confirmations

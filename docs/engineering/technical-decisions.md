@@ -8,7 +8,7 @@
 | HTTP contract | `/api/v1`, typed Nest DTOs, validation, shared error responses and generated OpenAPI. | Keeps Flutter/API behavior reviewable. |
 | JWT/data clients | Supabase JWT via JWKS/`jose`; user RLS client for user work; isolated server admin client only for authorized backend operations. | No service-role access in the app; preserve RLS. |
 | Agreement entry | Only an accepted rental offer creates an agreement draft; terms are structured and versioned. | Independent contracts and AI Contract Studio were removed. |
-| Signing | Explicit demo consent, local one-time codes and exact-version state; bilingual demo PDF has SHA-256/QR. | Simulation only; no legal-signature or real tenancy activation claim. |
+| Signing | Explicit simulation consent, local one-time codes and exact-version state; bilingual simulation PDF has SHA-256/QR. | Simulation only; no legal-signature or real tenancy activation claim. |
 | Payments | JOD ledger, receipts and CliQ examples are simulated. | Records examples; moves no money and does not provide escrow. |
 | Risk rules | **False Listings Detection** is an exact-photo staff signal. | Replaces FraudShield; not a broad fraud model and never auto-enforces a decision. |
 | History | **Property History** is a private participant timeline for approved event types. | Not AI, not a public passport, and no cross-tenancy disclosure without an approved policy. |
@@ -17,7 +17,7 @@
 | QR verifier | Browser compares local PDF bytes to the issued digest; PDF itself is not uploaded. | Protects file privacy. Use adb reverse for loopback or a trusted verifier-only HTTPS proxy for a new PDF. Plain LAN HTTP cannot support the required browser digest reliably. |
 | Git | Preserve authorship, published tags, branches and PRs. Review local feature stack before integration. | Avoid accidental release claims or history rewrite. |
 
-## Demo activation
+## Simulation activation
 
 Explicit activation follows both simulated signatures and PDF issuance. A successor goes through a new review. It cannot rewrite predecessor dates. Migrations 051 and 052 enforce these boundaries.
 

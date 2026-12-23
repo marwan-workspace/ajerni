@@ -56,7 +56,7 @@ All customer-facing authentication now uses **one unified email-and-password exp
 | **Property Details** (`S17`) | `lib/src/features/listing/public_discovery_screen.dart` | Generic prototype `"Simulation environment"` banner appeared on every public listing detail page. | Removed generic prototype banner from Property Details while preserving truthful simulation disclosures at actual simulated decision points (identity, ownership, signing, payments/CliQ). |
 | **Account Hub & Legal Copilot** (`S16`) | `lib/src/features/auth/connected_account_screen.dart` | Debug-only link opened legacy `RentalLawScreen` instead of Awni's `CopilotScreen`; staff signing in via Account tab had no direct Staff Workspace entry. | Unified Legal Copilot entry to `/browse/account/copilot` (`CopilotScreen`); added server-role-gated `Staff workspace` tile for `profile.role == 'admin'`. |
 | **Staff Workspace** (`S38`) | `lib/src/features/admin/connected_admin_screen.dart` | Ordinary signed-in users hitting `/browse/account/admin` landed on a dead screen with no exit; authorized staff lacked a direct button back to Marketplace/Profile. | Added safe `Browse marketplace` recovery button on denial state and AppBar marketplace shortcut for authorized staff. |
-| **Bilingual Copy** | `lib/src/core/l10n/translations_en.dart`, `lib/src/core/l10n/translations_ar.dart` | Exposed `"local test inbox"`, `"local server"`, `"demo credentials"`, `"placeholder in this build"`, and stale phone wording in `editProfileSubtitle`. | Cleaned all customer-facing prototype/developer wording in EN and AR while retaining explicit truthful simulation disclosures where required. |
+| **Bilingual Copy** | `lib/src/core/l10n/translations_en.dart`, `lib/src/core/l10n/translations_ar.dart` | Exposed `"local test inbox"`, `"local server"`, `"simulation credentials"`, `"placeholder in this build"`, and stale phone wording in `editProfileSubtitle`. | Cleaned all customer-facing prototype/developer wording in EN and AR while retaining explicit truthful simulation disclosures where required. |
 
 ---
 
@@ -78,7 +78,7 @@ No hard backend blocker prevented completing this frontend pass, and all existin
 
 1. **Deep-link / URL-based password recovery (optional):** Currently password recovery uses email OTP codes (`POST /auth/v1/recover` + `POST /auth/v1/verify` + `PUT /auth/v1/user`), which works end-to-end without leaving the app. If hosted production later sends magic recovery links instead of OTP codes, Codex will need to coordinate Supabase redirect URLs + Android/iOS deep-link handling.
 2. **Optional `phone` profile field:** `EditProfileScreen` hides phone editing in connected mode because `profiles` currently persists `full_name` only.
-3. **Optional `GET /api/v1/demo-agreement-verification/:id` JSON variant:** Current fail-closed HTML digest extraction works, and Codex already paired it with local PDF byte comparison.
+3. **Optional `GET /api/v1/agreement-verification/:id` JSON variant:** Current fail-closed HTML digest extraction works, and Codex already paired it with local PDF byte comparison.
 4. **Server-side authorization double-check:** Codex should independently verify that all staff/admin endpoints reject ordinary `tenant`/`lessor` JWTs (client-side hiding/redirection is purely UX defense-in-depth).
 
 ---

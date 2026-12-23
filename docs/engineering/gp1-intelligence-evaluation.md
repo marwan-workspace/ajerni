@@ -22,11 +22,11 @@ Run `flutter test --no-pub test/gp1_search_evaluation_test.dart test/bilingual_l
 
 ### Connected rental search
 
-After seeding the twelve fictional apartments on a disposable stack and starting the demo API, run the following in an initialized PowerShell session.
+After seeding the twelve fictional apartments on a disposable stack and starting the simulation API, run the following in an initialized PowerShell session.
 
 ```powershell
 $env:AJERNI_SEARCH_DEMO = '1'
-flutter test --no-pub test/demo_rental_retrieval_test.dart
+flutter test --no-pub test/fixture_rental_retrieval_test.dart
 Remove-Item Env:AJERNI_SEARCH_DEMO
 ```
 

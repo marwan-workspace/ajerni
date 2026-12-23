@@ -1,6 +1,6 @@
 # Run Ajerni checks locally
 
-For the connected emulator build use [the demo guide](gp1-demo.md). Run `node tool/verify.mjs ai` for offline fixtures.
+For the connected emulator build use [the simulation guide](gp1-rehearsal.md). Run `node tool/verify.mjs ai` for offline fixtures.
 
 The backend CI job also runs the Python valuation suite on temporary synthetic files. Use a separate virtual environment with the pinned NumPy dependency. From the Desktop checkout on Windows, run the following once for a new environment and repeat the last command after code changes.
 
