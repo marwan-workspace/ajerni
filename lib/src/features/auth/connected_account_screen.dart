@@ -433,6 +433,7 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
         _password.clear();
         _name.clear();
         _revealPassword = false;
+        _errorKey = null;
       }
     });
     final account = ref.watch(connectedAccountProvider);
@@ -509,7 +510,7 @@ class _ConnectedAccountScreenState extends ConsumerState<ConnectedAccountScreen>
                       ListTile(
                         leading: const Icon(Icons.edit_outlined),
                         title: Text(context.t('editProfile')),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const DirectionalIcon(Icons.chevron_right),
                         onTap: () => context.push('/browse/account/edit'),
                       ),
                     ],

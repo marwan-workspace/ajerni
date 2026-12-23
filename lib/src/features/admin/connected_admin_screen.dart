@@ -56,7 +56,7 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
         leading: const Icon(Icons.forum_outlined),
         title: Text(context.t('conversationReportsTitle')),
         subtitle: Text(context.t('conversationReportReviewQueue')),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const DirectionalIcon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ConversationReportsScreen(

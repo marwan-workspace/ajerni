@@ -1298,8 +1298,12 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
   final _pendingPhotos = <_PendingDraftPhoto>[];
   String? _photoErrorKey;
 
+  static const _maxPendingPhotos = 8;
+
   Future<void> _pickLocalPhoto() async {
-    if (_busy || _createUncertain || _pendingPhotos.length >= 10) return;
+    if (_busy || _createUncertain || _pendingPhotos.length >= _maxPendingPhotos) {
+      return;
+    }
     setState(() => _photoErrorKey = null);
     try {
       final picked = await ref.read(draftPhotoPickerProvider)();
@@ -1375,7 +1379,7 @@ class _OwnerDraftEditorState extends ConsumerState<_OwnerDraftEditor> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              if (_pendingPhotos.length < 10)
+              if (_pendingPhotos.length < _maxPendingPhotos)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 10),
                   child: InkWell(

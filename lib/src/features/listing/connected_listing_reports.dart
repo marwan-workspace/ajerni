@@ -98,8 +98,12 @@ class _ReportPagesState extends ConsumerState<_ReportPages> {
     });
     try {
       final page = await ref
-          .read(listingReportsRepositoryProvider)
-          .list(cursor: refresh ? null : _cursor);
+          .read(connectedAccountProvider.notifier)
+          .runAuthenticated(
+            () => ref
+                .read(listingReportsRepositoryProvider)
+                .list(cursor: refresh ? null : _cursor),
+          );
       if (!mounted) return;
       setState(() {
         if (refresh) _items.clear();
@@ -175,8 +179,13 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
   bool _busy = false;
   String? _error;
 
-  Future<ListingAppealStatus?> _findAppeal() =>
-      ref.read(listingReportsRepositoryProvider).appeal(widget.report!.id);
+  Future<ListingAppealStatus?> _findAppeal() => ref
+      .read(connectedAccountProvider.notifier)
+      .runAuthenticated(
+        () => ref.read(listingReportsRepositoryProvider).appeal(
+          widget.report!.id,
+        ),
+      );
 
   @override
   void dispose() {
@@ -204,14 +213,20 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
           _payload = payload;
           _commandKey = newConnectedCommandKey();
         }
-        await repository.submit(
-          widget.propertyId!,
-          payload.reason,
-          payload.details,
-          commandKey: _commandKey!,
-        );
+        await ref
+            .read(connectedAccountProvider.notifier)
+            .runAuthenticated(
+              () => repository.submit(
+                widget.propertyId!,
+                payload.reason,
+                payload.details,
+                commandKey: _commandKey!,
+              ),
+            );
       } else {
-        await repository.submitAppeal(report.id, text);
+        await ref
+            .read(connectedAccountProvider.notifier)
+            .runAuthenticated(() => repository.submitAppeal(report.id, text));
       }
       if (!mounted ||
           ref.read(connectedAccountProvider)?.profile?.id != widget.actorId) {

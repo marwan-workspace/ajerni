@@ -221,7 +221,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         label: context.t('inboxViewingReminders'),
                         hint: context.t('inbox_viewing_reminder'),
                         value: prefs.viewingReminders,
-                        enabled: !_saving,
+                        enabled: true,
+                        busy: _saving,
                         onChanged: (v) => _saveConnected(
                           InboxPreferences(
                             viewingReminders: v,
@@ -236,7 +237,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         label: context.t('inboxSavedSearchAlerts'),
                         hint: context.t('inbox_saved_search_match'),
                         value: prefs.savedSearchAlerts,
-                        enabled: !_saving,
+                        enabled: true,
+                        busy: _saving,
                         onChanged: (v) => _saveConnected(
                           InboxPreferences(
                             viewingReminders: prefs.viewingReminders,
@@ -251,7 +253,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         label: context.t('inboxPaymentDueReminders'),
                         hint: context.t('inbox_payment_due_reminder'),
                         value: prefs.paymentDueReminders,
-                        enabled: !_saving,
+                        enabled: true,
+                        busy: _saving,
                         onChanged: (v) => _saveConnected(
                           InboxPreferences(
                             viewingReminders: prefs.viewingReminders,
@@ -449,6 +452,7 @@ class _NotificationTypeRow extends StatelessWidget {
   final String hint;
   final bool value;
   final bool enabled;
+  final bool busy;
   final ValueChanged<bool> onChanged;
 
   const _NotificationTypeRow({
@@ -457,6 +461,7 @@ class _NotificationTypeRow extends StatelessWidget {
     required this.hint,
     required this.value,
     required this.enabled,
+    this.busy = false,
     required this.onChanged,
   });
 
@@ -491,7 +496,7 @@ class _NotificationTypeRow extends StatelessWidget {
             Switch(
               value: value && enabled,
               activeTrackColor: accent,
-              onChanged: enabled ? onChanged : null,
+              onChanged: enabled && !busy ? onChanged : null,
             ),
           ],
         ),
