@@ -1,6 +1,7 @@
 # Ajerni — Final Mobile Engineering & GP1 Emulator Acceptance Report
 
-**Date:** 23 December 2026 (Asia/Amman) · **Workstream:** Mobile Engineering & Connected Android Emulator Acceptance  
+**Date:** 23 December 2026 (Asia/Amman) · **Workstream:** Mobile Engineering & Connected Android Emulator Acceptance
+
 **Target Reviewer / Integrator:** OpenAI Codex & Marwan (Project Orchestrator)
 
 ---
