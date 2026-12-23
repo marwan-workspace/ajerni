@@ -15,6 +15,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/models/deal.dart';
 import '../../data/repositories/connected_api.dart';
+import 'agreement_qr_scanner_screen.dart';
 
 /// An issued code identifies a record. Only comparing the selected file
 /// can establish whether the local PDF matches the issued copy.
@@ -25,12 +26,16 @@ class VerifyContractCodeScreen extends ConsumerStatefulWidget {
     this.initialCode,
     this.client,
     this.pickPdf,
+    this.scanQr,
+    this.createScannerSession,
   });
 
   final bool connected;
   final String? initialCode;
   final http.Client? client;
   final Future<List<int>?> Function()? pickPdf;
+  final Future<String?> Function()? scanQr;
+  final QrScannerSession Function()? createScannerSession;
 
   @override
   ConsumerState<VerifyContractCodeScreen> createState() =>
@@ -104,6 +109,33 @@ class _VerifyContractCodeScreenState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _scanQr() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    final verifier = _verifier;
+    final navigator = Navigator.of(context);
+    final scanned = widget.scanQr != null
+        ? await widget.scanQr!()
+        : await navigator.push<String>(
+            MaterialPageRoute<String>(
+              builder: (_) => AgreementQrScannerScreen(
+                createSession: widget.createScannerSession,
+                isSupportedCode: (raw) => widget.connected
+                    ? verifier.documentId(raw) != null
+                    : raw.trim().isNotEmpty,
+              ),
+            ),
+          );
+    if (!mounted || scanned == null || scanned.trim().isEmpty) return;
+    setState(() {
+      _controller.text = scanned.trim();
+      _valid = null;
+      _verifiedDigest = null;
+      _statusMessage = null;
+    });
+    await _verify();
   }
 
   Future<void> _verify() async {
@@ -198,6 +230,31 @@ class _VerifyContractCodeScreenState
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
+              FilledButton.tonalIcon(
+                key: const ValueKey('verify-scan-qr-button'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(AppDimens.buttonHeight),
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: Text(context.t('verifyScanQrButton')),
+                onPressed: _busy ? null : _scanQr,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: Divider(color: colors.outlineVariant)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      context.t('verifyOrEnterManually'),
+                      style: context.type.small,
+                    ),
+                  ),
+                  Expanded(child: Divider(color: colors.outlineVariant)),
+                ],
+              ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _controller,
                 enabled: !_busy,
@@ -255,7 +312,10 @@ class _VerifyContractCodeScreenState
                           icon: const Icon(Icons.picture_as_pdf_outlined),
                           label: Text(context.t('compareIssuedPdf')),
                         ),
-                        Text('SHA-256', style: context.type.eyebrow),
+                        Text(
+                          context.t('verifyFingerprintLabel'),
+                          style: context.type.eyebrow,
+                        ),
                         const SizedBox(height: 4),
                         SelectableText(
                           sha,
