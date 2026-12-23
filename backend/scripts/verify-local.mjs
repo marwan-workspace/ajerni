@@ -103,7 +103,9 @@ async function verifyMobileRepositories(fixtures) {
       ...fixtures,
     },
     stdio: 'inherit',
-    timeout: 120_000,
+    // On Windows the shell timeout can trigger fixture cleanup while Dart
+    // is still completing the signing and email round trips on a busy host.
+    timeout: windows ? 300_000 : 120_000,
   };
   const child = windows
     ? spawn(`flutter ${command.join(' ')}`, { ...options, shell: true })
