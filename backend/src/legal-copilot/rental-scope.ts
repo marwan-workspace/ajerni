@@ -12,6 +12,10 @@ function normalize(v: string) {
     .replace(/[?؟.,،!]/gu, ' ')
     .trim()
     .replace(/ +/g, ' ')
+    .replace(/\bsub-let(ting)?\b/gu, 'sublet$1')
+    .replace(/\btenancy agreement\b/gu, 'rental agreement')
+    .replace(/\bhands? over (?=(?:the )?(?:keys|apartment|property)\b)/gu, 'deliver ')
+    .replace(/\blooks? after (?=(?:(?:the|ordinary|routine) )*(?:repairs?|maintenance)\b)/gu, 'handles ')
     .replace(
       /\btakes? care of (?=(?:the )?(?:repairs?|maintenance)\b)/gu,
       'handles ',
@@ -27,7 +31,7 @@ function words(text: string) {
 // words must belong to a bounded vocabulary. Unknown content fails closed.
 const rental = words(
   'landlord lessor renter tenant rent rental rented renting lease sublet subletting sublease subleasing subleases ' +
-    'للمستأجر المستأجر المستأجرة المؤجر للمؤجر المأجور إيجار الإيجار إيجاري للإيجار بالإيجار الأجرة الباطن بالباطن',
+    'للمستأجر المستأجر المستأجرة المؤجرة المؤجر للمؤجر المأجور إيجار الإيجار إيجاري للإيجار بالإيجار الأجرة الباطن بالباطن',
 );
 const context = words(
   'a an at as is in on of the to for and by who what when which does do how must may can should are be has have i my it we about need required without with from permission consent rules rule terms obligations duties responsible responsibility responsibilities under allowed needs get his her their us behalf jordanian jordan law civil code owner agreement contract apartment property home house flat during after before end state condition part whole all ' +
@@ -37,13 +41,13 @@ const context = words(
 );
 const anchors: Record<Topic, Set<string>> = {
   repairs: words(
-    'repair repairs maintenance maintains maintaining upkeep fixes fix defects defect صيانة الصيانة اصلاح الإصلاح اصلاحات الإصلاحات تصليحات التصليحات تصليح التصليح خلل الخلل عيوب العيوب يصلح بصلح',
+    'repair repairs fixing maintenance maintains maintaining upkeep fixes fix defects defect صيانة الصيانة اصلاح الإصلاح اصلاحات الإصلاحات تصليحات التصليحات تصليح التصليح خلل الخلل عيوب العيوب يصلح بصلح اعطال الأعطال',
   ),
   payment: words(
     'advance deferred instalments installments instalment installment schedule timing مقدما مقدم تقسيط اقساط الاقساط بالتقسيط دفعات مواعيد تأجيل',
   ),
   start: words(
-    'starts start begins begin commence commences commencement بداية بدء يبدأ تبدأ يسري سريان ببلش',
+    'starts start begins begin commence commences commencement بداية بدء يبدأ تبدأ يسري سريان ببلش بيبدأ',
   ),
   handover: words(
     'handover delivery delivered deliver تسليم يسلم تسلم استلام التسليم',
@@ -99,6 +103,12 @@ export function matchTopic(question: string): Query | undefined {
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
+  // The permission passage assumes a current lease.
+  if (
+    topic === 'sublet' &&
+    includes(/^(end|ending|expiry|after|before|انتهاء|نهايه|قبل|بعد)$/u)
+  )
+    return;
   // These passages do not establish deadlines or time windows.
   if (
     (topic === 'handover' || topic === 'repairs' || topic === 'sublet') &&
@@ -138,7 +148,7 @@ export function matchTopic(question: string): Query | undefined {
     return;
   const focus = includes(/^(ordinary|routine|minor|العاديه|المعتاده)$/)
     ? 'ordinary upkeep'
-    : includes(/^(major|defects?|الخلل|العيوب|عيوب|خلل)$/)
+    : includes(/^(major|defects?|اعطال|الاعطال|الخلل|العيوب|عيوب|خلل)$/)
       ? 'defects affecting use'
       : 'general overview';
   return { topic, focus };

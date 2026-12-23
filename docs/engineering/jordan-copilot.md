@@ -65,3 +65,7 @@ The server requires an explicit lease, agreement, contract or term for commencem
 The controller regression set adds six supported English and Arabic questions and eight refusals. Initially 3/6 supported prompts retrieved the expected first reference and 2/8 refusals stayed local without a citation. After the change all 6/6 and 8/8 passed. The cases exercise repair phrasing, payment schedules, unsupported timing requests, rent refunds that also mention an apartment, and synthetic phone numbers. These are development cases, not an independent evaluation.
 
 The optional ranker now receives only the public English summaries for the locally matched topic. A mocked repair request permits only the two repair identifiers and an abstention. The local controller still checks the returned identifier and includes both qualifications. No live provider or lawyer reviewed these regression cases.
+
+## Bilingual scope evaluation (#81)
+
+The bounded matcher accepts additional phrasing for lease start, maintenance and handover. It abstains on subletting before or after a lease. On the development examples, supported matches rose from 4/12 to 12/12 and correct refusals from 10/12 to 12/12. After building the backend, run node backend/scripts/evaluate-rental-scope.mjs for a separate synthetic set. All 12 expected topics and 12 refusals matched locally. These tests measure topic selection only. They use no external provider and establish neither citation accuracy nor legal validity. Independent bilingual evaluation and Jordanian legal review remain open.

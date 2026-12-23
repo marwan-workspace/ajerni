@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from train import read_rows, train
+from train import read_rows, select_sale_fit, train
 
 
 class TrainingTests(unittest.TestCase):
@@ -18,6 +18,50 @@ class TrainingTests(unittest.TestCase):
             out = csv.DictWriter(f, fieldnames=data[0].keys())
             out.writeheader()
             out.writerows(data)
+
+    def test_arabic_export_still_filters_address_text(self):
+        row = dict(property_type='Apartments for Sale', price='95000',
+                   neighborhood='خلدا', surface_area='180 m2', bedrooms='3',
+                   city='عمان', currency='دينار أردني',
+                   building_age='1 - 5 years', scraped_at='2026-10-01T12:00')
+        self.write([row, dict(row, neighborhood='شارع 12'),
+                    dict(row, neighborhood='عمارة 9')])
+        rows, counts = read_rows(self.path, 'sale')
+        self.assertEqual([r[0] for r in rows], ['خلدا'])
+        self.assertEqual(counts['missing_or_outside_scope'], 2)
+
+    def test_sale_selection_uses_training_groups_only(self):
+        training = [('Sample', 100 + i % 65, 2, 'new', 70000 + i * 30,
+                     '2026-10-01', i % 65) for i in range(130)]
+        params, audit = select_sale_fit(training)
+        self.assertEqual(audit['foldSupport'], [24, 26, 26, 26, 24])
+        self.assertLessEqual(audit['selectedMaeJod'], audit['defaultMaeJod'])
+        self.assertEqual(audit['params'], params)
+        self.assertEqual(audit['candidates'], 12)
+        for slot in (65, 81, 82, 99):
+            with self.assertRaisesRegex(ValueError, 'training slots'):
+                select_sale_fit(training + [training[0][:6] + (slot,)])
+        sparse_params, sparse = select_sale_fit(training[:17])
+        self.assertIsNone(sparse['selectedMaeJod'])
+        self.assertEqual(sparse_params, dict(shrinkage=1.5, cutoff=0.18, area_weight=False))
+
+    def test_sale_calibration_and_test_prices_do_not_select_model(self):
+        rows = [dict(property_type='Apartments for Sale', price=str(500 * size),
+                     neighborhood='Sample', surface_area=f'{size} m2', bedrooms='3',
+                     building_age='1 - 5 years', scraped_at='2026-10-01T12:00')
+                for size in range(90, 410)]
+        self.write(rows)
+        source, _ = read_rows(self.path, 'sale')
+        first = train(self.path, 'sale')
+        for record, data in zip(rows, source):
+            if data[6] >= 65:
+                record['price'] = str(data[4] * 2)
+        self.write(rows)
+        second = train(self.path, 'sale')
+        self.assertEqual(first['weights'], second['weights'])
+        self.assertEqual(first['metrics']['trainingValidation'], second['metrics']['trainingValidation'])
+        self.assertGreater(second['radius'], first['radius'])
+        self.assertGreater(second['metrics']['maeJod'], first['metrics']['maeJod'])
 
     def test_sale_is_not_rent(self):
         row = dict(property_type='Apartments for Sale', price='95,000',

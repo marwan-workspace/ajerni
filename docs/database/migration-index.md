@@ -1,6 +1,6 @@
 # Migration evidence index
 
-Local PostgreSQL metadata through migration **202612240070** · catalogue fingerprint b656731238ea.
+Local PostgreSQL metadata through migration **202612240071** · catalogue fingerprint 4a324e5717f1.
 
 The local Supabase ledger contains the baseline and every version below. Each migration depends on the previous cumulative schema. The object column identifies named DDL targets from source, which can include replacements. Review the linked SQL for grants, data changes and indirect dependencies. Fingerprints are the first 12 hex characters of SHA-256 over repository text with LF line endings, not server checksums.
 
@@ -83,3 +83,4 @@ Run `node tool/verify.mjs database` for independent migration, permission and co
 | 202612220068 | [202612220068_owner_listing_covers.sql](../../supabase/migrations/202612220068_owner_listing_covers.sql) | owner listing covers | 202612220067 | public.read_owned_properties_with_covers | `01c3d9725ee4` |
 | 202612230069 | [202612230069_rental_record_names.sql](../../supabase/migrations/202612230069_rental_record_names.sql) | rental record names | 202612220068 | See SQL | `1fe238133b04` |
 | 202612240070 | [202612240070_inbox_delivery.sql](../../supabase/migrations/202612240070_inbox_delivery.sql) | inbox delivery | 202612230069 | ajerni_internal.inbox_devices, inbox_devices_owner, inbox_devices_due, public.register_inbox_device, public.remove_inbox_device, ajerni_internal.queue_inbox_alert, queue_inbox_alert, public.claim_inbox_alert, public.finish_inbox_alert | `f3b593408abd` |
+| 202612240071 | [202612240071_shared_gallery_review.sql](../../supabase/migrations/202612240071_shared_gallery_review.sql) | shared gallery review | 202612240070 | ajerni_internal.photo_reuse_queue, public.list_false_listing_signals, public.list_listing_photo_reuse | `a54fa63bbeac` |

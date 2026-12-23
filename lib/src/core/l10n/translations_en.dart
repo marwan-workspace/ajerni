@@ -578,6 +578,7 @@ const Map<String, String> enStrings = {
   'falseListingsExplanation': 'Review possible photo reuse in recent rental listings. A flag is a reason to check the ads.',
   'falseListingsEmpty': 'No matching signals found.',
   'falseListingsUnavailable': 'Listing signals could not load.',
+  'falseListingsSharedGallery': 'Two or more distinct photos match in the same city',
   'falseListingsSamePhoto': 'Same photo in listings with different cities',
   'moderation_reports': 'Reports',
   'moderation_appeals': 'Appeals',

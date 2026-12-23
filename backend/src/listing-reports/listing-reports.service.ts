@@ -100,10 +100,11 @@ export class ListingReportsService {
 
   async falseListingSignals(
     user: AuthenticatedUser,
+    includeGallery = false,
   ): Promise<FalseListingSignalsDto> {
     const { data, error } = await this.supabase
       .getUserClient(user.accessToken)
-      .rpc('list_false_listing_signals')
+      .rpc(includeGallery ? 'list_listing_photo_reuse' : 'list_false_listing_signals')
       .overrideTypes<unknown, { merge: false }>();
     if (error || !data) throwDataApiError(error);
     return data as FalseListingSignalsDto;

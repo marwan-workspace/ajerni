@@ -133,7 +133,9 @@ final _bedroomDualAr = RegExp(
   r'(?:^|[^' + _letters + r'])و?(?:غرفتين(?:\s+نوم)?)(?![a-z0-9\u0621-\u064a])',
 );
 final _bedroomSingleAr = RegExp(
-  r'(?:^|[^' + _letters + r'])و?(?:غرف[هة]\s+(?:نوم|واحد[هة]))(?![a-z0-9\u0621-\u064a])',
+  r'(?:^|[^' +
+      _letters +
+      r'])و?(?:غرف[هة]\s+(?:نوم|واحد[هة]))(?![a-z0-9\u0621-\u064a])',
 );
 
 final _bathroomNumeric = RegExp(
@@ -148,7 +150,8 @@ final _bathroomSingleAr = RegExp(
   r'(?:^|[^' + _letters + r'])و?(?:حمام\s+واحد)(?![a-z0-9\u0621-\u064a])',
 );
 
-const _areaUnit = r'(?:square\s*(?:meters?|metres?)|sq\.?\s*m|sqm|m²|m2|متر(?:ا)?(?:\s+مربع)?|م²|م2)';
+const _areaUnit =
+    r'(?:square\s*(?:meters?|metres?)|sq\.?\s*m|sqm|m²|m2|متر(?:ا)?(?:\s+مربع)?|م²|م2)';
 final _areaRange = RegExp(
   r'(?:between|from|(?:ما\s+)?بين|من)\s+([0-9]{2,5})\s*(?:' +
       _areaUnit +
@@ -167,7 +170,11 @@ final _areaMax = RegExp(
       r'(?![a-z0-9\u0621-\u064a])',
 );
 final _areaStandalone = RegExp(
-  r'(?:^|[^' + _letters + r'])([0-9]{2,5})\s*' + _areaUnit + r'(?![a-z0-9\u0621-\u064a])',
+  r'(?:^|[^' +
+      _letters +
+      r'])([0-9]{2,5})\s*' +
+      _areaUnit +
+      r'(?![a-z0-9\u0621-\u064a])',
 );
 
 const _letters = r'a-z0-9\u0621-\u064a';
@@ -254,6 +261,34 @@ final _spelledJod = RegExp(
 );
 final _foreign = RegExp(r'[$€£]').hasMatch;
 
+// Convert count words only immediately before room units. Other numbers,
+// including written prices, must retain their existing interpretation.
+const _roomCounts = {
+  'one': '1',
+  'two': '2',
+  'three': '3',
+  'four': '4',
+  'five': '5',
+  'six': '6',
+  'ثلاث': '3',
+  'ثلاثة': '3',
+  'ثلاثه': '3',
+  'اربع': '4',
+  'اربعة': '4',
+  'اربعه': '4',
+  'خمس': '5',
+  'خمسة': '5',
+  'خمسه': '5',
+  'ست': '6',
+  'ستة': '6',
+  'سته': '6',
+};
+final _spokenRoomCount = RegExp(
+  '(^|[^$_letters])(?:و)?(${_roomCounts.keys.join('|')})'
+  r'(?=[ -](?:bedrooms?|beds?|br|rooms?|bathrooms?|baths?|غرف|حمامات)'
+  '(?![$_letters]))',
+);
+
 String _normalize(String source) {
   const eastern = '٠١٢٣٤٥٦٧٨٩';
   const persian = '۰۱۲۳۴۵۶۷۸۹';
@@ -270,6 +305,10 @@ String _normalize(String source) {
       .replaceAll('٫', '.')
       .replaceAll('٬', ',')
       .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAllMapped(
+        _spokenRoomCount,
+        (match) => '${match[1]}${_roomCounts[match[2]]!}',
+      )
       .trim();
 }
 

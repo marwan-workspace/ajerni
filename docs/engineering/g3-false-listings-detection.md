@@ -1,6 +1,6 @@
 # False Listings Detection
 
-Open **Listing moderation** and select **False Listings Detection**. The queue compares the newest 60 available rental listings with processed photos and returns up to 20 pairs. It flags identical processed images used by listings that claim different cities. City names are trimmed and compared case-insensitively. Archived listings, drafts, and pairs involving the assigned reviewer's own listings are excluded.
+Open **Listing moderation** and select **False Listings Detection**. The queue compares the newest 60 available rental listings with processed photos and returns up to 20 pairs. It flags identical processed images used by listings that claim different cities. The current app also requests same-city matches between different owners sharing two or more distinct processed images. City names are trimmed and compared case-insensitively. Archived listings, drafts, and pairs involving the assigned reviewer's own listings are excluded.
 
 An assigned listing reviewer can open either public listing to inspect it and use the existing reporting workflow when follow-up is needed. A flag does not affect publication, create a violation record, or trigger automatic enforcement. The API gives reviewers the public title, city, and listing reference for each ad. It omits private location fields, uploader details, image bytes, and the computed fingerprint.
 
@@ -33,3 +33,16 @@ The [additional SQL fixture](../../supabase/tests/gp1-signal-additional.sql) run
 | Offline city alias | 4 | 3 | 9 | 4 | 57.1% | 50% | 53.3% | 25% | 7/20 |
 
 The owner comparison misses changed imagery and a misleading same-owner repost. Shared covers and authorized common areas can still generate false referrals. Keep reviewer decisions manual and collect independently labeled examples before changing the operational rule.
+
+## Shared gallery review (#82)
+
+Apply forward migration 071 before the API, then release the client. The new optional include=gallery query selects list_listing_photo_reuse. Omitting it preserves the cross-city queue. Both RPCs check the reviewer assignment. No records are changed. To roll back, omit the query in the client before reverting the API and retain the compatible database functions.
+
+Run supabase/tests/gp1-gallery-review.sql on a clean disposable database. Six of twelve synthetic pairs warrant referral by construction.
+
+| Queue | TP | FP | TN | FN | Precision | Recall | F1 | Reviewer workload |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cross-city | 2 | 1 | 5 | 4 | 66.7% | 33.3% | 44.4% | 3 pairs |
+| With shared galleries | 4 | 2 | 4 | 2 | 66.7% | 66.7% | 66.7% | 6 pairs |
+
+The extra referrals include one licensed gallery. A single copied image in the same city and an edited image remain undetected. These deliberately constructed scenarios exercise the deterministic rule and its trade-offs. They do not estimate real-world fraud rates or replace independent review.

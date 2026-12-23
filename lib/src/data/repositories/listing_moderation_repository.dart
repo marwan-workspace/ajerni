@@ -61,8 +61,11 @@ class ModeratedListingReference {
 }
 
 class FalseListingSignal {
+  final bool sharedGallery;
+
   FalseListingSignal.fromJson(Map<String, dynamic> data)
-    : first = ModeratedListingReference.fromJson(
+    : sharedGallery = data['reason'] == 'shared_gallery',
+      first = ModeratedListingReference.fromJson(
         data['first'] as Map<String, dynamic>,
       ),
       second = ModeratedListingReference.fromJson(
@@ -89,11 +92,11 @@ class ListingModerationRepository {
 
   Future<List<FalseListingSignal>> falseListingSignals() async {
     final data = readApiObject(
-      await _account.sendAuthenticated('GET', [
-        'moderation',
-        'listing-reports',
-        'false-listing-signals',
-      ]),
+      await _account.sendAuthenticated(
+        'GET',
+        ['moderation', 'listing-reports', 'false-listing-signals'],
+        query: {'include': 'gallery'},
+      ),
     );
     return (data['items'] as List<dynamic>)
         .map(
