@@ -302,6 +302,13 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   _size.clear();
                 },
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  context.t('marketUnsupportedAreaHint'),
+                  style: context.type.small,
+                ),
+              ),
               if (area != null) ...[
                 _choice<int>(
                   'marketBeds',
@@ -326,9 +333,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     onChanged: (_) => _change(() {}),
                     decoration: InputDecoration(
                       labelText: context.t('marketSize'),
-                      helperText: ltr(
-                        "${area['minArea']} – ${area['maxArea']} m²",
-                      ),
+                      helperText:
+                          "${ltr("${area['minArea']} – ${area['maxArea']}")} ${context.t('unitSqm')}",
                     ),
                   ),
                 ],
@@ -385,7 +391,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                       if (!benchmark) ...[
                         const SizedBox(height: 6),
                         Text(
-                          "${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']} JOD")}",
+                          "${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}",
                           style: context.type.body,
                         ),
                         Text(
@@ -393,7 +399,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                           style: context.type.small,
                         ),
                         Text(
-                          "${context.t('marketMae')}: ${ltr("${result['maeJod']} JOD")}",
+                          "${context.t('marketMae')}: ${ltr("${result['maeJod']}")} ${context.t('unitJod')}",
                           style: context.type.small,
                         ),
                         Text(
@@ -407,6 +413,23 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                           textDirection: TextDirection.ltr,
                         ),
                       ],
+                      if (result['disclaimer'] case final String note
+                          when note.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(note.trim(), style: context.type.small),
+                      ],
+                      const Divider(height: 22),
+                      Text(
+                        context.t('marketUncertaintyTitle'),
+                        style: context.type.chip.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        context.t('marketUncertaintyNote'),
+                        style: context.type.small,
+                      ),
                     ],
                   ),
                 ),

@@ -59,7 +59,10 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => ConversationReportsScreen(actor: profile.id),
+            builder: (_) => ConversationReportsScreen(
+              actor: profile.id,
+              initialStaffMode: true,
+            ),
           ),
         ),
       ),

@@ -24,6 +24,7 @@ import 'connected_saved_searches_screen.dart';
 import 'listing_comparison_screen.dart';
 import 'listing_area_map.dart';
 import 'listing_detail_summary.dart';
+import 'listing_prices.dart';
 import 'listing_search_interpreter.dart';
 import 'public_listing_card.dart';
 import 'search_filters_screen.dart';
@@ -66,9 +67,11 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
   bool _retryFirstPage = true;
   int _generation = 0;
   ListingRadius? _radius;
+  String? _selectedMapListingId;
   bool _showMap = false;
   bool _filters = false;
   bool _searchOpen = false;
+  Set<String> _inferredKeys = const {};
   List<String> _suggestionMessages = const [];
 
   @override
@@ -127,6 +130,12 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
         _items = [..._items, ...page.items];
         _nextCursor = page.nextCursor;
         _loading = false;
+        if (_selectedMapListingId != null &&
+            !_items.any(
+              (l) => l.id == _selectedMapListingId && l.hasPublicPin,
+            )) {
+          _selectedMapListingId = null;
+        }
       });
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -191,8 +200,29 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     final suggestion = interpretListingSearch(_phrase.text);
     final current = _draft();
     final filled = suggestion.fillEmpty(current);
+    final inferred = <String>{
+      if (current.purpose == DiscoveryPurpose.all &&
+          filled.purpose != DiscoveryPurpose.all)
+        'purpose',
+      if (current.city.isEmpty && filled.city.isNotEmpty) 'city',
+      if (current.neighborhood.isEmpty && filled.neighborhood.isNotEmpty)
+        'neighborhood',
+      if (current.min.isEmpty && filled.min.isNotEmpty) 'min',
+      if (current.max.isEmpty && filled.max.isNotEmpty) 'max',
+      if (current.propertyType == null && filled.propertyType != null)
+        'propertyType',
+      if (current.minBedrooms == null && filled.minBedrooms != null)
+        'minBedrooms',
+      if (current.minBathrooms == null && filled.minBathrooms != null)
+        'minBathrooms',
+      if (current.minAreaSqm == null && filled.minAreaSqm != null) 'minArea',
+      if (current.maxAreaSqm == null && filled.maxAreaSqm != null) 'maxArea',
+      for (final a in filled.amenities)
+        if (!current.amenities.contains(a)) 'amenity:$a',
+    };
     setState(() {
       _filters = true;
+      _inferredKeys = inferred;
       _purpose = filled.purpose;
       _city.text = filled.city;
       _min.text = filled.min;
@@ -241,6 +271,185 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     });
   }
 
+  Widget _activeConstraintChips(BuildContext context) {
+    final chips = <Widget>[];
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+
+    Widget chip(String keyId, String label, VoidCallback onRemove) {
+      final isInferred = _inferredKeys.contains(keyId);
+      return InputChip(
+        key: ValueKey('active-filter-$keyId'),
+        avatar: isInferred
+            ? Icon(
+                Icons.auto_awesome,
+                size: 16,
+                color: dark ? colors.primary : AppColors.green,
+              )
+            : null,
+        label: Text(label),
+        deleteButtonTooltipMessage: context.t('searchRemoveFilter', {
+          'filter': label,
+        }),
+        onDeleted: () {
+          setState(() {
+            _inferredKeys = {..._inferredKeys}..remove(keyId);
+            onRemove();
+          });
+          _apply();
+        },
+      );
+    }
+
+    if (_purpose != DiscoveryPurpose.all) {
+      chips.add(
+        chip(
+          'purpose',
+          context.t(
+            _purpose == DiscoveryPurpose.rent ? 'publicRent' : 'publicSale',
+          ),
+          () {
+            _purpose = DiscoveryPurpose.all;
+            _min.clear();
+            _max.clear();
+          },
+        ),
+      );
+    }
+    if (_city.text.trim().isNotEmpty &&
+        (_inferredKeys.contains('city') || _applied.city.isNotEmpty)) {
+      chips.add(
+        chip(
+          'city',
+          '${context.t('publicCity')}: ${_city.text.trim()}',
+          _city.clear,
+        ),
+      );
+    }
+    if (_neighborhood.text.trim().isNotEmpty &&
+        (_inferredKeys.contains('neighborhood') ||
+            _applied.neighborhood.isNotEmpty)) {
+      chips.add(
+        chip(
+          'neighborhood',
+          '${context.t('mapNeighborhood')}: ${_neighborhood.text.trim()}',
+          _neighborhood.clear,
+        ),
+      );
+    }
+    if (_min.text.trim().isNotEmpty) {
+      chips.add(
+        chip(
+          'min',
+          '${context.t('publicMinPrice')}: ${_min.text.trim()} ${context.t('unitJod')}',
+          _min.clear,
+        ),
+      );
+    }
+    if (_max.text.trim().isNotEmpty) {
+      chips.add(
+        chip(
+          'max',
+          '${context.t('publicMaxPrice')}: ${_max.text.trim()} ${context.t('unitJod')}',
+          _max.clear,
+        ),
+      );
+    }
+    if (_propertyType case final String type) {
+      chips.add(
+        chip(
+          'propertyType',
+          context.t('mapPropertyType_$type'),
+          () => _propertyType = null,
+        ),
+      );
+    }
+    if (_minBedrooms case final int beds) {
+      chips.add(
+        chip(
+          'minBedrooms',
+          '$beds+ ${context.t('marketBeds')}',
+          () => _minBedrooms = null,
+        ),
+      );
+    }
+    if (_minBathrooms case final int baths) {
+      chips.add(
+        chip(
+          'minBathrooms',
+          '$baths+ ${context.t('minBathroomsFilter')}',
+          () => _minBathrooms = null,
+        ),
+      );
+    }
+    if (_minArea.text.trim().isNotEmpty) {
+      chips.add(
+        chip(
+          'minArea',
+          '≥ ${_minArea.text.trim()} ${context.t('unitSqm')}',
+          _minArea.clear,
+        ),
+      );
+    }
+    if (_maxArea.text.trim().isNotEmpty) {
+      chips.add(
+        chip(
+          'maxArea',
+          '≤ ${_maxArea.text.trim()} ${context.t('unitSqm')}',
+          _maxArea.clear,
+        ),
+      );
+    }
+    for (final amenity in _amenities) {
+      chips.add(
+        chip(
+          'amenity:$amenity',
+          context.t('mapAmenity_$amenity'),
+          () => _amenities.remove(amenity),
+        ),
+      );
+    }
+    if (_radius case final ListingRadius r) {
+      chips.add(
+        chip(
+          'radius',
+          context.t('mapRadiusDistance', {'km': r.km}),
+          () => _radius = null,
+        ),
+      );
+    }
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                context.t('searchActiveConstraints'),
+                style: context.type.small.copyWith(fontWeight: FontWeight.w600),
+              ),
+              if (_inferredKeys.isNotEmpty)
+                Text(
+                  context.t('searchInferredBadge'),
+                  style: context.type.small.copyWith(
+                    color: dark ? colors.primary : AppColors.green,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: chips),
+        ],
+      ),
+    );
+  }
+
   Widget _naturalLanguageSearch() => ExpansionTile(
     tilePadding: EdgeInsets.zero,
     leading: Icon(
@@ -263,9 +472,21 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
         border: const OutlineInputBorder(),
       ),
     ),
-    OutlinedButton(
-      onPressed: _suggestFilters,
-      child: Text(context.t('listingQuerySuggest')),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton(
+          onPressed: _suggestFilters,
+          child: Text(context.t('listingQuerySuggest')),
+        ),
+        if (_inferredKeys.isNotEmpty)
+          FilledButton.tonalIcon(
+            onPressed: _apply,
+            icon: const Icon(Icons.search, size: 18),
+            label: Text(context.t('searchApplySuggested')),
+          ),
+      ],
     ),
     Semantics(
       liveRegion: true,
@@ -1247,6 +1468,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                               ),
                             ),
                           ),
+                        _activeConstraintChips(context),
                         if (_showMap) ...[
                           const SizedBox(height: 12),
                           SizedBox(
@@ -1254,13 +1476,18 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                             child: ListingAreaMap(
                               listings: _items,
                               radius: _applied.radius,
+                              selectedListingId: _selectedMapListingId,
+                              loading: _loading,
+                              onSelectListing: (listing) => setState(
+                                () => _selectedMapListingId = listing.id,
+                              ),
                               onSearchViewport: (area) {
                                 setState(() => _radius = area);
                                 _apply();
                               },
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             runSpacing: 6,
@@ -1273,6 +1500,28 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                                 icon: const Icon(Icons.my_location, size: 18),
                                 label: Text(context.t('mapChooseRadiusCenter')),
                               ),
+                              for (final km in const [5, 10, 25, 50])
+                                ChoiceChip(
+                                  label: Text(
+                                    context.t('mapRadiusDistance', {'km': km}),
+                                  ),
+                                  selected: _applied.radius?.km == km,
+                                  onSelected: (_) {
+                                    final center =
+                                        _radius?.center ??
+                                        _items
+                                            .where((l) => l.hasPublicPin)
+                                            .firstOrNull
+                                            ?.mapPin ??
+                                        const ListingMapPoint(3196, 3592);
+                                    setState(() {
+                                      _radius = _applied.radius?.km == km
+                                          ? null
+                                          : ListingRadius(center, km);
+                                    });
+                                    _apply();
+                                  },
+                                ),
                               if (_applied.radius case final ListingRadius r)
                                 InputChip(
                                   deleteButtonTooltipMessage: context.t(
@@ -1297,6 +1546,27 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                               'total': _items.length,
                             }),
                           ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.shield_outlined,
+                                size: 15,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  context.t('mapApproximateNotice'),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_items.any((l) => l.hasPublicPin))
+                            _mapPreviewStrip(context),
                         ] else if (!widget.explore && !_loading && !narrow) ...[
                           _featuredCarousel(context),
                           if (wide) _neighborhoodStrip(context),
@@ -1372,6 +1642,135 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
     );
   }
 
+  Widget _mapPreviewStrip(BuildContext context) {
+    final mapped = _items
+        .where((item) => item.hasPublicPin)
+        .toList(growable: false);
+    if (mapped.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final surfaces = context.surfaces;
+    final locale = Localizations.localeOf(context);
+    final selectedId = _selectedMapListingId ?? mapped.first.id;
+    final ordered = [
+      ...mapped.where((l) => l.id == selectedId),
+      ...mapped.where((l) => l.id != selectedId),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < ordered.length; i++) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Builder(
+                  builder: (context) {
+                    final listing = ordered[i];
+                    final isSelected = listing.id == selectedId;
+                    final title = splitBilingualTitle(
+                      listing.title,
+                      locale,
+                    ).primary;
+                    final location = [listing.neighborhood, listing.city]
+                        .nonNulls
+                        .join(' · ');
+                    return SizedBox(
+                      width: 280,
+                      child: Material(
+                        key: ValueKey('map-preview-${listing.id}'),
+                        color: surfaces.card,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          side: BorderSide(
+                            color: isSelected
+                                ? colors.primary
+                                : surfaces.borderSubtle,
+                            width: isSelected ? 2 : 1,
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: () {
+                            if (isSelected) {
+                              context.push(
+                                '/browse/${Uri.encodeComponent(listing.id)}',
+                              );
+                            } else {
+                              setState(
+                                () => _selectedMapListingId = listing.id,
+                              );
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    ListingSaveAction(listingId: listing.id),
+                                  ],
+                                ),
+                                if (location.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    location,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ListingPrices(
+                                        listing: listing,
+                                        emphasizeAmount: true,
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => context.push(
+                                        '/browse/${Uri.encodeComponent(listing.id)}',
+                                      ),
+                                      child: Text(context.t('mapOpenDetails')),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _clear() {
     for (final field in [
       _city,
@@ -1385,6 +1784,8 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
       field.clear();
     }
     _radius = null;
+    _selectedMapListingId = null;
+    _inferredKeys = const {};
     _minBedrooms = null;
     _minBathrooms = null;
     _propertyType = null;

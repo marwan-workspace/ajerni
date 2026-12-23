@@ -10,6 +10,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/private_inbox_repository.dart';
 import '../auth/connected_account_screen.dart';
+import '../notifications/push_settings_card.dart';
 
 /// Awni's Settings screen.
 ///
@@ -393,6 +394,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ),
+            if (widget.connected) ...[
+              const SizedBox(height: 16),
+              const PushSettingsCard(),
+            ],
             const SizedBox(height: 20),
             Text(
               context.t('settingsAbout'),
