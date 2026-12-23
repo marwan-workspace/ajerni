@@ -59,3 +59,9 @@ These are developer-authored regression results against the local inventory. The
 ## V3 routing checks
 
 The server requires an explicit lease, agreement, contract or term for commencement questions. Ambiguous rent-start wording and explicitly vocalized عُمان are declined before provider access. Unvocalized عمان still follows the existing Greater Amman context. Bilingual controller tests check these boundaries and additional repair and commencement phrasing. They exercise the existing source edition only. Independent legal review and unseen evaluation remain open.
+
+## Repair, subletting and refund routing · AI-02 / #81
+
+The controller regression set adds six supported English and Arabic questions and eight refusals. Initially 3/6 supported prompts retrieved the expected first reference and 2/8 refusals stayed local without a citation. After the change all 6/6 and 8/8 passed. The cases exercise repair phrasing, payment schedules, unsupported timing requests, rent refunds that also mention an apartment, and synthetic phone numbers. These are development cases, not an independent evaluation.
+
+The optional ranker now receives only the public English summaries for the locally matched topic. A mocked repair request permits only the two repair identifiers and an abstention. The local controller still checks the returned identifier and includes both qualifications. No live provider or lawyer reviewed these regression cases.
