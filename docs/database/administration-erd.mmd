@@ -8,10 +8,7 @@ erDiagram
         timestamptz granted_at
         timestamptz revoked_at
     }
-    demo_identity_reviewers["ajerni_internal.demo_identity_reviewers"] {
-        uuid profile_id PK, FK
-    }
-    demo_ownership_reviewers["ajerni_internal.demo_ownership_reviewers"] {
+    identity_reviewers["ajerni_internal.identity_reviewers"] {
         uuid profile_id PK, FK
     }
     listing_report_appeal_decisions["ajerni_internal.listing_report_appeal_decisions"] {
@@ -51,6 +48,9 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    ownership_reviewers["ajerni_internal.ownership_reviewers"] {
+        uuid profile_id PK, FK
+    }
     profiles["public.profiles"] {
         uuid id PK, FK
         varchar_150 full_name
@@ -64,8 +64,7 @@ erDiagram
         text contact_city
     }
     profiles ||--o| conversation_report_reviewers : "profile_id"
-    profiles ||--o| demo_identity_reviewers : "profile_id"
-    profiles ||--o| demo_ownership_reviewers : "profile_id"
+    profiles ||--o| identity_reviewers : "profile_id"
     listing_report_appeals ||--o| listing_report_appeal_decisions : "report_id"
     listing_report_reviewers ||..o{ listing_report_appeal_decisions : "reviewer_id"
     listing_reports ||--o| listing_report_appeals : "report_id"
@@ -73,4 +72,5 @@ erDiagram
     listing_report_reviewers ||..o{ listing_report_decisions : "reviewer_id"
     profiles ||--o| listing_report_reviewers : "profile_id"
     profiles ||..o{ listing_reports : "reporter_id"
+    profiles ||--o| ownership_reviewers : "profile_id"
     users ||--o| profiles : "id"

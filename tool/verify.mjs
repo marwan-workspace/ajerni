@@ -93,7 +93,7 @@ function verifyDatabase() {
   ]);
 }
 
-function demoAndroid() {
+function simulatedAndroid() {
   run(process.execPath, ['backend/scripts/local.mjs', 'android-config']);
   if (!install) flutter('pub', 'get', '--offline', '--enforce-lockfile');
   flutter(
@@ -106,7 +106,7 @@ function demoAndroid() {
 }
 
 const checks = new Map([
-  ['demo-android', demoAndroid],
+  ['demo-android', simulatedAndroid],
   [
     'ai',
     () =>

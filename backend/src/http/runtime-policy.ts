@@ -39,7 +39,7 @@ export function runtimePolicy(env: NodeJS.ProcessEnv) {
     ) ||
     env.AJERNI_DEMO_VERIFICATION_BASE_URL
   ) {
-    throw new Error('Local demo configuration is forbidden on hosted servers');
+    throw new Error('Local simulation configuration is forbidden on hosted servers');
   }
   if (
     !matchesRole(env.SUPABASE_ANON_KEY ?? '', 'anon') ||

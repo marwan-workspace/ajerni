@@ -366,7 +366,7 @@ void main() {
           'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
       final client = MockClient((request) async {
         if (request.url.path.endsWith(
-          '/demo-agreement-verification/$validId',
+          '/agreement-verification/$validId',
         )) {
           return http.Response(
             '<form data-digest="$fakeSha"></form>',
@@ -404,7 +404,7 @@ void main() {
       // Valid server response displays real SHA-256 digest
       await tester.enterText(
         find.byType(TextField),
-        'https://api.ajerni.test/api/v1/demo-agreement-verification/$validId',
+        'https://api.ajerni.test/api/v1/agreement-verification/$validId',
       );
       await tester.tap(find.byType(ElevatedButton));
       await tester.pumpAndSettle();

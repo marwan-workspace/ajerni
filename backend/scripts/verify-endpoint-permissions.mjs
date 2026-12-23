@@ -681,10 +681,10 @@ await check('Offers: participants read detail with no-store; outsider denied rea
   recordDenied('POST /api/v1/offers/{id}/{action}');
 });
 
-// 8. Contracts, Reviews, Demo Signing, PDF, Property History & Renewal
+// 8. Contracts, Reviews, Simulated Signing, PDF, Property History & Renewal
 let contractId;
 let versionId;
-await check('Contracts, Reviews, Demo Signing, Property History & Renewal: participants allowed; outsider/staff/appeal denied', async () => {
+await check('Contracts, Reviews, Simulated Signing, Property History & Renewal: participants allowed; outsider/staff/appeal denied', async () => {
   const renterContracts = await call('GET', '/contracts', tokens.renter);
   assert.equal(renterContracts.status, 200);
   assertNoStore(renterContracts, 'GET /contracts');
@@ -750,23 +750,23 @@ await check('Contracts, Reviews, Demo Signing, Property History & Renewal: parti
     assertDenied(await call('GET', `/contracts/${contractId}/versions/${versionId}/reviews`, tokens.outsider), 'outsider GET reviews');
     recordDenied('GET /api/v1/contracts/{id}/versions/{versionId}/reviews');
 
-    const sigRes = await call('GET', `/contracts/${contractId}/versions/${versionId}/demo-signing`, tokens.renter);
+    const sigRes = await call('GET', `/contracts/${contractId}/versions/${versionId}/signing`, tokens.renter);
     assert.equal(sigRes.status, 200);
-    assertNoStore(sigRes, 'GET demo-signing');
-    recordSuccess('GET /api/v1/contracts/{id}/versions/{versionId}/demo-signing');
-    assertDenied(await call('GET', `/contracts/${contractId}/versions/${versionId}/demo-signing`, tokens.outsider), 'outsider GET demo-signing');
-    recordDenied('GET /api/v1/contracts/{id}/versions/{versionId}/demo-signing');
+    assertNoStore(sigRes, 'GET signing');
+    recordSuccess('GET /api/v1/contracts/{id}/versions/{versionId}/signing');
+    assertDenied(await call('GET', `/contracts/${contractId}/versions/${versionId}/signing`, tokens.outsider), 'outsider GET signing');
+    recordDenied('GET /api/v1/contracts/{id}/versions/{versionId}/signing');
 
-    const pdfRes = await call('GET', `/contracts/${contractId}/versions/${versionId}/demo-document/content`, tokens.renter);
+    const pdfRes = await call('GET', `/contracts/${contractId}/versions/${versionId}/document/content`, tokens.renter);
     if (pdfRes.status === 200) {
-      assertNoStore(pdfRes, 'GET demo-document/content');
+      assertNoStore(pdfRes, 'GET document/content');
       assert.ok((pdfRes.headers.get('content-type') ?? '').includes('application/pdf'));
-      recordSuccess('GET /api/v1/contracts/{id}/versions/{versionId}/demo-document/content');
+      recordSuccess('GET /api/v1/contracts/{id}/versions/{versionId}/document/content');
       assertDenied(
-        await call('GET', `/contracts/${contractId}/versions/${versionId}/demo-document/content`, tokens.outsider),
-        'outsider GET demo-document/content',
+        await call('GET', `/contracts/${contractId}/versions/${versionId}/document/content`, tokens.outsider),
+        'outsider GET document/content',
       );
-      recordDenied('GET /api/v1/contracts/{id}/versions/{versionId}/demo-document/content');
+      recordDenied('GET /api/v1/contracts/{id}/versions/{versionId}/document/content');
     }
 
     assertDenied(
@@ -776,12 +776,12 @@ await check('Contracts, Reviews, Demo Signing, Property History & Renewal: parti
     recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/reviews');
 
     assertDenied(
-      await call('POST', `/contracts/${contractId}/versions/${versionId}/demo-signing/challenges`, tokens.outsider, {
+      await call('POST', `/contracts/${contractId}/versions/${versionId}/signing/challenges`, tokens.outsider, {
         expectedSha256: 'a'.repeat(64),
       }),
-      'outsider POST demo-signing/challenges',
+      'outsider POST signing/challenges',
     );
-    recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/challenges');
+    recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/signing/challenges');
   }
 });
 
@@ -951,19 +951,19 @@ await check('Notifications, Reports & Staff Queues: role boundaries enforced', a
 
 // 11. Local Identity & Ownership Simulations
 await check('Simulated Identity & Ownership: self/owner access allowed; outsider & non-staff denied', async () => {
-  const idMe = await call('GET', '/demo-identity/me', tokens.renter);
+  const idMe = await call('GET', '/identity-checks/me', tokens.renter);
   assert.equal(idMe.status, 200);
-  assertNoStore(idMe, 'GET /demo-identity/me');
-  recordSuccess('GET /api/v1/demo-identity/me');
+  assertNoStore(idMe, 'GET /identity-checks/me');
+  recordSuccess('GET /api/v1/identity-checks/me');
 
-  const ownStatus = await call('GET', `/demo-ownership/listings/${ownerPropertyId}`, tokens.owner);
+  const ownStatus = await call('GET', `/ownership-checks/listings/${ownerPropertyId}`, tokens.owner);
   assert.equal(ownStatus.status, 200);
-  assertNoStore(ownStatus, 'GET /demo-ownership/listings/:id');
-  recordSuccess('GET /api/v1/demo-ownership/listings/{id}');
-  assertDenied(await call('GET', `/demo-ownership/listings/${ownerPropertyId}`, tokens.outsider), 'outsider demo-ownership');
-  recordDenied('GET /api/v1/demo-ownership/listings/{id}');
+  assertNoStore(ownStatus, 'GET /ownership-checks/listings/:id');
+  recordSuccess('GET /api/v1/ownership-checks/listings/{id}');
+  assertDenied(await call('GET', `/ownership-checks/listings/${ownerPropertyId}`, tokens.outsider), 'outsider ownership-checks');
+  recordDenied('GET /api/v1/ownership-checks/listings/{id}');
 
-  for (const path of ['/demo-identity/reviews', '/demo-ownership/reviews']) {
+  for (const path of ['/identity-checks/reviews', '/ownership-checks/reviews']) {
     const staffRes = await call('GET', path, tokens.reviewer);
     assert.equal(staffRes.status, 200);
     assertNoStore(staffRes, path);
@@ -974,10 +974,10 @@ await check('Simulated Identity & Ownership: self/owner access allowed; outsider
   }
 
   const dummyId = '00000000-0000-4000-8000-000000000099';
-  assertDenied(await call('PUT', `/demo-identity/reviews/${dummyId}`, tokens.outsider, { decision: 'demo_approved' }), 'outsider demo-identity decision');
-  recordDenied('PUT /api/v1/demo-identity/reviews/{id}');
-  assertDenied(await call('PUT', `/demo-ownership/reviews/${dummyId}`, tokens.outsider, { decision: 'demo_approved' }), 'outsider demo-ownership decision');
-  recordDenied('PUT /api/v1/demo-ownership/reviews/{id}');
+  assertDenied(await call('PUT', `/identity-checks/reviews/${dummyId}`, tokens.outsider, { decision: 'demo_approved' }), 'outsider identity-checks decision');
+  recordDenied('PUT /api/v1/identity-checks/reviews/{id}');
+  assertDenied(await call('PUT', `/ownership-checks/reviews/${dummyId}`, tokens.outsider, { decision: 'demo_approved' }), 'outsider ownership-checks decision');
+  recordDenied('PUT /api/v1/ownership-checks/reviews/{id}');
 });
 
 // 12. AI Routes: Valuation & Legal Copilot
@@ -1009,13 +1009,13 @@ await check('AI Routes (Valuation & Legal Copilot): authenticated access with no
   assertNoStore(copilotRes, 'POST /legal-copilot/ask');
   recordSuccess('POST /api/v1/legal-copilot/ask');
 
-  const demoCopilotRes = await call('POST', '/demo-copilot/lookup', tokens.renter, {
+  const simulatedCopilotRes = await call('POST', '/sample-copilot/lookup', tokens.renter, {
     question: 'What does the fictional sample say about deposits?',
     language: 'en',
   });
-  assert.equal(demoCopilotRes.status, 200);
-  assertNoStore(demoCopilotRes, 'POST /demo-copilot/lookup');
-  recordSuccess('POST /api/v1/demo-copilot/lookup');
+  assert.equal(simulatedCopilotRes.status, 200);
+  assertNoStore(simulatedCopilotRes, 'POST /sample-copilot/lookup');
+  recordSuccess('POST /api/v1/sample-copilot/lookup');
 });
 
 // Shared helpers for isolated disposable full-lifecycle coverage (never mutates
@@ -1102,7 +1102,7 @@ async function fetchLatestMailpitDetail(recipientEmail, subjectMatch, excludeIds
 }
 
 // 13. Disposable Fresh User: Profile Provisioning & Simulated Identity Review
-await check('Disposable Fresh User: PUT /profiles/me & POST /demo-identity/me (+ reviewer approval)', async () => {
+await check('Disposable Fresh User: PUT /profiles/me & POST /identity-checks/me (+ reviewer approval)', async () => {
   const freshEmail = `matrix-${randomUUID().slice(0, 8)}@example.test`;
   const freshPassword = `Synthetic-${randomUUID().slice(0, 12)}!1`;
   const beforeSignupMailIds = await snapshotMailpitIds();
@@ -1172,35 +1172,35 @@ await check('Disposable Fresh User: PUT /profiles/me & POST /demo-identity/me (+
     recordSuccess(method + ' /api/v1' + route);
   }
 
-  // POST /demo-identity/me + invalid scenario 400 + real-ID outsider denial + reviewer approval
-  const badId = await call('POST', '/demo-identity/me', freshToken, {
+  // POST /identity-checks/me + invalid scenario 400 + real-ID outsider denial + reviewer approval
+  const badId = await call('POST', '/identity-checks/me', freshToken, {
     scenario: 'invalid_scenario',
   });
   assert.equal(badId.status, 400, 'Invalid identity scenario must return 400');
-  recordInvalid('POST /api/v1/demo-identity/me');
+  recordInvalid('POST /api/v1/identity-checks/me');
 
-  const idSub = await call('POST', '/demo-identity/me', freshToken, {
+  const idSub = await call('POST', '/identity-checks/me', freshToken, {
     scenario: 'sample_match',
   });
-  assert.equal(idSub.status, 201, 'POST /demo-identity/me');
-  assertNoStore(idSub, 'POST /demo-identity/me');
+  assert.equal(idSub.status, 201, 'POST /identity-checks/me');
+  assertNoStore(idSub, 'POST /identity-checks/me');
   const idCase = await idSub.json();
-  recordSuccess('POST /api/v1/demo-identity/me');
+  recordSuccess('POST /api/v1/identity-checks/me');
 
   assertDenied(
-    await call('PUT', `/demo-identity/reviews/${idCase.id}`, tokens.outsider, {
+    await call('PUT', `/identity-checks/reviews/${idCase.id}`, tokens.outsider, {
       decision: 'demo_approved',
     }),
-    'outsider PUT /demo-identity/reviews/:realId',
+    'outsider PUT /identity-checks/reviews/:realId',
   );
-  recordDenied('PUT /api/v1/demo-identity/reviews/{id}');
+  recordDenied('PUT /api/v1/identity-checks/reviews/{id}');
 
-  const idDecide = await call('PUT', `/demo-identity/reviews/${idCase.id}`, tokens.reviewer, {
+  const idDecide = await call('PUT', `/identity-checks/reviews/${idCase.id}`, tokens.reviewer, {
     decision: 'demo_approved',
   });
-  assert.equal(idDecide.status, 200, 'reviewer PUT /demo-identity/reviews/:id');
-  assertNoStore(idDecide, 'PUT /demo-identity/reviews/:id');
-  recordSuccess('PUT /api/v1/demo-identity/reviews/{id}');
+  assert.equal(idDecide.status, 200, 'reviewer PUT /identity-checks/reviews/:id');
+  assertNoStore(idDecide, 'PUT /identity-checks/reviews/:id');
+  recordSuccess('PUT /api/v1/identity-checks/reviews/{id}');
 });
 
 // 14. Disposable Listing Media Pipeline, Ownership Simulation, Listing Reports & Independent Appeal
@@ -1373,29 +1373,29 @@ await check('Disposable Listing: media upload/finalize/public WebP/caption/order
 
   // Simulated ownership submission & reviewer decision (with real-ID outsider denial)
   assertDenied(
-    await call('POST', `/demo-ownership/listings/${disposableListingId}`, tokens.outsider, { scenario: 'sample_match' }),
-    'outsider POST demo-ownership',
+    await call('POST', `/ownership-checks/listings/${disposableListingId}`, tokens.outsider, { scenario: 'sample_match' }),
+    'outsider POST ownership-checks',
   );
-  recordDenied('POST /api/v1/demo-ownership/listings/{id}');
-  const ownSub = await call('POST', `/demo-ownership/listings/${disposableListingId}`, tokens.owner, {
+  recordDenied('POST /api/v1/ownership-checks/listings/{id}');
+  const ownSub = await call('POST', `/ownership-checks/listings/${disposableListingId}`, tokens.owner, {
     scenario: 'sample_match',
   });
-  assert.equal(ownSub.status, 201, 'owner POST demo-ownership');
-  assertNoStore(ownSub, 'POST demo-ownership');
+  assert.equal(ownSub.status, 201, 'owner POST ownership-checks');
+  assertNoStore(ownSub, 'POST ownership-checks');
   const ownCase = await ownSub.json();
-  recordSuccess('POST /api/v1/demo-ownership/listings/{id}');
+  recordSuccess('POST /api/v1/ownership-checks/listings/{id}');
   assertDenied(
-    await call('PUT', `/demo-ownership/reviews/${ownCase.id}`, tokens.outsider, {
+    await call('PUT', `/ownership-checks/reviews/${ownCase.id}`, tokens.outsider, {
       decision: 'demo_approved',
     }),
-    'outsider PUT demo-ownership review on real case id',
+    'outsider PUT ownership-checks review on real case id',
   );
-  recordDenied('PUT /api/v1/demo-ownership/reviews/{id}');
-  const ownDec = await call('PUT', `/demo-ownership/reviews/${ownCase.id}`, tokens.reviewer, {
+  recordDenied('PUT /api/v1/ownership-checks/reviews/{id}');
+  const ownDec = await call('PUT', `/ownership-checks/reviews/${ownCase.id}`, tokens.reviewer, {
     decision: 'demo_approved',
   });
-  assert.equal(ownDec.status, 200, 'reviewer PUT demo-ownership decision');
-  recordSuccess('PUT /api/v1/demo-ownership/reviews/{id}');
+  assert.equal(ownDec.status, 200, 'reviewer PUT ownership-checks decision');
+  recordSuccess('PUT /api/v1/ownership-checks/reviews/{id}');
 
   // Listing report -> real-ID outsider denial -> reviewer dismiss -> reporter appeal -> conflict/outsider denial -> independent appeal reviewer decision
   assertDenied(
@@ -1704,13 +1704,13 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
     const beforeSigningMailIds = await snapshotMailpitIds();
     const chRes = await call(
       'POST',
-      `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/challenges`,
+      `/contracts/${dispContractId}/versions/${dispVersionId}/signing/challenges`,
       tok,
       { expectedSha256: frozenSha },
     );
-    assert.equal(chRes.status, 201, `${role} POST demo-signing/challenges`);
+    assert.equal(chRes.status, 201, `${role} POST signing/challenges`);
     const ch = await chRes.json();
-    recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/challenges');
+    recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/signing/challenges');
 
     const mailDetail = await fetchLatestMailpitDetail(
       users[role].email,
@@ -1722,20 +1722,20 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
 
     if (role === 'owner') {
       assertDenied(
-        await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/confirm`, tokens.outsider, {
+        await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/signing/confirm`, tokens.outsider, {
           expectedSha256: frozenSha,
           challengeId: ch.challengeId ?? ch.id,
           code: signingCode,
           consent: true,
         }),
-        'outsider POST demo-signing/confirm',
+        'outsider POST signing/confirm',
       );
-      recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/confirm');
+      recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/signing/confirm');
     }
 
     const cfRes = await call(
       'POST',
-      `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/confirm`,
+      `/contracts/${dispContractId}/versions/${dispVersionId}/signing/confirm`,
       tok,
       {
         expectedSha256: frozenSha,
@@ -1744,51 +1744,51 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
         consent: true,
       },
     );
-    assert.equal(cfRes.status, 200, `${role} POST demo-signing/confirm`);
-    recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/confirm');
+    assert.equal(cfRes.status, 200, `${role} POST signing/confirm`);
+    recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/signing/confirm');
   }
 
   // Issue protected PDF + public HTML verification page (public route, role denial N/A)
   assertDenied(
-    await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-document`, tokens.outsider, {
+    await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/document`, tokens.outsider, {
       expectedSha256: frozenSha,
     }),
-    'outsider POST demo-document',
+    'outsider POST document',
   );
-  recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-document');
+  recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/document');
 
   const docRes = await call(
     'POST',
-    `/contracts/${dispContractId}/versions/${dispVersionId}/demo-document`,
+    `/contracts/${dispContractId}/versions/${dispVersionId}/document`,
     tokens.owner,
     { expectedSha256: frozenSha },
   );
-  assert.equal(docRes.status, 201, 'owner POST demo-document');
+  assert.equal(docRes.status, 201, 'owner POST document');
   const docBody = await docRes.json();
-  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-document');
+  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/document');
 
-  const verifyHtml = await call('GET', `/demo-agreement-verification/${docBody.id}`, null);
-  assert.equal(verifyHtml.status, 200, 'public GET demo-agreement-verification/:id');
-  assertNoStore(verifyHtml, 'GET demo-agreement-verification/:id');
+  const verifyHtml = await call('GET', `/agreement-verification/${docBody.id}`, null);
+  assert.equal(verifyHtml.status, 200, 'public GET agreement-verification/:id');
+  assertNoStore(verifyHtml, 'GET agreement-verification/:id');
   assert.ok((verifyHtml.headers.get('content-type') ?? '').includes('text/html'));
-  recordSuccess('GET /api/v1/demo-agreement-verification/{id}');
+  recordSuccess('GET /api/v1/agreement-verification/{id}');
 
   // Activate tenancy on eligible today start date
   assertDenied(
-    await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/activate`, tokens.outsider, {
+    await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/signing/activate`, tokens.outsider, {
       expectedSha256: frozenSha,
     }),
-    'outsider POST demo-signing/activate',
+    'outsider POST signing/activate',
   );
-  recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate');
+  recordDenied('POST /api/v1/contracts/{id}/versions/{versionId}/signing/activate');
 
   assert.equal(
-    (await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/demo-signing/activate`, tokens.owner, {
+    (await call('POST', `/contracts/${dispContractId}/versions/${dispVersionId}/signing/activate`, tokens.owner, {
       expectedSha256: frozenSha,
     })).status,
     204,
   );
-  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/demo-signing/activate');
+  recordSuccess('POST /api/v1/contracts/{id}/versions/{versionId}/signing/activate');
 
   // Inspections + Review + Private Inspection Photo Upload/Finalize/Download
   assertDenied(
@@ -2042,7 +2042,7 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
   );
   recordSuccess('POST /api/v1/deposit-ledger/{contractId}/events');
 
-  // Lease Renewal Proposal -> Respond -> Prepare Successor Demo Draft
+  // Lease Renewal Proposal -> Respond -> Prepare Successor Renewal Draft
   const renewalStart = new Date(new Date(`${sixMonthsLater}T00:00:00Z`).getTime() + 86400000)
     .toISOString()
     .slice(0, 10);
@@ -2080,15 +2080,15 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
   recordSuccess('PUT /api/v1/contracts/{id}/renewal/{proposal}');
 
   assertDenied(
-    await call('POST', `/contracts/${dispContractId}/renewal/${proposalId}/demo-draft`, tokens.outsider),
-    'outsider POST renewal demo-draft',
+    await call('POST', `/contracts/${dispContractId}/renewal/${proposalId}/renewal-draft`, tokens.outsider),
+    'outsider POST renewal renewal-draft',
   );
-  recordDenied('POST /api/v1/contracts/{id}/renewal/{proposal}/demo-draft');
+  recordDenied('POST /api/v1/contracts/{id}/renewal/{proposal}/renewal-draft');
   assert.equal(
-    (await call('POST', `/contracts/${dispContractId}/renewal/${proposalId}/demo-draft`, tokens.owner)).status,
+    (await call('POST', `/contracts/${dispContractId}/renewal/${proposalId}/renewal-draft`, tokens.owner)).status,
     201,
   );
-  recordSuccess('POST /api/v1/contracts/{id}/renewal/{proposal}/demo-draft');
+  recordSuccess('POST /api/v1/contracts/{id}/renewal/{proposal}/renewal-draft');
 
   // Mark disposable reserved listing as rented now that its matching active rental contract exists
   assert.equal(
@@ -2113,7 +2113,7 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
 
 const allExercised = new Set([...successOps, ...deniedOps, ...invalidOps, ...unauthOps]);
 const summary = {
-  scope: 'Real NestJS + Supabase Auth + PostgreSQL 18 RLS (5 synthetic actors, deduplicated OpenAPI operation accounting)',
+  scope: 'Real NestJS + Supabase Auth + PostgreSQL RLS (5 synthetic actors, deduplicated OpenAPI operation accounting)',
   distinctOperationsExercised: allExercised.size,
   authorizedSuccessCount: successOps.size,
   roleOrOutsiderDenialCount: deniedOps.size,

@@ -3,7 +3,7 @@ erDiagram
     users["auth.users"] {
         uuid id PK
     }
-    demo_identity_cases["ajerni_internal.demo_identity_cases"] {
+    identity_cases["ajerni_internal.identity_cases"] {
         uuid id PK
         uuid actor_id FK, UK
         text scenario
@@ -12,10 +12,10 @@ erDiagram
         uuid reviewer_id FK
         timestamptz reviewed_at
     }
-    demo_identity_reviewers["ajerni_internal.demo_identity_reviewers"] {
+    identity_reviewers["ajerni_internal.identity_reviewers"] {
         uuid profile_id PK, FK
     }
-    demo_ownership_cases["ajerni_internal.demo_ownership_cases"] {
+    ownership_cases["ajerni_internal.ownership_cases"] {
         uuid id PK
         uuid listing_id FK
         uuid applicant_id FK
@@ -25,7 +25,7 @@ erDiagram
         uuid reviewer_id FK
         timestamptz reviewed_at
     }
-    demo_ownership_reviewers["ajerni_internal.demo_ownership_reviewers"] {
+    ownership_reviewers["ajerni_internal.ownership_reviewers"] {
         uuid profile_id PK, FK
     }
     profiles["public.profiles"] {
@@ -58,12 +58,12 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
-    profiles ||..o| demo_identity_cases : "actor_id"
-    profiles |o..o{ demo_identity_cases : "reviewer_id"
-    profiles ||--o| demo_identity_reviewers : "profile_id"
-    profiles ||..o{ demo_ownership_cases : "applicant_id"
-    properties ||..o{ demo_ownership_cases : "listing_id"
-    profiles |o..o{ demo_ownership_cases : "reviewer_id"
-    profiles ||--o| demo_ownership_reviewers : "profile_id"
+    profiles ||..o| identity_cases : "actor_id"
+    profiles |o..o{ identity_cases : "reviewer_id"
+    profiles ||--o| identity_reviewers : "profile_id"
+    profiles ||..o{ ownership_cases : "applicant_id"
+    properties ||..o{ ownership_cases : "listing_id"
+    profiles |o..o{ ownership_cases : "reviewer_id"
+    profiles ||--o| ownership_reviewers : "profile_id"
     users ||--o| profiles : "id"
     profiles ||..o{ properties : "owner_id"

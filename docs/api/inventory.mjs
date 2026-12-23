@@ -204,7 +204,7 @@ const lines = [
     .filter((r) => !r.bearer)
     .map((r) => "- " + inline(r.method.toUpperCase() + " " + r.path)),
   "",
-  "Public listing reads are limited to published projections. The demo verifier requires the local signing configuration. Its HTML supports digest comparison, while agreement downloads require participant access. The health endpoints report process and public data API state separately.",
+  "Public listing reads are limited to published projections. The simulation verifier requires the local signing configuration. Its HTML supports digest comparison, while agreement downloads require participant access. The health endpoints report process and public data API state separately.",
   "",
   "## Reading the tables",
   "",

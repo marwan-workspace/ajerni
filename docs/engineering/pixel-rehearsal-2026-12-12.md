@@ -33,7 +33,7 @@ The application and staff screens displayed a contract-specific refresh action. 
 - [Application and staff tests](../../test/simulated_verification_test.dart)
 - [Listing moderation tests](../../test/listing_moderation_test.dart)
 - [Identity permissions](../../supabase/tests/g3-simulated-identity-review.sql) and [ownership permissions](../../supabase/tests/g3-simulated-ownership-review.sql)
-- [Demo setup](gp1-demo.md) and [staging requirements](../deployment/README.md)
+- [Demo setup](gp1-rehearsal.md) and [staging requirements](../deployment/README.md)
 
 ## Remaining acceptance
 

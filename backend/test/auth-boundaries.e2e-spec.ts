@@ -16,7 +16,7 @@ const publicHandlers = new Set([
   'PropertiesController_find',
   'PublicListingGalleryController_list',
   'PublicListingGalleryController_photo',
-  'DemoDocumentVerificationController_verify',
+  'SimulatedDocumentVerificationController_verify',
 ]);
 
 it('documents JSON errors and challenges all private operations', async () => {

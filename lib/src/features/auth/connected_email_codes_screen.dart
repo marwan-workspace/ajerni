@@ -37,9 +37,9 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _verification = false;
-  bool _demoAcknowledged = false;
+  bool _simulationAcknowledged = false;
 
-  bool get _canContinue => !_busy && (widget.recovery || _demoAcknowledged);
+  bool get _canContinue => !_busy && (widget.recovery || _simulationAcknowledged);
   bool _busy = false;
   String? _message;
 
@@ -155,7 +155,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
     _confirmPassword.clear();
     setState(() {
       _verification = false;
-      _demoAcknowledged = false;
+      _simulationAcknowledged = false;
       _message = null;
       _obscurePassword = true;
       _obscureConfirm = true;
@@ -212,8 +212,8 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
                       controller: _email,
                       enabled: !_busy && !_verification,
                       onChanged: (_) {
-                        if (_demoAcknowledged) {
-                          setState(() => _demoAcknowledged = false);
+                        if (_simulationAcknowledged) {
+                          setState(() => _simulationAcknowledged = false);
                         }
                       },
                       keyboardType: TextInputType.emailAddress,
@@ -321,14 +321,14 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen>
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
-                        value: _demoAcknowledged,
+                        value: _simulationAcknowledged,
                         onChanged: _busy
                             ? null
                             : (value) => setState(
-                                () => _demoAcknowledged = value ?? false,
+                                () => _simulationAcknowledged = value ?? false,
                               ),
                         title: Text(
-                          context.t('emailCodesDemoNotice'),
+                          context.t('emailCodesSimulatedNotice'),
                           style: context.type.small.copyWith(
                             color: colors.onSurfaceVariant,
                           ),

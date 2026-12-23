@@ -37,7 +37,7 @@ class SimulatedRentReceiptPanel extends StatelessWidget {
       children: [
         Text(context.t('tenancySimulation')),
         if (payment.paymentMethod == 'cliq_demo')
-          Text(context.t('rentReceiptCliqDemo')),
+          Text(context.t('rentReceiptCliqSimulation')),
         SelectableText(
           context.t('rentReceiptReference', {'id': ltr(reference)}),
         ),

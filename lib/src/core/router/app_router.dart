@@ -8,7 +8,7 @@ import 'fixture_router.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/settings_screen.dart';
-import '../../features/verify/identity_demo_screen.dart';
+import '../../features/verify/identity_simulated_screen.dart';
 import '../../features/copilot/copilot_bubble.dart';
 import '../../features/contract/verify_contract_code_screen.dart';
 import '../../features/listing/search_filters_screen.dart';
@@ -79,7 +79,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(path: 'edit', builder: (_, _) => const _PrivateScreen(child: EditProfileScreen())),
                   if(kDebugMode && const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
-                    GoRoute(path: 'identity', builder: (_, _) => const _PrivateScreen(child: IdentityDemoScreen())),
+                    GoRoute(path: 'identity', builder: (_, _) => const _PrivateScreen(child: IdentitySimulatedScreen())),
                   GoRoute(
                     path: 'settings',
                     builder: (_, _) => const _PrivateScreen(

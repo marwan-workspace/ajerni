@@ -30,7 +30,7 @@ Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 
 | 17 | Viewing appointments | ☔ Not started — no file exists |
 | 18 | Rental offers: create, counter, accept, reject, withdraw | ☔ Mock only — `offer/*_screen.dart` still run on the single mock `deal_controller.dart` |
 | 19 | Contracts from accepted offer, revisions, reviews/approvals | ☔ Mock only — `contract/*_screen.dart` still run on the mock deal flow |
-| 20 | Demo signing, demo PDF, QR verification, tenancy activation | ☔ Mock only — same mock deal flow |
+| 20 | Simulation signing, simulation PDF, QR verification, tenancy activation | ☔ Mock only — same mock deal flow |
 | 21 | Lease renewal | ☔ Not started — no file exists |
 | 22 | Property history | ☔ Not started — no file exists |
 | 23 | Tenancy: inspections, maintenance, rent ledger, deposit ledger | ☔ Mock only — `rentals/rentals_screen.dart` still mock |
@@ -114,20 +114,20 @@ flutter run -d emulator-5554 `
 
 `node backend/scripts/local.mjs android-config` prints the same defines (see `local.mjs:246-252`).
 
-### Demo / simulation flags
+### Simulation / simulation flags
 
 | Flag | Where | Effect |
 | --- | --- | --- |
-| `--with-demo-signing` → `AJERNI_LOCAL_DEMO_SIGNING=true` | API (`backend/src/supabase/local-demo.ts`) | Enables `/demo-signing/*`, `/demo-document/*`, `/demo-agreement-verification/*`, demo tenancy activation and renewal draft. Requires `AJERNI_LOCAL_SUPABASE=true` and `NODE_ENV=development`. |
+| `--with-demo-signing` → `AJERNI_LOCAL_DEMO_SIGNING=true` | API (`backend/src/supabase/local-simulated.ts`) | Enables `/demo-signing/*`, `/demo-document/*`, `/demo-agreement-verification/*`, simulation tenancy activation and renewal draft. Requires `AJERNI_LOCAL_SUPABASE=true` and `NODE_ENV=development`. |
 | `--with-demo-identity` → `AJERNI_LOCAL_DEMO_IDENTITY` | API | Enables `/demo-identity/*`. |
 | `--with-demo-ownership` → `AJERNI_LOCAL_DEMO_OWNERSHIP` | API | Enables `/demo-ownership/*`. |
-| `AJERNI_LOCAL_DEMO_NETWORK`, `AJERNI_DEMO_VERIFICATION_BASE_URL` | API (`contracts/demo-verification-origin.ts`) | Origin for the QR verify URL. The default is the local API origin, and non-loopback origins must be HTTPS. |
+| `AJERNI_LOCAL_DEMO_NETWORK`, `AJERNI_DEMO_VERIFICATION_BASE_URL` | API (`contracts/simulated-verification-origin.ts`) | Origin for the QR verify URL. The default is the local API origin, and non-loopback origins must be HTTPS. |
 | `GEMINI_API_KEY` (only in ignored `backend/.env`) | API (`legal-copilot/rental-copilot.controller.ts:87`) | Optional ranking for the rental copilot. Without it the copilot runs offline. |
-| `AJERNI_DEMO_SIGNING` | Flutter: `demoSigningEnabled = kDebugMode && …` (`features/contract/demo_signing_panel.dart:12`) | Shows the signing, PDF and activation panels. |
+| `AJERNI_DEMO_SIGNING` | Flutter: `demoSigningEnabled = kDebugMode && …` (`features/contract/simulated_signing_panel.dart:12`) | Shows the signing, PDF and activation panels. |
 | `AJERNI_DEMO_IDENTITY` | Flutter (`connected_account_screen.dart:550`) | Shows the "Simulated identity" tile. |
 | `AJERNI_DEMO_OWNERSHIP` | Flutter: `demoOwnershipEnabled` (`auth/simulated_verification_screen.dart:10`) | Shows the ownership check in the listing editor and the admin queue tile. |
 | `AJERNI_EMAIL_CODES_ENABLED` | Flutter: `connectedEmailCodesProvider` (`email_codes_repository.dart:7`) | Shows the Create account and Forgot password flows. |
-| `kDebugMode && isLocalSourceDemo(apiUrl)` | Flutter (`auth/demo_source_screen.dart:9`) | Rental copilot and fictional-source tiles appear only in debug builds pointed at `http://localhost`, `127.0.0.1` or `10.0.2.2`. |
+| `kDebugMode && isLocalSourceDemo(apiUrl)` | Flutter (`auth/sample_source_screen.dart:9`) | Rental copilot and fictional-source tiles appear only in debug builds pointed at `http://localhost`, `127.0.0.1` or `10.0.2.2`. |
 | `AJERNI_FIXTURES` | Flutter (`app_router.dart` `fixtureModeProvider`) | Debug-only switch to your original mock router when no API URL is set. |
 
 ---
@@ -416,7 +416,7 @@ This is fully simulated: no real documents are involved.
 
 Gate: `demoOwnershipEnabled` (`kDebugMode && AJERNI_DEMO_OWNERSHIP`). The queue tile is shown only for `profile.role == 'admin'`.
 
-**Backend:** `properties/demo-ownership.controller.ts`, requires `--with-demo-ownership`. RPCs `read_demo_ownership`, `submit_demo_ownership`, `list_demo_ownership_queue`, `review_demo_ownership` (048). Reviewers come from `ajerni_internal.demo_ownership_reviewers` (assignment-based, revocable).
+**Backend:** `properties/simulated-ownership.controller.ts`, requires `--with-demo-ownership`. RPCs `read_demo_ownership`, `submit_demo_ownership`, `list_demo_ownership_queue`, `review_demo_ownership` (048). Reviewers come from `ajerni_internal.ownership_reviewers` (assignment-based, revocable).
 
 **Port:** add a "Verify ownership" row to your owner listing detail when the flag is on.
 
@@ -428,7 +428,7 @@ Gate: `demoOwnershipEnabled` (`kDebugMode && AJERNI_DEMO_OWNERSHIP`). The queue 
 
 **Flutter:** `SimulatedVerificationScreen.identity(actor)`. Paths: `demo-identity/me` (GET, POST `{scenario}`), `demo-identity/reviews` (GET), `demo-identity/reviews/{id}` (PUT `{decision}`). Gate: `kDebugMode && AJERNI_DEMO_IDENTITY`.
 
-**Backend:** `profiles/demo-identity.controller.ts`, requires `--with-demo-identity`. RPCs `read_demo_identity`, `submit_demo_identity`, `list_demo_identity_queue`, `review_demo_identity` (047).
+**Backend:** `profiles/simulated-identity.controller.ts`, requires `--with-demo-identity`. RPCs `read_demo_identity`, `submit_demo_identity`, `list_demo_identity_queue`, `review_demo_identity` (047).
 
 **Port:** your existing `verify/verify_identity_screen.dart` (photo ID, selfie, phone UI) can call `POST demo-identity/me {scenario:'sample_match'}` and poll status. Keep the "simulation" wording.
 
@@ -533,7 +533,7 @@ Gate: `demoOwnershipEnabled` (`kDebugMode && AJERNI_DEMO_OWNERSHIP`). The queue 
 
 ---
 
-## 20. Demo signing, demo PDF, QR verification, tenancy activation (FR-18, FR-19, FR-20)
+## 20. Simulation signing, simulation PDF, QR verification, tenancy activation (FR-18, FR-19, FR-20)
 
 **User sees:**
 * After both parties approve the same version, each requests a **simulated signing code**. The code arrives by local Mailpit email and is confirmed in the app.
@@ -541,7 +541,7 @@ Gate: `demoOwnershipEnabled` (`kDebugMode && AJERNI_DEMO_OWNERSHIP`). The queue 
 * The QR in the PDF opens the verification page, which compares a SHA-256 digest (matches the original, rejects a modified copy).
 * The lessor can then **activate** the tenancy (409 if too early).
 
-**Flutter:** `features/contract/demo_signing_panel.dart` (`DemoSigningPanel`, gate `demoSigningEnabled`). `ContractReviewRepository`:
+**Flutter:** `features/contract/simulated_signing_panel.dart` (`DemoSigningPanel`, gate `demoSigningEnabled`). `ContractReviewRepository`:
 * `demoSigningStatus` → `GET /contracts/{id}/versions/{v}/demo-signing`
 * `requestDemoCode` → `POST …/demo-signing/challenges {digest}`
 * `confirmDemoSignature` → `POST …/demo-signing/confirm`
@@ -552,7 +552,7 @@ Gate: `demoOwnershipEnabled` (`kDebugMode && AJERNI_DEMO_OWNERSHIP`). The queue 
 Saving uses `flutter_file_dialog`.
 
 **Backend:**
-* `contracts/demo-signing.controller.ts`, `demo-document.controller.ts` (also the public `GET /demo-agreement-verification/{id}` HTML).
+* `contracts/simulated-signing.controller.ts`, `simulated-document.controller.ts` (also the public `GET /demo-agreement-verification/{id}` HTML).
 * RPCs:
   * `issue_demo_signing_challenge`, `confirm_demo_signing_challenge`, `read_demo_signing_status` (042)
   * `reserve_…`, `issue_…`, `read_…`, `verify_demo_agreement_document` (043)
@@ -722,14 +722,14 @@ All four are keyed by `contractId`. Shared screen: `features/rentals/connected_t
 
 **Flutter:**
 * `features/auth/rental_law_screen.dart` (`RentalLawScreen(actor)`) → `POST /legal-copilot/ask {language: 'en'|'ar', question}`.
-* `features/auth/demo_source_screen.dart` (`DemoSourceScreen(actorId)`) → `POST /demo-copilot/lookup`.
+* `features/auth/sample_source_screen.dart` (`DemoSourceScreen(actorId)`) → `POST /demo-copilot/lookup`.
 * Both tiles are gated by `kDebugMode && isLocalSourceDemo(apiUrl)`.
 
 **Backend:**
 * `legal-copilot/rental-copilot.controller.ts` + `rental-scope.ts`. It normalizes the question, checks scope and abstains on unknown words.
 * Optional Gemini structured output picks one ID among eligible sources, one attempt with a 6 s timeout. The question text is never sent to the model.
 * Budget RPC `ajerni_reserve_copilot_call` (055): 12 calls per account per day and 100 overall.
-* `legal-copilot/demo-copilot.controller.ts` is stateless and fictional.
+* `legal-copilot/simulated-copilot.controller.ts` is stateless and fictional.
 
 See [jordan-copilot.md](docs/engineering/jordan-copilot.md).
 
@@ -807,7 +807,7 @@ In your `fixture_router.dart` style, add equivalent `GoRoute`s (e.g. `/contracts
 5. **Owner side**: owner home stats, My listings, draft editor, specs, publish/archive/mark rented (§12), photo upload (§13), discovery opt-in (§7), ownership simulation (§14).
 6. **Messages + viewings** (§16–17) in your Messages tab.
 7. **Offers / counter / accept** (§18) into your make/owner/counter offer screens.
-8. **Contracts**: draft from offer, revisions, approvals (§19). Then **demo signing + PDF + QR + activation** (§20).
+8. **Contracts**: draft from offer, revisions, approvals (§19). Then **simulated signing + PDF + QR + activation** (§20).
 9. **Tenancy**: inspections, maintenance, rent ledger, deposit (§23). **Property history** (§22). **Renewal** (§21).
 10. **Notifications inbox + preferences** (§24) replacing the mock notifications.
 11. **Trust & safety**: listing reports/appeals, conversation reports, moderation queue, false-listing signals, identity simulation (§15, 25–27), replacing the mock admin.

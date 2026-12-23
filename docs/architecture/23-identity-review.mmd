@@ -1,6 +1,6 @@
 flowchart TB
-    Applicant[Account screen] --> Demo[Select synthetic identity scenario]
-    Demo --> Pending[Pending case]
+    Applicant[Account screen] --> Scenario[Select synthetic identity scenario]
+    Scenario --> Pending[Pending case]
     Staff{Assigned admin and not applicant?} -->|No| Denied[Access denied]
     Staff -->|Yes| Review[Open local review queue]
     Pending --> Review

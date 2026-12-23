@@ -89,7 +89,7 @@ rollback;
         & $psql -Xq -d $restored -v ON_ERROR_STOP=1 -c $check
         if ($LASTEXITCODE) { throw 'Restored profile isolation failed' }
         foreach ($test in @('g2b-inspection-evidence.sql','g3-listing-report-appeals.sql',
-                'g5-demo-tenancy.sql','g5-lease-renewal-requests.sql','g6-saved-search-alerts.sql',
+                'g5-simulated-tenancy.sql','g5-lease-renewal-requests.sql','g6-saved-search-alerts.sql',
                 'gp1-reviewer-and-history-boundaries.sql','gp1-signal-evaluation.sql')) {
             Write-Output "Restored database test $test"
             & $psql -Xq -d $restored -v ON_ERROR_STOP=1 -f (Join-Path $PSScriptRoot $test)

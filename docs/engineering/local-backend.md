@@ -30,7 +30,7 @@ The API’s loopback HTTP option requires both `NODE_ENV=development` and `AJERN
 
 The API and Supabase stay on laptop loopback. For a USB-connected test Android with debugging already enabled, use `adb -s <serial> reverse tcp:3000 tcp:3000` on a trusted test device. The existing loopback QR will then resolve to the laptop. Remove the mapping after use with `adb -s <serial> reverse --remove tcp:3000` if you created it. This route works for an already issued PDF.
 
-For an untethered phone use a trusted HTTPS endpoint restricted to the verifier. Use a hostname with a certificate trusted on the device. Configure an existing HTTPS proxy to forward only GET requests matching `^/api/v1/demo-agreement-verification/[a-fA-F0-9-]{36}$` to `http://127.0.0.1:3000` without cookies, authorization, caching or path logging. Deny all other paths. Never forward the private PDF, Swagger, Auth or database routes. Do not ignore certificate errors.
+For an untethered phone use a trusted HTTPS endpoint restricted to the verifier. Use a hostname with a certificate trusted on the device. Configure an existing HTTPS proxy to forward only GET requests matching `^/api/v1/agreement-verification/[a-fA-F0-9-]{36}$` to `http://127.0.0.1:3000` without cookies, authorization, caching or path logging. Deny all other paths. Never forward the private PDF, Swagger, Auth or database routes. Do not ignore certificate errors.
 
 ```powershell
 $env:AJERNI_LOCAL_DEMO_NETWORK = 'true'
@@ -42,7 +42,7 @@ Replace the example with the approved origin. These settings only select the URL
 
 ## GP1 rental rehearsal
 
-Use the [seeded Pixel walkthrough](gp1-demo.md) to automate setup. The manual route below also works without pre-created accounts.
+Use the [seeded Pixel walkthrough](gp1-rehearsal.md) to automate setup. The manual route below also works without pre-created accounts.
 
 From the project root, make the project Flutter SDK available as `flutter` and use the package cache for this checkout. Check `docker version` and `supabase --version` before starting. If `smoke` reports that the disposable stack needs preparation, run `start` first. A running Supabase container stack and a built backend are required for connected checks. The Flutter suite can run without them, with the connected tests skipped.
 
@@ -54,7 +54,7 @@ node backend/scripts/local.mjs start
 node backend/scripts/local.mjs smoke --with-mobile
 ```
 
-The runner creates and cleans up synthetic accounts and listings. It starts a temporary API, enables local demo signing, and uses Mailpit for the codes. The connected suite checks listing publication, offers and counteroffers, stale revisions, exact-version review, signing, repeat-safe issuance, PDF downloads, and unauthorized account boundaries. It uses the Flutter repository layer. Record the interactive mobile rehearsal separately.
+The runner creates and cleans up synthetic accounts and listings. It starts a temporary API, enables local simulated signing, and uses Mailpit for the codes. The connected suite checks listing publication, offers and counteroffers, stale revisions, exact-version review, signing, repeat-safe issuance, PDF downloads, and unauthorized account boundaries. It uses the Flutter repository layer. Record the interactive mobile rehearsal separately.
 
 For the interactive rehearsal, run `node backend/scripts/local.mjs api --with-demo-signing` in a separate terminal. Start the debug Flutter app with the [connected API and Auth settings](g1-flutter-connected-discovery.md#connect-an-account) and add `--dart-define=AJERNI_DEMO_SIGNING=true` and `--dart-define=AJERNI_EMAIL_CODES_ENABLED=true`. From **Account** in the app, create a synthetic owner at `owner@example.test`, a renter, and an unrelated account. Use Mailpit at `http://127.0.0.1:54324` to confirm each address, then sign in and create a profile for each account. The disposable config disables Studio, so this route uses the mobile account screens directly.
 
@@ -77,9 +77,9 @@ Sign the owner in again to reload the profile. Give the renter and unrelated acc
 | --- | --- |
 | List and negotiate | The owner publishes a synthetic rental. The renter finds it and submits an offer. The owner counters and the renter accepts the current revision. The listing leaves public search while reserved. |
 | Review the agreement | Both accounts open the same draft from the accepted offer. Revise a term, check that an outdated decision cannot approve the new terms, and approve the same current version with both accounts. |
-| Sign the demo | Both participants give explicit demo consent, obtain their own code from the local Mailpit inbox on port 54324, and confirm the current version. The agreement remains a demo draft. |
-| Check the issued PDF and QR | Both participants can save the bilingual PDF and obtain the same bytes on repeat. Open the QR link on the computer hosting the demo API on port 3000. Verify the issued file and then a modified local copy. |
-| Check an unrelated account | The third account cannot read the private agreement, issued PDF, conversation, or private inspection photos. Check inspection photos on an active synthetic tenancy fixture. Demo signing leaves the agreement in draft. |
+| Sign the demo | Both participants give explicit simulation consent, obtain their own code from the local Mailpit inbox on port 54324, and confirm the current version. The agreement remains a simulation draft. |
+| Check the issued PDF and QR | Both participants can save the bilingual PDF and obtain the same bytes on repeat. Open the QR link on the computer hosting the simulation API on port 3000. Verify the issued file and then a modified local copy. |
+| Check an unrelated account | The third account cannot read the private agreement, issued PDF, conversation, or private inspection photos. Check inspection photos on an active synthetic tenancy fixture. Simulation signing leaves the agreement in draft. |
 | Check an existing active tenancy | Use the separate active fixture from the connected smoke suite to exercise maintenance, participant-only photos, and the simulated rent ledger. Record separately whether the tenancy used a smoke fixture or explicit simulated activation after PDF issuance. |
 
 If the container stack is unavailable, the [local verification groups](local-ci.md) can still check migrations, database permissions, retries, and Flutter and NestJS behavior at their own layers. Record the connected rehearsal as pending in that situation.

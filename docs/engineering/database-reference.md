@@ -19,7 +19,7 @@
 
 - Offer acceptance is single-winner and binds an immutable accepted revision.
 - Reviews/signing target the current exact version. Changed terms invalidate prior decisions. Retryable commands use idempotency and uniqueness constraints.
-- Demo PDF issuance binds agreement, version, actor and digest; repeats return the issued file. Downloads authorize participants. QR verification returns a digest for an issued document; browser hashing happens locally.
+- Simulation PDF issuance binds agreement, version, actor and digest; repeats return the issued file. Downloads authorize participants. QR verification returns a digest for an issued document; browser hashing happens locally.
 - Property History exposes only acknowledged inspection and completed repair event summaries for the relevant agreement. It omits private notes/photos and other agreements.
 - False Listings Detection returns a bounded, minimal candidate signal to assigned staff; it never changes listing status.
 
@@ -29,7 +29,7 @@
 | --- | --- | --- |
 | `202612110049_private_property_history.sql` | Participant-only Property History projection. | Local migration/permission checks previously passed. |
 | `202612110050_false_listing_signals.sql` | Scoped exact-photo review signal. | Migration, actor, negative and connected checks previously passed. |
-| `202612120051_demo_tenancy_activation.sql` | Explicit demo activation and successor agreement. | Connected and isolated checks. |
+| `202612120051_demo_tenancy_activation.sql` | Explicit simulation activation and successor agreement. | Connected and isolated checks. |
 | `202612120052_guard_renewal_revisions.sql` | Guard predecessor dates and stale terms. | Migration replay and renewal checks. |
 | `202612120053_listing_photo_fingerprints.sql` | Index photo fingerprints for staff signals. | Inspect write locks and storage before rollout. |
 | `202612120054_market_snapshots.sql` | Private versioned model snapshots. | Confirm data permission and scope before import. |

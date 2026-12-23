@@ -1,6 +1,6 @@
 # Migration evidence index
 
-Local PostgreSQL metadata through migration **202612220068** · catalogue fingerprint 91cc9dbdc43e.
+Local PostgreSQL metadata through migration **202612230069** · catalogue fingerprint 17f8b6f38268.
 
 The local Supabase ledger contains the baseline and every version below. Each migration depends on the previous cumulative schema. The object column identifies named DDL targets from source, which can include replacements. Review the linked SQL for grants, data changes and indirect dependencies. Fingerprints are the first 12 hex characters of SHA-256 over repository text with LF line endings, not server checksums.
 
@@ -81,3 +81,4 @@ Run `node tool/verify.mjs database` for independent migration, permission and co
 | 202612210066 | [202612210066_g24_legacy_notification_preferences.sql](../../supabase/migrations/202612210066_g24_legacy_notification_preferences.sql) | g24 legacy notification preferences | 202612210065 | public.set_my_notification_preferences | `17b2b6ea6f3b` |
 | 202612220067 | [202612220067_private_profile_details.sql](../../supabase/migrations/202612220067_private_profile_details.sql) | private profile details | 202612210066 | public.profiles, ajerni_internal.my_profile_details, ajerni_internal.save_my_profile_details, public.my_profile_details, public.save_my_profile_details | `e542a7a71b60` |
 | 202612220068 | [202612220068_owner_listing_covers.sql](../../supabase/migrations/202612220068_owner_listing_covers.sql) | owner listing covers | 202612220067 | public.read_owned_properties_with_covers | `01c3d9725ee4` |
+| 202612230069 | [202612230069_rental_record_names.sql](../../supabase/migrations/202612230069_rental_record_names.sql) | rental record names | 202612220068 | See SQL | `1fe238133b04` |

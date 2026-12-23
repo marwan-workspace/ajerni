@@ -10,7 +10,7 @@ insert into public.profiles(id,full_name,role) values
   ('af990000-0000-4000-8000-000000000002','Demo reviewer','admin'),
   ('af990000-0000-4000-8000-000000000003','Unassigned demo staff','admin'),
   ('af990000-0000-4000-8000-000000000004','Unsupported account','tenant');
-insert into ajerni_internal.demo_identity_reviewers(profile_id) values
+insert into ajerni_internal.identity_reviewers(profile_id) values
   ('af990000-0000-4000-8000-000000000002');
 
 set local role authenticated;
@@ -60,7 +60,7 @@ $$;
 reset role;
 do $$ begin
   if exists(select 1 from public.profiles where id='af990000-0000-4000-8000-000000000001' and is_verified)
-    or not exists(select 1 from ajerni_internal.demo_identity_cases
+    or not exists(select 1 from ajerni_internal.identity_cases
       where actor_id='af990000-0000-4000-8000-000000000001' and reviewer_id='af990000-0000-4000-8000-000000000002'
         and reviewed_at is not null)
   then raise exception 'Demo altered profile or missed audit record'; end if;

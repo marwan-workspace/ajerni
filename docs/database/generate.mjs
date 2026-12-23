@@ -84,7 +84,7 @@ const domains = {
   communication: "listing_conversations listing_messages viewing_appointments",
   offers: "rental_offers offer_revisions offer_events",
   agreements:
-    "contracts contract_versions contract_version_reviews contract_demo_review_copies demo_agreement_documents demo_signing_challenges demo_signature_events lease_renewal_requests demo_tenancy_activations",
+    "contracts contract_versions contract_version_reviews contract_review_copies agreement_documents signing_challenges signature_events lease_renewal_requests tenancy_activations",
   inspections:
     "inspections inspection_findings inspection_evidence_uploads inspection_photo_results inspection_reviews",
   maintenance:
@@ -95,7 +95,7 @@ const domains = {
   notifications:
     "notifications notification_preferences lease_expiry_deliveries",
   verification:
-    "demo_identity_cases demo_identity_reviewers demo_ownership_cases demo_ownership_reviewers",
+    "identity_cases identity_reviewers ownership_cases ownership_reviewers",
 };
 const purposes = {
   copilot_budgets: "Daily pseudonymous and overall Gemini request counts. No questions or responses.",
@@ -122,14 +122,14 @@ const purposes = {
     "Rental agreement, parties, source revision and current tenancy status.",
   contract_versions: "Immutable rental terms and bilingual preview by version.",
   contract_version_reviews: "Participant decisions tied to an exact version.",
-  contract_demo_review_copies: "Frozen reviewed text and content hash.",
-  demo_agreement_documents: "Issued private PDF bytes and verification digest.",
-  demo_signing_challenges:
+  contract_review_copies: "Frozen reviewed text and content hash.",
+  agreement_documents: "Issued private PDF bytes and verification digest.",
+  signing_challenges:
     "Local code challenges, issue time and attempt limits.",
-  demo_signature_events:
+  signature_events:
     "Participant consent and simulated confirmation evidence.",
   lease_renewal_requests: "Proposed fixed terms and counterpart response.",
-  demo_tenancy_activations:
+  tenancy_activations:
     "Evidence of a simulated transition to active tenancy.",
   inspections: "Inspection event, summary and agreement association.",
   inspection_findings: "Ordered observations for rooms and items.",
@@ -156,11 +156,11 @@ const purposes = {
   notification_preferences:
     "Account-level choices for eligible reminders and alerts.",
   lease_expiry_deliveries: "Deduplication by contract and lease end date.",
-  demo_identity_cases: "Synthetic identity scenario and human decision.",
-  demo_identity_reviewers:
+  identity_cases: "Synthetic identity scenario and human decision.",
+  identity_reviewers:
     "Assigned simulation reviewers for identity requests.",
-  demo_ownership_cases: "Owner-submitted simulation and decision per listing.",
-  demo_ownership_reviewers:
+  ownership_cases: "Owner-submitted simulation and decision per listing.",
+  ownership_reviewers:
     "Assigned simulation reviewers for ownership requests.",
 };
 const domainsOf = (n) =>
@@ -424,9 +424,9 @@ const sets = {
 };
 const crossDomainViews = {
   administration:
-    "listing_report_reviewers conversation_report_reviewers demo_identity_reviewers demo_ownership_reviewers listing_report_decisions listing_report_appeal_decisions",
+    "listing_report_reviewers conversation_report_reviewers identity_reviewers ownership_reviewers listing_report_decisions listing_report_appeal_decisions",
   "rental-management":
-    "contracts demo_tenancy_activations inspections maintenance_requests rent_charges simulated_deposit_events lease_expiry_deliveries lease_renewal_requests",
+    "contracts tenancy_activations inspections maintenance_requests rent_charges simulated_deposit_events lease_expiry_deliveries lease_renewal_requests",
   intelligence:
     "copilot_budgets market_snapshots listing_discovery listing_photos listing_report_reviewers",
 };

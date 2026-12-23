@@ -1,8 +1,8 @@
 flowchart TB
     Listing[My listings] --> Owned{Own eligible property?}
     Owned -->|No| Stop[Reject request]
-    Owned -->|Yes| Demo[Submit synthetic ownership scenario]
-    Demo --> Pending[Pending case for non-archived listing]
+    Owned -->|Yes| Scenario[Submit synthetic ownership scenario]
+    Scenario --> Pending[Pending case for non-archived listing]
     Staff[Assigned ownership reviewer] --> Queue[Ownership queue]
     Pending --> Queue
     Queue --> Review[Record reviewer, outcome and time]

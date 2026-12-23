@@ -68,7 +68,7 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
       if (_identity)
         ListTile(
           leading: const Icon(Icons.badge_outlined),
-          title: Text(context.t('demoIdentityQueue')),
+          title: Text(context.t('simulatedIdentityQueue')),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>
@@ -76,10 +76,10 @@ class _ConnectedAdminScreenState extends ConsumerState<ConnectedAdminScreen> {
             ),
           ),
         ),
-      if (demoOwnershipEnabled)
+      if (simulatedOwnershipEnabled)
         ListTile(
           leading: const Icon(Icons.rule_folder_outlined),
-          title: Text(context.t('demoOwnershipQueue')),
+          title: Text(context.t('simulatedOwnershipQueue')),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>

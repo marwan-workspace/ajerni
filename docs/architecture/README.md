@@ -1,6 +1,6 @@
 # System architecture
 
-Flutter uses connected repositories behind the application router. Public discovery consumes the public property projection, while signed-in flows send a Supabase access token to the API. NestJS validates requests before calling Supabase. PostgreSQL policies and transactional RPCs enforce actor scope and consistency. Supabase Storage and processing workers/services handle applicable listing and inspection media. Some protected demo artifacts and photos are stored in PostgreSQL.
+Flutter uses connected repositories behind the application router. Public discovery consumes the public property projection, while signed-in flows send a Supabase access token to the API. NestJS validates requests before calling Supabase. PostgreSQL policies and transactional RPCs enforce actor scope and consistency. Supabase Storage and processing workers/services handle applicable listing and inspection media. Some protected simulation artifacts and photos are stored in PostgreSQL.
 
 ```mermaid
 flowchart LR
@@ -17,7 +17,7 @@ flowchart LR
 
 | Component | Responsibility | Entry point |
 | --- | --- | --- |
-| Flutter | Connected routes, secure sessions, bilingual presentation and local demo screens | [Router](../../lib/src/core/router/app_router.dart) |
+| Flutter | Connected routes, secure sessions, bilingual presentation and local simulation screens | [Router](../../lib/src/core/router/app_router.dart) |
 | HTTP | Versioned routes, validation, error envelope and token guards | [Bootstrap](../../backend/src/main.ts), [app configuration](../../backend/src/http/configure-app.ts) |
 | Product modules | Profiles, properties, discovery, negotiation, communications, contracts, reports, inspections, notifications, maintenance, rent and deposits | [NestJS module registration](../../backend/src/app.module.ts) |
 | Supabase | Auth-backed sessions, role-scoped access, private media and transactions | [Supabase clients](../../backend/src/supabase/supabase.service.ts), [database guide](../database/README.md) |
@@ -26,7 +26,7 @@ Prototype routes and mock repositories remain in the Flutter tree for the legacy
 
 ## Ajerni engineering atlas
 
-Read [current architecture](../engineering/current-architecture.md) for the trust boundaries and [database overview](../database/database-overview.md) for declared keys. These diagrams describe the GP1 design in the local implementation. They do not certify device or staging acceptance. The activation and successor paths in views 16–18 require migration 051 and the corresponding demo API. View 28 separates fictional testing from the remaining approval process. View 30 describes the intended workflow.
+Read [current architecture](../engineering/current-architecture.md) for the trust boundaries and [database overview](../database/database-overview.md) for declared keys. These diagrams describe the GP1 design in the local implementation. They do not certify device or staging acceptance. The activation and successor paths in views 16–18 require migration 051 and the corresponding simulation API. View 28 separates fictional testing from the remaining approval process. View 30 describes the intended workflow.
 
 Each numbered source is editable Mermaid. To render the PDFs and SVGs, see [database rendering](../database/README.md).
 
@@ -44,8 +44,8 @@ Each numbered source is editable Mermaid. To render the PDFs and SVGs, see [data
 | 10 | [Offers and counteroffers](10-offers-and-counteroffers.mmd) | [g2a-offer-handoff](../engineering/g2a-offer-handoff.md) |
 | 11 | [Agreement generation](11-agreement-generation.mmd) | [g2b-contract-draft-audit](../engineering/g2b-contract-draft-audit.md) |
 | 12 | [Agreement revision and approval](12-agreement-revision-and-approval.mmd) | [g2b-rental-agreement-revisions](../engineering/g2b-rental-agreement-revisions.md) |
-| 13 | [Simulated signing](13-simulated-signing.mmd) | [g2b-demo-agreement-signing](../engineering/g2b-demo-agreement-signing.md) |
-| 14 | [PDF issuance and QR verification](14-pdf-issuance-and-qr-verification.mmd) | [g2b-private-demo-agreement-pdf](../engineering/g2b-private-demo-agreement-pdf.md) |
+| 13 | [Simulated signing](13-simulated-signing.mmd) | [g2b-agreement-signing](../engineering/g2b-agreement-signing.md) |
+| 14 | [PDF issuance and QR verification](14-pdf-issuance-and-qr-verification.mmd) | [g2b-private-agreement-pdf](../engineering/g2b-private-agreement-pdf.md) |
 | 15 | [Rental listing states](15-rental-listing-states.mmd) | [g1-owner-listing-lifecycle](../engineering/g1-owner-listing-lifecycle.md) |
 | 16 | [Agreement states](16-agreement-states.mmd) | [g2b-frozen-agreement-review-copy](../engineering/g2b-frozen-agreement-review-copy.md) |
 | 17 | [Tenancy lifecycle](17-tenancy-lifecycle.mmd) | [g5-lease-expiry-reminders](../engineering/g5-lease-expiry-reminders.md) |

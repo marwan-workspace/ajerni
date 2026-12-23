@@ -1,6 +1,6 @@
 # Ajerni (أجرني)
 
-For a local presentation use the [connected Android rehearsal](docs/engineering/gp1-demo.md). Run the [matched migrations and client](docs/engineering/v3-connected.md). The fixture experience requires an explicit debug setting. See [API readiness and authentication coverage](docs/api/README.md) and the [release preflight](docs/deployment/runtime.md).
+For a local presentation use the [connected Android rehearsal](docs/engineering/gp1-rehearsal.md). Run the [matched migrations and client](docs/engineering/v3-connected.md). The fixture experience requires an explicit debug setting. See [API readiness and authentication coverage](docs/api/README.md) and the [release preflight](docs/deployment/runtime.md).
 
 See the [V3 execution record](docs/engineering/v3-execution-state.md) for the 17 December baseline, active work and verification gates. Earlier checkpoints below are historical.
 
@@ -36,7 +36,7 @@ The API uses `/api/v1`. Development Swagger is at `/api/docs`. See [testing](doc
 
 - Connected Flutter supports public discovery, email sign-in, optional email-code signup and recovery, secure mobile sessions, self-profile setup, saved listings, owner listing management, private notifications, rental offers, messages, viewings, agreement draft reviews, active-tenancy workflows, and private listing reports and appeals. See the [connected Flutter setup](docs/engineering/g1-flutter-connected-discovery.md).
 - The backend provides public property reads and verified lessor publishing, private rental offers and communications, version-specific contract reviews, inspection intake, reminders, listing moderation, maintenance, and a simulated rent ledger. The API verifies asymmetric Supabase JWTs and uses an RLS-bound user client for writes.
-- The SQL migrations protect profile PII and private listing fields and filter unavailable listings from public reads. Participants can view processed inspection photos, review recorded findings, and compare handover reports. The local demo supports version-bound signing and access to a protected bilingual PDF that the QR verifier can check. The current bilingual listing search baseline uses deterministic rules.
+- The SQL migrations protect profile PII and private listing fields and filter unavailable listings from public reads. Participants can view processed inspection photos, review recorded findings, and compare handover reports. The local simulation supports version-bound signing and access to a protected bilingual PDF that the QR verifier can check. The current bilingual listing search baseline uses deterministic rules.
 - See the [feature version catalog](docs/engineering/feature-versions.md), [operations and mobile handoff](docs/engineering/g1-handoff.md), [branch and tag workflow](docs/engineering/git-workflow.md), and [OpenAPI JSON](docs/api/openapi.json).
 
 ## Run and verify

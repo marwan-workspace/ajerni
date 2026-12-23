@@ -29,7 +29,7 @@ Read-only MCP inspection of hosted Supabase project `afyuwvxtygaxjrcopxyh` (`ap-
    ```
 5. **Run hosted staging read-only health & sustained-load checks** (against non-production staging URL only, never production):
    - Confirm `GET <staging-api-url>/api/v1/health` and `GET <staging-api-url>/api/v1/health/ready` return HTTP `200`, and verify public `GET <staging-api-url>/api/v1/properties` returns no private owner/address fields.
-   - Do **not** run `verify-endpoint-permissions.mjs` directly against hosted Supabase staging without an isolated disposable staging stack + synthetic accounts + local Mailpit/demo-signing support (it requires local Mailpit and demo flags and intentionally blocks non-loopback targets unless `AJERNI_ALLOW_REMOTE_MUTATION=1` is explicitly passed).
+   - Do **not** run `verify-endpoint-permissions.mjs` directly against hosted Supabase staging without an isolated disposable staging stack + synthetic accounts + local Mailpit/signing support (it requires local Mailpit and simulation flags and intentionally blocks non-loopback targets unless `AJERNI_ALLOW_REMOTE_MUTATION=1` is explicitly passed).
    - For staging sustained-load measurement against an isolated staging environment with dedicated staging fixture accounts configured, run `tool/benchmark-sustained-load.mjs --duration=60 --concurrency=20 --warmup=5 --sample-interval=10` pointed only at the isolated staging API/Auth URLs.
 6. **Verify hosted email delivery & scheduled jobs:**
    - Trigger one synthetic signup + password recovery email on staging and verify single-use code expiry/replay rejection (`#75`).

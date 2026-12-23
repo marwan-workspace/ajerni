@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ProfilesService } from './profiles.service';
 import { ProfilesController } from './profiles.controller';
-import { DemoIdentityController } from './demo-identity.controller';
-import { DemoIdentityService } from './demo-identity.service';
+import { SimulatedIdentityController } from './simulated-identity.controller';
+import { SimulatedIdentityService } from './simulated-identity.service';
 
 @Module({
-  controllers: [ProfilesController, DemoIdentityController],
-  providers: [ProfilesService, DemoIdentityService],
+  controllers: [ProfilesController, SimulatedIdentityController],
+  providers: [ProfilesService, SimulatedIdentityService],
 })
 export class ProfilesModule {}

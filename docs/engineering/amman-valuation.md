@@ -4,7 +4,7 @@ Issue [#82](https://github.com/marwan-workspace/ajerni/issues/82) · FR-11 and A
 
 ## Run locally
 
-From the repository root, load the Desktop SDK paths with `. ./tool/desktop.ps1`. Install the training dependency in an isolated environment if needed. The running API and app do not require Python. See the [demo guide](gp1-demo.md) for Docker, SDKs and the two terminals. Never upload a listing file, snapshot, test credentials or model weights to GitHub. Get permission for each data use before deployment.
+From the repository root, load the Desktop SDK paths with `. ./tool/desktop.ps1`. Install the training dependency in an isolated environment if needed. The running API and app do not require Python. See the [demo guide](gp1-rehearsal.md) for Docker, SDKs and the two terminals. Never upload a listing file, snapshot, test credentials or model weights to GitHub. Get permission for each data use before deployment.
 
 ```powershell
 python -m pip install -r backend/scripts/valuation/requirements.txt

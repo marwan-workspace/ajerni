@@ -4,10 +4,10 @@ stateDiagram-v2
       [*] --> Review
       Review --> Review: Revise
       Review --> Frozen: Both approvals
-      Frozen --> Signed: Two demo confirmations
+      Frozen --> Signed: Two simulated confirmations
       Signed --> Issued: Private PDF
     }
-    Draft --> Active: Explicit owner demo activation after issuance
+    Draft --> Active: Explicit owner activation after issuance
     Active --> Completed: Successor activated
     note right of Draft
       Inner states describe evidence.

@@ -27,7 +27,7 @@ Ajerni is a Jordan rental marketplace and management app with Arabic and English
 | FR-15 | Independent contracts | Removed. |
 | FR-16 | AI Contract Studio | Removed. Rental agreements use structured terms and a bilingual template, without AI authoring. |
 | FR-17 | My Contracts | Participant-only list/detail, version reviews and active-tenancy links. |
-| FR-18 | Consent and signing demonstration | Both parties approve the same current version and complete demo consent/codes; simulation only. |
+| FR-18 | Consent and signing demonstration | Both parties approve the same current version and complete simulation consent/codes; simulation only. |
 | FR-19 | Bilingual PDF and QR verification | Authorized participants get repeat-safe issued bytes; verifier hashes locally without uploading the PDF. QR origin must be reachable by the scanning device. |
 | FR-20 | Rental lifecycle | Expiry reminders and renewal proposals cannot silently amend a lease; formal review/sign/activation is separate. |
 | FR-21 | Manual inspections | Check-in/out observations, private photos and participant review. YOLO was removed. |
