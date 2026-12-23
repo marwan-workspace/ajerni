@@ -161,20 +161,26 @@ await check('Profiles: all 5 actors read own profile; self rename round-trip per
     const res = await call('GET', '/profiles/me', tokens[role]);
     assert.equal(res.status, 200, `${role} /profiles/me`);
     assertNoStore(res, `${role} /profiles/me`);
-    if (role === 'renter') renterName = (await res.json()).fullName;
+    if (role === 'renter') renterName = (await res.json()).full_name;
   }
   recordSuccess('GET /api/v1/profiles/me');
 
-  try {
-    const renamed = await call('PATCH', '/profiles/me', tokens.renter, {
-      fullName: `${renterName} Check`,
-    });
-    assert.equal(renamed.status, 200, 'PATCH /profiles/me');
-    assertNoStore(renamed, 'PATCH /profiles/me');
-    recordSuccess('PATCH /api/v1/profiles/me');
-  } finally {
-    await call('PATCH', '/profiles/me', tokens.renter, { fullName: renterName });
+  assert.ok(typeof renterName === 'string' && renterName.trim(), 'Missing renter full_name');
+  const temporaryName = renterName === 'Profile Check' ? 'Rename Check' : 'Profile Check';
+  async function renameAndVerify(fullName) {
+    const response = await call('PATCH', '/profiles/me', tokens.renter, { fullName });
+    assert.equal(response.status, 200, 'PATCH /profiles/me');
+    assertNoStore(response, 'PATCH /profiles/me');
+    const saved = await call('GET', '/profiles/me', tokens.renter);
+    assert.equal(saved.status, 200, 'Read back renter profile');
+    assert.ok((await saved.json()).full_name === fullName, 'Profile name did not persist');
   }
+  try {
+    await renameAndVerify(temporaryName);
+  } finally {
+    await renameAndVerify(renterName);
+  }
+  recordSuccess('PATCH /api/v1/profiles/me');
 });
 
 // 3. Owner Properties, Specs, Disposable Draft Lifecycle & Public Persistence
