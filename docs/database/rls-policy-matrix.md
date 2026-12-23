@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612230069** · catalogue fingerprint 17f8b6f38268.
+Local PostgreSQL metadata through migration **202612240070** · catalogue fingerprint b656731238ea.
 
 ## Actor boundaries
 
@@ -33,6 +33,7 @@ Actor roles above are application concepts. Owners, renters and staff connect as
 | [ajerni_internal.favorite_collections](data-dictionary.md#ajerni_internalfavorite_collections) | off | — | — | — |
 | [ajerni_internal.identity_cases](data-dictionary.md#ajerni_internalidentity_cases) | on | — | — | — |
 | [ajerni_internal.identity_reviewers](data-dictionary.md#ajerni_internalidentity_reviewers) | on | — | — | — |
+| [ajerni_internal.inbox_devices](data-dictionary.md#ajerni_internalinbox_devices) | on | — | — | — |
 | [public.inspection_evidence_uploads](data-dictionary.md#publicinspection_evidence_uploads) | on | — | — | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.inspection_findings](data-dictionary.md#publicinspection_findings) | on | — | SELECT | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [ajerni_internal.inspection_photo_results](data-dictionary.md#ajerni_internalinspection_photo_results) | on | — | — | — |
@@ -142,6 +143,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `ajerni_internal.notify_rent_charge_due()` | Definer | — |
 | `ajerni_internal.notify_saved_search_match()` | Definer | — |
 | `ajerni_internal.notify_viewing_event()` | Definer | — |
+| `ajerni_internal.queue_inbox_alert()` | Definer | — |
 | `ajerni_internal.record_rent_demo_event(uuid, uuid, text, text)` | Definer | — |
 | `ajerni_internal.renewal_json(ajerni_internal.lease_renewal_requests)` | Invoker | — |
 | `ajerni_internal.renewal_window(public.contracts)` | Invoker | — |
@@ -156,6 +158,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.ajerni_reserve_copilot_call(uuid)` | Definer | service_role |
 | `public.archive_owned_property(uuid)` | Definer | authenticated, service_role |
 | `public.assign_maintenance_coordinator(uuid, uuid, uuid, text)` | Definer | authenticated, service_role |
+| `public.claim_inbox_alert()` | Definer | service_role |
 | `public.close_stale_inspection_photo_uploads()` | Definer | service_role |
 | `public.close_stale_listing_photo_uploads()` | Definer | service_role |
 | `public.confirm_demo_signing_challenge(uuid, uuid, uuid, text, uuid, text, boolean)` | Definer | service_role |
@@ -169,6 +172,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.dispatch_lease_expiry_reminders(integer)` | Definer | service_role |
 | `public.dispatch_viewing_reminders(integer)` | Definer | service_role |
 | `public.draft_contract_from_offer(uuid)` | Definer | authenticated, service_role |
+| `public.finish_inbox_alert(uuid, text)` | Definer | service_role |
 | `public.finish_inspection_photo(uuid, uuid, uuid, text)` | Definer | service_role |
 | `public.finish_listing_photo(uuid, uuid, uuid, text)` | Definer | service_role |
 | `public.has_conversation_report_review_access()` | Definer | authenticated, service_role |
@@ -224,6 +228,8 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.record_contract_version_review(uuid, uuid, text, text)` | Definer | authenticated, service_role |
 | `public.record_simulated_deposit(uuid, uuid, text, uuid, bigint, text)` | Definer | authenticated, service_role |
 | `public.record_simulated_rent_event(uuid, uuid, text)` | Definer | authenticated, service_role |
+| `public.register_inbox_device(uuid, text, text)` | Definer | authenticated |
+| `public.remove_inbox_device(uuid)` | Definer | authenticated |
 | `public.remove_property_favorite(uuid)` | Definer | authenticated, service_role |
 | `public.remove_saved_search(uuid)` | Definer | authenticated, service_role |
 | `public.rename_my_profile(text)` | Definer | authenticated, service_role |

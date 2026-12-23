@@ -2,6 +2,16 @@ import { OmitType, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ValidateIf, IsBoolean, IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { PageLimitDto } from '../http/paging.dto';
 
+export class InboxDeviceDto {
+  @ApiProperty({ minLength: 20, maxLength: 2048, writeOnly: true })
+  @Matches(/^[A-Za-z0-9_:.=-]{20,2048}$/)
+  token!: string;
+
+  @ApiProperty({ enum: ['android','ios'] })
+  @IsIn(['android','ios'])
+  platform!: 'android' | 'ios';
+}
+
 export class NotificationPreferencesDto {
   @ApiProperty()
   @IsBoolean()

@@ -12,6 +12,10 @@ function normalize(v: string) {
     .replace(/[?؟.,،!]/gu, ' ')
     .trim()
     .replace(/ +/g, ' ')
+    .replace(
+      /\btakes? care of (?=(?:the )?(?:repairs?|maintenance)\b)/gu,
+      'handles ',
+    )
     .replace(/\b(landlord|lessor) hand over\b/gu, '$1 deliver');
 }
 
@@ -33,7 +37,7 @@ const context = words(
 );
 const anchors: Record<Topic, Set<string>> = {
   repairs: words(
-    'repair repairs maintenance maintains upkeep fixes fix defects defect صيانة الصيانة اصلاح الإصلاح اصلاحات الإصلاحات تصليحات التصليحات تصليح التصليح خلل الخلل عيوب العيوب يصلح',
+    'repair repairs maintenance maintains maintaining upkeep fixes fix defects defect صيانة الصيانة اصلاح الإصلاح اصلاحات الإصلاحات تصليحات التصليحات تصليح التصليح خلل الخلل عيوب العيوب يصلح بصلح',
   ),
   payment: words(
     'advance deferred instalments installments instalment installment schedule timing مقدما مقدم تقسيط اقساط الاقساط بالتقسيط دفعات مواعيد تأجيل',
@@ -95,8 +99,19 @@ export function matchTopic(question: string): Query | undefined {
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
-  // The indexed handover passage describes condition, not delivery deadlines.
-  if (topic === 'handover' && includes(/^(when|date|dates|متي|موعد|تاريخ)$/u))
+  // These passages do not establish deadlines or time windows.
+  if (
+    (topic === 'handover' || topic === 'repairs' || topic === 'sublet') &&
+    includes(/^(when|date|dates|متي|موعد|تاريخ)$/u)
+  )
+    return;
+  // Mentioning an apartment does not turn a rent refund into a property return.
+  if (
+    topic === 'return' &&
+    /(?:^| )(?:return(?:ed)? (?:(?:the|my|paid) )?(?:rent|payment|payments)|(?:رد|يرد|اعاده|يعيد|يرجع|ارجاع) (?:بدل )?(?:الاجره|الايجار|ايجار|ايجاري))(?: |$)/u.test(
+      normalize(question),
+    )
+  )
     return;
   if (
     !municipal &&

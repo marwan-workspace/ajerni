@@ -7,6 +7,7 @@ import type { AuthenticatedUser } from '../auth/supabase-auth.guard';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
+  InboxDeviceDto,
   NotificationAcknowledgementDto,
   NotificationDto,
   NotificationPageDto,
@@ -27,6 +28,18 @@ type NotificationRow = {
 @Injectable()
 export class NotificationsService {
   constructor(private readonly supabase: SupabaseService) {}
+
+  async registerDevice(user: AuthenticatedUser, id: string, body: InboxDeviceDto) {
+    const { error } = await this.supabase.getUserClient(user.accessToken)
+      .rpc('register_inbox_device', { p_id: id, p_token: body.token, p_platform: body.platform });
+    if (error) throwDataApiError(error);
+  }
+
+  async removeDevice(user: AuthenticatedUser, id: string) {
+    const { error } = await this.supabase.getUserClient(user.accessToken)
+      .rpc('remove_inbox_device', { p_id: id });
+    if (error) throwDataApiError(error);
+  }
 
   async list(
     user: AuthenticatedUser,

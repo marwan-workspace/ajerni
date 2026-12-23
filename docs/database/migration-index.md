@@ -1,6 +1,6 @@
 # Migration evidence index
 
-Local PostgreSQL metadata through migration **202612230069** · catalogue fingerprint 17f8b6f38268.
+Local PostgreSQL metadata through migration **202612240070** · catalogue fingerprint b656731238ea.
 
 The local Supabase ledger contains the baseline and every version below. Each migration depends on the previous cumulative schema. The object column identifies named DDL targets from source, which can include replacements. Review the linked SQL for grants, data changes and indirect dependencies. Fingerprints are the first 12 hex characters of SHA-256 over repository text with LF line endings, not server checksums.
 
@@ -82,3 +82,4 @@ Run `node tool/verify.mjs database` for independent migration, permission and co
 | 202612220067 | [202612220067_private_profile_details.sql](../../supabase/migrations/202612220067_private_profile_details.sql) | private profile details | 202612210066 | public.profiles, ajerni_internal.my_profile_details, ajerni_internal.save_my_profile_details, public.my_profile_details, public.save_my_profile_details | `e542a7a71b60` |
 | 202612220068 | [202612220068_owner_listing_covers.sql](../../supabase/migrations/202612220068_owner_listing_covers.sql) | owner listing covers | 202612220067 | public.read_owned_properties_with_covers | `01c3d9725ee4` |
 | 202612230069 | [202612230069_rental_record_names.sql](../../supabase/migrations/202612230069_rental_record_names.sql) | rental record names | 202612220068 | See SQL | `1fe238133b04` |
+| 202612240070 | [202612240070_inbox_delivery.sql](../../supabase/migrations/202612240070_inbox_delivery.sql) | inbox delivery | 202612230069 | ajerni_internal.inbox_devices, inbox_devices_owner, inbox_devices_due, public.register_inbox_device, public.remove_inbox_device, ajerni_internal.queue_inbox_alert, queue_inbox_alert, public.claim_inbox_alert, public.finish_inbox_alert | `f3b593408abd` |

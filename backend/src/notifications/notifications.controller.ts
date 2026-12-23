@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -15,6 +16,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -25,6 +27,7 @@ import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
 import {
+  InboxDeviceDto,
   NotificationAcknowledgementDto,
   NotificationPageDto,
   NotificationPreferencesDto,
@@ -41,6 +44,32 @@ import { NotificationsService } from './notifications.service';
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
+
+  @Put('devices/:installationId')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  @ApiConflictResponse({ type: ApiErrorResponse })
+  registerDevice(
+    @Req() req: AuthenticatedRequest,
+    @Param('installationId', ParseUUIDPipe) id: string,
+    @Body() body: InboxDeviceDto,
+  ) {
+    return this.notifications.registerDevice(req.user, id, body);
+  }
+
+  @Delete('devices/:installationId')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ type: ApiErrorResponse })
+  removeDevice(
+    @Req() req: AuthenticatedRequest,
+    @Param('installationId', ParseUUIDPipe) id: string,
+  ) {
+    return this.notifications.removeDevice(req.user, id);
+  }
 
   @Get()
   @Header('Cache-Control', 'no-store')

@@ -64,6 +64,11 @@ erDiagram
     identity_reviewers["ajerni_internal.identity_reviewers"] {
         uuid profile_id PK, FK
     }
+    inbox_devices["ajerni_internal.inbox_devices"] {
+        uuid installation_id PK
+        uuid profile_id FK
+        text token UK
+    }
     inspection_evidence_uploads["public.inspection_evidence_uploads"] {
         uuid id PK
         uuid inspection_id FK
@@ -278,6 +283,7 @@ erDiagram
     profiles ||..o| identity_cases : "actor_id"
     profiles |o..o{ identity_cases : "reviewer_id"
     profiles ||--o| identity_reviewers : "profile_id"
+    profiles ||..o{ inbox_devices : "profile_id"
     inspections ||..o{ inspection_evidence_uploads : "inspection_id"
     profiles ||..o{ inspection_evidence_uploads : "uploader_id"
     inspections ||--o{ inspection_findings : "inspection_id"

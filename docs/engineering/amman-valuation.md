@@ -60,3 +60,19 @@ Keep the independent later holdout out of all development CSVs and converter cal
 The trainer reports supported and abstained counts, MAE, median absolute error, RMSE, median absolute percentage error and measured interval coverage. Neighborhood results require eight supported holdout rows per cell. The API separately validates the snapshot, date ordering, training and evaluation counts, coefficient coverage and benchmark comparison. Existing sale snapshots remain compatible. Missing rental evidence yields no supported areas and an insufficient-data response. Synthetic validation establishes pipeline behavior only.
 
 On 17 December 2026, the [Dawarna index](https://dawarna.com/market/rent-index/) provided area medians. [Nisrean Thalji's JResi-Jordan v1](https://data.mendeley.com/datasets/jc37zs34f5/1) lists a sale CSV and dictionary. Neither supplies the required property-level rental observations. No new market model was trained or activated.
+
+## Local sale reevaluation for #82
+
+The private one-day OpenSooq export contained 1,327 rows. The sale pipeline removed 267 other property types, 70 incomplete or out-of-scope rows and 26 duplicates. It retained 964 observations. The export lacks city and currency columns, so its Amman and JOD scope still depends on provenance. The importer rejects contradictory or empty values when those columns exist. It groups district spelling variants differing only in case or whitespace under the first spelling, blocks obvious addresses and keeps identical feature combinations in one partition. Check district labels manually before use.
+
+The unchanged robust estimator and two fixed comparators used the same training rows and the same 89 supported examples out of 160 test observations. The 71 abstentions were attributed to the first unsupported attribute in order, with 48 district, 20 area, one bedroom count and two condition cases. No holdout tuning or model activation occurred.
+
+| Method | Mean absolute error in JOD |
+| --- | ---: |
+| District median price per square metre | 26,560.12 |
+| Ridge regression with the same predictors and penalty, without robust reweighting | 23,138.91 |
+| Robust regression | 23,085.81 |
+
+The robust estimator had median absolute error of 11,637.25 JOD, RMSE of 36,512.42 JOD, mean absolute percentage error of 17.2% and median absolute percentage error of 11.9%. The interval calibrated on 90 supported examples covered 71.9% of supported test cases, below the 80% target. The gap between RMSE and median error suggests large misses. The small difference from ridge on a single date does not establish superiority across time. Collect later observations and verify coverage before relying on these estimates.
+
+Local inference only, Windows, Intel Core i7-13620H, Node 26.13.1, TypeScript via ts-node. With the private snapshot in memory, cycle through all 24 supported districts using each minimum area and first supported bedroom count and condition. After 1,000 warmups, 10,000 sequential calls to `predict` measured with `performance.now()` yielded median 0.0085 ms, P95 0.0159 ms and P99 0.0194 ms. This excludes authentication, database access and HTTP. These data provide no individual rental evaluation.

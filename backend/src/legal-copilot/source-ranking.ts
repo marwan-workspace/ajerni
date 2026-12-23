@@ -1,5 +1,5 @@
 import type { Query } from './rental-scope';
-import { index } from './rental-sources';
+import { passages } from './rental-sources';
 
 const model = 'gemini-3.1-flash-lite';
 const url =
@@ -19,6 +19,10 @@ export async function rank(
   key: string,
   match: Query,
 ): Promise<string | undefined> {
+  const index = passages(match.topic).map(({ id, en }) => ({
+    id,
+    summary: en,
+  }));
   const response = await fetch(url, {
     method: 'POST',
     redirect: 'error',

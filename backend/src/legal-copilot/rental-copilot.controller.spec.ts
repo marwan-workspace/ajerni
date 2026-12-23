@@ -121,7 +121,11 @@ describe('Jordanian rental copilot', () => {
   // Separate from the fictional handbook. These assertions evaluate source
   // routing and refusal only. No external provider or legal review is implied.
   it.each([
-    ['en', 'What condition must the landlord hand over the property in?', [677]],
+    [
+      'en',
+      'What condition must the landlord hand over the property in?',
+      [677],
+    ],
     ['en', 'Who pays for repairs in a rented apartment?', [681, 695]],
     ['ar', 'مين عليه صيانة الشقة بالإيجار؟', [681, 695]],
     ['en', 'When does my lease begin?', [669]],
@@ -202,6 +206,48 @@ describe('Jordanian rental copilot', () => {
     },
   );
 
+  it.each([
+    ['Who takes care of repairs in a rented flat?', 'en', 681],
+    ['مين عليه تصليحات الشقة المستأجرة؟', 'ar', 681],
+    ['Can the tenant pay rent in advance?', 'en', 666],
+    ['بقدر أدفع الإيجار على دفعات؟', 'ar', 666],
+    ['Who is responsible for maintaining the rented property?', 'en', 681],
+    ['مين بصلح الخلل في الشقة المستأجرة؟', 'ar', 681],
+  ] as const)(
+    'retrieves a local citation for %s',
+    async (question, language, article) => {
+      const result = await create({ ...testEnv, GEMINI_API_KEY: '' }).ask(
+        request,
+        { language, question },
+      );
+      expect(result.sources[0]?.reference).toContain(String(article));
+      expect(global.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['When must a landlord repair the apartment?', 'en'],
+    ['متى يجب على المؤجر إصلاح الشقة؟', 'ar'],
+    ['When must a tenant sublet the apartment?', 'en'],
+    ['متى يجوز للمستأجر التأجير من الباطن؟', 'ar'],
+    ['Can a tenant return rent for the apartment?', 'en'],
+    ['هل يجوز للمستأجر رد الأجرة عن الشقة؟', 'ar'],
+    ['Who handles rental repairs? 0790000000', 'en'],
+    ['مين مسؤول عن الصيانة في عقد الإيجار؟ ٠٧٩٠٠٠٠٠٠٠', 'ar'],
+  ] as const)(
+    'declines unsupported or sensitive input locally for %s',
+    async (question, language) => {
+      const result = await create().ask(request, { language, question });
+      expect(result).toMatchObject({
+        status: 'unsupported',
+        sources: [],
+        mode: 'local',
+      });
+      expect(rpc).not.toHaveBeenCalled();
+      expect(global.fetch).not.toHaveBeenCalled();
+    },
+  );
+
   it('restricts outbound data and keeps both repair provisions', async () => {
     const client = jest
       .mocked(global.fetch)
@@ -219,6 +265,12 @@ describe('Jordanian rental copilot', () => {
     expect(url).toMatch(
       /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/[\w.-]+:generateContent$/,
     );
+    if (typeof opts?.body !== 'string') throw new Error('Expected JSON body');
+    const payload = JSON.parse(opts.body);
+    expect(
+      payload.generationConfig.responseJsonSchema.properties.id.enum,
+    ).toEqual(['defects', 'ordinary', 'none']);
+    expect(opts?.body).not.toContain('sublease');
     expect(opts?.redirect).toBe('error');
     expect(opts?.body).not.toMatch(/fixture-only|Who handles|synthetic-actor/);
   });
