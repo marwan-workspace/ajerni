@@ -25,7 +25,7 @@ import {
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import type { AuthenticatedRequest } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
-import { FalseListingSignalsDto } from './false-listing-signals.dto';
+import { FalseListingSignalsDto, PhotoReviewQuery } from './false-listing-signals.dto';
 import {
   IdempotencyKey,
   idempotencyHeader,
@@ -84,8 +84,11 @@ export class ListingReportModerationController {
   @Get('false-listing-signals')
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: FalseListingSignalsDto })
-  falseListingSignals(@Req() req: AuthenticatedRequest) {
-    return this.reports.falseListingSignals(req.user);
+  falseListingSignals(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: PhotoReviewQuery,
+  ) {
+    return this.reports.falseListingSignals(req.user, query.include === 'gallery');
   }
 
   @Get('access')

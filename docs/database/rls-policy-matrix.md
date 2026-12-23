@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612240070** · catalogue fingerprint b656731238ea.
+Local PostgreSQL metadata through migration **202612240071** · catalogue fingerprint 4a324e5717f1.
 
 ## Actor boundaries
 
@@ -143,6 +143,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `ajerni_internal.notify_rent_charge_due()` | Definer | — |
 | `ajerni_internal.notify_saved_search_match()` | Definer | — |
 | `ajerni_internal.notify_viewing_event()` | Definer | — |
+| `ajerni_internal.photo_reuse_queue(boolean)` | Definer | — |
 | `ajerni_internal.queue_inbox_alert()` | Definer | — |
 | `ajerni_internal.record_rent_demo_event(uuid, uuid, text, text)` | Definer | — |
 | `ajerni_internal.renewal_json(ajerni_internal.lease_renewal_requests)` | Invoker | — |
@@ -186,6 +187,7 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `public.list_false_listing_signals()` | Definer | authenticated, service_role |
 | `public.list_favorite_collections(uuid)` | Definer | authenticated, service_role |
 | `public.list_inspection_photos(uuid)` | Definer | authenticated, service_role |
+| `public.list_listing_photo_reuse()` | Definer | authenticated, service_role |
 | `public.list_listing_photos(uuid, boolean)` | Definer | anon, authenticated, service_role |
 | `public.list_listing_report_appeal_queue(text, uuid, integer)` | Definer | authenticated, service_role |
 | `public.list_listing_report_queue(text, uuid, integer)` | Definer | authenticated, service_role |

@@ -1,6 +1,6 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612240070** · catalogue fingerprint b656731238ea.
+Local PostgreSQL metadata through migration **202612240071** · catalogue fingerprint 4a324e5717f1.
 
 382 columns in 53 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 

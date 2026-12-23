@@ -138,7 +138,11 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
                                 color: colors.error,
                               ),
                               title: Text(
-                                context.t('falseListingsSamePhoto'),
+                                context.t(
+                                  signal.sharedGallery
+                                      ? 'falseListingsSharedGallery'
+                                      : 'falseListingsSamePhoto',
+                                ),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -201,7 +205,10 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
                                 alignment: AlignmentDirectional.centerEnd,
                                 child: TextButton.icon(
                                   onPressed: () => Navigator.of(context).pop(),
-                                  icon: const Icon(Icons.gavel_outlined, size: 18),
+                                  icon: const Icon(
+                                    Icons.gavel_outlined,
+                                    size: 18,
+                                  ),
                                   label: Text(
                                     context.t('falseListingsOpenQueue'),
                                   ),

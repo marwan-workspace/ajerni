@@ -935,6 +935,11 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       const signalsPath = '/moderation/listing-reports/false-listing-signals';
       await request(signalsPath, 401);
       await request(signalsPath, 403, tenant.token);
+      const galleryPath = signalsPath + '?include=gallery';
+      await request(galleryPath, 401);
+      await request(galleryPath, 403, tenant.token);
+      await request(signalsPath + '?include=unknown', 400, reviewer.token);
+      const galleryResult = await request(galleryPath, 200, reviewer.token);
       const result = await request(signalsPath, 200, reviewer.token);
       const fixture = result.items.find(
         ({ first, second }) =>
@@ -942,6 +947,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
           [first.id, second.id].includes(duplicateListing),
       );
       assert.equal(fixture?.reason, 'same_photo_different_city');
+      assert.ok(galleryResult.items.some(item =>
+        item.first.id === fixture.first.id && item.second.id === fixture.second.id &&
+        item.reason === fixture.reason));
       assert.ok(
         [fixture.first, fixture.second].every(
           (listing) =>
@@ -1004,6 +1012,21 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
     await request('/moderation/listing-reports', 403, lessor.token);
 
+    // Existing fixtures can put the target beyond page one. Absence checks
+    // must also traverse the full queue before concluding access is denied.
+    async function findReport(path, token, field = 'id') {
+      const seen = new Set();
+      let url = path;
+      for (;;) {
+        const {items, nextCursor} = await request(url, 200, token);
+        const match = items.find(item => item[field] === report.id);
+        if (match || nextCursor === null) return match;
+        assert.ok(typeof nextCursor === 'string' && nextCursor.length > 0);
+        assert.ok(!seen.has(nextCursor), 'Repeated moderation cursor');
+        seen.add(nextCursor);
+        url = path + (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(nextCursor);
+      }
+    }
     const queue = '/moderation/listing-reports';
     await request(`${queue}/access`, 401);
     assert.deepEqual(await request(`${queue}/access`, 200, lessor.token), {
@@ -1012,9 +1035,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     assert.deepEqual(await request(`${queue}/access`, 200, reviewer.token), {
       allowed: true,
     });
-    const pending = (await request(queue, 200, reviewer.token)).items.find(
-      (item) => item.id === report.id,
-    );
+    const pending = await findReport(queue, reviewer.token);
     assert.equal(pending?.details, reportInput.details);
     assert.equal('reporterId' in pending, false);
     const decision = {
@@ -1027,9 +1048,7 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       request(decisionRoute, 204, reviewer.token, decision),
       request(decisionRoute, 204, reviewer.token, decision),
     ]);
-    const reviewed = (
-      await request(`${queue}?status=dismissed`, 200, reviewer.token)
-    ).items.find((item) => item.id === report.id);
+    const reviewed = await findReport(`${queue}?status=dismissed`, reviewer.token);
     assert.equal(reviewed?.reviewedBy, reviewer.id);
     assert.equal(reviewed?.rationale, decision.rationale);
     const appealPath = `/listing-reports/${report.id}/appeal`;
@@ -1054,14 +1073,9 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
     );
 
     const appealQueue = '/moderation/listing-report-appeals';
-    const previousReview = await request(appealQueue, 200, reviewer.token);
-    assert.equal(
-      previousReview.items.some((item) => item.reportId === report.id),
-      false,
-    );
-    const appealItem = (
-      await request(appealQueue, 200, appealReviewer.token)
-    ).items.find((item) => item.reportId === report.id);
+    const previousReview = await findReport(appealQueue, reviewer.token, 'reportId');
+    assert.equal(previousReview, undefined);
+    const appealItem = await findReport(appealQueue, appealReviewer.token, 'reportId');
     assert.equal(appealItem?.dismissalRationale, decision.rationale);
     assert.equal(appealItem?.grounds, grounds.grounds);
     assert.equal('reporterId' in appealItem, false);
@@ -1079,14 +1093,10 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       (await request(appealPath, 200, tenant.token)).status,
       'escalated',
     );
-    const appealedReport = (
-      await request(`${queue}?status=escalated`, 200, appealReviewer.token)
-    ).items.find((item) => item.id === report.id);
+    const appealedReport = await findReport(`${queue}?status=escalated`, appealReviewer.token);
     assert.equal(appealedReport?.reviewedBy, appealReviewer.id);
     assert.equal(appealedReport?.rationale, appealDecision.rationale);
-    const reportReceipt = (
-      await request('/listing-reports', 200, tenant.token)
-    ).items.find((item) => item.id === report.id);
+    const reportReceipt = await findReport('/listing-reports', tenant.token);
     assert.equal(reportReceipt?.status, 'escalated');
     assert.equal('rationale' in reportReceipt, false);
     await request(`/properties/${propertyId}`, 200);

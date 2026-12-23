@@ -577,6 +577,7 @@ const Map<String, String> arStrings = {
   'falseListingsExplanation': 'راجع الصور التي قد تكون مكررة في إعلانات الإيجار الحديثة. الإشارة تستدعي مراجعة الإعلان.',
   'falseListingsEmpty': 'لا توجد إشارات مطابقة.',
   'falseListingsUnavailable': 'تعذر تحميل إشارات الإعلانات.',
+  'falseListingsSharedGallery': 'صورتان مختلفتان على الأقل مشتركتان بين إعلانين في المدينة نفسها',
   'falseListingsSamePhoto': 'الصورة نفسها في إعلانات لمدن مختلفة',
   'moderation_reports': 'البلاغات',
   'moderation_appeals': 'الاعتراضات',

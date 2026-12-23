@@ -10409,7 +10409,20 @@
     "/api/v1/moderation/listing-reports/false-listing-signals": {
       "get": {
         "operationId": "ListingReportModerationController_falseListingSignals",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "include",
+            "required": false,
+            "in": "query",
+            "description": "Include multiple distinct photos shared across listings in the same city.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "gallery"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -16718,7 +16731,8 @@
           "reason": {
             "type": "string",
             "enum": [
-              "same_photo_different_city"
+              "same_photo_different_city",
+              "shared_gallery"
             ]
           },
           "first": {

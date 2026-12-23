@@ -305,6 +305,9 @@ try {
       );
   }
 } catch (error) {
+  if (error.code === 'ERR_ASSERTION') {
+    console.error(error.stack?.split('\n').filter(line => line.includes('verify-local.mjs:')).join('\n'));
+  }
   console.error(error.message);
   process.exitCode = 1;
 }

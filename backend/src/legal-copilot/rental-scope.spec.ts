@@ -35,4 +35,3 @@ describe('General rental topics in Jordan', () => {
     expect(matchTopic(question)).toBeUndefined();
   });
 });
-
