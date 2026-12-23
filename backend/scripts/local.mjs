@@ -268,7 +268,10 @@ try {
           process.argv.includes('--with-demo-ownership'),
         ),
       };
-      const [code] = await once(startApi(config, 3000), 'exit');
+      const port = Number(process.env.AJERNI_LOCAL_API_PORT ?? 3000);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535)
+        throw new Error('Invalid local API port');
+      const [code] = await once(startApi(config, port), 'exit');
       process.exitCode = code ?? 1;
       break;
     }

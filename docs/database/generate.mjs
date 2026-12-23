@@ -93,7 +93,7 @@ const domains = {
   moderation:
     "listing_reports listing_report_reviewers listing_report_decisions listing_report_appeals listing_report_appeal_decisions conversation_reports conversation_report_reviewers",
   notifications:
-    "notifications notification_preferences lease_expiry_deliveries",
+    "notifications notification_preferences lease_expiry_deliveries inbox_devices",
   verification:
     "identity_cases identity_reviewers ownership_cases ownership_reviewers",
 };
@@ -153,6 +153,7 @@ const purposes = {
   conversation_report_reviewers:
     "Explicit access to conversation report review.",
   notifications: "Private inbox records with event deduplication.",
+  inbox_devices: "Private opt-in registration and coalesced alert lease per installation.",
   notification_preferences:
     "Account-level choices for eligible reminders and alerts.",
   lease_expiry_deliveries: "Deduplication by contract and lease end date.",

@@ -1,8 +1,8 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612230069** · catalogue fingerprint 17f8b6f38268.
+Local PostgreSQL metadata through migration **202612240070** · catalogue fingerprint b656731238ea.
 
-375 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
+382 columns in 53 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
 ## Enumerated values
 
@@ -310,6 +310,30 @@ Assigned simulation reviewers for identity requests. See the [verification model
 
 - `identity_reviewers_pkey` — `PRIMARY KEY (profile_id)`
 - `identity_reviewers_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+
+## ajerni_internal.inbox_devices
+
+Private opt-in registration and coalesced alert lease per installation. See the [notifications model](notifications-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `installation_id` | `uuid` | No | — | PK | Account / operational |
+| `profile_id` | `uuid` | No | — | FK | Account / operational |
+| `token` | `text` | No | — | UK | Account / operational |
+| `platform` | `text` | No | — | — | Account / operational |
+| `due_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
+| `lease` | `uuid` | Yes | — | — | Account / operational |
+| `attempts` | `integer` | No | `0` | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `inbox_devices_pkey` — `PRIMARY KEY (installation_id)`
+- `inbox_devices_platform_check` — `CHECK (platform = ANY (ARRAY['android'::text, 'ios'::text]))`
+- `inbox_devices_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `inbox_devices_token_check` — `CHECK (length(token) >= 20 AND length(token) <= 2048 AND token ~ '^[A-Za-z0-9_:.=-]+$'::text)`
+- `inbox_devices_token_key` — `UNIQUE (token)`
+- `CREATE INDEX inbox_devices_due ON ajerni_internal.inbox_devices USING btree (due_at) WHERE (due_at IS NOT NULL)`
+- `CREATE INDEX inbox_devices_owner ON ajerni_internal.inbox_devices USING btree (profile_id)`
 
 ## public.inspection_evidence_uploads
 
@@ -873,6 +897,7 @@ Private inbox records with event deduplication. See the [notifications model](no
 **Constraints, indexes and application triggers**
 
 - `CREATE TRIGGER inbox_optional_delivery BEFORE INSERT ON public.notifications FOR EACH ROW WHEN (new.kind = ANY (ARRAY['viewing_reminder'::text, 'saved_search_match'::text, 'payment_due_reminder'::text])) EXECUTE FUNCTION ajerni_internal.apply_notification_preferences()`
+- `CREATE TRIGGER queue_inbox_alert AFTER INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION ajerni_internal.queue_inbox_alert()`
 - `notifications_event_key_key` — `UNIQUE (event_key)`
 - `notifications_kind_check` — `CHECK (kind = ANY (ARRAY['offer_received'::text, 'offer_countered'::text, 'offer_accepted'::text, 'offer_rejected'::text, 'offer_withdrawn'::text, 'message_received'::text, 'viewing_requested'::text, 'viewing_confirmed'::text, 'viewing_declined'::text, 'viewing_cancelled'::text, 'viewing_reminder'::text, 'contract_version_reviewed'::text, 'maintenance_requested'::text, 'maintenance_acknowledged'::text, 'maintenance_scheduled'::text, 'maintenance_completed'::text, 'saved_search_match'::text, 'lease_expiry_reminder'::text, 'demo_tenancy_active'::text, 'demo_renewal_draft'::text, 'renewal_proposed'::text, 'renewal_responded'::text, 'payment_due_reminder'::text]))`
 - `notifications_pkey` — `PRIMARY KEY (id)`

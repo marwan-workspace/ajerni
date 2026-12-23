@@ -50,7 +50,7 @@ const sqlByTag = {
   Maintenance: '`g5-maintenance-requests.sql`',
   'Simulated rent ledger': '`g5-simulated-rent-ledger.sql`',
   'Simulated deposit ledger': '`g5-simulated-deposit-ledger.sql`',
-  Notifications: '`g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql`',
+  Notifications: '`gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql`',
   'Listing reports': '`g3-listing-report-review.sql`, `g3-listing-report-appeals.sql`',
   'Listing report moderation': '`g3-listing-report-review.sql`, `g3-false-listing-signals.sql`, `gp1-reviewer-and-history-boundaries.sql`',
   'Conversation reports': '`g3-conversation-reports.sql`',

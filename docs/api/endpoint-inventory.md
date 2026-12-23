@@ -4,8 +4,8 @@ Rebuild from the repository root with `node docs/api/inventory.mjs`. Run with `-
 
 ## Scope and checks
 
-- 137 operations across 109 paths and 24 groups.
-- 130 operations declare bearer authentication and have a matching direct Supabase guard. 130 document a 401 response. The remaining 7 routes require no bearer token in the contract.
+- 139 operations across 110 paths and 24 groups.
+- 132 operations declare bearer authentication and have a matching direct Supabase guard. 132 document a 401 response. The remaining 7 routes require no bearer token in the contract.
 - 58 of 58 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
 - 21 operations declare a required Idempotency-Key header. Actual replay behavior requires separate database or integration tests.
 - 0 operations have a success status without a declared payload schema, excluding 204 responses.
@@ -201,6 +201,8 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | Method | Path and handler | Auth | Input | Key | Success | Errors | Cache |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/api/v1/notifications`<br>[NotificationsController_list](../../backend/src/notifications/notifications.controller.ts) | Bearer | `limit`, `cursor`, `unread` | — | 200 `NotificationPageDto` | 400, 401, 404, 500, 503 | no-store |
+| PUT | `/api/v1/notifications/devices/{installationId}`<br>[NotificationsController_registerDevice](../../backend/src/notifications/notifications.controller.ts) | Bearer | `InboxDeviceDto` | — | 204 no body | 400, 401, 404, 409, 500, 503 | no-store |
+| DELETE | `/api/v1/notifications/devices/{installationId}`<br>[NotificationsController_removeDevice](../../backend/src/notifications/notifications.controller.ts) | Bearer | — | — | 204 no body | 400, 401, 404, 500, 503 | no-store |
 | GET | `/api/v1/notifications/preferences`<br>[NotificationsController_preferences](../../backend/src/notifications/notifications.controller.ts) | Bearer | — | — | 200 `NotificationPreferencesDto` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/notifications/preferences`<br>[NotificationsController_savePreferences](../../backend/src/notifications/notifications.controller.ts) | Bearer | `SaveNotificationPreferencesDto` | — | 200 `NotificationPreferencesDto` | 400, 401, 404, 500, 503 | no-store |
 | POST | `/api/v1/notifications/read-all`<br>[NotificationsController_markAllRead](../../backend/src/notifications/notifications.controller.ts) | Bearer | `ReadNotificationsDto` | — | 204 no body | 400, 401, 404, 500, 503 | — |

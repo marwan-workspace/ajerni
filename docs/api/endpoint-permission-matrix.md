@@ -1,6 +1,6 @@
 # Operation-by-Operation Authenticated Endpoint Permission Matrix
 
-Generated from [openapi.json](openapi.json) (**137 operations** across **24 groups**: **130 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
+Generated from [openapi.json](openapi.json) (**139 operations** across **24 groups**: **132 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
 
 > **Accounting honesty:** Group coverage (24/24 groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).
 
@@ -8,18 +8,18 @@ Generated from [openapi.json](openapi.json) (**137 operations** across **24 grou
 
 | Metric | Count | Denominator | Real DB / RLS? |
 | --- | ---: | ---: | --- |
-| **L1 — Anonymous & invalid-Bearer 401 sweep** (`auth-boundaries.e2e-spec.ts`) | **130** | 130 private ops | No (NestJS + real `SupabaseAuthGuard`) |
-| **L2 — Mocked ES256 authenticated e2e** (`property-history-permissions`, `owner-listing-specs`) | **3** | 130 private ops | No (signed ES256 JWT + mocked RPC) |
-| **L3 — Live 5-actor API matrix (any check: success or denial)** | **137** | 137 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **L3 — Live authorized HTTP success (200/201/204)** | **137** | 137 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **L3 — Anonymous request rejected with 401** | **130** | 130 private ops | Live API guard |
-| **L3 — Account isolation or reviewer capability** | **22** | 130 private ops | Live synthetic accounts |
-| **L3 — Shared utility available to two authenticated callers** | **4** | 130 private ops | Live synthetic accounts |
-| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **104** | 130 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **L3 — Both live authorized success AND live outsider/role denial** | **104** | 130 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **Operations not yet executed in L3** (0 private covered by L1 401 + L4 SQL RLS/L5; 0 public covered by L5/unit) | **0** | 137 ops | L4 SQL RLS is real PG 18 |
+| **L1 — Anonymous & invalid-Bearer 401 sweep** (`auth-boundaries.e2e-spec.ts`) | **132** | 132 private ops | No (NestJS + real `SupabaseAuthGuard`) |
+| **L2 — Mocked ES256 authenticated e2e** (`property-history-permissions`, `owner-listing-specs`) | **3** | 132 private ops | No (signed ES256 JWT + mocked RPC) |
+| **L3 — Live 5-actor API matrix (any check: success or denial)** | **139** | 139 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **L3 — Live authorized HTTP success (200/201/204)** | **139** | 139 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **L3 — Anonymous request rejected with 401** | **132** | 132 private ops | Live API guard |
+| **L3 — Account isolation or reviewer capability** | **24** | 132 private ops | Live synthetic accounts |
+| **L3 — Shared utility available to two authenticated callers** | **4** | 132 private ops | Live synthetic accounts |
+| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **104** | 132 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **L3 — Both live authorized success AND live outsider/role denial** | **104** | 132 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **Operations not yet executed in L3** (0 private covered by L1 401 + L4 SQL RLS/L5; 0 public covered by L5/unit) | **0** | 139 ops | L4 SQL RLS is real PG 18 |
 
-## Operation-by-Operation Register (All 137 Operations)
+## Operation-by-Operation Register (All 139 Operations)
 
 | Group | Operation | L1 (Auth Guard) | L2 (Mocked Auth e2e) | L3 (Live 5-Actor PostgreSQL RLS) | L4 (Real PG 18 SQL RLS) | Remaining Gap |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -111,11 +111,13 @@ Generated from [openapi.json](openapi.json) (**137 operations** across **24 grou
 | Maintenance | `POST /api/v1/maintenance/{id}/photos` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g5-maintenance-requests.sql` | None (live L3 + SQL RLS) |
 | Maintenance | `POST /api/v1/maintenance/{id}/status` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g5-maintenance-requests.sql` | None (live L3 + SQL RLS) |
 | Maintenance | `PUT /api/v1/maintenance/{id}/assignment` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g5-maintenance-requests.sql` | None (live L3 + SQL RLS) |
-| Notifications | `GET /api/v1/notifications` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
-| Notifications | `GET /api/v1/notifications/preferences` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
-| Notifications | `POST /api/v1/notifications/{id}/read` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | None (live L3 + SQL RLS) |
-| Notifications | `POST /api/v1/notifications/read-all` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | None (live L3 + SQL RLS) |
-| Notifications | `PUT /api/v1/notifications/preferences` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
+| Notifications | `DELETE /api/v1/notifications/devices/{installationId}` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
+| Notifications | `GET /api/v1/notifications` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
+| Notifications | `GET /api/v1/notifications/preferences` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
+| Notifications | `POST /api/v1/notifications/{id}/read` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | None (live L3 + SQL RLS) |
+| Notifications | `POST /api/v1/notifications/read-all` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | None (live L3 + SQL RLS) |
+| Notifications | `PUT /api/v1/notifications/devices/{installationId}` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
+| Notifications | `PUT /api/v1/notifications/preferences` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `gp1-inbox-delivery.sql`, `g2b-notifications.sql`, `g2b-inbox-preferences.sql`, `g2b-mark-inbox-read.sql`, `g5-lease-expiry-reminders.sql` | Self-scoped result or write. Another account has its own scope. |
 | Offers | `GET /api/v1/offers` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g2a-offers.sql` | Self-scoped result or write. Another account has its own scope. |
 | Offers | `GET /api/v1/offers/{id}` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2a-offers.sql` | None (live L3 + SQL RLS) |
 | Offers | `POST /api/v1/offers` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2a-offers.sql` | None (live L3 + SQL RLS) |

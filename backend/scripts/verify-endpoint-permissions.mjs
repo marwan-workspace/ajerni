@@ -966,6 +966,24 @@ await check('Notifications, Reports & Staff Queues: role boundaries enforced', a
   const prefsRes = await call('GET', '/notifications/preferences', tokens.renter);
   assert.equal(prefsRes.status, 200);
   assertNoStore(prefsRes, 'GET /notifications/preferences');
+  const devicePath = '/notifications/devices/' + randomUUID();
+  const device = { token: randomUUID(), platform: 'android' };
+  const route = '/api/v1/notifications/devices/{installationId}';
+  try {
+    assert.equal((await call('PUT', devicePath, tokens.renter, device)).status, 204);
+    assert.equal((await call('DELETE', devicePath, tokens.outsider)).status, 204);
+    const takeover = await call('PUT', devicePath, tokens.outsider, { ...device, token: randomUUID() });
+    assert.equal(takeover.status, 409);
+    assert.equal((await call('PUT', devicePath, tokens.renter, { ...device, token: randomUUID() })).status, 204);
+    recordSuccess('PUT ' + route);
+    isolated.add('PUT ' + route);
+    isolated.add('DELETE ' + route);
+  } finally {
+    assert.equal((await call('DELETE', devicePath, tokens.renter)).status, 204);
+  }
+  assert.equal((await call('PUT', devicePath, tokens.outsider, device)).status, 204);
+  assert.equal((await call('DELETE', devicePath, tokens.outsider)).status, 204);
+  recordSuccess('DELETE ' + route);
   const origPrefs = await prefsRes.json();
   recordSuccess('GET /api/v1/notifications/preferences');
 
