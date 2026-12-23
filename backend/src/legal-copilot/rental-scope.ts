@@ -12,6 +12,12 @@ function normalize(v: string) {
     .replace(/[?؟.,،!]/gu, ' ')
     .trim()
     .replace(/ +/g, ' ')
+    .replace(/\bleased (?=apartment\b|home\b|flat\b|property\b)/gu, 'rented ')
+    .replace(/\bin charge of (?=(?:(?:ordinary|routine) )?(?:upkeep|maintenance|repairs)\b)/gu, 'responsible for ')
+    .replace(/\blease take effect\b/gu, 'lease start')
+    .replace(/\brent out (part of )?((?:a |the )?(?:rented )?(?:apartment|home|flat)) to another person\b/gu, 'sublet $1$2')
+    .replace(/يدخل عقد الايجار حيز التنفيذ/gu, 'يبدا عقد الايجار')
+    .replace(/تاجير (جزء من )?الشقه لشخص اخر/gu, 'تاجير $1الشقه للغير')
     .replace(/\bsub-let(ting)?\b/gu, 'sublet$1')
     .replace(/\btenancy agreement\b/gu, 'rental agreement')
     .replace(/\bhands? over (?=(?:the )?(?:keys|apartment|property)\b)/gu, 'deliver ')
@@ -103,6 +109,12 @@ export function matchTopic(question: string): Query | undefined {
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
+  // The handover and upkeep passages do not resolve end-of-lease claims.
+  if (
+    (topic === 'handover' || topic === 'repairs') &&
+    includes(/^(end|ending|expiry|انتهاء|نهايه)$/u)
+  )
+    return;
   // The permission passage assumes a current lease.
   if (
     topic === 'sublet' &&
