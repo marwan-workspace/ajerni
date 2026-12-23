@@ -121,6 +121,59 @@ async function check(name, fn) {
   results.push({ name, status: 'PASS' });
 }
 
+const isolated = new Set();
+const utilities = new Set();
+async function utility(method, path, body) {
+  for (const token of [tokens.outsider, tokens.renter]) {
+    const response = await call(method, path, token, body);
+    assert.equal(response.status, 200, path);
+    assertNoStore(response, path);
+    const result = await response.json();
+    assert.ok(result && typeof result === 'object', path);
+    if (token === tokens.renter) {
+      utilities.add(method + ' /api/v1' + path);
+      return result;
+    }
+  }
+}
+const contract = JSON.parse(readFileSync(resolve(repoRoot, 'docs/api/openapi.json'), 'utf8'));
+const protectedOps = [];
+for (const [template, methods] of Object.entries(contract.paths)) {
+  for (const [verb, spec] of Object.entries(methods)) {
+    if (spec.security?.length) protectedOps.push(verb.toUpperCase() + ' ' + template);
+  }
+}
+assert.ok(protectedOps.length > 0);
+await check('Every protected operation rejects anonymous requests before handling input', async () => {
+  for (const op of protectedOps) {
+    const [method, template] = op.split(' ');
+    const path = template.slice('/api/v1'.length).replace(/[{][^}]+[}]/g, () => randomUUID());
+    const result = await call(method, path, null, ['PUT','POST','PATCH'].includes(method) ? {} : undefined);
+    assert.equal(result.status, 401, op);
+    const { error } = await result.json();
+    assert.equal(error.code, 'AUTHENTICATION_REQUIRED', op);
+    recordUnauth(op);
+  }
+});
+
+async function privateRead(path, token) {
+  const response = await call('GET', path, token);
+  assert.equal(response.status, 200, path);
+  assertNoStore(response, path);
+  return response.json();
+}
+async function visible(path, token, id) {
+  const { items } = await privateRead(path, token);
+  assert.ok(Array.isArray(items), path);
+  return items.some((item) => item.id === id);
+}
+async function isolatedList(path, token, id) {
+  assert.ok(id, path);
+  assert.equal(await visible(path, token, id), true, path + ' missing private fixture');
+  assert.equal(await visible(path, tokens.outsider, id), false, path + ' leaked private fixture');
+  isolated.add('GET /api/v1' + path);
+}
+
 // 1. Health & Public Properties / Photos
 let publicPropertyId;
 await check('Health & Public Properties: liveness, readiness, public listing list/detail/photos', async () => {
@@ -156,6 +209,10 @@ await check('Health & Public Properties: liveness, readiness, public listing lis
 
 // 2. Profiles (GET + safe self-restoring PATCH round-trip)
 await check('Profiles: all 5 actors read own profile; self rename round-trip persists & restores', async () => {
+  const other = await privateRead('/profiles/me', tokens.outsider);
+  const profile = await privateRead('/profiles/me', tokens.renter);
+  assert.ok(other.id && profile.id && other.id !== profile.id);
+  isolated.add('GET /api/v1/profiles/me');
   let renterName = '';
   for (const role of Object.keys(tokens)) {
     const res = await call('GET', '/profiles/me', tokens[role]);
@@ -177,6 +234,8 @@ await check('Profiles: all 5 actors read own profile; self rename round-trip per
   }
   try {
     await renameAndVerify(temporaryName);
+    assert.deepEqual(await privateRead('/profiles/me', tokens.outsider), other);
+    isolated.add('PATCH /api/v1/profiles/me');
   } finally {
     await renameAndVerify(renterName);
   }
@@ -415,8 +474,8 @@ await check('Properties/mine, Drafts & Specs: owner CRUD + specs persist into pu
   recordDenied('PUT /api/v1/properties/mine/{propertyId}/photos/{photoId}/caption');
 });
 
-// 4. Favorites & Collections
-await check('Favorites & Collections: renter round-trip CRUD; outsider denied private collection access', async () => {
+// Use only the newly published fixture, never a pre-existing saved rental.
+async function checkFavorites(favoriteId) {
   const favList = await call('GET', '/favorites', tokens.renter);
   assert.equal(favList.status, 200);
   assertNoStore(favList, 'GET /favorites');
@@ -429,9 +488,12 @@ await check('Favorites & Collections: renter round-trip CRUD; outsider denied pr
 
   const collectionId = randomUUID();
   try {
-    assert.equal((await call('PUT', `/favorites/${publicPropertyId}`, tokens.renter)).status, 204);
+    assert.equal((await call('PUT', `/favorites/${favoriteId}`, tokens.renter)).status, 204);
     recordSuccess('PUT /api/v1/favorites/{id}');
-
+    assert.equal(await visible('/favorites', tokens.renter, favoriteId), true);
+    assert.equal(await visible('/favorites', tokens.outsider, favoriteId), false);
+    isolated.add('PUT /api/v1/favorites/{id}');
+    await isolatedList('/favorites', tokens.renter, favoriteId);
     assert.equal(
       (await call('PUT', `/favorites/collections/${collectionId}`, tokens.renter, {
         name: 'Permission Matrix Temp',
@@ -439,9 +501,10 @@ await check('Favorites & Collections: renter round-trip CRUD; outsider denied pr
       204,
     );
     recordSuccess('PUT /api/v1/favorites/collections/{id}');
+    await isolatedList('/favorites/collections', tokens.renter, collectionId);
 
     assert.equal(
-      (await call('PUT', `/favorites/collections/${collectionId}/listings/${publicPropertyId}`, tokens.renter)).status,
+      (await call('PUT', `/favorites/collections/${collectionId}/listings/${favoriteId}`, tokens.renter)).status,
       204,
     );
     recordSuccess('PUT /api/v1/favorites/collections/{id}/listings/{propertyId}');
@@ -457,14 +520,14 @@ await check('Favorites & Collections: renter round-trip CRUD; outsider denied pr
     );
     recordDenied('GET /api/v1/favorites/collections/{id}/listings');
     assertDenied(
-      await call('PUT', `/favorites/collections/${collectionId}/listings/${publicPropertyId}`, tokens.outsider),
+      await call('PUT', `/favorites/collections/${collectionId}/listings/${favoriteId}`, tokens.outsider),
       'outsider PUT /favorites/collections/:id/listings/:propertyId',
     );
     recordDenied('PUT /api/v1/favorites/collections/{id}/listings/{propertyId}');
     assertDenied(
       await call(
         'DELETE',
-        `/favorites/collections/${collectionId}/listings/${publicPropertyId}`,
+        `/favorites/collections/${collectionId}/listings/${favoriteId}`,
         tokens.outsider,
       ),
       'outsider DELETE /favorites/collections/:id/listings/:propertyId',
@@ -487,12 +550,12 @@ await check('Favorites & Collections: renter round-trip CRUD; outsider denied pr
     assert.ok(outDelCol.status === 204 || outDelCol.status === 403 || outDelCol.status === 404);
     const stillThere = await call('GET', `/favorites/collections/${collectionId}/listings`, tokens.renter);
     assert.equal(stillThere.status, 200);
-    assert.ok(((await stillThere.json()).items ?? []).some((p) => p.id === publicPropertyId));
+    assert.ok(((await stillThere.json()).items ?? []).some((p) => p.id === favoriteId));
     recordDenied('DELETE /api/v1/favorites/collections/{id}');
   } finally {
     const d1 = await call(
       'DELETE',
-      `/favorites/collections/${collectionId}/listings/${publicPropertyId}`,
+      `/favorites/collections/${collectionId}/listings/${favoriteId}`,
       tokens.renter,
     );
     assert.equal(d1.status, 204, 'DELETE collection listing');
@@ -500,11 +563,21 @@ await check('Favorites & Collections: renter round-trip CRUD; outsider denied pr
     const d2 = await call('DELETE', `/favorites/collections/${collectionId}`, tokens.renter);
     assert.equal(d2.status, 204, 'DELETE collection');
     recordSuccess('DELETE /api/v1/favorites/collections/{id}');
-    const d3 = await call('DELETE', `/favorites/${publicPropertyId}`, tokens.renter);
-    assert.equal(d3.status, 204, 'DELETE favorite');
-    recordSuccess('DELETE /api/v1/favorites/{id}');
+    const shared = '/favorites/' + favoriteId;
+    assert.equal((await call('PUT', shared, tokens.outsider)).status, 204);
+    try {
+      assert.equal(await visible('/favorites', tokens.outsider, favoriteId), true);
+      const d3 = await call('DELETE', shared, tokens.renter);
+      assert.equal(d3.status, 204, 'DELETE favorite');
+      assert.equal(await visible('/favorites', tokens.renter, favoriteId), false);
+      assert.equal(await visible('/favorites', tokens.outsider, favoriteId), true);
+      isolated.add('DELETE /api/v1/favorites/{id}');
+      recordSuccess('DELETE /api/v1/favorites/{id}');
+    } finally {
+      assert.equal((await call('DELETE', shared, tokens.outsider)).status, 204);
+    }
   }
-});
+}
 
 // 5. Saved Searches
 await check('Saved Searches: renter round-trip save/alerts/delete; outsider denied', async () => {
@@ -565,7 +638,8 @@ await check('Saved Searches: renter round-trip save/alerts/delete; outsider deni
     assert.ok(((await afterList.json()).items ?? []).some((s) => s.id === searchId));
     recordDenied('DELETE /api/v1/saved-searches/{id}');
   } finally {
-    const dSearch = await call('DELETE', `/saved-searches/${searchId}`, tokens.renter);
+    await isolatedList('/saved-searches', tokens.renter, searchId);
+  const dSearch = await call('DELETE', `/saved-searches/${searchId}`, tokens.renter);
     assert.equal(dSearch.status, 204, 'DELETE saved search');
     recordSuccess('DELETE /api/v1/saved-searches/{id}');
   }
@@ -581,6 +655,7 @@ await check('Conversations/Messages/Viewings: participants read with no-store; o
   const { items } = await renterConvs.json();
   assert.ok(Array.isArray(items) && items.length >= 1);
   conversationId = items[0].id;
+  await isolatedList('/conversations', tokens.renter, conversationId);
   recordSuccess('GET /api/v1/conversations');
 
   for (const [path, op] of [
@@ -654,6 +729,7 @@ await check('Offers: participants read detail with no-store; outsider denied rea
   const { items } = await renterOffers.json();
   assert.ok(Array.isArray(items) && items.length >= 1);
   offerId = items[0].id;
+  await isolatedList('/offers', tokens.renter, offerId);
   recordSuccess('GET /api/v1/offers');
 
   const rOffer = await call('GET', `/offers/${offerId}`, tokens.renter);
@@ -692,6 +768,7 @@ await check('Contracts, Reviews, Simulated Signing, Property History & Renewal: 
   assert.ok(Array.isArray(items) && items.length >= 1);
   const active = items.find((c) => c.status === 'active') ?? items[0];
   contractId = active.id;
+  await isolatedList('/contracts', tokens.renter, contractId);
   recordSuccess('GET /api/v1/contracts');
 
   const detailRes = await call('GET', `/contracts/${contractId}`, tokens.renter);
@@ -883,6 +960,7 @@ await check('Notifications, Reports & Staff Queues: role boundaries enforced', a
   const notifRes = await call('GET', '/notifications', tokens.renter);
   assert.equal(notifRes.status, 200);
   assertNoStore(notifRes, 'GET /notifications');
+  await isolatedList('/notifications', tokens.renter, (await notifRes.json()).items[0]?.id);
   recordSuccess('GET /api/v1/notifications');
 
   const prefsRes = await call('GET', '/notifications/preferences', tokens.renter);
@@ -891,9 +969,21 @@ await check('Notifications, Reports & Staff Queues: role boundaries enforced', a
   const origPrefs = await prefsRes.json();
   recordSuccess('GET /api/v1/notifications/preferences');
 
-  const putPrefs = await call('PUT', '/notifications/preferences', tokens.renter, origPrefs);
-  assert.equal(putPrefs.status, 200);
-  assertNoStore(putPrefs, 'PUT /notifications/preferences');
+  const otherPrefs = await privateRead('/notifications/preferences', tokens.outsider);
+  const changed = { ...origPrefs, paymentDueReminders: !origPrefs.paymentDueReminders };
+  try {
+    const write = await call('PUT', '/notifications/preferences', tokens.renter, changed);
+    assert.equal(write.status, 200);
+    assertNoStore(write, 'PUT /notifications/preferences');
+    assert.deepEqual(await privateRead('/notifications/preferences', tokens.renter), changed);
+    assert.deepEqual(await privateRead('/notifications/preferences', tokens.outsider), otherPrefs);
+    isolated.add('PUT /api/v1/notifications/preferences');
+    isolated.add('GET /api/v1/notifications/preferences');
+  } finally {
+    const restore = await call('PUT', '/notifications/preferences', tokens.renter, origPrefs);
+    assert.equal(restore.status, 200);
+    assert.deepEqual(await privateRead('/notifications/preferences', tokens.renter), origPrefs);
+  }
   recordSuccess('PUT /api/v1/notifications/preferences');
 
   for (const path of ['/listing-reports', '/conversation-reports']) {
@@ -906,6 +996,9 @@ await check('Notifications, Reports & Staff Queues: role boundaries enforced', a
   const convAccessRev = await call('GET', '/conversation-reports/review-access', tokens.reviewer);
   assert.equal(convAccessRev.status, 200);
   assertNoStore(convAccessRev, '/conversation-reports/review-access');
+  assert.equal((await convAccessRev.json()).allowed, true);
+  assert.equal((await privateRead('/conversation-reports/review-access', tokens.outsider)).allowed, false);
+  isolated.add('GET /api/v1/conversation-reports/review-access');
   recordSuccess('GET /api/v1/conversation-reports/review-access');
 
   const revAccess = await call('GET', '/moderation/listing-reports/access', tokens.reviewer);
@@ -914,6 +1007,7 @@ await check('Notifications, Reports & Staff Queues: role boundaries enforced', a
   assert.equal((await revAccess.json()).allowed, true);
   assert.equal((await (await call('GET', '/moderation/listing-reports/access', tokens.appeal)).json()).allowed, true);
   assert.equal((await (await call('GET', '/moderation/listing-reports/access', tokens.outsider)).json()).allowed, false);
+  isolated.add('GET /api/v1/moderation/listing-reports/access');
   recordSuccess('GET /api/v1/moderation/listing-reports/access');
 
   for (const path of [
@@ -982,39 +1076,30 @@ await check('Simulated Identity & Ownership: self/owner access allowed; outsider
 
 // 12. AI Routes: Valuation & Legal Copilot
 await check('AI Routes (Valuation & Legal Copilot): authenticated access with no-store', async () => {
-  const areasRes = await call('GET', '/valuation/areas', tokens.renter);
-  assert.equal(areasRes.status, 200);
-  assertNoStore(areasRes, 'GET /valuation/areas');
-  const areas = await areasRes.json();
+  const areas = await utility('GET', '/valuation/areas');
   recordSuccess('GET /api/v1/valuation/areas');
 
   const sampleNeighborhood =
     areas.saleNeighborhoods?.[0] ?? areas.saleAreas?.[0]?.name ?? 'Khalda';
-  const estRes = await call('POST', '/valuation/estimate', tokens.renter, {
+  await utility('POST', '/valuation/estimate', {
     mode: 'sale',
     neighborhood: sampleNeighborhood,
     bedrooms: 3,
     areaSqm: 140,
     condition: '1-5',
   });
-  assert.equal(estRes.status, 200);
-  assertNoStore(estRes, 'POST /valuation/estimate');
   recordSuccess('POST /api/v1/valuation/estimate');
 
-  const copilotRes = await call('POST', '/legal-copilot/ask', tokens.renter, {
+  await utility('POST', '/legal-copilot/ask', {
     question: 'Who handles routine rental repairs?',
     language: 'en',
   });
-  assert.equal(copilotRes.status, 200);
-  assertNoStore(copilotRes, 'POST /legal-copilot/ask');
   recordSuccess('POST /api/v1/legal-copilot/ask');
 
-  const simulatedCopilotRes = await call('POST', '/sample-copilot/lookup', tokens.renter, {
+  await utility('POST', '/sample-copilot/lookup', {
     question: 'What does the fictional sample say about deposits?',
     language: 'en',
   });
-  assert.equal(simulatedCopilotRes.status, 200);
-  assertNoStore(simulatedCopilotRes, 'POST /sample-copilot/lookup');
   recordSuccess('POST /api/v1/sample-copilot/lookup');
 });
 
@@ -1154,6 +1239,9 @@ await check('Disposable Fresh User: PUT /profiles/me & POST /identity-checks/me 
     freshToken = (await login.json()).access_token;
   }
 
+  const otherProfile = await privateRead('/profiles/me', tokens.outsider);
+  const otherDetails = await privateRead('/profiles/me/details', tokens.outsider);
+  const otherIdentity = await privateRead('/identity-checks/me', tokens.outsider);
   // PUT /profiles/me (self-provision)
   const prov = await call('PUT', '/profiles/me', freshToken, {
     fullName: 'Disposable Matrix Tenant',
@@ -1172,6 +1260,15 @@ await check('Disposable Fresh User: PUT /profiles/me & POST /identity-checks/me 
     recordSuccess(method + ' /api/v1' + route);
   }
 
+  const ownProfile = await privateRead('/profiles/me', freshToken);
+  assert.ok(ownProfile.id && ownProfile.id !== otherProfile.id);
+  assert.deepEqual(await privateRead('/profiles/me', tokens.outsider), otherProfile);
+  assert.deepEqual(await privateRead('/profiles/me/details', tokens.outsider), otherDetails);
+  assert.notDeepEqual(otherDetails, details);
+  isolated.add('PUT /api/v1/profiles/me');
+  isolated.add('PUT /api/v1/profiles/me/details');
+  isolated.add('GET /api/v1/profiles/me/details');
+
   // POST /identity-checks/me + invalid scenario 400 + real-ID outsider denial + reviewer approval
   const badId = await call('POST', '/identity-checks/me', freshToken, {
     scenario: 'invalid_scenario',
@@ -1185,6 +1282,12 @@ await check('Disposable Fresh User: PUT /profiles/me & POST /identity-checks/me 
   assert.equal(idSub.status, 201, 'POST /identity-checks/me');
   assertNoStore(idSub, 'POST /identity-checks/me');
   const idCase = await idSub.json();
+  assert.ok(idCase.id);
+  assert.equal((await privateRead('/identity-checks/me', freshToken)).request?.id, idCase.id);
+  assert.deepEqual(await privateRead('/identity-checks/me', tokens.outsider), otherIdentity);
+  assert.notEqual(otherIdentity.request?.id, idCase.id);
+  isolated.add('GET /api/v1/identity-checks/me');
+  isolated.add('POST /api/v1/identity-checks/me');
   recordSuccess('POST /api/v1/identity-checks/me');
 
   assertDenied(
@@ -1347,6 +1450,9 @@ await check('Disposable Listing: media upload/finalize/public WebP/caption/order
     assert.equal((await call('POST', `/properties/drafts/${disposableListingId}/publish`, tokens.owner)).status, 204);
   }
 
+  await check('Favorites and collections stay private on a shared listing',
+    () => checkFavorites(disposableListingId));
+
   const pubImg = await call('GET', `/properties/${disposableListingId}/photos/${photo.id}/content`, null);
   assert.equal(pubImg.status, 200, 'public GET photo content');
   assertNoStore(pubImg, 'public GET photo content');
@@ -1416,6 +1522,7 @@ await check('Disposable Listing: media upload/finalize/public WebP/caption/order
   assert.equal(repRes.status, 201, 'renter POST /listing-reports');
   assertNoStore(repRes, 'POST /listing-reports');
   const report = await repRes.json();
+  await isolatedList('/listing-reports', tokens.renter, report.id);
   recordSuccess('POST /api/v1/listing-reports');
 
   assertDenied(
@@ -1536,6 +1643,7 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
   }, { 'Idempotency-Key': randomUUID() });
   assert.equal(cRep.status, 201, 'owner POST /conversation-reports');
   const cRepBody = await cRep.json();
+  await isolatedList('/conversation-reports', tokens.owner, cRepBody.id);
   recordSuccess('POST /api/v1/conversation-reports');
 
   assertDenied(
@@ -2111,6 +2219,10 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
   }
 }
 
+for (const op of protectedOps) {
+  assert.ok(successOps.has(op) && unauthOps.has(op), op);
+  assert.equal([deniedOps, isolated, utilities].filter((set) => set.has(op)).length, 1, op);
+}
 const allExercised = new Set([...successOps, ...deniedOps, ...invalidOps, ...unauthOps]);
 const summary = {
   scope: 'Real NestJS + Supabase Auth + PostgreSQL RLS (5 synthetic actors, deduplicated OpenAPI operation accounting)',
@@ -2119,6 +2231,8 @@ const summary = {
   roleOrOutsiderDenialCount: deniedOps.size,
   invalidInputCount: invalidOps.size,
   liveUnauthCount: unauthOps.size,
+  isolatedOps: [...isolated].sort(),
+  utilityOps: [...utilities].sort(),
   passed: results.length,
   failed: 0,
   authorizedSuccessOps: [...successOps].sort(),

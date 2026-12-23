@@ -1,5 +1,21 @@
 # Ajerni V3 execution record
 
+## Private route verification · #79
+
+PR #129 merged into dev at 8f6af25. The follow-up branch
+`test/79-private-route-boundaries` verifies all 137 operations against local
+synthetic fixtures. All 130 protected operations returned 401 without a session.
+Among those operations, 104 have outsider or role denial evidence, 22 have
+account isolation or reviewer capability checks, and four shared tools
+returned success for two authenticated callers. Seven routes are public.
+These results do not establish hosted acceptance or exhaustive isolation.
+
+With the matching API and local seed running, run
+`node backend/scripts/verify-endpoint-permissions.mjs --write-json=.ajerni-local-supabase/l3-matrix-results.json`
+then `node backend/scripts/generate-permission-matrix.mjs .ajerni-local-supabase/l3-matrix-results.json`.
+Allow at least one minute between signing challenges for the same test actors.
+The runner creates local synthetic records. Never point it at live data.
+
 ## Rental record naming · #79 · migration 069
 
 Branch `refactor/79-rental-naming` starts at `ddd9b74`. Use the matching backend
@@ -10,8 +26,7 @@ valuation tests and 8 listing-script checks. The 12 environment-dependent
 Flutter tests ran separately. Disposable PostgreSQL 18 replay, concurrency
 and isolated restore passed. The five-account local matrix recorded success
 for 137 operations and separate denial evidence for 104 of 130 private operations.
-Both debug APK builds passed. Hosted rollout, physical-device testing and
-the remaining 26 denial cases are outside this evidence.
+Both debug APK builds passed. Hosted rollout and physical-device testing remain separate.
 
 The API now publishes identity-checks, ownership-checks, sample-copilot,
 renewal-draft, signing, document and agreement-verification paths. Historical

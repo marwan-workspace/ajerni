@@ -19,6 +19,10 @@ const l3Success = new Set(l3.authorizedSuccessOps ?? []);
 const l3Denied = new Set(l3.roleOrOutsiderDeniedOps ?? []);
 const l3Invalid = new Set(l3.invalidInputOps ?? []);
 
+const anonymous = new Set(l3.liveUnauthOps ?? []);
+const isolated = new Set(l3.isolatedOps ?? []);
+const utilities = new Set(l3.utilityOps ?? []);
+
 const l2AuthOps = new Set([
   'GET /api/v1/contracts/{id}/property-history',
   'GET /api/v1/properties/mine/{id}/specs',
@@ -77,6 +81,9 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
     const l3Parts = [];
     if (hasSuccess) l3Parts.push('Success');
     if (hasDenied) l3Parts.push('Outsider/role denied');
+    if (anonymous.has(key)) l3Parts.push('Anonymous 401');
+    if (isolated.has(key)) l3Parts.push('Account scope checked');
+    if (utilities.has(key)) l3Parts.push('Two signed-in callers');
     if (hasInvalid) l3Parts.push('400 invalid');
     const l3Cell = l3Parts.length ? l3Parts.join(' · ') : 'Not in L3';
     const l4 = sqlByTag[tag] ?? '—';
@@ -90,10 +97,19 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
       gap = 'Live L3 HTTP success & outsider denial not yet executed (covered by L1 401 + L4 SQL RLS)';
     } else if (!hasSuccess) {
       gap = 'Live L3 HTTP write success not executed (mutating workflow covered by L4 SQL RLS / L5 integration)';
-    } else if (!hasDenied && !key.endsWith('/me') && !key.includes('/valuation/') && !key.includes('copilot') && !key.endsWith('/access') && !key.endsWith('/review-access')) {
-      gap = 'Self-scoped route; cross-account isolation verified in L4 SQL RLS';
+    } else if (isolated.has(key)) {
+      gap = 'Self-scoped result or write. Another account has its own scope.';
+    } else if (utilities.has(key)) {
+      gap = 'Shared utility. No participant restriction applies.';
     } else if (!hasDenied) {
-      gap = 'None (self-scoped / authenticated utility route)';
+      gap = 'Missing signed-in boundary evidence';
+    }
+    const evidence = [l3Denied, isolated, utilities].filter((set) => set.has(key)).length;
+    if (isBearer && (!anonymous.has(key) || !hasSuccess || evidence !== 1)) {
+      throw new Error('Missing or conflicting live evidence for ' + key);
+    }
+    if (!isBearer && (anonymous.has(key) || evidence)) {
+      throw new Error('Unexpected private evidence for ' + key);
     }
 
     rows.push({ tag, key, isBearer, l1, l2, l3Cell, l4, gap, hasSuccess, hasDenied });
@@ -103,7 +119,7 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
 rows.sort((a, b) => a.tag.localeCompare(b.tag) || a.key.localeCompare(b.key));
 
 const openapiKeys = new Set(rows.map((r) => r.key));
-const unknownL3Keys = [...new Set([...l3Success, ...l3Denied, ...l3Invalid])].filter(
+const unknownL3Keys = [...new Set([...l3Success, ...l3Denied, ...l3Invalid, ...anonymous, ...isolated, ...utilities])].filter(
   (k) => !openapiKeys.has(k),
 );
 if (unknownL3Keys.length > 0) {
@@ -141,6 +157,9 @@ const lines = [
   `| **L2 — Mocked ES256 authenticated e2e** (\`property-history-permissions\`, \`owner-listing-specs\`) | **${l2AuthOps.size}** | ${bearerOps} private ops | No (signed ES256 JWT + mocked RPC) |`,
   `| **L3 — Live 5-actor API matrix (any check: success or denial)** | **${l3AnyCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
   `| **L3 — Live authorized HTTP success (200/201/204)** | **${l3SuccessCount}** | ${totalOps} ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
+  `| **L3 — Anonymous request rejected with 401** | **${anonymous.size}** | ${bearerOps} private ops | Live API guard |`,
+  `| **L3 — Account isolation or reviewer capability** | **${isolated.size}** | ${bearerOps} private ops | Live synthetic accounts |`,
+  `| **L3 — Shared utility available to two authenticated callers** | **${utilities.size}** | ${bearerOps} private ops | Live synthetic accounts |`,
   `| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **${l3DeniedCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
   `| **L3 — Both live authorized success AND live outsider/role denial** | **${l3BothCount}** | ${bearerOps} private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |`,
   `| **Operations not yet executed in L3** (${l3UncoveredPrivate} private covered by L1 401 + L4 SQL RLS/L5; ${l3UncoveredPublic} public covered by L5/unit) | **${l3Uncovered}** | ${totalOps} ops | L4 SQL RLS is real PG 18 |`,
@@ -170,6 +189,9 @@ console.log(
       l3AnyCount,
       l3SuccessCount,
       l3DeniedCount,
+      anonymous: anonymous.size,
+      isolated: isolated.size,
+      utilities: utilities.size,
       l3BothCount,
       l3Uncovered,
     },
