@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { pathToFileURL } from 'node:url';
 
@@ -23,7 +24,7 @@ export async function drain(client, project, bearer, send = fetch) {
           body: JSON.stringify({ message: {
             token: device_token,
             notification: { title: 'Ajerni', body: 'New activity · نشاط جديد' },
-            data: { route: 'inbox' },
+            data: { kind: 'inbox', resourceId: 'inbox', notificationId: randomUUID() },
             android: { collapse_key: 'inbox', ttl: '300s', notification: { tag: 'inbox' } },
             apns: { headers: { 'apns-collapse-id': 'inbox' } },
           } }),

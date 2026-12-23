@@ -28,7 +28,9 @@ for (const [status, body, result] of [
   assert.deepEqual(acks, [{ p_delivery: 'lease', p_result: result }]);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].token, 'target');
-  assert.deepEqual(requests[0].data, { route: 'inbox' });
+  const { notificationId, ...route } = requests[0].data;
+  assert.match(notificationId, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(route, { kind: 'inbox', resourceId: 'inbox' });
   assert.doesNotMatch(JSON.stringify(requests), /lease|private|oauth/);
 });
 test('no claim when disabled or missing provider credentials', async () => {

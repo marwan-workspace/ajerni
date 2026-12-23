@@ -1,6 +1,6 @@
 # GP1 rehearsal on the disposable stack
 
-Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). For V3 use the forward migration history through 069. Confirm the API readiness endpoint before launching. Keep an existing disposable project and its backup separate from other histories. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
+Use `dev` at or after [PR #84](https://github.com/marwan-workspace/ajerni/pull/84). For V3 use the forward migration history through 070. Confirm the API readiness endpoint before launching. Keep an existing disposable project and its backup separate from other histories. See [the rollout notes](reliability-review.md). Never point these commands at a hosted project. Keep the generated account file and APK on the demonstration machine.
 
 ## Prepare the host
 
