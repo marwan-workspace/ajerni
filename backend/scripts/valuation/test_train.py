@@ -32,6 +32,23 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             train(self.path, 'sale')
 
+    def test_sale_scope_identity_and_address_exclusion(self):
+        row = dict(property_type='Apartments for Sale', price='95,000',
+                   neighborhood='Sample', surface_area='180 m2', bedrooms='3',
+                   building_age='1 - 5 years', scraped_at='2026-10-01T12:00',
+                   currency='JOD', city='Amman')
+        self.write([row, dict(row, neighborhood=' sample '),
+                    dict(row, neighborhood='SAMPLE', price='96000'),
+                    dict(row, currency='USD'), dict(row, city='Irbid'),
+                    dict(row, neighborhood='Example Street 12'),
+                    dict(row, neighborhood='Sample Unit A')])
+        rows, counts = read_rows(self.path, 'sale')
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(counts['duplicate'], 1)
+        self.assertEqual(counts['missing_or_outside_scope'], 4)
+        self.assertEqual(rows[0][6], rows[1][6])
+        self.assertEqual(rows[0][0], rows[1][0])
+
     def test_monthly_normalization_and_future_holdout(self):
         data = []
         for i in range(360):
@@ -113,6 +130,9 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(model['metrics']['testRows'], 25)
         self.assertEqual(model['metrics']['supported'], 20)
         self.assertEqual(model['metrics']['abstained'], 5)
+        self.assertEqual(model['metrics']['abstentionReasons'], {'district': 5})
+        self.assertGreaterEqual(model['metrics']['ridgeMaeJod'], 0)
+        self.assertGreaterEqual(model['metrics']['meanAbsolutePercent'], 0)
         self.assertEqual(set(model['metrics']['byNeighborhood'].keys()), {'SupportedNorth'})
 
         # Calibration with 19 supported + 6 unsupported rows must be rejected.
@@ -150,6 +170,7 @@ class TrainingTests(unittest.TestCase):
         evaluated = train(self.path, 'rent', later_path=later_path)
         self.assertEqual(evaluated['laterHoldout']['supported'], 20)
         self.assertEqual(evaluated['laterHoldout']['abstained'], 4)
+        self.assertEqual(evaluated['laterHoldout']['abstentionReasons'], {'district': 4})
         self.assertEqual(set(evaluated['laterHoldout']['byNeighborhood'].keys()), {'SupportedNorth'})
 
         with later_path.open('w', newline='', encoding='utf-8') as f:

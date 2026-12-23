@@ -146,7 +146,3 @@ export function citation(p: Passage, language: Language) {
     url: (p.article ? code : municipality) + '#page=' + p.page,
   };
 }
-
-export const index = Object.values(sources)
-  .flat()
-  .map(({ id, en }) => ({ id, summary: en }));

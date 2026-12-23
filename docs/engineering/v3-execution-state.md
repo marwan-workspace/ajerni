@@ -1,5 +1,7 @@
 # Ajerni V3 execution record
 
+[Backend review through migration 070](backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. Mobile integration and external acceptance remain separate.
+
 ## Private route verification · #79
 
 PR #129 merged into dev at 8f6af25. The follow-up branch

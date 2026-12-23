@@ -24,6 +24,15 @@ erDiagram
         integer accepted_offer_revision FK
         uuid renewal_request_id FK, UK
     }
+    inbox_devices["ajerni_internal.inbox_devices"] {
+        uuid installation_id PK
+        uuid profile_id FK
+        text token UK
+        text platform
+        timestamptz due_at
+        uuid lease
+        integer attempts
+    }
     lease_expiry_deliveries["ajerni_internal.lease_expiry_deliveries"] {
         uuid contract_id PK, FK
         date end_date PK
@@ -59,6 +68,7 @@ erDiagram
     }
     profiles ||..o{ contracts : "lessor_id"
     profiles ||..o{ contracts : "tenant_id"
+    profiles ||..o{ inbox_devices : "profile_id"
     contracts ||--o{ lease_expiry_deliveries : "contract_id"
     profiles ||--o| notification_preferences : "profile_id"
     profiles ||..o{ notifications : "recipient_id"

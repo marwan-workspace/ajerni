@@ -1,6 +1,9 @@
 import { cpus } from "node:os";
 
-const base = "http://127.0.0.1:3000/api/v1/";
+const port = Number(process.env.AJERNI_LOCAL_API_PORT ?? 3000);
+if (!Number.isInteger(port) || port < 1024 || port > 65535)
+  throw new Error("Invalid local API port");
+const base = `http://127.0.0.1:${port}/api/v1/`;
 const paths = [
   "health",
   "properties?limit=20",
