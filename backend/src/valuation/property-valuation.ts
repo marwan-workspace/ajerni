@@ -75,6 +75,7 @@ interface Model {
   kind: 'sale' | 'rent';
   asOf: string;
   metrics: Evaluation;
+  laterHoldout?: Evaluation;
   radius: number;
   weights: Record<string, number>;
   segments: Record<
@@ -306,7 +307,11 @@ export function predict(s: unknown, input: MarketInput): Estimate {
     );
   const factor = Math.exp(m.radius);
   if (!Number.isFinite(price * factor) || price < 1) return empty;
-  const { maeJod, supported, testRows, coveragePercent } = m.metrics;
+  // Rent has a mandatory later, disjoint evaluation. Keep asOf tied
+  // to the development snapshot, which supplied the actual coefficients.
+  const evidence = mode === 'rent' ? m.laterHoldout : m.metrics;
+  if (!evidence) return empty;
+  const { maeJod, supported, testRows, coveragePercent } = evidence;
   return {
     status: 'estimate',
     mode,

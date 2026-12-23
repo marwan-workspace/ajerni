@@ -143,6 +143,15 @@ test('rental evidence must include a strictly later, supported evaluation', () =
     status: 'estimate',
     jod: 400,
   });
+  const later = {
+    ...rent.laterHoldout,
+    supported: 21, testRows: 27, coveragePercent: 76.2, maeJod: 42,
+  };
+  expect(predict({ ...snapshot, models: { rent: { ...rent, laterHoldout: later } } },
+    rentalInput)).toMatchObject({
+    status: 'estimate', jod: 400, maeJod: 42, tested: 21,
+    totalTestRows: 27, coveragePercent: 76.2, asOf: rent.asOf,
+  });
   for (const override of [
     { training: 99 },
     { calibration: 9 },

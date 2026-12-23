@@ -45,6 +45,20 @@ class ImportTests(unittest.TestCase):
             save(out, [])
         self.assertEqual(out.read_text(encoding='utf-8-sig'), exported)
 
+    def test_raw_and_converted_files_cannot_multiply_training_groups(self):
+        source = self.write('raw.csv', [SAMPLE])
+        rows, _ = collect([source])
+        legacy = self.write('old.csv', rows)
+        with self.assertRaisesRegex(ValueError, 'legacy'):
+            collect([legacy, source])
+        converted = self.base / 'converted.csv'
+        save(converted, rows)
+        for files in ([source, converted], [converted, source], [converted]):
+            with self.subTest(files=files):
+                self.assertEqual(collect(files)[0], rows)
+        later = self.write('changed.csv', [dict(SAMPLE, rent_amount_jod='4800')])
+        self.assertEqual(collect([converted, later])[0], [])
+
     def test_aliases_generic_price_requires_jod(self):
         d = dict(SAMPLE)
         for before, after in [('rent_amount_jod', 'price'), ('area_sqm', 'surface_area'),

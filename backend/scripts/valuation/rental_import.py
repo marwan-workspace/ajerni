@@ -74,7 +74,16 @@ def normalize(record, *, generic_price=False):
     monthly = price / (12 if period == 'year' else 1)
     if not 40 <= monthly <= 10000:
         raise ValueError('rent_out_of_range')
+    # Both references are tagged by save(). Preserve the original group
+    # identity through repeated conversions, including mixed raw/ready input.
+    tagged = [bool(re.fullmatch('aj1_[0-9a-f]{64}', r[k]))
+              for k in ('property_group_id', 'permission_record_id')]
+    if any(tagged) and not all(tagged):
+        raise ValueError('mixed_reference_encoding')
+
     def digest(field):
+        if all(tagged):
+            return r[field][4:]
         return sha256((field + ':' + r[field]).encode()).hexdigest()
     return dict(property_group_id=digest('property_group_id'), observed_on=observed.isoformat(),
                 permission_record_id=digest('permission_record_id'), city='Amman',
@@ -129,6 +138,11 @@ def collect(paths, limit=None):
                     # previous day, including any conflicting later records.
                     conflicting.discard(key)
                 groups[key] = clean_row
+    # Legacy exports had no marker. Stop if a digest and its rehash
+    # would otherwise count as two independent properties.
+    if any(sha256(('property_group_id:' + k).encode()).hexdigest() in groups
+           for k in groups):
+        raise ValueError('Mixed legacy rental identifiers. Reconvert from the original exports.')
     counts['conflicting_groups'] = len(conflicting)
     rows = sorted((v for k, v in groups.items() if k not in conflicting),
                   key=lambda x: (x['observed_on'], x['property_group_id']))
@@ -142,7 +156,9 @@ def save(path, rows):
     with path.open('x', newline='', encoding='utf-8-sig') as output:
         writer = csv.DictWriter(output, fieldnames=INPUT)
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            writer.writerow(dict(row, property_group_id='aj1_' + row['property_group_id'],
+                                 permission_record_id='aj1_' + row['permission_record_id']))
 
 
 def main(argv=None):
