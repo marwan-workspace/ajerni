@@ -1,5 +1,13 @@
 # Ajerni V3 execution record
 
+## Connected catalogue and evaluation follow-up (#76, #81, #82)
+
+PR #133 merged into dev at f75e676. On feat/76-catalogue-evaluation, the local seed adds six synthetic Amman apartments in a second ID range without changing the original twelve benchmark IDs. Seed once with node backend/scripts/local.mjs seed. With the local API running, use node backend/scripts/seed-listing-photos.mjs --extension-only and node backend/scripts/check-fixture-rentals.mjs --extension. The first run added 18 photos and the second added zero. These images are reused illustrative assets. Do not include these homes in valuation research.
+
+Set AJERNI_SEARCH_DEMO=1 and run flutter test --no-pub test/fixture_rental_retrieval_test.dart. The 14 existing and eight new queries matched their expected subsets via the local API. This measures membership by fixture family, not independent ranking relevance. The backend verification group now checks the local Copilot response against 12 expected matches, 12 refusals and 16 article/page references with provider access disabled. Legal applicability still needs qualified review.
+
+Local market revision 59ce7b14 replaced a094e3f21, keeping the index identical. An authenticated check returned a sale estimate (22,764.57 JOD MAE on 89 supported test rows), a Khalda rent benchmark and an abstention for individual rent. A wider training sweep improved cross-validation but worsened test MAE to 22,999.63 JOD and was discarded. The reused test set is historical comparison evidence. A fresh later holdout remains necessary. Only the local instance changed. No observations or model artifacts are stored in Git.
+
 PRs #131 and #132 merged into dev at 647eb86 and e7f5c66. The follow-up branch feat/82-bilingual-search-and-review adds migration 071 and an optional gallery filter. See [review evidence](g3-false-listings-detection.md), [sale evaluation](amman-valuation.md), [search](g6-bilingual-search-overnight-evaluation.md) and [Copilot](jordan-copilot.md). Verify with node tool/verify.mjs backend ai mobile integration after preparing the local stack. Independent evaluation, licensed rental observations and staging remain open.
 
 [Backend review through migration 070](backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. This is an earlier checkpoint.

@@ -128,6 +128,19 @@ const CATALOG_PLANS = new Map([
   ],
 ]);
 
+const extensionCovers = [
+  photo('amman_jubeiha_living.jpg'), asset('l2.jpg'), photo('amman_khalda_living.jpg'),
+  photo('amman_abdoun_garden.jpg'), asset('l6.jpg'), photo('amman_jabal_amman_terrace.jpg'),
+];
+const extensionPrefix = '00dd7601-4452-4000-8000-';
+extensionCovers.forEach((file, i) => {
+  CATALOG_PLANS.set(extensionPrefix + String(i + 1).padStart(12, '0'), [
+    { file, caption: 'Apartment view · إطلالة على الشقة' },
+    { file: photo('amman_shmeisani_bedroom.jpg'), caption: 'Bedroom · غرفة النوم' },
+    { file: photo('amman_bathroom_modern.jpg'), caption: 'Bathroom · الحمام' },
+  ]);
+});
+
 // Fallback plans by title prefix for non-UUID synthetic GP1 owner listings.
 const FALLBACK_BY_TITLE = [
   {
@@ -272,6 +285,7 @@ async function main() {
   const uploadedDigests = new Set();
 
   for (const item of owned) {
+    if (process.argv.includes('--extension-only') && !item.id.startsWith(extensionPrefix)) continue;
     let plan = CATALOG_PLANS.get(item.id);
     if (!plan) {
       const fb = FALLBACK_BY_TITLE.find((entry) => entry.match.test(item.title));

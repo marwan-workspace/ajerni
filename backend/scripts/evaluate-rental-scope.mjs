@@ -27,12 +27,43 @@ const cases = [
   ['كم التعويض عن عدم صيانة الشقة؟', null],
   ['ما حكم إيجار الشقة في لبنان؟', null],
 ];
-let matched = 0, refused = 0;
+// Exercise the real local answer projection without reading provider credentials.
+const { RentalCopilotController } = require('../dist/legal-copilot/rental-copilot.controller.js');
+const { default: assert } = await import('node:assert/strict');
+const env = {
+  NODE_ENV: 'development', AJERNI_LOCAL_SUPABASE: 'true',
+  SUPABASE_URL: 'http://127.0.0.1:54321',
+};
+const controller = new RentalCopilotController({
+  get: key => env[key], getOrThrow: key => env[key],
+}, {});
+// Frozen references from the local edition. This is a consistency check only.
+const references = {
+  repairs: [[681, 148], [695, 151]], payment: [[666, 145]],
+  handover: [[677, 147]], sublet: [[703, 153]], start: [[669, 145]],
+};
+let matched = 0, refused = 0, citations = 0;
 for (const [index, [question, expected]] of cases.entries()) {
+  const language = /[\u0600-\u06ff]/u.test(question) ? 'ar' : 'en';
+  const answer = await controller.ask({ user: { id: 'scope-fixture' } }, { language, question });
+  assert.equal(answer.status, expected ? 'matched' : 'unsupported', 'case ' + index);
+  assert.equal(answer.mode, 'local');
+  const expectedSources = expected ? references[expected] : [];
+  assert.equal(answer.sources.length, expectedSources.length);
+  for (const [position, [article, page]] of expectedSources.entries()) {
+    const source = answer.sources[position];
+    const suffix = language === 'ar' ? 'المادة ' + article + ' · ص ' : 'Article ' + article + ' · p. ';
+    assert.ok(source.reference.endsWith(suffix + page));
+    assert.match(source.summary, language === 'ar' ? /[ء-ي]/u : /[A-Za-z]/);
+    const link = new URL(source.url);
+    assert.equal(link.origin, 'https://www.mol.gov.jo');
+    assert.equal(link.hash, '#page=' + page);
+    citations++;
+  }
   const actual = matchTopic(question)?.topic ?? null;
   if (actual !== expected) console.log({ index, expected, actual });
   else if (expected) matched++;
   else refused++;
 }
-console.log({ matched, refused, perGroup: 12 });
+console.log({ matched, refused, citations, perGroup: 12 });
 if (matched !== 12 || refused !== 12) process.exitCode = 1;

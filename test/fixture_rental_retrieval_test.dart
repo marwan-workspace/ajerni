@@ -38,8 +38,10 @@ void main() {
           allowDebugHttp: true,
         ),
       );
-      Future<Set<int>> results(PublicListingQuery filters) async {
-        const prefix = '00dd7600-4452-4000-8000-';
+      Future<Set<int>> results(
+        PublicListingQuery filters, {
+        String prefix = '00dd7600-4452-4000-8000-',
+      }) async {
         final ids = <int>{};
         final seen = <String>{};
         String? cursor;
@@ -74,6 +76,30 @@ void main() {
         final query = suggestion.fillEmpty(empty);
         expect(query.isValid, isTrue, reason: entry.key);
         expect(await results(query), equals(entry.value), reason: entry.key);
+      }
+
+      const extra = '00dd7601-4452-4000-8000-';
+      expect(await results(empty, prefix: extra), {1, 2, 3, 4, 5, 6});
+      const labelled = <String, Set<int>>{
+        'Two bedroom apartment for rent in Amman up to 450 JOD': {2, 5},
+        'شقة غرفتين للإيجار في عمان لحد ٤٥٠ دينار': {2, 5},
+        'Rent three bedrooms in Khalda with parking and elevator': {3},
+        'شقة ثلاث غرف في خلدا مع موقف ومصعد للإيجار': {3},
+        'Rent furnished in Amman up to 350 JOD': {1},
+        'شقة مفروشة للإيجار في عمان لحد ٣٥٠ دينار': {1},
+        'Rent furnished in Abdoun up to 500': {},
+        'إيجار مفروش في عبدون لحد ٥٠٠': {},
+      };
+      for (final entry in labelled.entries) {
+        final suggestion = interpretListingSearch(entry.key);
+        expect(suggestion.issues, isEmpty, reason: entry.key);
+        final query = suggestion.fillEmpty(empty);
+        expect(query.isValid, isTrue, reason: entry.key);
+        expect(
+          await results(query, prefix: extra),
+          equals(entry.value),
+          reason: entry.key,
+        );
       }
     },
     skip: Platform.environment['AJERNI_SEARCH_DEMO'] != '1',

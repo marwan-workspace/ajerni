@@ -15,10 +15,10 @@ export const EXPECTED_FIXTURE_RENTAL_IDS = Array.from(
  * requiring a visible "[Demo]" prefix in customer-facing titles, while still
  * enforcing bilingual titles, 3-decimal JOD precision, and public-only fields.
  */
-export function validateSimulatedRentalItem(item) {
+export function validateSimulatedRentalItem(item, prefix = FIXTURE_RENTAL_PREFIX) {
   assert.ok(
-    typeof item?.id === 'string' && item.id.startsWith(FIXTURE_RENTAL_PREFIX),
-    `Expected synthetic rental ID with prefix ${FIXTURE_RENTAL_PREFIX}`,
+    typeof item?.id === 'string' && item.id.startsWith(prefix),
+    `Expected synthetic rental ID with prefix ${prefix}`,
   );
   assert.equal(item.listingPurpose, 'rent');
   assert.equal(item.monthlyRent?.currency, 'JOD');
@@ -43,7 +43,8 @@ export function validateSimulatedRentalItem(item) {
   }
 }
 
-async function list(params) {
+const extensionPrefix = '00dd7601-4452-4000-8000-';
+async function list(params, prefix = FIXTURE_RENTAL_PREFIX) {
   const route = new URL('http://127.0.0.1:3000/api/v1/properties');
   route.search = new URLSearchParams({ purpose: 'rent', limit: 5, ...params });
   const results = [];
@@ -55,8 +56,8 @@ async function list(params) {
     });
     assert.equal(r.status, 200);
     const { items, nextCursor } = await r.json();
-    for (const item of items.filter((x) => x.id.startsWith(FIXTURE_RENTAL_PREFIX))) {
-      validateSimulatedRentalItem(item);
+    for (const item of items.filter((x) => x.id.startsWith(prefix))) {
+      validateSimulatedRentalItem(item, prefix);
       results.push(item);
     }
     if (!nextCursor) return results;
@@ -67,6 +68,18 @@ async function list(params) {
 }
 
 async function main() {
+  if (process.argv.includes('--extension')) {
+    const extra = await list({}, extensionPrefix);
+    const expected = [[1,1,295], [2,2,445], [3,2,565], [3,3,810], [2,1,395], [2,2,460]];
+    assert.equal(extra.length, expected.length);
+    for (const [i, [beds, baths, rent]] of expected.entries()) {
+      const home = extra.find(x => x.id === extensionPrefix + String(i + 1).padStart(12, '0'));
+      assert.ok(home?.coverPhotoId && home.mapPin);
+      assert.deepEqual([home.bedrooms, home.bathrooms, home.monthlyRent.amount],
+        [beds, baths, rent.toFixed(3)]);
+    }
+    console.log('Verified six additional listings with covers, room counts, prices and approximate pins.');
+  }
   const all = await list({});
   assert.equal(all.length, 12);
   assert.deepEqual(
