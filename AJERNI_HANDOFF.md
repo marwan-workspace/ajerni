@@ -1,6 +1,8 @@
 # Ajerni — current engineering and workspace handoff
 
-[Backend review through migration 070](docs/engineering/backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. Mobile integration and external acceptance remain separate.
+PRs #131 and #132 merged into dev at 647eb86 and e7f5c66. The follow-up branch feat/82-bilingual-search-and-review adds migration 071 and an optional gallery filter. See [review evidence](docs/engineering/g3-false-listings-detection.md), [sale evaluation](docs/engineering/amman-valuation.md), [search](docs/engineering/g6-bilingual-search-overnight-evaluation.md) and [Copilot](docs/engineering/jordan-copilot.md). Verify with node tool/verify.mjs backend ai mobile integration after preparing the local stack. Independent evaluation, licensed rental observations and staging remain open.
+
+[Backend review through migration 070](docs/engineering/backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. This is an earlier checkpoint.
 
 ## Private route verification · #79
 
