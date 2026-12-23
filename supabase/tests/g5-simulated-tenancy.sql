@@ -19,7 +19,7 @@ declare
 begin
   if has_function_privilege('authenticated','public.activate_demo_tenancy(uuid,uuid,uuid,text)','execute')
      or has_function_privilege('anon','public.prepare_demo_renewal(uuid,uuid,uuid)','execute')
-     or has_table_privilege('authenticated','ajerni_internal.demo_tenancy_activations','select')
+     or has_table_privilege('authenticated','ajerni_internal.tenancy_activations','select')
   then raise exception 'Exposed demo RPC'; end if;
   insert into auth.users(id) values (owner_id_demo), (renter), (outsider);
   insert into public.profiles(id,full_name,phone_number,role,is_verified)
@@ -41,8 +41,8 @@ begin
     perform set_config('request.jwt.claim.sub',actor::text,true);
     perform public.record_contract_version_review(lease,v,'approved');
   end loop;
-  select sha256 into strict sha from public.contract_demo_review_copies where version_id = v;
-  if not exists (select 1 from public.contract_demo_review_copies where version_id = v
+  select sha256 into strict sha from public.contract_review_copies where version_id = v;
+  if not exists (select 1 from public.contract_review_copies where version_id = v
       and snapshot_text::jsonb->>'monthlyRentJod' = '350.251')
   then raise exception 'Review copy lost fils'; end if;
   begin
@@ -117,7 +117,7 @@ begin
     perform set_config('request.jwt.claim.sub',actor::text,true);
     perform public.record_contract_version_review(child,v,'approved');
   end loop;
-  select sha256 into strict sha from public.contract_demo_review_copies where version_id = v;
+  select sha256 into strict sha from public.contract_review_copies where version_id = v;
   begin
     perform public.activate_demo_tenancy(child,v,owner_id_demo,sha);
     raise exception 'Future activation' using errcode = 'XX000';
@@ -133,8 +133,8 @@ begin
     perform set_config('request.jwt.claim.sub',actor::text,true);
     perform public.record_contract_version_review(child,v,'approved');
   end loop;
-  select sha256 into strict sha from public.contract_demo_review_copies where version_id = v;
-  update ajerni_internal.demo_signing_challenges set issued_at = now() - interval '2 minutes'
+  select sha256 into strict sha from public.contract_review_copies where version_id = v;
+  update ajerni_internal.signing_challenges set issued_at = now() - interval '2 minutes'
     where contract_id = lease;
   foreach actor in array array[owner_id_demo, renter] loop
     challenge := gen_random_uuid();
@@ -148,7 +148,7 @@ begin
   perform public.activate_demo_tenancy(child,v,owner_id_demo,sha);
   if not exists(select 1 from public.contracts where id = lease and status = 'completed' and monthly_rent = 350.251)
     or not exists(select 1 from public.contracts where id = child and status = 'active' and monthly_rent = 361.50)
-    or (select count(*) from ajerni_internal.demo_tenancy_activations where actor_id = owner_id_demo) <> 2
+    or (select count(*) from ajerni_internal.tenancy_activations where actor_id = owner_id_demo) <> 2
   then raise exception 'Renewal activation changed history or duplicated events'; end if;
 end;
 $$;

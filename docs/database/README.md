@@ -1,5 +1,34 @@
 # Database changes
 
+## Migration 069 · rental records (#79)
+
+Use the ordered migration runner through 202612230069. Back up the database
+and private objects before an upgrade. Schedule a maintenance window for the
+table locks and deploy the API together with the migration. Earlier API builds
+embed the previous review-copy relation and cannot query the renamed table.
+The updated server accepts previous mobile paths and already-issued QR links.
+
+The public review snapshot is now `public.contract_review_copies`. The eight
+private relations in `ajerni_internal` are `agreement_documents`,
+`identity_cases`, `identity_reviewers`, `ownership_cases`, `ownership_reviewers`,
+`signature_events`, `signing_challenges` and `tenancy_activations`.
+The migration retains the rows, relation identity, grants and policies. It
+refreshes application function definitions that store relation names in text.
+Run as the application migration owner. If another owner has dependent
+functions or the lock times out, the transaction fails. Investigate before retrying.
+
+Run `node tool/verify.mjs database` on disposable PostgreSQL. The 069 fixtures
+compare all nine relation identifiers, access lists, RLS flags and policy counts
+before and after the rename. On the local stack, regenerate the catalogue with
+`node docs/database/generate.mjs`, then run connected verification. Check that
+participants can retrieve an existing agreement and outsiders remain denied.
+
+On a failed transaction, keep the previous API and confirm the previous table
+names remain. After a committed upgrade, prefer a corrective forward migration.
+If recovery requires the backup, restore to an isolated database, reconcile
+post-backup writes, verify participant access and PDF digests, and switch the
+matching API and database together. Do not overwrite the live database.
+
 ## Private profile and owner covers (#75, #76)
 
 Apply 067 and 068 before deploying the API. Existing profiles start with a null city.

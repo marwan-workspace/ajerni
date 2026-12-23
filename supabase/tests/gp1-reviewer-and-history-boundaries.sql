@@ -27,8 +27,8 @@ begin
     (owner_id,'Boundary owner','lessor'), (first_tenant,'First tenant','tenant'),
     (second_tenant,'Second tenant','tenant'), (staff,'Outgoing reviewer','admin'),
     (replacement,'Incoming reviewer','admin');
-  insert into ajerni_internal.demo_identity_reviewers(profile_id) values (staff);
-  insert into ajerni_internal.demo_ownership_reviewers(profile_id) values (staff);
+  insert into ajerni_internal.identity_reviewers(profile_id) values (staff);
+  insert into ajerni_internal.ownership_reviewers(profile_id) values (staff);
   insert into public.properties(id,owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
     values(listing,owner_id,'Boundary property','Amman','Synthetic unit','rent',350,'reserved');
   insert into public.contracts(id,property_id,lessor_id,tenant_id,agreement_type,total_agreed_price,start_date,status)
@@ -53,9 +53,9 @@ end $$;
 -- The old reviewer stays an admin and retains the same actor ID. Moving the
 -- assignment must invalidate both queue access and decisions on cached cases.
 reset role;
-update ajerni_internal.demo_identity_reviewers set profile_id=current_setting('fixture.replacement')::uuid
+update ajerni_internal.identity_reviewers set profile_id=current_setting('fixture.replacement')::uuid
 where profile_id=current_setting('fixture.staff')::uuid;
-update ajerni_internal.demo_ownership_reviewers set profile_id=current_setting('fixture.replacement')::uuid
+update ajerni_internal.ownership_reviewers set profile_id=current_setting('fixture.replacement')::uuid
 where profile_id=current_setting('fixture.staff')::uuid;
 
 set local role service_role;
@@ -91,9 +91,9 @@ end $$;
 
 reset role;
 do $$ begin
-  if not exists (select 1 from ajerni_internal.demo_identity_cases
+  if not exists (select 1 from ajerni_internal.identity_cases
     where id=current_setting('fixture.identity_case')::uuid and reviewer_id=current_setting('fixture.replacement')::uuid)
-  or not exists (select 1 from ajerni_internal.demo_ownership_cases
+  or not exists (select 1 from ajerni_internal.ownership_cases
     where id=current_setting('fixture.ownership_case')::uuid and reviewer_id=current_setting('fixture.replacement')::uuid)
   then raise exception 'Reviewer change not reflected in audit'; end if;
   if has_function_privilege('anon','public.read_tenancy_property_history(uuid)','execute')

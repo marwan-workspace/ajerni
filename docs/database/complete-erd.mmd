@@ -3,7 +3,11 @@ erDiagram
     users["auth.users"] {
         uuid id PK
     }
-    contract_demo_review_copies["public.contract_demo_review_copies"] {
+    agreement_documents["ajerni_internal.agreement_documents"] {
+        uuid id PK
+        uuid version_id FK, UK
+    }
+    contract_review_copies["public.contract_review_copies"] {
         uuid version_id PK, FK
     }
     contract_version_reviews["public.contract_version_reviews"] {
@@ -43,43 +47,6 @@ erDiagram
         date day_utc PK
         text scope PK
     }
-    demo_agreement_documents["ajerni_internal.demo_agreement_documents"] {
-        uuid id PK
-        uuid version_id FK, UK
-    }
-    demo_identity_cases["ajerni_internal.demo_identity_cases"] {
-        uuid id PK
-        uuid actor_id FK, UK
-        uuid reviewer_id FK
-    }
-    demo_identity_reviewers["ajerni_internal.demo_identity_reviewers"] {
-        uuid profile_id PK, FK
-    }
-    demo_ownership_cases["ajerni_internal.demo_ownership_cases"] {
-        uuid id PK
-        uuid listing_id FK
-        uuid applicant_id FK
-        uuid reviewer_id FK
-    }
-    demo_ownership_reviewers["ajerni_internal.demo_ownership_reviewers"] {
-        uuid profile_id PK, FK
-    }
-    demo_signature_events["ajerni_internal.demo_signature_events"] {
-        uuid version_id PK, FK
-        uuid actor_id PK, FK
-        uuid challenge_id UK
-    }
-    demo_signing_challenges["ajerni_internal.demo_signing_challenges"] {
-        uuid id UK
-        uuid contract_id PK, FK
-        uuid version_id FK
-        uuid actor_id PK, FK
-    }
-    demo_tenancy_activations["ajerni_internal.demo_tenancy_activations"] {
-        uuid contract_id PK, FK
-        uuid version_id FK, UK
-        uuid actor_id FK
-    }
     favorite_collection_items["ajerni_internal.favorite_collection_items"] {
         uuid profile_id PK, FK
         uuid collection_id PK, FK
@@ -88,6 +55,14 @@ erDiagram
     favorite_collections["ajerni_internal.favorite_collections"] {
         uuid profile_id PK, FK
         uuid id PK
+    }
+    identity_cases["ajerni_internal.identity_cases"] {
+        uuid id PK
+        uuid actor_id FK, UK
+        uuid reviewer_id FK
+    }
+    identity_reviewers["ajerni_internal.identity_reviewers"] {
+        uuid profile_id PK, FK
     }
     inspection_evidence_uploads["public.inspection_evidence_uploads"] {
         uuid id PK
@@ -204,6 +179,15 @@ erDiagram
         integer revision PK
         uuid proposer_id FK
     }
+    ownership_cases["ajerni_internal.ownership_cases"] {
+        uuid id PK
+        uuid listing_id FK
+        uuid applicant_id FK
+        uuid reviewer_id FK
+    }
+    ownership_reviewers["ajerni_internal.ownership_reviewers"] {
+        uuid profile_id PK, FK
+    }
     profiles["public.profiles"] {
         uuid id PK, FK
         varchar_20 phone_number UK
@@ -239,11 +223,27 @@ erDiagram
         uuid profile_id PK, FK
         uuid id PK
     }
+    signature_events["ajerni_internal.signature_events"] {
+        uuid version_id PK, FK
+        uuid actor_id PK, FK
+        uuid challenge_id UK
+    }
+    signing_challenges["ajerni_internal.signing_challenges"] {
+        uuid id UK
+        uuid contract_id PK, FK
+        uuid version_id FK
+        uuid actor_id PK, FK
+    }
     simulated_deposit_events["ajerni_internal.simulated_deposit_events"] {
         uuid id PK
         uuid contract_id FK
         uuid actor_id FK
         uuid expected_event_id FK
+    }
+    tenancy_activations["ajerni_internal.tenancy_activations"] {
+        uuid contract_id PK, FK
+        uuid version_id FK, UK
+        uuid actor_id FK
     }
     viewing_appointments["public.viewing_appointments"] {
         uuid id PK
@@ -252,7 +252,8 @@ erDiagram
         uuid owner_id FK
         uuid changed_by FK
     }
-    contract_versions ||--o| contract_demo_review_copies : "version_id"
+    contract_review_copies ||..o| agreement_documents : "version_id"
+    contract_versions ||--o| contract_review_copies : "version_id"
     profiles ||..o{ contract_version_reviews : "reviewer_id"
     contract_versions ||..o{ contract_version_reviews : "version_id"
     contracts ||..o{ contract_versions : "contract_id"
@@ -271,24 +272,12 @@ erDiagram
     profiles ||..o{ conversation_reports : "reporter_id"
     conversation_report_reviewers |o..o{ conversation_reports : "reviewer_id"
     profiles ||..o{ conversation_reports : "subject_id"
-    contract_demo_review_copies ||..o| demo_agreement_documents : "version_id"
-    profiles ||..o| demo_identity_cases : "actor_id"
-    profiles |o..o{ demo_identity_cases : "reviewer_id"
-    profiles ||--o| demo_identity_reviewers : "profile_id"
-    profiles ||..o{ demo_ownership_cases : "applicant_id"
-    properties ||..o{ demo_ownership_cases : "listing_id"
-    profiles |o..o{ demo_ownership_cases : "reviewer_id"
-    profiles ||--o| demo_ownership_reviewers : "profile_id"
-    profiles ||--o{ demo_signature_events : "actor_id"
-    contract_demo_review_copies ||--o{ demo_signature_events : "version_id"
-    profiles ||--o{ demo_signing_challenges : "actor_id"
-    contract_versions ||..o{ demo_signing_challenges : "contract_id + version_id"
-    profiles ||..o{ demo_tenancy_activations : "actor_id"
-    contracts ||--o| demo_tenancy_activations : "contract_id"
-    contract_versions ||..o| demo_tenancy_activations : "version_id"
     favorite_collections ||--o{ favorite_collection_items : "profile_id + collection_id"
     property_favorites ||--o{ favorite_collection_items : "profile_id + property_id"
     profiles ||--o{ favorite_collections : "profile_id"
+    profiles ||..o| identity_cases : "actor_id"
+    profiles |o..o{ identity_cases : "reviewer_id"
+    profiles ||--o| identity_reviewers : "profile_id"
     inspections ||..o{ inspection_evidence_uploads : "inspection_id"
     profiles ||..o{ inspection_evidence_uploads : "uploader_id"
     inspections ||--o{ inspection_findings : "inspection_id"
@@ -332,6 +321,10 @@ erDiagram
     rental_offers ||..o{ offer_events : "offer_id"
     rental_offers ||--o{ offer_revisions : "offer_id"
     profiles ||..o{ offer_revisions : "proposer_id"
+    profiles ||..o{ ownership_cases : "applicant_id"
+    properties ||..o{ ownership_cases : "listing_id"
+    profiles |o..o{ ownership_cases : "reviewer_id"
+    profiles ||--o| ownership_reviewers : "profile_id"
     users ||--o| profiles : "id"
     profiles ||..o{ properties : "owner_id"
     profiles ||--o{ property_favorites : "profile_id"
@@ -346,9 +339,16 @@ erDiagram
     profiles ||..o{ rental_offers : "lessor_id"
     properties ||..o{ rental_offers : "property_id"
     profiles ||--o{ saved_searches : "profile_id"
+    profiles ||--o{ signature_events : "actor_id"
+    contract_review_copies ||--o{ signature_events : "version_id"
+    profiles ||--o{ signing_challenges : "actor_id"
+    contract_versions ||..o{ signing_challenges : "contract_id + version_id"
     profiles ||..o{ simulated_deposit_events : "actor_id"
     contracts ||..o{ simulated_deposit_events : "contract_id"
     simulated_deposit_events |o..o{ simulated_deposit_events : "expected_event_id"
+    profiles ||..o{ tenancy_activations : "actor_id"
+    contracts ||--o| tenancy_activations : "contract_id"
+    contract_versions ||..o| tenancy_activations : "version_id"
     profiles ||..o{ viewing_appointments : "changed_by"
     listing_conversations ||..o{ viewing_appointments : "conversation_id"
     profiles ||..o{ viewing_appointments : "inquirer_id"

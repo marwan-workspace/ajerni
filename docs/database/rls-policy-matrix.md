@@ -1,6 +1,6 @@
 # Grants, row security and reviewers
 
-Local PostgreSQL metadata through migration **202612220068** · catalogue fingerprint 91cc9dbdc43e.
+Local PostgreSQL metadata through migration **202612230069** · catalogue fingerprint 17f8b6f38268.
 
 ## Actor boundaries
 
@@ -21,23 +21,18 @@ Actor roles above are application concepts. Owners, renters and staff connect as
 
 | Table | RLS | anon | authenticated | service_role |
 |---|---|---|---|---|
-| [public.contract_demo_review_copies](data-dictionary.md#publiccontract_demo_review_copies) | on | — | SELECT (version_id, frozen_at, sha256) | — |
+| [ajerni_internal.agreement_documents](data-dictionary.md#ajerni_internalagreement_documents) | on | — | — | — |
+| [public.contract_review_copies](data-dictionary.md#publiccontract_review_copies) | on | — | SELECT (version_id, frozen_at, sha256) | — |
 | [public.contract_version_reviews](data-dictionary.md#publiccontract_version_reviews) | on | — | SELECT | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.contract_versions](data-dictionary.md#publiccontract_versions) | on | — | SELECT | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.contracts](data-dictionary.md#publiccontracts) | on | — | SELECT (id, property_id, lessor_id, tenant_id, offer_id, agreement_type, start_date, end_date, status, created_at, updated_at, monthly_rent, accepted_offer_revision) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [ajerni_internal.conversation_report_reviewers](data-dictionary.md#ajerni_internalconversation_report_reviewers) | on | — | — | — |
 | [ajerni_internal.conversation_reports](data-dictionary.md#ajerni_internalconversation_reports) | on | — | — | — |
 | [ajerni_internal.copilot_budgets](data-dictionary.md#ajerni_internalcopilot_budgets) | on | — | — | — |
-| [ajerni_internal.demo_agreement_documents](data-dictionary.md#ajerni_internaldemo_agreement_documents) | on | — | — | — |
-| [ajerni_internal.demo_identity_cases](data-dictionary.md#ajerni_internaldemo_identity_cases) | on | — | — | — |
-| [ajerni_internal.demo_identity_reviewers](data-dictionary.md#ajerni_internaldemo_identity_reviewers) | on | — | — | — |
-| [ajerni_internal.demo_ownership_cases](data-dictionary.md#ajerni_internaldemo_ownership_cases) | on | — | — | — |
-| [ajerni_internal.demo_ownership_reviewers](data-dictionary.md#ajerni_internaldemo_ownership_reviewers) | on | — | — | — |
-| [ajerni_internal.demo_signature_events](data-dictionary.md#ajerni_internaldemo_signature_events) | on | — | — | — |
-| [ajerni_internal.demo_signing_challenges](data-dictionary.md#ajerni_internaldemo_signing_challenges) | on | — | — | — |
-| [ajerni_internal.demo_tenancy_activations](data-dictionary.md#ajerni_internaldemo_tenancy_activations) | on | — | — | — |
 | [ajerni_internal.favorite_collection_items](data-dictionary.md#ajerni_internalfavorite_collection_items) | off | — | — | — |
 | [ajerni_internal.favorite_collections](data-dictionary.md#ajerni_internalfavorite_collections) | off | — | — | — |
+| [ajerni_internal.identity_cases](data-dictionary.md#ajerni_internalidentity_cases) | on | — | — | — |
+| [ajerni_internal.identity_reviewers](data-dictionary.md#ajerni_internalidentity_reviewers) | on | — | — | — |
 | [public.inspection_evidence_uploads](data-dictionary.md#publicinspection_evidence_uploads) | on | — | — | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.inspection_findings](data-dictionary.md#publicinspection_findings) | on | — | SELECT | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [ajerni_internal.inspection_photo_results](data-dictionary.md#ajerni_internalinspection_photo_results) | on | — | — | — |
@@ -64,6 +59,8 @@ Actor roles above are application concepts. Owners, renters and staff connect as
 | [public.notifications](data-dictionary.md#publicnotifications) | on | — | SELECT (id, notification_no, notification_cursor, kind, resource_id, created_at, read_at) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.offer_events](data-dictionary.md#publicoffer_events) | on | — | — | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.offer_revisions](data-dictionary.md#publicoffer_revisions) | on | — | SELECT | DELETE<br>INSERT<br>SELECT<br>UPDATE |
+| [ajerni_internal.ownership_cases](data-dictionary.md#ajerni_internalownership_cases) | on | — | — | — |
+| [ajerni_internal.ownership_reviewers](data-dictionary.md#ajerni_internalownership_reviewers) | on | — | — | — |
 | [public.profiles](data-dictionary.md#publicprofiles) | on | — | SELECT (id, full_name, role, avatar_url, is_verified, created_at) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.properties](data-dictionary.md#publicproperties) | on | SELECT (id, title, description, listing_purpose, status, rental_price_monthly, sale_price, city) | INSERT (owner_id, title, description, listing_purpose, rental_price_monthly, sale_price, city, address_line)<br>SELECT (id, title, description, listing_purpose, status, rental_price_monthly, sale_price, city)<br>UPDATE (title, description, listing_purpose, rental_price_monthly, sale_price, city, address_line) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.property_favorites](data-dictionary.md#publicproperty_favorites) | on | — | — | DELETE<br>INSERT<br>SELECT<br>UPDATE |
@@ -71,7 +68,10 @@ Actor roles above are application concepts. Owners, renters and staff connect as
 | [public.rent_charges](data-dictionary.md#publicrent_charges) | on | — | SELECT (id, contract_id, created_by, due_on, amount_jod, created_at) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.rental_offers](data-dictionary.md#publicrental_offers) | on | — | SELECT (id, property_id, bidder_id, status, lessor_id, current_revision, accepted_revision) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 | [public.saved_searches](data-dictionary.md#publicsaved_searches) | on | — | — | DELETE<br>INSERT<br>SELECT<br>UPDATE |
+| [ajerni_internal.signature_events](data-dictionary.md#ajerni_internalsignature_events) | on | — | — | — |
+| [ajerni_internal.signing_challenges](data-dictionary.md#ajerni_internalsigning_challenges) | on | — | — | — |
 | [ajerni_internal.simulated_deposit_events](data-dictionary.md#ajerni_internalsimulated_deposit_events) | on | — | — | — |
+| [ajerni_internal.tenancy_activations](data-dictionary.md#ajerni_internaltenancy_activations) | on | — | — | — |
 | [public.viewing_appointments](data-dictionary.md#publicviewing_appointments) | on | — | SELECT (id, conversation_id, inquirer_id, owner_id, starts_at, duration_minutes, status, changed_by, created_at, updated_at) | DELETE<br>INSERT<br>SELECT<br>UPDATE |
 
 ## Row policies
@@ -80,7 +80,7 @@ The following includes Storage bucket and object policies. A missing WITH CHECK 
 
 | Relation | Policy | Mode | Role | Operation | USING | WITH CHECK |
 |---|---|---|---|---|---|---|
-| public.contract_demo_review_copies | contract_demo_review_copies_participants | PERMISSIVE | authenticated | SELECT | `(EXISTS ( SELECT 1 FROM (public.contract_versions v JOIN public.contracts c ON ((c.id = v.contract_id))) WHERE ((v.id = contract_demo_review_copies.version_id) AND ((( SELECT auth.uid() AS uid) = c.lessor_id) OR (( SELECT auth.uid() AS uid) = c.tenant_id)))))` | — |
+| public.contract_review_copies | contract_review_copies_participants | PERMISSIVE | authenticated | SELECT | `(EXISTS ( SELECT 1 FROM (public.contract_versions v JOIN public.contracts c ON ((c.id = v.contract_id))) WHERE ((v.id = contract_review_copies.version_id) AND ((( SELECT auth.uid() AS uid) = c.lessor_id) OR (( SELECT auth.uid() AS uid) = c.tenant_id)))))` | — |
 | public.contract_version_reviews | contract_version_reviews_participants | PERMISSIVE | authenticated | SELECT | `(EXISTS ( SELECT 1 FROM public.contract_versions WHERE (contract_versions.id = contract_version_reviews.version_id)))` | — |
 | public.contract_versions | contract_versions_participants | PERMISSIVE | authenticated | SELECT | `(EXISTS ( SELECT 1 FROM public.contracts WHERE (contracts.id = contract_versions.contract_id)))` | — |
 | public.contracts | contracts_participants | PERMISSIVE | authenticated | SELECT | `((( SELECT auth.uid() AS uid) = lessor_id) OR (( SELECT auth.uid() AS uid) = tenant_id))` | — |
@@ -128,8 +128,8 @@ The caller must have schema usage and EXECUTE. A definer function runs under its
 | `ajerni_internal.can_upload_listing_photo(text)` | Definer | — |
 | `ajerni_internal.check_listing_viewing_can_open()` | Definer | — |
 | `ajerni_internal.decimal_deposit_jod(bigint)` | Invoker | — |
-| `ajerni_internal.demo_identity_json(ajerni_internal.demo_identity_cases)` | Invoker | — |
-| `ajerni_internal.demo_ownership_json(ajerni_internal.demo_ownership_cases)` | Invoker | — |
+| `ajerni_internal.demo_identity_json(ajerni_internal.identity_cases)` | Invoker | — |
+| `ajerni_internal.demo_ownership_json(ajerni_internal.ownership_cases)` | Invoker | — |
 | `ajerni_internal.discovery_neighborhood_key(text)` | Invoker | — |
 | `ajerni_internal.freeze_agreement_review_copy()` | Definer | — |
 | `ajerni_internal.guard_renewal_revision()` | Definer | — |

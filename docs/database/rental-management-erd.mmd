@@ -39,12 +39,6 @@ erDiagram
         integer accepted_offer_revision FK
         uuid renewal_request_id FK, UK
     }
-    demo_tenancy_activations["ajerni_internal.demo_tenancy_activations"] {
-        uuid contract_id PK, FK
-        uuid version_id FK, UK
-        uuid actor_id FK
-        timestamptz activated_at
-    }
     inspections["public.inspections"] {
         uuid id PK
         uuid contract_id FK
@@ -165,6 +159,12 @@ erDiagram
         text note
         timestamptz created_at
     }
+    tenancy_activations["ajerni_internal.tenancy_activations"] {
+        uuid contract_id PK, FK
+        uuid version_id FK, UK
+        uuid actor_id FK
+        timestamptz activated_at
+    }
     contracts ||..o{ contract_versions : "contract_id"
     profiles ||..o{ contract_versions : "created_by"
     contract_versions |o..o{ contract_versions : "contract_id + previous_version_id"
@@ -175,9 +175,6 @@ erDiagram
     properties ||..o{ contracts : "property_id"
     lease_renewal_requests |o..o| contracts : "renewal_request_id"
     profiles ||..o{ contracts : "tenant_id"
-    profiles ||..o{ demo_tenancy_activations : "actor_id"
-    contracts ||--o| demo_tenancy_activations : "contract_id"
-    contract_versions ||..o| demo_tenancy_activations : "version_id"
     contracts ||..o{ inspections : "contract_id"
     profiles ||..o{ inspections : "inspector_id"
     contracts ||--o{ lease_expiry_deliveries : "contract_id"
@@ -199,3 +196,6 @@ erDiagram
     profiles ||..o{ simulated_deposit_events : "actor_id"
     contracts ||..o{ simulated_deposit_events : "contract_id"
     simulated_deposit_events |o..o{ simulated_deposit_events : "expected_event_id"
+    profiles ||..o{ tenancy_activations : "actor_id"
+    contracts ||--o| tenancy_activations : "contract_id"
+    contract_versions ||..o| tenancy_activations : "version_id"

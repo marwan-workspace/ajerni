@@ -3,7 +3,14 @@ erDiagram
     users["auth.users"] {
         uuid id PK
     }
-    contract_demo_review_copies["public.contract_demo_review_copies"] {
+    agreement_documents["ajerni_internal.agreement_documents"] {
+        uuid id PK
+        uuid version_id FK, UK
+        bytea pdf
+        timestamptz issued_at
+        text sha256
+    }
+    contract_review_copies["public.contract_review_copies"] {
         uuid version_id PK, FK
         timestamptz frozen_at
         text snapshot_text
@@ -52,36 +59,6 @@ erDiagram
         numeric monthly_rent
         integer accepted_offer_revision FK
         uuid renewal_request_id FK, UK
-    }
-    demo_agreement_documents["ajerni_internal.demo_agreement_documents"] {
-        uuid id PK
-        uuid version_id FK, UK
-        bytea pdf
-        timestamptz issued_at
-        text sha256
-    }
-    demo_signature_events["ajerni_internal.demo_signature_events"] {
-        uuid version_id PK, FK
-        uuid actor_id PK, FK
-        uuid challenge_id UK
-        text sha256
-        text consent_version
-        timestamptz signed_at
-    }
-    demo_signing_challenges["ajerni_internal.demo_signing_challenges"] {
-        uuid id UK
-        uuid contract_id PK, FK
-        uuid version_id FK
-        uuid actor_id PK, FK
-        text code_mac
-        timestamptz issued_at
-        integer attempts
-    }
-    demo_tenancy_activations["ajerni_internal.demo_tenancy_activations"] {
-        uuid contract_id PK, FK
-        uuid version_id FK, UK
-        uuid actor_id FK
-        timestamptz activated_at
     }
     lease_renewal_requests["ajerni_internal.lease_renewal_requests"] {
         uuid id PK
@@ -151,7 +128,31 @@ erDiagram
         integer current_revision FK
         integer accepted_revision FK
     }
-    contract_versions ||--o| contract_demo_review_copies : "version_id"
+    signature_events["ajerni_internal.signature_events"] {
+        uuid version_id PK, FK
+        uuid actor_id PK, FK
+        uuid challenge_id UK
+        text sha256
+        text consent_version
+        timestamptz signed_at
+    }
+    signing_challenges["ajerni_internal.signing_challenges"] {
+        uuid id UK
+        uuid contract_id PK, FK
+        uuid version_id FK
+        uuid actor_id PK, FK
+        text code_mac
+        timestamptz issued_at
+        integer attempts
+    }
+    tenancy_activations["ajerni_internal.tenancy_activations"] {
+        uuid contract_id PK, FK
+        uuid version_id FK, UK
+        uuid actor_id FK
+        timestamptz activated_at
+    }
+    contract_review_copies ||..o| agreement_documents : "version_id"
+    contract_versions ||--o| contract_review_copies : "version_id"
     profiles ||..o{ contract_version_reviews : "reviewer_id"
     contract_versions ||..o{ contract_version_reviews : "version_id"
     contracts ||..o{ contract_versions : "contract_id"
@@ -164,14 +165,6 @@ erDiagram
     properties ||..o{ contracts : "property_id"
     lease_renewal_requests |o..o| contracts : "renewal_request_id"
     profiles ||..o{ contracts : "tenant_id"
-    contract_demo_review_copies ||..o| demo_agreement_documents : "version_id"
-    profiles ||--o{ demo_signature_events : "actor_id"
-    contract_demo_review_copies ||--o{ demo_signature_events : "version_id"
-    profiles ||--o{ demo_signing_challenges : "actor_id"
-    contract_versions ||..o{ demo_signing_challenges : "contract_id + version_id"
-    profiles ||..o{ demo_tenancy_activations : "actor_id"
-    contracts ||--o| demo_tenancy_activations : "contract_id"
-    contract_versions ||..o| demo_tenancy_activations : "version_id"
     contracts ||..o{ lease_renewal_requests : "contract_id"
     profiles ||..o{ lease_renewal_requests : "proposer_id"
     rental_offers ||--o{ offer_revisions : "offer_id"
@@ -183,3 +176,10 @@ erDiagram
     offer_revisions ||..o| rental_offers : "id + current_revision"
     profiles ||..o{ rental_offers : "lessor_id"
     properties ||..o{ rental_offers : "property_id"
+    profiles ||--o{ signature_events : "actor_id"
+    contract_review_copies ||--o{ signature_events : "version_id"
+    profiles ||--o{ signing_challenges : "actor_id"
+    contract_versions ||..o{ signing_challenges : "contract_id + version_id"
+    profiles ||..o{ tenancy_activations : "actor_id"
+    contracts ||--o| tenancy_activations : "contract_id"
+    contract_versions ||..o| tenancy_activations : "version_id"

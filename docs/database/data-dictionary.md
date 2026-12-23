@@ -1,6 +1,6 @@
 # Application data dictionary
 
-Local PostgreSQL metadata through migration **202612220068** · catalogue fingerprint 91cc9dbdc43e.
+Local PostgreSQL metadata through migration **202612230069** · catalogue fingerprint 17f8b6f38268.
 
 375 columns in 52 tables. Classification marks the handling concern at rest. An account or operational field can still identify a participant. Publish only through reviewed projections. See [access matrix](rls-policy-matrix.md) for each table’s grants and policies. Column defaults use the PostgreSQL expression. A dash means no default. Composite and conditional keys are defined below each table.
 
@@ -15,7 +15,28 @@ Values come from the type catalogue. A stored label does not guarantee an implem
 - `public.property_status` — `draft`, `available`, `reserved`, `rented`, `sold`, `archived`
 - `public.user_role` — `tenant`, `lessor`, `admin`
 
-## public.contract_demo_review_copies
+## ajerni_internal.agreement_documents
+
+Issued private PDF bytes and verification digest. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `id` | `uuid` | No | `gen_random_uuid()` | PK | Account / operational |
+| `version_id` | `uuid` | No | — | FK, UK | Account / operational |
+| `pdf` | `bytea` | Yes | — | — | Restricted |
+| `issued_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
+| `sha256` | `text` | Yes | — | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `agreement_documents_check` — `CHECK (pdf IS NULL AND issued_at IS NULL AND sha256 IS NULL OR pdf IS NOT NULL AND issued_at IS NOT NULL AND sha256 IS NOT NULL)`
+- `agreement_documents_pdf_check` — `CHECK (octet_length(pdf) <= 1048576)`
+- `agreement_documents_pkey` — `PRIMARY KEY (id)`
+- `agreement_documents_sha256_check` — `CHECK (sha256 ~ '^[0-9a-f]{64}$'::text)`
+- `agreement_documents_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_review_copies(version_id) ON DELETE CASCADE`
+- `agreement_documents_version_id_key` — `UNIQUE (version_id)`
+
+## public.contract_review_copies
 
 Frozen reviewed text and content hash. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — SELECT (version_id, frozen_at, sha256).
 
@@ -28,9 +49,9 @@ Frozen reviewed text and content hash. See the [agreements model](agreements-erd
 
 **Constraints, indexes and application triggers**
 
-- `contract_demo_review_copies_pkey` — `PRIMARY KEY (version_id)`
-- `contract_demo_review_copies_sha256_check` — `CHECK (sha256 ~ '^[0-9a-f]{64}$'::text)`
-- `contract_demo_review_copies_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_versions(id) ON DELETE CASCADE`
+- `contract_review_copies_pkey` — `PRIMARY KEY (version_id)`
+- `contract_review_copies_sha256_check` — `CHECK (sha256 ~ '^[0-9a-f]{64}$'::text)`
+- `contract_review_copies_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_versions(id) ON DELETE CASCADE`
 
 ## public.contract_version_reviews
 
@@ -218,171 +239,6 @@ Daily pseudonymous and overall Gemini request counts. No questions or responses.
 - `copilot_budgets_pkey` — `PRIMARY KEY (day_utc, scope)`
 - `copilot_budgets_requests_check` — `CHECK (requests >= 1 AND requests <= 100)`
 
-## ajerni_internal.demo_agreement_documents
-
-Issued private PDF bytes and verification digest. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `id` | `uuid` | No | `gen_random_uuid()` | PK | Account / operational |
-| `version_id` | `uuid` | No | — | FK, UK | Account / operational |
-| `pdf` | `bytea` | Yes | — | — | Restricted |
-| `issued_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
-| `sha256` | `text` | Yes | — | — | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_agreement_documents_check` — `CHECK (pdf IS NULL AND issued_at IS NULL AND sha256 IS NULL OR pdf IS NOT NULL AND issued_at IS NOT NULL AND sha256 IS NOT NULL)`
-- `demo_agreement_documents_pdf_check` — `CHECK (octet_length(pdf) <= 1048576)`
-- `demo_agreement_documents_pkey` — `PRIMARY KEY (id)`
-- `demo_agreement_documents_sha256_check` — `CHECK (sha256 ~ '^[0-9a-f]{64}$'::text)`
-- `demo_agreement_documents_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_demo_review_copies(version_id) ON DELETE CASCADE`
-- `demo_agreement_documents_version_id_key` — `UNIQUE (version_id)`
-
-## ajerni_internal.demo_identity_cases
-
-Synthetic identity scenario and human decision. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `id` | `uuid` | No | `gen_random_uuid()` | PK | Account / operational |
-| `actor_id` | `uuid` | No | — | FK, UK | Account / operational |
-| `scenario` | `text` | No | — | — | Account / operational |
-| `created_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
-| `decision` | `text` | Yes | — | — | Account / operational |
-| `reviewer_id` | `uuid` | Yes | — | FK | Account / operational |
-| `reviewed_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_identity_cases_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
-- `demo_identity_cases_actor_id_key` — `UNIQUE (actor_id)`
-- `demo_identity_cases_check` — `CHECK (reviewer_id <> actor_id)`
-- `demo_identity_cases_check1` — `CHECK (decision IS NULL AND reviewer_id IS NULL AND reviewed_at IS NULL OR decision IS NOT NULL AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL)`
-- `demo_identity_cases_decision_check` — `CHECK (decision = ANY (ARRAY['demo_approved'::text, 'demo_declined'::text]))`
-- `demo_identity_cases_pkey` — `PRIMARY KEY (id)`
-- `demo_identity_cases_reviewer_id_fkey` — `FOREIGN KEY (reviewer_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
-- `demo_identity_cases_scenario_check` — `CHECK (scenario = ANY (ARRAY['sample_match'::text, 'sample_incomplete'::text]))`
-
-## ajerni_internal.demo_identity_reviewers
-
-Assigned simulation reviewers for identity requests. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `profile_id` | `uuid` | No | — | PK, FK | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_identity_reviewers_pkey` — `PRIMARY KEY (profile_id)`
-- `demo_identity_reviewers_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
-
-## ajerni_internal.demo_ownership_cases
-
-Owner-submitted simulation and decision per listing. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `id` | `uuid` | No | `gen_random_uuid()` | PK | Account / operational |
-| `listing_id` | `uuid` | No | — | FK | Account / operational |
-| `applicant_id` | `uuid` | No | — | FK | Account / operational |
-| `scenario` | `text` | No | — | — | Account / operational |
-| `created_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
-| `decision` | `text` | Yes | — | — | Account / operational |
-| `reviewer_id` | `uuid` | Yes | — | FK | Account / operational |
-| `reviewed_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_ownership_cases_applicant_id_fkey` — `FOREIGN KEY (applicant_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
-- `demo_ownership_cases_check` — `CHECK (reviewer_id <> applicant_id)`
-- `demo_ownership_cases_check1` — `CHECK (decision IS DISTINCT FROM 'demo_approved'::text OR scenario = 'sample_match'::text)`
-- `demo_ownership_cases_check2` — `CHECK (decision IS NULL AND reviewer_id IS NULL AND reviewed_at IS NULL OR decision IS NOT NULL AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL)`
-- `demo_ownership_cases_decision_check` — `CHECK (decision = ANY (ARRAY['demo_approved'::text, 'demo_declined'::text]))`
-- `demo_ownership_cases_listing_id_applicant_id_key` — `UNIQUE (listing_id, applicant_id)`
-- `demo_ownership_cases_listing_id_fkey` — `FOREIGN KEY (listing_id) REFERENCES public.properties(id) ON DELETE CASCADE`
-- `demo_ownership_cases_pkey` — `PRIMARY KEY (id)`
-- `demo_ownership_cases_reviewer_id_fkey` — `FOREIGN KEY (reviewer_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
-- `demo_ownership_cases_scenario_check` — `CHECK (scenario = ANY (ARRAY['sample_match'::text, 'sample_incomplete'::text]))`
-
-## ajerni_internal.demo_ownership_reviewers
-
-Assigned simulation reviewers for ownership requests. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `profile_id` | `uuid` | No | — | PK, FK | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_ownership_reviewers_pkey` — `PRIMARY KEY (profile_id)`
-- `demo_ownership_reviewers_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
-
-## ajerni_internal.demo_signature_events
-
-Participant consent and simulated confirmation evidence. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `version_id` | `uuid` | No | — | PK, FK | Account / operational |
-| `actor_id` | `uuid` | No | — | PK, FK | Account / operational |
-| `challenge_id` | `uuid` | No | — | UK | Account / operational |
-| `sha256` | `text` | No | — | — | Account / operational |
-| `consent_version` | `text` | No | — | — | Account / operational |
-| `signed_at` | `timestamp with time zone` | No | `now()` | — | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_signature_events_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
-- `demo_signature_events_challenge_id_key` — `UNIQUE (challenge_id)`
-- `demo_signature_events_consent_version_check` — `CHECK (consent_version = 'demo-rental-signing-en-ar-v1'::text)`
-- `demo_signature_events_pkey` — `PRIMARY KEY (version_id, actor_id)`
-- `demo_signature_events_sha256_check` — `CHECK (sha256 ~ '^[0-9a-f]{64}$'::text)`
-- `demo_signature_events_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_demo_review_copies(version_id) ON DELETE CASCADE`
-
-## ajerni_internal.demo_signing_challenges
-
-Local code challenges, issue time and attempt limits. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `id` | `uuid` | No | — | UK | Account / operational |
-| `contract_id` | `uuid` | No | — | PK, FK | Account / operational |
-| `version_id` | `uuid` | No | — | FK | Account / operational |
-| `actor_id` | `uuid` | No | — | PK, FK | Account / operational |
-| `code_mac` | `text` | No | — | — | Restricted |
-| `issued_at` | `timestamp with time zone` | No | — | — | Account / operational |
-| `attempts` | `integer` | No | `0` | — | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_signing_challenges_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
-- `demo_signing_challenges_attempts_check` — `CHECK (attempts >= 0 AND attempts <= 5)`
-- `demo_signing_challenges_code_mac_check` — `CHECK (code_mac ~ '^[0-9a-f]{64}$'::text)`
-- `demo_signing_challenges_contract_id_version_id_fkey` — `FOREIGN KEY (contract_id, version_id) REFERENCES public.contract_versions(contract_id, id) ON DELETE CASCADE`
-- `demo_signing_challenges_id_key` — `UNIQUE (id)`
-- `demo_signing_challenges_pkey` — `PRIMARY KEY (contract_id, actor_id)`
-- `CREATE INDEX demo_signing_challenge_issuer_idx ON ajerni_internal.demo_signing_challenges USING btree (actor_id, issued_at DESC)`
-
-## ajerni_internal.demo_tenancy_activations
-
-Evidence of a simulated transition to active tenancy. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
-
-| Column | SQL type | Nullable | Default / generation | Key | Classification |
-|---|---|---|---|---|---|
-| `contract_id` | `uuid` | No | — | PK, FK | Account / operational |
-| `version_id` | `uuid` | No | — | FK, UK | Account / operational |
-| `actor_id` | `uuid` | No | — | FK | Account / operational |
-| `activated_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
-
-**Constraints, indexes and application triggers**
-
-- `demo_tenancy_activations_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id)`
-- `demo_tenancy_activations_contract_id_fkey` — `FOREIGN KEY (contract_id) REFERENCES public.contracts(id) ON DELETE CASCADE`
-- `demo_tenancy_activations_pkey` — `PRIMARY KEY (contract_id)`
-- `demo_tenancy_activations_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_versions(id)`
-- `demo_tenancy_activations_version_id_key` — `UNIQUE (version_id)`
-
 ## ajerni_internal.favorite_collection_items
 
 Links favorites to collections without copying listings. See the [listings model](listings-erd.mmd). RLS disabled. Direct authenticated grants before RLS — —.
@@ -416,6 +272,44 @@ Named folders for an account’s saved listings. See the [listings model](listin
 - `favorite_collections_pkey` — `PRIMARY KEY (profile_id, id)`
 - `favorite_collections_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
 - `CREATE UNIQUE INDEX favorite_collections_name_idx ON ajerni_internal.favorite_collections USING btree (profile_id, lower(name))`
+
+## ajerni_internal.identity_cases
+
+Synthetic identity scenario and human decision. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `id` | `uuid` | No | `gen_random_uuid()` | PK | Account / operational |
+| `actor_id` | `uuid` | No | — | FK, UK | Account / operational |
+| `scenario` | `text` | No | — | — | Account / operational |
+| `created_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
+| `decision` | `text` | Yes | — | — | Account / operational |
+| `reviewer_id` | `uuid` | Yes | — | FK | Account / operational |
+| `reviewed_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `identity_cases_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `identity_cases_actor_id_key` — `UNIQUE (actor_id)`
+- `identity_cases_check` — `CHECK (reviewer_id <> actor_id)`
+- `identity_cases_check1` — `CHECK (decision IS NULL AND reviewer_id IS NULL AND reviewed_at IS NULL OR decision IS NOT NULL AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL)`
+- `identity_cases_decision_check` — `CHECK (decision = ANY (ARRAY['demo_approved'::text, 'demo_declined'::text]))`
+- `identity_cases_pkey` — `PRIMARY KEY (id)`
+- `identity_cases_reviewer_id_fkey` — `FOREIGN KEY (reviewer_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
+- `identity_cases_scenario_check` — `CHECK (scenario = ANY (ARRAY['sample_match'::text, 'sample_incomplete'::text]))`
+
+## ajerni_internal.identity_reviewers
+
+Assigned simulation reviewers for identity requests. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `profile_id` | `uuid` | No | — | PK, FK | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `identity_reviewers_pkey` — `PRIMARY KEY (profile_id)`
+- `identity_reviewers_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
 
 ## public.inspection_evidence_uploads
 
@@ -1033,6 +927,47 @@ Historical term proposals by revision. See the [offers model](offers-erd.mmd). R
 - `offer_revisions_rent_fils` — `CHECK (monthly_rent < '10000000000'::bigint::numeric AND scale(monthly_rent) <= 3)`
 - `offer_revisions_revision_check` — `CHECK (revision > 0)`
 
+## ajerni_internal.ownership_cases
+
+Owner-submitted simulation and decision per listing. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `id` | `uuid` | No | `gen_random_uuid()` | PK | Account / operational |
+| `listing_id` | `uuid` | No | — | FK | Account / operational |
+| `applicant_id` | `uuid` | No | — | FK | Account / operational |
+| `scenario` | `text` | No | — | — | Account / operational |
+| `created_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
+| `decision` | `text` | Yes | — | — | Account / operational |
+| `reviewer_id` | `uuid` | Yes | — | FK | Account / operational |
+| `reviewed_at` | `timestamp with time zone` | Yes | — | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `ownership_cases_applicant_id_fkey` — `FOREIGN KEY (applicant_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `ownership_cases_check` — `CHECK (reviewer_id <> applicant_id)`
+- `ownership_cases_check1` — `CHECK (decision IS DISTINCT FROM 'demo_approved'::text OR scenario = 'sample_match'::text)`
+- `ownership_cases_check2` — `CHECK (decision IS NULL AND reviewer_id IS NULL AND reviewed_at IS NULL OR decision IS NOT NULL AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL)`
+- `ownership_cases_decision_check` — `CHECK (decision = ANY (ARRAY['demo_approved'::text, 'demo_declined'::text]))`
+- `ownership_cases_listing_id_applicant_id_key` — `UNIQUE (listing_id, applicant_id)`
+- `ownership_cases_listing_id_fkey` — `FOREIGN KEY (listing_id) REFERENCES public.properties(id) ON DELETE CASCADE`
+- `ownership_cases_pkey` — `PRIMARY KEY (id)`
+- `ownership_cases_reviewer_id_fkey` — `FOREIGN KEY (reviewer_id) REFERENCES public.profiles(id) ON DELETE RESTRICT`
+- `ownership_cases_scenario_check` — `CHECK (scenario = ANY (ARRAY['sample_match'::text, 'sample_incomplete'::text]))`
+
+## ajerni_internal.ownership_reviewers
+
+Assigned simulation reviewers for ownership requests. See the [verification model](verification-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `profile_id` | `uuid` | No | — | PK, FK | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `ownership_reviewers_pkey` — `PRIMARY KEY (profile_id)`
+- `ownership_reviewers_profile_id_fkey` — `FOREIGN KEY (profile_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+
 ## public.profiles
 
 Identity, role and verification fields for one Auth user. See the [authentication model](authentication-erd.mmd). RLS enabled. Direct authenticated grants before RLS — SELECT (id, full_name, role, avatar_url, is_verified, created_at).
@@ -1237,6 +1172,52 @@ Saved filters and per-search alert choice. See the [listings model](listings-erd
 - `saved_searches_purpose_check` — `CHECK (purpose = ANY (ARRAY['rent'::text, 'sale'::text]))`
 - `CREATE INDEX saved_searches_alert_filters_idx ON public.saved_searches USING btree (city, purpose) WHERE alerts_enabled`
 
+## ajerni_internal.signature_events
+
+Participant consent and simulated confirmation evidence. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `version_id` | `uuid` | No | — | PK, FK | Account / operational |
+| `actor_id` | `uuid` | No | — | PK, FK | Account / operational |
+| `challenge_id` | `uuid` | No | — | UK | Account / operational |
+| `sha256` | `text` | No | — | — | Account / operational |
+| `consent_version` | `text` | No | — | — | Account / operational |
+| `signed_at` | `timestamp with time zone` | No | `now()` | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `signature_events_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `signature_events_challenge_id_key` — `UNIQUE (challenge_id)`
+- `signature_events_consent_version_check` — `CHECK (consent_version = 'demo-rental-signing-en-ar-v1'::text)`
+- `signature_events_pkey` — `PRIMARY KEY (version_id, actor_id)`
+- `signature_events_sha256_check` — `CHECK (sha256 ~ '^[0-9a-f]{64}$'::text)`
+- `signature_events_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_review_copies(version_id) ON DELETE CASCADE`
+
+## ajerni_internal.signing_challenges
+
+Local code challenges, issue time and attempt limits. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `id` | `uuid` | No | — | UK | Account / operational |
+| `contract_id` | `uuid` | No | — | PK, FK | Account / operational |
+| `version_id` | `uuid` | No | — | FK | Account / operational |
+| `actor_id` | `uuid` | No | — | PK, FK | Account / operational |
+| `code_mac` | `text` | No | — | — | Restricted |
+| `issued_at` | `timestamp with time zone` | No | — | — | Account / operational |
+| `attempts` | `integer` | No | `0` | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `signing_challenges_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id) ON DELETE CASCADE`
+- `signing_challenges_attempts_check` — `CHECK (attempts >= 0 AND attempts <= 5)`
+- `signing_challenges_code_mac_check` — `CHECK (code_mac ~ '^[0-9a-f]{64}$'::text)`
+- `signing_challenges_contract_id_version_id_fkey` — `FOREIGN KEY (contract_id, version_id) REFERENCES public.contract_versions(contract_id, id) ON DELETE CASCADE`
+- `signing_challenges_id_key` — `UNIQUE (id)`
+- `signing_challenges_pkey` — `PRIMARY KEY (contract_id, actor_id)`
+- `CREATE INDEX signing_challenge_issuer_idx ON ajerni_internal.signing_challenges USING btree (actor_id, issued_at DESC)`
+
 ## ajerni_internal.simulated_deposit_events
 
 Deposit and settlement events expressed in fils. See the [payments model](payments-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
@@ -1270,6 +1251,25 @@ Deposit and settlement events expressed in fils. See the [payments model](paymen
 - `simulated_deposit_events_pkey` — `PRIMARY KEY (id)`
 - `simulated_deposit_events_sequence_check` — `CHECK (sequence > 0)`
 - `simulated_deposit_events_state_check` — `CHECK (state = ANY (ARRAY['hold_pending'::text, 'held'::text, 'hold_disputed'::text, 'settlement_pending'::text, 'returned'::text, 'deducted'::text, 'settlement_disputed'::text]))`
+
+## ajerni_internal.tenancy_activations
+
+Evidence of a simulated transition to active tenancy. See the [agreements model](agreements-erd.mmd). RLS enabled. Direct authenticated grants before RLS — —.
+
+| Column | SQL type | Nullable | Default / generation | Key | Classification |
+|---|---|---|---|---|---|
+| `contract_id` | `uuid` | No | — | PK, FK | Account / operational |
+| `version_id` | `uuid` | No | — | FK, UK | Account / operational |
+| `actor_id` | `uuid` | No | — | FK | Account / operational |
+| `activated_at` | `timestamp with time zone` | No | `clock_timestamp()` | — | Account / operational |
+
+**Constraints, indexes and application triggers**
+
+- `tenancy_activations_actor_id_fkey` — `FOREIGN KEY (actor_id) REFERENCES public.profiles(id)`
+- `tenancy_activations_contract_id_fkey` — `FOREIGN KEY (contract_id) REFERENCES public.contracts(id) ON DELETE CASCADE`
+- `tenancy_activations_pkey` — `PRIMARY KEY (contract_id)`
+- `tenancy_activations_version_id_fkey` — `FOREIGN KEY (version_id) REFERENCES public.contract_versions(id)`
+- `tenancy_activations_version_id_key` — `UNIQUE (version_id)`
 
 ## public.viewing_appointments
 

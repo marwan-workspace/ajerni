@@ -20,7 +20,7 @@ type ReviewRow = {
 
 type VersionWithReviews = {
   contract_version_reviews: ReviewRow[];
-  contract_demo_review_copies: { sha256: string; frozen_at: string } | null;
+  contract_review_copies: { sha256: string; frozen_at: string } | null;
 };
 
 function review(row: ReviewRow): VersionReviewDto {
@@ -49,7 +49,7 @@ export class ContractReviewsService {
       .select(
         'contract_version_reviews(' +
           fields +
-          '),contract_demo_review_copies(sha256,frozen_at)',
+          '),contract_review_copies(sha256,frozen_at)',
       )
       .eq('contract_id', contractId)
       .eq('id', versionId)
@@ -60,7 +60,7 @@ export class ContractReviewsService {
     if (versionError) throwDataApiError(versionError);
     if (!version) throw new NotFoundException('Contract version not found');
     const reviews = version.contract_version_reviews.map(review);
-    const copy = version.contract_demo_review_copies;
+    const copy = version.contract_review_copies;
     const state = reviews.some((row) => row.decision === 'changes_requested')
       ? 'changes_requested'
       : reviews.length === 2

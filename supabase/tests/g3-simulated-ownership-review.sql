@@ -12,9 +12,9 @@ insert into public.properties(id, owner_id, title, city, address_line, listing_p
 values
   ('af980000-0000-4000-8000-000000000011','af980000-0000-4000-8000-000000000001',
     'Synthetic listing','Amman','Private fixture address','rent',350,'draft');
-insert into ajerni_internal.demo_identity_reviewers(profile_id)
+insert into ajerni_internal.identity_reviewers(profile_id)
 values ('af980000-0000-4000-8000-000000000003');
-insert into ajerni_internal.demo_ownership_reviewers(profile_id)
+insert into ajerni_internal.ownership_reviewers(profile_id)
 values ('af980000-0000-4000-8000-000000000002');
 
 set local role authenticated;
@@ -74,7 +74,7 @@ do $$ begin
     then raise exception 'Demo decision changed real listing or verification status'; end if;
 
   if not exists (
-    select 1 from ajerni_internal.demo_ownership_cases
+    select 1 from ajerni_internal.ownership_cases
     where listing_id = 'af980000-0000-4000-8000-000000000011'
       and reviewer_id = 'af980000-0000-4000-8000-000000000002' and reviewed_at is not null
   ) then raise exception 'Review failed to record an audit event'; end if;

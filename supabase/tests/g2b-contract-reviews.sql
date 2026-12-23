@@ -43,11 +43,11 @@ begin
     raise exception 'Existing approval was changed' using errcode = 'XX000';
   exception when raise_exception then null;
   end;
-  if exists (select version_id from public.contract_demo_review_copies) then
+  if exists (select version_id from public.contract_review_copies) then
     raise exception 'One approval froze a demo review copy';
   end if;
-  if has_column_privilege(current_user,'public.contract_demo_review_copies','snapshot_text','select')
-     or has_table_privilege(current_user,'public.contract_demo_review_copies','insert,update') then
+  if has_column_privilege(current_user,'public.contract_review_copies','snapshot_text','select')
+     or has_table_privilege(current_user,'public.contract_review_copies','insert,update') then
     raise exception 'Participants can directly read snapshot bytes or mutate the review copy';
   end if;
   if has_table_privilege(current_user,'public.contract_version_reviews','insert')
@@ -81,7 +81,7 @@ begin
      or (select status from public.contracts where id=current_setting('fixture.review_contract')::uuid) <> 'draft' then
     raise exception 'Two approvals were not recorded or changed contract status';
   end if;
-  if not exists (select version_id from public.contract_demo_review_copies
+  if not exists (select version_id from public.contract_review_copies
     where version_id = current_setting('fixture.review_version')::uuid and sha256 ~ '^[0-9a-f]{64}$') then
     raise exception 'The two approvals did not freeze a review copy';
   end if;
@@ -98,7 +98,7 @@ declare
   outsider uuid := '81000000-0000-4000-8000-000000000003';
   lessor_challenge uuid := gen_random_uuid();
   tenant_challenge uuid := gen_random_uuid();
-  sha text := (select sha256 from public.contract_demo_review_copies where version_id = version);
+  sha text := (select sha256 from public.contract_review_copies where version_id = version);
   good text := repeat('a', 64);
   bad text := repeat('b', 64);
   doc uuid;
@@ -108,7 +108,7 @@ begin
   if has_function_privilege('authenticated','public.issue_demo_signing_challenge(uuid,uuid,uuid,text,uuid,text)','execute')
      or has_function_privilege('authenticated','public.confirm_demo_signing_challenge(uuid,uuid,uuid,text,uuid,text,boolean)','execute')
      or not has_function_privilege('service_role','public.issue_demo_signing_challenge(uuid,uuid,uuid,text,uuid,text)','execute')
-     or has_table_privilege('service_role','ajerni_internal.demo_signature_events','insert,update') then
+     or has_table_privilege('service_role','ajerni_internal.signature_events','insert,update') then
     raise exception 'Demo signing grants bypass the guarded API';
   end if;
   begin
@@ -144,7 +144,7 @@ begin
   if public.confirm_demo_signing_challenge(draft, version, lessor, sha, lessor_challenge, good, true) then
     raise exception 'A locked code was accepted';
   end if;
-  update ajerni_internal.demo_signing_challenges set issued_at = now() - interval '6 minutes', attempts = 0
+  update ajerni_internal.signing_challenges set issued_at = now() - interval '6 minutes', attempts = 0
     where id = lessor_challenge;
   if public.confirm_demo_signing_challenge(draft, version, lessor, sha, lessor_challenge, good, true) then
     raise exception 'An expired code was accepted';
@@ -154,7 +154,7 @@ begin
   if public.confirm_demo_signing_challenge(draft, version, lessor, sha, lessor_challenge, good, true) then
     raise exception 'A replaced signing code was accepted';
   end if;
-  select id into strict lessor_challenge from ajerni_internal.demo_signing_challenges
+  select id into strict lessor_challenge from ajerni_internal.signing_challenges
     where contract_id = draft and actor_id = lessor;
   perform public.issue_demo_signing_challenge(draft, version, tenant, sha, tenant_challenge, bad);
   if not public.confirm_demo_signing_challenge(draft, version, lessor, sha, lessor_challenge, good, true) then
@@ -171,7 +171,7 @@ begin
   if not public.confirm_demo_signing_challenge(draft, version, tenant, sha, tenant_challenge, bad, true) then
     raise exception 'An exact retry did not return the signature';
   end if;
-  if (select count(*) from ajerni_internal.demo_signature_events where version_id = version) <> 2 then
+  if (select count(*) from ajerni_internal.signature_events where version_id = version) <> 2 then
     raise exception 'Demo signatures did not record exactly once for both parties';
   end if;
   if public.read_demo_signing_status(draft, version, lessor)->>'otherSignedAt' is null
@@ -179,7 +179,7 @@ begin
     raise exception 'The demo signature status or live contract status is incorrect';
   end if;
 
-  if has_table_privilege('authenticated','ajerni_internal.demo_agreement_documents','select')
+  if has_table_privilege('authenticated','ajerni_internal.agreement_documents','select')
      or has_function_privilege('authenticated','public.read_demo_agreement_document(uuid,uuid,uuid)','execute')
      or has_function_privilege('anon','public.verify_demo_agreement_document(uuid)','execute') then
     raise exception 'Direct access bypasses the demo document service';
@@ -255,7 +255,7 @@ $$;
 select set_config('request.jwt.claim.sub','81000000-0000-4000-8000-000000000003',true);
 do $$
 begin
-  if exists (select version_id from public.contract_demo_review_copies) then
+  if exists (select version_id from public.contract_review_copies) then
     raise exception 'An outsider read review-copy metadata';
   end if;
   begin
@@ -284,7 +284,7 @@ do $$
 declare
   second uuid := current_setting('fixture.second_version')::uuid;
 begin
-  if exists (select version_id from public.contract_demo_review_copies where version_id=second)
+  if exists (select version_id from public.contract_review_copies where version_id=second)
      or exists (select 1 from public.contract_version_reviews where version_id=second) then
     raise exception 'Older approvals carried over to the new version';
   end if;
@@ -310,10 +310,10 @@ $$;
 reset role;
 do $$
 declare
-  saved public.contract_demo_review_copies%rowtype;
+  saved public.contract_review_copies%rowtype;
   original uuid := current_setting('fixture.review_version')::uuid;
 begin
-  select * into strict saved from public.contract_demo_review_copies where version_id = original;
+  select * into strict saved from public.contract_review_copies where version_id = original;
   begin
     perform public.confirm_demo_signing_challenge(current_setting('fixture.review_contract')::uuid, original,
       '81000000-0000-4000-8000-000000000001', saved.sha256,
@@ -326,7 +326,7 @@ begin
      or saved.snapshot_text::jsonb->>'monthlyRentJod' is distinct from '345.000'
      or saved.snapshot_text::jsonb #>> '{agreementPreview,sections,3,ar,title}'
        is distinct from 'الفواتير وقراءات العدادات'
-     or (select count(*) from public.contract_demo_review_copies) <> 1 then
+     or (select count(*) from public.contract_review_copies) <> 1 then
     raise exception 'Stored review digest or exact version contents are incorrect';
   end if;
 end;
