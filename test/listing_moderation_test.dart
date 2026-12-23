@@ -158,7 +158,18 @@ void main() {
       tester.getTopLeft(reason).dy - tester.getBottomLeft(decision).dy,
       greaterThanOrEqualTo(16),
     );
+    await tester.enterText(reason, 'تمت المراجعة.');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).textDirection,
+      TextDirection.rtl,
+    );
     await tester.enterText(reason, 'Review complete');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).textDirection,
+      TextDirection.ltr,
+    );
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     await tester.pumpAndSettle();
     await tester.ensureVisible(reason);

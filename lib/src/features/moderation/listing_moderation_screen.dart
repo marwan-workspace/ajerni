@@ -368,6 +368,7 @@ TextDirection? _reportDirection(String value) {
 class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
   final _form = GlobalKey<FormState>();
   final _rationale = TextEditingController();
+  TextDirection? _rationaleDirection;
   String? _decision;
   ({String decision, String rationale})? _attempt;
   bool _saving = false;
@@ -511,6 +512,13 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
                 const SizedBox(height: 20),
                 TextFormField(
                   controller: _rationale,
+                  textDirection: _rationaleDirection,
+                  onChanged: (value) {
+                    final direction = _reportDirection(value);
+                    if (direction != _rationaleDirection) {
+                      setState(() => _rationaleDirection = direction);
+                    }
+                  },
                   readOnly: _attempt != null,
                   maxLength: 500,
                   maxLines: 3,
