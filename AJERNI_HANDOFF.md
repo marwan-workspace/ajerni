@@ -1,12 +1,15 @@
 # Ajerni — current engineering and workspace handoff
 
-## PR #122 | Integrated review checkpoint
+## 23 December 2026 · GP emulator review
 
-Read [the current execution record](docs/engineering/v3-execution-state.md)
-and [the naming guide](docs/engineering/naming.md) first. The integrated
-code checkpoint is f16539e. Review the current draft head and visual evidence
-with Marwan before any merge. The earlier handoffs below are historical.
+Read the [execution record](docs/engineering/v3-execution-state.md) and
+[naming guide](docs/engineering/naming.md) first. PRs #121–124, #126 and #127
+merged into dev. #125 was superseded. For #128 check the current merge status
+before resuming. Its Android source checkpoint is d8d89f5.
 
+Use the Android emulator for the graduation rehearsal. Keep the separate
+release and independent review requirements in #75–82 open until evidenced.
+Use synthetic accounts only. Earlier merge instructions below are historical.
 
 ## 22 December 2026 · Review checkpoint
 

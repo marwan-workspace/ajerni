@@ -1,5 +1,26 @@
 # Ajerni V3 execution record
 
+## 23 December 2026 | Staff appeal review #80 / PR #128
+
+- Base dev dbf26b3. #127 declines unsupported delivery timing questions in
+  both languages. Local checks passed 205 unit and 67 HTTP tests. Ten local
+  routing probes produced four matches and six refusals. This does not
+  establish legal accuracy.
+- #128 separates the evidence, decision and rationale on narrow screens.
+  The initial regression measured zero gap. Nine focused Flutter tests
+  passed on d8d89f5, including keyboard insets and mixed-script content.
+  The earlier emulator build ffa9911 revealed punctuation reversal in
+  English evidence under Arabic UI. Use d8d89f5 or a later build.
+- The emulator retry produced one persisted message visible to the owner
+  API client. A separate synthetic reviewer confirmed a dismissal after
+  original-reviewer and outsider denials. These are automated checks.
+- At the 23 December review the earliest of nine local successor drafts
+  started 1 January 2027. Recheck eligibility before signing or activation.
+  Never move the clock or substitute a synthetic date for acceptance evidence.
+- Recovery commands from the appropriate Desktop worktree are
+  `git status -sb`, `git fetch origin`, `gh pr view 128` and
+  `node tool/verify.mjs mobile`. Keep local accounts and APKs outside Git.
+
 ## 23 December 2026 | Emulator GP acceptance on dev 34b5e87 with #79 test correction
 
 GP target is the Android emulator. Physical devices, staging and independent
