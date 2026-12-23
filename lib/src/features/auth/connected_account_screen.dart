@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show TextInput;
+import '../../core/notifications/push_notification_service.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import '../valuation/price_estimate_screen.dart' as prices;
@@ -66,10 +68,17 @@ class ConnectedAccountController extends Notifier<ConnectedAccount?> {
     if (generation == _generation) state = ConnectedAccount(profile);
   }
 
-  Future<void> signOut() {
+  Future<void> signOut() async {
     _generation++;
+    try {
+      await ref
+          .read(pushNotificationControllerProvider.notifier)
+          .prepareSignOut();
+    } catch (_) {
+      // Logout must still revoke local credentials even if push cleanup fails.
+    }
     state = null;
-    return _repository.signOut();
+    await _repository.signOut();
   }
 
   Future<void> provision(String fullName) async {

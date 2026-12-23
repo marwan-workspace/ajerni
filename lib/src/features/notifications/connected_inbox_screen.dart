@@ -4,41 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/connected_time.dart';
+import '../../core/notifications/push_notification_models.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/private_inbox_repository.dart';
-import '../../data/repositories/tenancy_repository.dart';
 import '../auth/connected_account_screen.dart';
-import '../rentals/connected_tenancy_screen.dart';
+import 'push_settings_card.dart';
 
-String _kindLabel(String kind) => switch (kind) {
-  'offer_received' ||
-  'offer_countered' ||
-  'offer_accepted' ||
-  'offer_rejected' ||
-  'offer_withdrawn' ||
-  'message_received' ||
-  'viewing_requested' ||
-  'viewing_confirmed' ||
-  'viewing_declined' ||
-  'viewing_cancelled' ||
-  'viewing_reminder' ||
-  'contract_version_reviewed' ||
-  'maintenance_requested' ||
-  'maintenance_acknowledged' ||
-  'maintenance_scheduled' ||
-  'maintenance_completed' ||
-  'saved_search_match' ||
-  'demo_tenancy_active' ||
-  'demo_renewal_draft' ||
-  'renewal_proposed' ||
-  'renewal_responded' ||
-  'payment_due_reminder' ||
-  'lease_expiry_reminder' => 'inbox_$kind',
-  _ => 'inboxUnknown',
-};
+String _kindLabel(String kind) => notificationKindL10nKey(kind);
 
 extension on WidgetRef {
   Future<T> _inboxRequest<T>(
@@ -266,6 +241,8 @@ class _InboxPreferencesScreenState
                             : () => _load(change: draft),
                         child: Text(context.t('save')),
                       ),
+                      const SizedBox(height: 20),
+                      const PushSettingsCard(),
                     ],
                   ],
                 ),
@@ -505,37 +482,9 @@ class _InboxState extends ConsumerState<_Inbox> {
   }
 
   VoidCallback? _openNotice(InboxNotice item) {
-    final id = Uri.encodeComponent(item.resourceId);
-    if (item.kind.startsWith('viewing_')) {
-      return () => context.push('/browse/account/notifications/viewings/$id');
-    }
-    if (item.kind.startsWith('offer_')) {
-      return () => context.push('/browse/account/offers/$id');
-    }
-    if (item.kind == 'message_received') {
-      return () => context.push('/browse/account/messages/$id');
-    }
-    if (item.kind == 'contract_version_reviewed' ||
-        item.kind == 'demo_tenancy_active' ||
-        item.kind == 'demo_renewal_draft' ||
-        item.kind == 'renewal_proposed' ||
-        item.kind == 'renewal_responded' ||
-        item.kind == 'lease_expiry_reminder') {
-      return () => context.push('/browse/account/contracts/$id');
-    }
-    if (item.kind == 'saved_search_match') {
-      return () => context.push('/browse/$id');
-    }
-    if (item.kind == 'payment_due_reminder') {
-      return () =>
-          context.push(tenancyPath(TenancyArea.rent, item: item.resourceId));
-    }
-    if (item.kind.startsWith('maintenance_')) {
-      return () => context.push(
-        tenancyPath(TenancyArea.maintenance, item: item.resourceId),
-      );
-    }
-    return null;
+    final route = notificationRouteFor(item.kind, item.resourceId);
+    if (route == null || route == '/browse/account/notifications') return null;
+    return () => context.push(route);
   }
 }
 

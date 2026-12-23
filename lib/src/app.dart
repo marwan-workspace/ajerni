@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/l10n/locale_controller.dart';
+import 'core/notifications/push_notification_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
@@ -31,6 +33,16 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
     super.initState();
     _localeFade = AnimationController(vsync: this, duration: const Duration(milliseconds: 140), value: 1);
     _appliedLocale = ref.read(localeControllerProvider);
+    updatePushLocaleLanguage(_appliedLocale.languageCode);
+    if (ref.read(connectedApiUrlProvider).isNotEmpty &&
+        ref.read(connectedAuthConfigProvider).isEnabled) {
+      Future.microtask(() {
+        if (!mounted) return;
+        unawaited(
+          ref.read(pushNotificationControllerProvider.notifier).initialize(),
+        );
+      });
+    }
   }
 
   @override
@@ -51,11 +63,51 @@ class _AjerniAppState extends ConsumerState<AjerniApp> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<Locale>(localeControllerProvider, (previous, next) => _switchTo(next));
+    ref.listen<Locale>(localeControllerProvider, (previous, next) {
+      updatePushLocaleLanguage(next.languageCode);
+      _switchTo(next);
+    });
     final router = ref.watch(routerProvider);
-    if (ref.watch(connectedApiUrlProvider).isNotEmpty &&
-        ref.watch(connectedAuthConfigProvider).isEnabled) {
+    final connectedAccounts =
+        ref.watch(connectedApiUrlProvider).isNotEmpty &&
+        ref.watch(connectedAuthConfigProvider).isEnabled;
+    if (connectedAccounts) {
       ref.watch(connectedSessionRestoreProvider);
+      ref.listen<ConnectedAccount?>(connectedAccountProvider, (previous, next) {
+        final actorId = next?.profile?.id;
+        unawaited(
+          ref
+              .read(pushNotificationControllerProvider.notifier)
+              .syncActor(actorId),
+        );
+        if (actorId != null) {
+          final route = ref
+              .read(pushNotificationControllerProvider.notifier)
+              .consumePendingRoute();
+          if (route != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) router.push(route);
+            });
+          }
+        }
+      });
+      ref.listen<PushNotificationState>(pushNotificationControllerProvider, (
+        previous,
+        next,
+      ) {
+        final route = next.pendingRoute;
+        final actorId = ref.read(connectedAccountProvider)?.profile?.id;
+        if (route != null && actorId != null) {
+          final consumed = ref
+              .read(pushNotificationControllerProvider.notifier)
+              .consumePendingRoute();
+          if (consumed != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) router.push(consumed);
+            });
+          }
+        }
+      });
     }
 
     final themeMode = ref.watch(connectedApiUrlProvider).isEmpty
