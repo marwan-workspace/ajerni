@@ -1,5 +1,7 @@
 # Ajerni project status
 
+[Backend review through migration 070](docs/engineering/backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. Mobile integration and external acceptance remain separate.
+
 ## V3 engineering checkpoint · 17 December 2026
 
 The [execution record](docs/engineering/v3-execution-state.md) separates branch work and integrated changes. The connected build adds retained customer tabs, bilingual authentication, guided owner drafts, public cover delivery, offline map controls, contract summaries and safer retries. The local database is at 059. The [API inventory](docs/api/endpoint-inventory.md) tracks 131 operations and 105 paths. A hosted release, hardware sign-off, independent legal review and licensed rental training data remain outstanding. Simulations are unchanged.
