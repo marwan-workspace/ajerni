@@ -157,7 +157,7 @@ class _LedgerState extends ConsumerState<ConnectedDepositLedger> {
           Text(context.t(tenancyError(error))),
         TextButton(
           onPressed: _busy ? null : _read,
-          child: Text(context.t('inspectionReviewRefresh')),
+          child: Text(context.t('refresh')),
         ),
       ],
     );
@@ -175,9 +175,11 @@ class _Amounts extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (deposit case final String amount)
-        Text('${context.t('depositAmount')} $amount JOD'),
+        Text('${context.t('depositAmount')} $amount ${context.t('unitJod')}'),
       if (returned case final String amount)
-        Text('${context.t('depositReturnAmount')} $amount JOD'),
+        Text(
+          '${context.t('depositReturnAmount')} $amount ${context.t('unitJod')}',
+        ),
     ],
   );
 }
@@ -328,9 +330,7 @@ class _DepositActionState extends ConsumerState<_DepositActionDialog> {
         actions: [
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
-            child: Text(
-              context.t(_stale ? 'inspectionReviewRefresh' : 'cancel'),
-            ),
+            child: Text(context.t(_stale ? 'refresh' : 'cancel')),
           ),
           if (permitted && !_stale)
             FilledButton(

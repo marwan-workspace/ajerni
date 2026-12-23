@@ -42,6 +42,18 @@ const _referenceCities = <(String, ListingMapPoint)>[
   ('mapCityAqaba', ListingMapPoint(2953, 3501)),
 ];
 
+// Public approximate Amman neighborhood centers for regional map orientation.
+// Never represents exact streets or residential addresses.
+const _ammanDistricts = <(String, ListingMapPoint)>[
+  ('mapDistrictAbdoun', ListingMapPoint(3194, 3588)),
+  ('mapDistrictKhalda', ListingMapPoint(3200, 3584)),
+  ('mapDistrictShmeisani', ListingMapPoint(3196, 3590)),
+  ('mapDistrictJubeiha', ListingMapPoint(3202, 3586)),
+  ('mapDistrictSweifieh', ListingMapPoint(3196, 3586)),
+  ('mapDistrictJabalAmman', ListingMapPoint(3196, 3592)),
+  ('mapDistrictDabouq', ListingMapPoint(3200, 3582)),
+];
+
 class _MapProjection {
   _MapProjection(this.size, {this.zoom = 1, this.origin = Offset.zero});
   final Size size;
@@ -262,14 +274,20 @@ class ListingAreaMap extends StatefulWidget {
     this.listings = const [],
     this.selected,
     this.radius,
+    this.selectedListingId,
+    this.loading = false,
     this.onSelectArea,
     this.onSearchViewport,
+    this.onSelectListing,
   });
   final List<PublicListing> listings;
   final ListingMapPoint? selected;
   final ListingRadius? radius;
+  final String? selectedListingId;
+  final bool loading;
   final ValueChanged<ListingMapPoint>? onSelectArea;
   final ValueChanged<ListingRadius>? onSearchViewport;
+  final ValueChanged<PublicListing>? onSelectListing;
 
   @override
   State<ListingAreaMap> createState() => _ListingAreaMapState();
@@ -297,8 +315,24 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.listings.firstOrNull?.id != widget.listings.firstOrNull?.id ||
         oldWidget.radius != widget.radius) {
-      _highlight = null;
+      _highlight = widget.selectedListingId;
       _centerOnLayout = true;
+    } else if (oldWidget.selectedListingId != widget.selectedListingId) {
+      _highlight = widget.selectedListingId;
+      if (widget.selectedListingId != null && _lastSize != null) {
+        final match = _publicPins
+            .where((l) => l.id == widget.selectedListingId)
+            .firstOrNull;
+        if (match?.mapPin != null) {
+          final currentZoom = _camera.value.getMaxScaleOnAxis();
+          final base = _MapProjection(_lastSize!);
+          _focus(
+            _lastSize!,
+            base.point(match!.mapPin!),
+            math.max(currentZoom, 8.0),
+          );
+        }
+      }
     }
   }
 
@@ -329,6 +363,10 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
 
   Future<void> _openListings(List<PublicListing> matches) async {
     setState(() => _highlight = matches.first.id);
+    if (matches.length == 1 && widget.onSelectListing != null) {
+      widget.onSelectListing!(matches.single);
+      return;
+    }
     final id = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -374,7 +412,8 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
   Widget _marker(List<PublicListing> matches) {
     final listing = matches.first;
     final colors = Theme.of(context).colorScheme;
-    final active = matches.any((item) => item.id == _highlight);
+    final activeId = widget.selectedListingId ?? _highlight;
+    final active = matches.any((item) => item.id == activeId);
     final single = matches.length == 1;
     final amount = listing.monthlyRentJod ?? listing.salePriceJod;
     final tooltip = single
@@ -393,7 +432,12 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
           backgroundColor: active ? colors.tertiary : colors.primary,
           foregroundColor: active ? colors.onTertiary : colors.onPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: const StadiumBorder(),
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: active ? colors.onTertiary : Colors.white.withValues(alpha: 0.75),
+              width: active ? 2 : 1,
+            ),
+          ),
         ),
         onPressed: () => _openListings(matches),
         child: FittedBox(
@@ -480,6 +524,20 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                   ),
                 ),
               ),
+          if (p.zoom >= 8 && detail == null)
+            for (final (key, district) in _ammanDistricts)
+              if (places.contains(p.point(district)))
+                IgnorePointer(
+                  child: CustomSingleChildLayout(
+                    delegate: _CityLabel(p.point(district), occupied),
+                    child: Text(
+                      context.t(key),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ),
+                ),
           for (final marker in markers)
             Positioned.fromRect(
               rect: marker.rect,
@@ -574,6 +632,8 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                   ? ListingsMapView(
                       listings: _publicPins.toList(),
                       radius: widget.radius,
+                      selectedListingId: widget.selectedListingId ?? _highlight,
+                      loading: widget.loading,
                       onOpen: _openListings,
                       onSearch: widget.onSearchViewport,
                     )
@@ -659,6 +719,13 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                     },
                   ),
                 ),
+                if (widget.loading)
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: LinearProgressIndicator(),
+                  ),
                 Positioned(
                   top: 8,
                   right: 8,

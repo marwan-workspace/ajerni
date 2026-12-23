@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -275,12 +276,14 @@ class _Msg {
       notice = null,
       sources = const [],
       error = false,
+      refusal = false,
       direction = null;
   _Msg.bot(
     this.text, {
     this.notice,
     this.sources = const [],
     this.error = false,
+    this.refusal = false,
     this.direction,
   }) : fromUser = false;
   final bool fromUser;
@@ -288,6 +291,7 @@ class _Msg {
   final String? notice;
   final List<_Source> sources;
   final bool error;
+  final bool refusal;
   final TextDirection? direction;
 }
 
@@ -469,7 +473,7 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
             });
         if (!mounted || !_sameActor) return;
         if (data['status'] == 'unsupported') {
-          reply = _Msg.bot(context.t('rentalLawRefuse'));
+          reply = _Msg.bot(context.t('rentalLawRefuse'), refusal: true);
         } else {
           final refs = (data['sources'] as List).map(_source).toList();
           final notice = (data['notice'] as String).trim();
@@ -515,12 +519,39 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
       margin: const EdgeInsetsDirectional.only(bottom: 10, end: 40),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: bubbleBg,
+        color: m.refusal
+            ? colors.secondaryContainer.withValues(alpha: dark ? 0.35 : 0.45)
+            : bubbleBg,
         borderRadius: BorderRadius.circular(18),
+        border: m.refusal
+            ? Border.all(color: colors.outlineVariant)
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (m.refusal)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 17,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      context.t('copilotRefusalTitle'),
+                      style: context.type.chip.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Text(
             m.text,
             style: context.type.body.copyWith(
@@ -552,6 +583,22 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Icon(Icons.menu_book_outlined, size: 15, color: accent),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            context.t('copilotOfficialSourceBadge'),
+                            style: context.type.small.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     SelectableText(s.summary, style: context.type.body),
                     const SizedBox(height: 8),
                     Text(
@@ -576,6 +623,23 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
                           s.url.toString(),
                           textDirection: TextDirection.ltr,
                           style: context.type.small,
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(text: s.url.toString()),
+                              );
+                              ScaffoldMessenger.of(context)
+                                ..clearSnackBars()
+                                ..showSnackBar(
+                                  SnackBar(content: Text(context.t('copied'))),
+                                );
+                            },
+                            icon: const Icon(Icons.copy_outlined, size: 16),
+                            label: Text(context.t('copilotCopyLink')),
+                          ),
                         ),
                       ],
                     ),
@@ -619,7 +683,17 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
       'rentalLawRepairs',
       'rentalLawSublet',
       'rentalLawAnnex',
+      'copilotFollowUpNotice',
+      'copilotFollowUpDeposit',
     ];
+    final askedTexts = {
+      for (final m in _messages)
+        if (m.fromUser) m.text.trim(),
+    };
+    final followUps = [
+      for (final key in samples)
+        if (!askedTexts.contains(context.t(key))) key,
+    ].take(3).toList();
     return Column(
       children: [
         Expanded(
@@ -661,29 +735,47 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
             ],
           ),
         ),
-        if (_messages.isEmpty)
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimens.screenPadding,
-              ),
-              children: [
-                for (final key in samples)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ActionChip(
-                      label: Text(context.t(key), style: context.type.chip),
-                      backgroundColor: dark
-                          ? context.surfaces.raised
-                          : AppColors.surfaceMuted,
-                      side: BorderSide.none,
-                      onPressed: () => _ask(context.t(key)),
-                    ),
+        if (!_busy && followUps.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_messages.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimens.screenPadding,
+                    4,
+                    AppDimens.screenPadding,
+                    4,
                   ),
-              ],
-            ),
+                  child: Text(
+                    context.t('copilotFollowUpLabel'),
+                    style: context.type.small,
+                  ),
+                ),
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimens.screenPadding,
+                  ),
+                  children: [
+                    for (final key in followUps)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: ActionChip(
+                          label: Text(context.t(key), style: context.type.chip),
+                          backgroundColor: dark
+                              ? context.surfaces.raised
+                              : AppColors.surfaceMuted,
+                          side: BorderSide.none,
+                          onPressed: () => _ask(context.t(key)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

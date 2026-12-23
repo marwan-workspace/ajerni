@@ -175,7 +175,7 @@ class _IdentitySimulatedScreenState extends ConsumerState<IdentitySimulatedScree
                     for (final item in _queue) _queueItem(item),
                   ],
                   const SizedBox(height: 8),
-                  TextLinkButton(label: context.t('reviewRefreshStatus'), onPressed: _busy ? () {} : _refresh),
+                  TextLinkButton(label: context.t('reviewRefreshStatus'), onPressed: _busy ? null : _refresh),
                 ],
               ),
       ),

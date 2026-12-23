@@ -437,12 +437,12 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                         context.t('priceRangeFilter'),
                         style: context.type.cardTitleMedium,
                       ),
-                      LtrText(
+                      Text(
                         widget._connected &&
                                 (_minPriceCtrl.text.trim().isNotEmpty ||
                                     _maxPriceCtrl.text.trim().isNotEmpty)
-                            ? '${_minPriceCtrl.text.trim().isEmpty ? '0' : _minPriceCtrl.text.trim()} – ${_maxPriceCtrl.text.trim().isEmpty ? '∞' : _maxPriceCtrl.text.trim()} JOD'
-                            : '${priceRange.start.round()} – ${priceRange.end.round()} JOD',
+                            ? '${ltr('${_minPriceCtrl.text.trim().isEmpty ? '0' : _minPriceCtrl.text.trim()} – ${_maxPriceCtrl.text.trim().isEmpty ? '∞' : _maxPriceCtrl.text.trim()}')} ${context.t('unitJod')}'
+                            : '${ltr('${priceRange.start.round()} – ${priceRange.end.round()}')} ${context.t('unitJod')}',
                         style: context.type.cardTitleMedium.copyWith(
                           color: accentText,
                         ),
@@ -535,8 +535,8 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                         context.t('sizeFilter'),
                         style: context.type.cardTitleMedium,
                       ),
-                      LtrText(
-                        '${sizeRange.start.round()} – ${sizeRange.end.round()} m²',
+                      Text(
+                        '${ltr('${sizeRange.start.round()} – ${sizeRange.end.round()}')} ${context.t('unitSqm')}',
                         style: context.type.cardTitleMedium.copyWith(
                           color: accentText,
                         ),

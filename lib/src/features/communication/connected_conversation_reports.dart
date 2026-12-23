@@ -160,8 +160,13 @@ class _SubmitReportState extends ConsumerState<_SubmitReport> {
 }
 
 class ConversationReportsScreen extends ConsumerStatefulWidget {
-  const ConversationReportsScreen({super.key, required this.actor});
+  const ConversationReportsScreen({
+    super.key,
+    required this.actor,
+    this.initialStaffMode = false,
+  });
   final String actor;
+  final bool initialStaffMode;
 
   @override
   ConsumerState<ConversationReportsScreen> createState() =>
@@ -172,7 +177,8 @@ class _ConversationReportsScreenState
     extends ConsumerState<ConversationReportsScreen> {
   List<ConversationReport> _items = [];
   String? _cursor;
-  bool _loading = false, _failed = false, _mayReview = false, _staff = false;
+  bool _loading = false, _failed = false, _mayReview = false;
+  late bool _staff = widget.initialStaffMode;
   String _status = 'submitted';
 
   bool get _sameActor =>

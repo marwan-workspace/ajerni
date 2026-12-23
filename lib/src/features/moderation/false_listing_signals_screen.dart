@@ -130,6 +130,7 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ListTile(
                               leading: Icon(
@@ -140,6 +141,38 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
                                 context.t('falseListingsSamePhoto'),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: colors.secondaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        context.t('falseListingsEvidenceBadge'),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color:
+                                                  colors.onSecondaryContainer,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${context.t('falseListingsReasonLabel')}: ${context.t('falseListingsReasonDetail')}',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -162,6 +195,19 @@ class _FalseListingSignalsScreenState extends ConsumerState<_ReviewerSignals> {
                                   ),
                                 ),
                               ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: TextButton.icon(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  icon: const Icon(Icons.gavel_outlined, size: 18),
+                                  label: Text(
+                                    context.t('falseListingsOpenQueue'),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),

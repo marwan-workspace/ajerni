@@ -364,7 +364,7 @@ class _RentalCard extends StatelessWidget {
                           onPressed: onOpen,
                           child: Text(context.t('viewContract')),
                         ),
-                        if (active)
+                        if (active) ...[
                           FilledButton(
                             onPressed: () => context.push(
                               tenancyPath(
@@ -374,6 +374,25 @@ class _RentalCard extends StatelessWidget {
                             ),
                             child: Text(context.t('tenancy_inspections')),
                           ),
+                          OutlinedButton(
+                            onPressed: () => context.push(
+                              tenancyPath(
+                                TenancyArea.maintenance,
+                                contract: contract.id,
+                              ),
+                            ),
+                            child: Text(context.t('tenancy_maintenance')),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => context.push(
+                              tenancyPath(
+                                TenancyArea.rent,
+                                contract: contract.id,
+                              ),
+                            ),
+                            child: Text(context.t('tenancy_rent')),
+                          ),
+                        ],
                       ],
                     ),
                   ],

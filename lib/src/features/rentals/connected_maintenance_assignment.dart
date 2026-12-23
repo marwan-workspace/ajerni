@@ -211,7 +211,7 @@ class _AssignmentState extends ConsumerState<ConnectedMaintenanceAssignment> {
         if (_busy) const LinearProgressIndicator(),
         TextButton(
           onPressed: _busy || _pending != null ? null : _read,
-          child: Text(context.t('inspectionReviewRefresh')),
+          child: Text(context.t('refresh')),
         ),
       ],
     );
