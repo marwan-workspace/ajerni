@@ -76,6 +76,16 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             train(self.path, 'sale')
 
+    def test_sale_observation_date_must_be_real_and_not_future(self):
+        row = dict(property_type='Apartments for Sale', price='95000',
+                   neighborhood='Sample', surface_area='180 m2', bedrooms='3',
+                   building_age='1 - 5 years')
+        self.write([dict(row, scraped_at=d) for d in
+                    ['2999-01-01', '2025-04-01invalid', '2025-02-30']])
+        rows, counts = read_rows(self.path, 'sale')
+        self.assertEqual(rows, [])
+        self.assertEqual(counts['missing_or_outside_scope'], 3)
+
     def test_sale_scope_identity_and_address_exclusion(self):
         row = dict(property_type='Apartments for Sale', price='95,000',
                    neighborhood='Sample', surface_area='180 m2', bedrooms='3',
