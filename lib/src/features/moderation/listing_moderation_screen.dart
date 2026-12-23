@@ -417,11 +417,19 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final sectionLabel = Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600);
     final pending = item.status == 'submitted';
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
         scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        titlePadding: const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        actionsOverflowButtonSpacing: 8,
         title: Text(context.t('reportReason_${item.reason.wireName}')),
         content: Form(
           key: _form,
@@ -429,7 +437,8 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(context.t('moderationProperty')),
+              Text(context.t('moderationProperty'), style: sectionLabel),
+              const SizedBox(height: 6),
               Text(item.propertyId, textDirection: TextDirection.ltr),
               TextButton(
                 onPressed: _saving
@@ -449,15 +458,20 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
                 'moderationRationale': item.rationale,
               }.entries)
                 if (entry.value != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+                  Text(context.t(entry.key), style: sectionLabel),
+                  const SizedBox(height: 6),
                   Text(
-                    context.t(entry.key),
-                    style: Theme.of(context).textTheme.labelLarge,
+                    entry.value!,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
-                  Text(entry.value!),
                 ],
               if (pending) ...[
+                const Divider(height: 40),
                 DropdownButtonFormField<String>(
+                  itemHeight: null,
                   initialValue: _decision,
                   isExpanded: true,
                   decoration: InputDecoration(
@@ -477,6 +491,7 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
                       ? context.t('moderationChooseDecision')
                       : null,
                 ),
+                const SizedBox(height: 20),
                 TextFormField(
                   controller: _rationale,
                   readOnly: _attempt != null,
@@ -484,6 +499,7 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
                   maxLines: 3,
                   decoration: InputDecoration(
                     labelText: context.t('moderationRationale'),
+                    alignLabelWithHint: true,
                   ),
                   validator: (value) {
                     final text = value?.trim() ?? '';

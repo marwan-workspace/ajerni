@@ -74,6 +74,17 @@ class _Cases extends ListingModerationRepository {
     String? cursor,
   }) async => (
     items: [
+      if (queue == ModerationQueue.appeals)
+        ModerationItem.fromJson({
+          'reportId': 'appeal',
+          'propertyId': 'd12ca0fd-39b3-484b-b293-a8d6f9f2c5f7',
+          'reportReason': 'other',
+          'reportDetails': 'The listing description has changed.',
+          'grounds': 'Please review the updated photographs.',
+          'dismissalRationale': 'No discrepancy found.',
+          'status': status,
+          'createdAt': '2026-12-08T08:00:00Z',
+        }, queue),
       if (decisions.length < 2 && queue == ModerationQueue.reports)
         ModerationItem.fromJson({
           'id': 'report',
@@ -116,6 +127,41 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('appeal separates evidence and decision fields above keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await show(tester, _Cases(allowed: true));
+    for (final label in ['Listing moderation', 'Appeals', 'Other']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    final decision = find.byType(DropdownButtonFormField<String>);
+    final reason = find.byType(TextFormField);
+    expect(
+      tester.getTopLeft(decision).dy -
+          tester.getBottomLeft(find.text('No discrepancy found.')).dy,
+      greaterThanOrEqualTo(20),
+    );
+    expect(
+      tester.getTopLeft(reason).dy - tester.getBottomLeft(decision).dy,
+      greaterThanOrEqualTo(16),
+    );
+    await tester.enterText(reason, 'Review complete');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(reason);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(find.text('Record decision')).dy,
+      lessThan(490),
+    );
+    expect(find.text('Review complete'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('shows the entry only for a server-assigned reviewer', (
     tester,
