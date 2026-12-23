@@ -76,3 +76,22 @@ The unchanged robust estimator and two fixed comparators used the same training 
 The robust estimator had median absolute error of 11,637.25 JOD, RMSE of 36,512.42 JOD, mean absolute percentage error of 17.2% and median absolute percentage error of 11.9%. The interval calibrated on 90 supported examples covered 71.9% of supported test cases, below the 80% target. The gap between RMSE and median error suggests large misses. The small difference from ridge on a single date does not establish superiority across time. Collect later observations and verify coverage before relying on these estimates.
 
 Local inference only, Windows, Intel Core i7-13620H, Node 26.13.1, TypeScript via ts-node. With the private snapshot in memory, cycle through all 24 supported districts using each minimum area and first supported bedroom count and condition. After 1,000 warmups, 10,000 sequential calls to `predict` measured with `performance.now()` yielded median 0.0085 ms, P95 0.0159 ms and P99 0.0194 ms. This excludes authentication, database access and HTTP. These data provide no individual rental evaluation.
+
+## Sale model selection on training data only (AI-04, #82)
+
+Run the sale command above with the same locally authorized snapshot. The sale trainer now selects the fit on training data before setting the interval on the calibration split. It uses the original grouped partitions and the same features and inference formula. The monthly rental estimator remains unchanged.
+
+For each training group, its original slot modulo five assigns the validation fold. Every candidate sees the same supported validation rows. Each fold learns its own neighborhood support from the other four folds. The fixed grid combines three shrinkage values (1.5, 0.25, 6), two robust residual cutoffs (0.18, 0.08) and either equal or area-proportional weights. The trainer minimizes pooled validation MAE in JOD and keeps the first fit on ties. With fewer than 50 supported validation rows overall or fewer than five in any fold it keeps the prior defaults. The trainingValidation metrics record the decision. Regression tests perturb calibration and test prices to check that neither can select the coefficients.
+
+The one-day local export contained 1,327 rows and no rental ads. After 267 other property types, 70 invalid or out-of-scope records and 26 duplicates were excluded, 964 sale rows remained. Of these, 646 went to training, 158 to calibration and 160 to testing. Validation supported 65, 62, 64, 57 and 74 observations per fold. The selected fit used 0.25 shrinkage, 0.18 cutoff and equal weights. Pooled validation MAE fell from 20,494.03 to 20,455.26 JOD.
+
+| Metric | Previous fit | Selected fit |
+| --- | ---: | ---: |
+| Test support | 89/160 | 89/160 |
+| Mean absolute error (JOD) | 23,085.81 | 22,764.57 |
+| Median absolute error (JOD) | 11,637.25 | 11,922.94 |
+| RMSE (JOD) | 36,512.42 | 35,185.05 |
+| Mean absolute percentage error | 17.2% | 17.3% |
+| Coverage of nominal 80% interval | 71.9% | 75.3% |
+
+The selected fit reduced test MAE by 321.24 JOD (1.39%) while median and percentage errors increased. Both intervals used 90 supported calibration rows. Coverage still falls short of 80%. The district baseline remained at 26,560.12 JOD. These figures reuse a previously reported test set and cannot establish accuracy on later dates. No model was activated. The individual rental requirements above still apply.

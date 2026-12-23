@@ -94,17 +94,18 @@ def features(row):
             'rooms:' + str(beds): 1, 'condition:' + feature: 1}
 
 
-def fit(rows, *, robust=True):
+def fit(rows, *, robust=True, shrinkage=1.5, cutoff=0.18, area_weight=False):
     labels = sorted({k for row in rows for k in features(row)})
     x = np.array([[v.get(k, 0) for k in labels] for v in map(features, rows)])
     y = np.log([r[4] / r[1] for r in rows])
-    # Penalize sparse categories. Clip influence of atypical residuals at 0.18 log units.
-    penalty = np.diag([0 if k == 'bias' else 1.5 for k in labels])
-    weights = np.ones(len(y))
+    # Penalize sparse categories. Huber weighting bounds the influence of atypical residuals.
+    penalty = np.diag([0 if k == 'bias' else shrinkage for k in labels])
+    base = np.array([r[1] / 150 for r in rows]) if area_weight else np.ones(len(y))
+    weights = base
     for _ in range(12 if robust else 1):
         xtw = x.T * weights
         coef = np.linalg.solve(xtw @ x + penalty, xtw @ y)
-        weights = 0.18 / np.maximum(0.18, np.abs(x @ coef - y))
+        weights = base * cutoff / np.maximum(cutoff, np.abs(x @ coef - y))
     return dict(zip(labels, coef.tolist()))
 
 
@@ -147,6 +148,70 @@ def rental_groups(rows):
                      for key in groups}
 
 
+def support(training):
+    neighborhoods = defaultdict(list)
+    for r in training:
+        neighborhoods[r[0]].append(r)
+    segments = {}
+    for name, group in neighborhoods.items():
+        sizes = [r[1] for r in group]
+        if len(group) >= 8:
+            segments[name] = dict(count=len(group), minArea=min(sizes), maxArea=max(sizes),
+                                  rooms=sorted(set(r[2] for r in group)),
+                                  conditions=sorted(set(r[3] for r in group)))
+    return neighborhoods, segments
+
+
+def unsupported_reason(row, segments):
+    name, area, beds, feature = row[:4]
+    segment = segments.get(name)
+    if not segment:
+        return 'district'
+    if not segment['minArea'] <= area <= segment['maxArea']:
+        return 'area'
+    if beds not in segment['rooms']:
+        return 'rooms'
+    if feature not in segment['conditions']:
+        return 'condition'
+    return None
+
+
+def estimate_jod(row, weights):
+    return row[1] * math.exp(sum(weights[k] * v for k, v in features(row).items()))
+
+
+def select_sale_fit(training):
+    # Group slots 0-64 are exclusively training. Duplicate feature groups
+    # therefore cannot cross a fold boundary, even at different asking prices.
+    if any(not 0 <= r[6] < 65 for r in training):
+        raise ValueError('Sale selection requires training slots only')
+    candidates = [(penalty, delta, weighted)
+                  for penalty in (1.5, 0.25, 6.0)
+                  for delta in (0.18, 0.08)
+                  for weighted in (False, True)]
+    errors = [[] for _ in candidates]
+    counts = []
+    for fold in range(5):
+        learn = [r for r in training if r[6] % 5 != fold]
+        _, segments = support(learn)
+        valid = [r for r in training if r[6] % 5 == fold and not unsupported_reason(r, segments)]
+        counts.append(len(valid))
+        if not valid:
+            continue
+        for (penalty, delta, weighted), losses in zip(candidates, errors):
+            fitted = fit(learn, shrinkage=penalty, cutoff=delta, area_weight=weighted)
+            losses.extend(abs(estimate_jod(r, fitted) - r[4]) for r in valid)
+    # Predeclare a conservative fallback for sparse validation data.
+    usable = min(counts) >= 5 and sum(counts) >= 50
+    scores = [stats.mean(losses) for losses in errors] if usable else []
+    best = min(range(len(scores)), key=scores.__getitem__) if usable else 0
+    penalty, delta, weighted = candidates[best]
+    params = dict(shrinkage=penalty, cutoff=delta, area_weight=weighted)
+    return params, dict(foldSupport=counts, candidates=len(candidates), params=params,
+                        defaultMaeJod=round(scores[0], 2) if usable else None,
+                        selectedMaeJod=round(scores[best], 2) if usable else None)
+
+
 def train(path, kind, *, later_path=None):
     rows, counts = read_rows(path, kind)
     if len(rows) < 150:
@@ -158,19 +223,11 @@ def train(path, kind, *, later_path=None):
     training, calibration, test = splits
     if len(training) < 100:
         raise ValueError('Insufficient training examples or distinct dates')
-    weights = fit(training)
+    params, selection = select_sale_fit(training) if kind == 'sale' else ({}, None)
+    weights = fit(training, **params)
     # Fixed comparator only. Never select coefficients from the holdout.
     ridge = fit(training, robust=False)
-    neighborhoods = defaultdict(list)
-    for r in training:
-        neighborhoods[r[0]].append(r)
-    segments = {}
-    for name, group in neighborhoods.items():
-        sizes = [r[1] for r in group]
-        if len(group) >= 8:
-            segments[name] = dict(count=len(group), minArea=min(sizes), maxArea=max(sizes),
-                                  rooms=sorted(set(r[2] for r in group)),
-                                  conditions=sorted(set(r[3] for r in group)))
+    neighborhoods, segments = support(training)
     median_sqm = {name: stats.median(v[4] / v[1] for v in neighborhoods[name])
                   for name in segments}
 
@@ -179,19 +236,12 @@ def train(path, kind, *, later_path=None):
         abstentions = Counter()
         for r in sample:
             name, area, beds, feature, price = r[:5]
-            s = segments.get(name)
-            if not s:
-                abstentions['district'] += 1
+            reason = unsupported_reason(r, segments)
+            if reason:
+                abstentions[reason] += 1
                 continue
-            if not s['minArea'] <= area <= s['maxArea']:
-                abstentions['area'] += 1
-                continue
-            if beds not in s['rooms'] or feature not in s['conditions']:
-                abstentions['rooms' if beds not in s['rooms'] else 'condition'] += 1
-                continue
-            terms = features(r)
-            estimate = area * math.exp(sum(weights[k] * v for k, v in terms.items()))
-            comparator = area * math.exp(sum(ridge[k] * v for k, v in terms.items()))
+            estimate = estimate_jod(r, weights)
+            comparator = estimate_jod(r, ridge)
             baseline = area * median_sqm[name]
             results.append((abs(estimate - price), abs(baseline - price),
                             abs(math.log(price / estimate)), abs(estimate - price) / price, name,
@@ -217,6 +267,8 @@ def train(path, kind, *, later_path=None):
         return metrics
 
     metrics = report(test)
+    if selection:
+        metrics['trainingValidation'] = selection
     metrics['calibrationUsed'] = len(cal)
     model = dict(kind=kind, fromDate=min(r[5] for r in rows), asOf=max(r[5] for r in rows),
                  observationDates=len({r[5] for r in rows}),
