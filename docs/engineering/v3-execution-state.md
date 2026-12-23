@@ -1,5 +1,28 @@
 # Ajerni V3 execution record
 
+## 23 December 2026 | Emulator GP acceptance on dev 34b5e87 with #79 test correction
+
+GP target is the Android emulator. Physical devices, staging and independent
+reviews remain separate release evidence. No production deployment.
+
+- Medium Phone API 36, emulator APK 4023673 (same tree as dev), local Docker
+  and API ready. Guest browsing → renter login → private profile editor passed.
+  Force-stop and relaunch restored the signed-in shell with 19 homes. Verified
+  name, phone and city fields again from Profile after relaunch.
+- Found a corrupted synthetic renter name. The permission script read fullName
+  instead of full_name and ignored its failed cleanup. Restored the seed name
+  through the local API. The focused five-actor profile check passed with
+  read-back after rename and restoration. Full matrix counts remain historical.
+- Backend verifier passed (201 unit, 67 HTTP, build, lint and OpenAPI).
+  Python valuation tests passed 13/13. Prices tab shows the rental limitation.
+- Local sale CSV evaluation on 1,327 sale ads from one date reproduced the
+  active weights and 24 segments. Supported 89/160 test rows, MAE 23,085.81
+  JOD versus 26,560.12 baseline. Zero rental observations. No dataset,
+  model upload or replacement. Individual rent still needs permitted dated
+  rental groups and a later holdout.
+- Next rehearsal should cover two-client reconnect, verification and renewal,
+  and reviewer journeys. Keep physical release checks distinct from GP scope.
+
 ## 22 December 2026 | dev after #122
 
 GitHub recorded both #121 and #122 as merged. Merge c39f9c8 contains e42c32e
