@@ -1,5 +1,7 @@
 # Ajerni — current engineering and workspace handoff
 
+PR #134 merged at d1e13d1. Branch fix/82-valuation-acceptance updates repeated rental imports, later sale evaluation, Copilot routing and blind referral scoring. See docs/engineering/amman-valuation.md, jordan-copilot.md and g3-false-listings-detection.md. Verify with node tool/verify.mjs backend ai and python -B -m unittest discover -s backend/scripts/valuation. Keep private data out of Git. Monthly estimates remain disabled without an eligible later holdout.
+
 PRs #131 and #132 merged into dev at 647eb86 and e7f5c66. The follow-up branch feat/82-bilingual-search-and-review adds migration 071 and an optional gallery filter. See [review evidence](docs/engineering/g3-false-listings-detection.md), [sale evaluation](docs/engineering/amman-valuation.md), [search](docs/engineering/g6-bilingual-search-overnight-evaluation.md) and [Copilot](docs/engineering/jordan-copilot.md). Verify with node tool/verify.mjs backend ai mobile integration after preparing the local stack. Independent evaluation, licensed rental observations and staging remain open.
 
 [Backend review through migration 070](docs/engineering/backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. This is an earlier checkpoint.

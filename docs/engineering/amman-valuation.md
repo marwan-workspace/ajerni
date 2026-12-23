@@ -95,3 +95,11 @@ The one-day local export contained 1,327 rows and no rental ads. After 267 other
 | Coverage of nominal 80% interval | 71.9% | 75.3% |
 
 The selected fit reduced test MAE by 321.24 JOD (1.39%) while median and percentage errors increased. Both intervals used 90 supported calibration rows. Coverage still falls short of 80%. The district baseline remained at 26,560.12 JOD. These figures reuse a previously reported test set and cannot establish accuracy on later dates. No model was activated. The individual rental requirements above still apply.
+
+## Repeated imports and later evaluation (#82)
+
+The converter now marks both hashed references with aj1_ on export. Treat this prefix as reserved. Reimporting the same prepared rows together with their original input preserves property counts. Mixed legacy hashes and their direct rehashes stop the import. Rebuild older files from the original permitted observations. Verified rent predictions report error, coverage and sample sizes from the strictly later holdout. The model date still describes the fitted snapshot.
+
+For sales, run python backend/scripts/valuation/evaluate_sale.py SNAPSHOT ORIGINAL_CSV LATER_CSV privately. Match the snapshot to the original development export and remove repeated ad IDs before scoring. The command rejects overlapping dates, excludes matching profiles (neighborhood, area, bedrooms, age) and repeated later profiles, and reports aggregate errors without fitting. Profile equivalence is a conservative proxy, not proof of unique properties. Samples with fewer than 20 supported rows are labelled small. Estimates concern asking prices only. Do not tune against the later set.
+
+An initial 23 December check of frozen revision 59ce7b14 on 24 newer Amman examples supported 14 and declined nine by district and one by area. MAE was 28,377.29 JOD and mean absolute percentage error was 13.0%. This convenience sample is too small for a market-wide claim. The monthly ad research sample lacks verified property groups, lease duration and observation dates spanning multiple days. It was excluded from training.

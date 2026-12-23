@@ -46,3 +46,9 @@ Run supabase/tests/gp1-gallery-review.sql on a clean disposable database. Six of
 | With shared galleries | 4 | 2 | 4 | 2 | 66.7% | 66.7% | 66.7% | 6 pairs |
 
 The extra referrals include one licensed gallery. A single copied image in the same city and an edited image remain undetected. These deliberately constructed scenarios exercise the deterministic rule and its trade-offs. They do not estimate real-world fraud rates or replace independent review.
+
+## Scoring independent reviews (#82)
+
+Before inspecting system output, have an independent reviewer label all pairs, including permitted shared imagery. Assign opaque IDs such as pair-001. Keep labels and system decisions in separate private CSV files with headers pair_id,refer and pair_id,flagged respectively. Use 1 for a referral and 0 otherwise. Adjudicate undecided cases before scoring. Include both positive and negative predictions from the same bounded candidate set.
+
+Run node backend/scripts/gp1-ai/score-referrals.mjs LABELS.csv PREDICTIONS.csv. Missing, extra and duplicate pairs fail validation. Undefined ratios return null. The automated check reproduces the existing 12 synthetic examples. It does not provide independent judgments or change moderation policy.
