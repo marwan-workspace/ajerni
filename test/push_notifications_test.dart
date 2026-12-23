@@ -36,6 +36,9 @@ class _FakePushBridge implements PushPlatformBridge {
   final shownAlerts = <(MinimalPushPayload, String)>[];
   int initCalls = 0;
   int cancelAllCalls = 0;
+  int revokeTokenCalls = 0;
+  int _tokenCounter = 0;
+  String? nextTokenOverride;
 
   @override
   Stream<String> get onTokenRefresh => _refresh.stream;
@@ -69,7 +72,16 @@ class _FakePushBridge implements PushPlatformBridge {
   }
 
   @override
-  Future<String?> getToken() async => 'fcm-token-1';
+  Future<String?> getToken() async {
+    if (nextTokenOverride != null) return nextTokenOverride;
+    return 'fcm-token-${_tokenCounter == 0 ? 1 : _tokenCounter}';
+  }
+
+  @override
+  Future<void> revokeToken() async {
+    revokeTokenCalls++;
+    _tokenCounter = (_tokenCounter == 0 ? 1 : _tokenCounter) + 1;
+  }
 
   @override
   Future<MinimalPushPayload?> getInitialTap() async => initialTap;
@@ -337,6 +349,132 @@ void main() {
           controller.state.registration,
           PushRegistrationStatus.backendPending,
         );
+      },
+    );
+
+    test(
+      'routes PR #131 generic inbox payload safely without leaking resource details',
+      () {
+        final parsed = MinimalPushPayload.tryParse({
+          'notificationId': 'generic-uuid-1',
+          'kind': 'inbox',
+          'resourceId': 'inbox',
+        });
+        expect(parsed, isNotNull);
+        expect(parsed!.route, '/browse/account/notifications');
+        expect(parsed.channel, PushChannel.updates);
+        expect(parsed.localizedAlert('en').body, isNotEmpty);
+        expect(parsed.localizedAlert('ar').body, isNotEmpty);
+      },
+    );
+
+    test(
+      'direct account switch clears pending route and resets registration state before syncing next actor',
+      () async {
+        final completer = Completer<void>();
+        final account = await _signedInAccount((request) async {
+          if (request.url.path.contains('/notifications/devices/')) {
+            await completer.future;
+          }
+          return http.Response('', 204);
+        });
+        final bridge = _FakePushBridge(
+          initialTap: const MinimalPushPayload(
+            notificationId: 'user-a-tap',
+            kind: 'message_received',
+            resourceId: 'conv-private-a',
+          ),
+        );
+        final controller = PushNotificationController(
+          config: const PushConfig(enabled: true, useNativeConfig: true),
+          bridge: bridge,
+          repository: PushDeviceRepository(account, PushInstallationIdStore()),
+          readLanguageCode: () => 'en',
+        );
+        addTearDown(() {
+          if (!completer.isCompleted) completer.complete();
+          controller.dispose();
+        });
+
+        await controller.initialize();
+        expect(
+          controller.state.pendingRoute,
+          '/browse/account/messages/conv-private-a',
+        );
+
+        // Complete actor-1 registration first.
+        completer.complete();
+        await controller.syncActor('actor-1');
+        expect(controller.state.registration, PushRegistrationStatus.registered);
+
+        // Re-queue a tap for actor-1, then switch directly to actor-2 without sign-out.
+        bridge.emitTap(
+          const MinimalPushPayload(
+            notificationId: 'user-a-tap-2',
+            kind: 'offer_received',
+            resourceId: 'offer-private-a',
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          controller.state.pendingRoute,
+          '/browse/account/offers/offer-private-a',
+        );
+
+        final switchFuture = controller.syncActor('actor-2');
+        // Immediately after account switch begins, previous actor's route must be cleared.
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.state.pendingRoute, isNull);
+        await switchFuture;
+        expect(controller.state.activeActorId, 'actor-2');
+        expect(controller.state.pendingRoute, isNull);
+      },
+    );
+
+    test(
+      'recovers from HTTP 409 by rotating installation UUID, revoking local token, and retrying once without reassignment',
+      () async {
+        final attempts = <(String path, Map<String, dynamic> body)>[];
+        final account = await _signedInAccount((request) async {
+          if (request.method == 'PUT' &&
+              request.url.path.contains('/notifications/devices/')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            attempts.add((request.url.path, body));
+            if (attempts.length == 1) {
+              return http.Response(
+                jsonEncode({'message': 'Registration unavailable'}),
+                409,
+              );
+            }
+            return http.Response('', 204);
+          }
+          return http.Response('', 204);
+        });
+        final bridge = _FakePushBridge();
+        final store = PushInstallationIdStore();
+        final originalId = await store.readOrCreate();
+        final controller = PushNotificationController(
+          config: const PushConfig(enabled: true, useNativeConfig: true),
+          bridge: bridge,
+          repository: PushDeviceRepository(account, store),
+          readLanguageCode: () => 'en',
+        );
+        addTearDown(controller.dispose);
+
+        await controller.initialize();
+        await controller.syncActor('actor-2');
+
+        expect(attempts, hasLength(2));
+        expect(
+          attempts.first.$1,
+          '/api/v1/notifications/devices/$originalId',
+        );
+        expect(attempts.first.$2['token'], 'fcm-token-1');
+        expect(attempts.last.$1, isNot(attempts.first.$1));
+        expect(attempts.last.$2['token'], 'fcm-token-2');
+        expect(bridge.revokeTokenCalls, 1);
+        expect(await store.readOrCreate(), isNot(originalId));
+        expect(controller.state.registration, PushRegistrationStatus.registered);
       },
     );
   });

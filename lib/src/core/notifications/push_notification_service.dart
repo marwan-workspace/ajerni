@@ -129,6 +129,7 @@ abstract class PushPlatformBridge {
   Future<PushPermissionResult> requestPermission();
   Future<PushPermissionResult> currentPermission();
   Future<String?> getToken();
+  Future<void> revokeToken();
   Future<MinimalPushPayload?> getInitialTap();
   Future<void> showLocalAlert(
     MinimalPushPayload payload, {
@@ -322,6 +323,17 @@ class FirebasePushPlatformBridge implements PushPlatformBridge {
   }
 
   @override
+  Future<void> revokeToken() async {
+    _latestToken = null;
+    if (!_initialized) return;
+    try {
+      await FirebaseMessaging.instance.unregister();
+    } catch (_) {
+      // Best-effort local token revocation on 409 conflict recovery.
+    }
+  }
+
+  @override
   Future<MinimalPushPayload?> getInitialTap() async {
     if (!_initialized) return null;
     try {
@@ -487,7 +499,8 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
     final previous = state.activeActorId;
     final generation = ++_sessionGeneration;
 
-    if (previous != null && actorId != previous) {
+    final switchedAccount = previous != null && actorId != previous;
+    if (switchedAccount) {
       // Account switch or sign-out: isolate notifications and pending routes.
       _deliveryDedup.clear();
       _tapDedup.clear();
@@ -497,10 +510,10 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
 
     state = state.copyWith(
       activeActorId: () => actorId,
-      registration: actorId == null
+      registration: actorId == null || switchedAccount
           ? PushRegistrationStatus.idle
           : state.registration,
-      pendingRoute: actorId == null ? () => null : null,
+      pendingRoute: actorId == null || switchedAccount ? () => null : null,
       lastForegroundEvent: () => null,
     );
 
@@ -638,8 +651,9 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
     int generation,
     String actorId,
     String token,
-    String platform,
-  ) async {
+    String platform, {
+    bool allowConflictRetry = true,
+  }) async {
     final repo = _repository;
     if (repo == null) return;
     try {
@@ -652,11 +666,41 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
           state.activeActorId != actorId) {
         return;
       }
+      if (result == PushDeviceSyncResult.conflict && allowConflictRetry) {
+        await repo.rotateInstallationId();
+        await _bridge.revokeToken();
+        if (_disposed ||
+            generation != _sessionGeneration ||
+            state.activeActorId != actorId ||
+            !state.enabledByUser) {
+          return;
+        }
+        final freshToken = await _bridge.getToken();
+        if (_disposed ||
+            generation != _sessionGeneration ||
+            state.activeActorId != actorId ||
+            !state.enabledByUser) {
+          return;
+        }
+        if (freshToken == null || freshToken.isEmpty) {
+          state = state.copyWith(registration: PushRegistrationStatus.failed);
+          return;
+        }
+        await _syncToken(
+          generation,
+          actorId,
+          freshToken,
+          platform,
+          allowConflictRetry: false,
+        );
+        return;
+      }
       state = state.copyWith(
         registration: switch (result) {
           PushDeviceSyncResult.synced => PushRegistrationStatus.registered,
           PushDeviceSyncResult.endpointUnavailable =>
             PushRegistrationStatus.backendPending,
+          PushDeviceSyncResult.conflict ||
           PushDeviceSyncResult.failed => PushRegistrationStatus.failed,
         },
       );
