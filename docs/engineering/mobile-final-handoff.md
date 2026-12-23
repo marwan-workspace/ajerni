@@ -11,9 +11,9 @@
 | --- | --- |
 | **Isolated Workspace** | `C:\Users\user\Desktop\marwan-workplace (github)\ajerni\.ajerni-tools\mobile-final` (fresh independent Git clone; authoritative checkout untouched) |
 | **Current Branch** | `feat/76-final-mobile-completion` |
-| **Target Branch** | `dev` (draft PR — not merged) |
+| **Target Branch** | `dev` (Draft PR [#132](https://github.com/marwan-workspace/ajerni/pull/132) — not merged) |
 | **Base SHA (`origin/dev`)** | `3747f1027ebc37df42ea9bbed669405fb3f635f7` (Merge PR #130) |
-| **Code Commits** | `5865411` (native QR verification), `2f08aa3` (optional push notification infrastructure), `e06c141` (maps, AI interfaces, bilingual polish) |
+| **Code Commits** | `5865411` (native QR verification), `2f08aa3` (optional push notification infrastructure), `e06c141` (maps, AI interfaces, bilingual polish), `39326b2` (handoff record) |
 | **Git Author** | `marwanshashtari <marwanshashtari5@gmail.com>` (preserved) |
 | **Exclusive Ownership** | Modified only `lib/`, `test/`, `android/`, `ios/`, `pubspec.yaml`, `pubspec.lock`, and `docs/engineering/mobile-final-handoff.md`. Zero changes to `backend/`, `supabase/`, workflows, shared trackers, or academic documents. |
 
