@@ -88,6 +88,7 @@ export async function seedFixtures(config, dir) {
       statements.push(
         `set local ajerni.fixture_owner = '${user.id}';`,
         readFileSync(new URL('./fixture-rentals.sql', import.meta.url), 'utf8'),
+        readFileSync(new URL('./fixture-extra-rentals.sql', import.meta.url), 'utf8'),
       );
       statements.push(`insert into public.properties(owner_id,title,city,address_line,listing_purpose,rental_price_monthly,status)
       select '${user.id}','GP1 Rainbow Street apartment','Amman','Synthetic unit 17','rent',350,'available'
