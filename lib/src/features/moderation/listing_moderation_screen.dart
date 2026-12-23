@@ -352,6 +352,19 @@ class _ModerationDetail extends ConsumerStatefulWidget {
   ConsumerState<_ModerationDetail> createState() => _ModerationDetailState();
 }
 
+// Report text can be in a different language from the reviewer interface.
+final _firstLetter = RegExp(r'\p{L}', unicode: true);
+final _arabicLetter = RegExp(r'\p{Script=Arabic}', unicode: true);
+final _latinLetter = RegExp(r'\p{Script=Latin}', unicode: true);
+
+TextDirection? _reportDirection(String value) {
+  final first = _firstLetter.firstMatch(value)?.group(0);
+  if (first == null) return null;
+  if (_arabicLetter.hasMatch(first)) return TextDirection.rtl;
+  if (_latinLetter.hasMatch(first)) return TextDirection.ltr;
+  return null;
+}
+
 class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
   final _form = GlobalKey<FormState>();
   final _rationale = TextEditingController();
@@ -463,6 +476,10 @@ class _ModerationDetailState extends ConsumerState<_ModerationDetail> {
                   const SizedBox(height: 6),
                   Text(
                     entry.value!,
+                    textDirection: _reportDirection(entry.value!),
+                    textAlign: Directionality.of(context) == TextDirection.rtl
+                        ? TextAlign.right
+                        : TextAlign.left,
                     style: Theme.of(
                       context,
                     ).textTheme.bodyMedium?.copyWith(height: 1.5),

@@ -80,7 +80,7 @@ class _Cases extends ListingModerationRepository {
           'propertyId': 'd12ca0fd-39b3-484b-b293-a8d6f9f2c5f7',
           'reportReason': 'other',
           'reportDetails': 'The listing description has changed.',
-          'grounds': 'Please review the updated photographs.',
+          'grounds': '٢. يرجى مراجعة الصور.',
           'dismissalRationale': 'No discrepancy found.',
           'status': status,
           'createdAt': '2026-12-08T08:00:00Z',
@@ -139,6 +139,14 @@ void main() {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
+    expect(
+      tester.widget<Text>(find.text('٢. يرجى مراجعة الصور.')).textDirection,
+      TextDirection.rtl,
+    );
+    expect(
+      tester.widget<Text>(find.text('No discrepancy found.')).textDirection,
+      TextDirection.ltr,
+    );
     final decision = find.byType(DropdownButtonFormField<String>);
     final reason = find.byType(TextFormField);
     expect(
