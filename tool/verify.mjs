@@ -53,6 +53,7 @@ function verifyBackend() {
   npm('run', 'test:e2e', '--', '--runInBand');
   run('git', ['ls-files', '--error-unmatch', 'docs/api/openapi.json']);
   npm('run', 'openapi:check');
+  run(process.execPath, ['backend/scripts/evaluate-rental-scope.mjs']);
   run(process.execPath, ['docs/api/inventory.mjs', '--check']);
 }
 
