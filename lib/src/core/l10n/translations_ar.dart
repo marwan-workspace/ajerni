@@ -74,6 +74,13 @@ const Map<String, String> arStrings = {
   'marketDate': 'تاريخ البيانات',
   'marketInterval': 'النطاق التقديري الأولي',
   'marketObservations': 'عدد الإعلانات',
+  'marketComparableTitle': 'الإيجارات المطلوبة على السوق المفتوح',
+  'marketComparableNote':
+      'هذه عيّنة من إعلانات في الحي نفسه وبعدد غرف النوم نفسه، وليست تقييماً لشقة بعينها.',
+  'marketYearlyAds': 'إعلانات الإيجار السنوي · ما يعادله شهرياً',
+  'marketMonthlyAds': 'إعلانات الإيجار الشهري',
+  'marketMedianRent': 'وسيط الإيجار',
+  'marketMiddleHalf': 'النصف الأوسط من الأسعار (من الربيع الأول إلى الثالث)',
   'marketValidation': 'حالات الاختبار المدعومة في جميع المناطق',
   'marketMae': 'متوسط الخطأ المطلق',
   'marketCoverage': 'أسعار الاختبار ضمن النطاق',

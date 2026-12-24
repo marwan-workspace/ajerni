@@ -12,6 +12,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import '../auth/connected_account_screen.dart';
+import 'rent_comparables.dart';
 
 /// Awni's Prices tab UI backed by the validated `/valuation` endpoints.
 /// Preserves sale estimates, neighborhood rental references, honest
@@ -412,6 +413,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                           'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/',
                           textDirection: TextDirection.ltr,
                         ),
+                        RentComparables(rows: result['comparables']),
                       ],
                       if (result['disclaimer'] case final String note
                           when note.trim().isNotEmpty) ...[
