@@ -259,9 +259,10 @@ class ListingSaveAction extends ConsumerWidget {
     if (ref.watch(connectedAccountProvider)?.profile == null) {
       return const SizedBox.shrink();
     }
+    final saved = ref.watch(listingConfirmedSavedProvider(listingId));
     return IconButton.filledTonal(
-      tooltip: context.t('connectedSaveListing'),
-      icon: const Icon(Icons.favorite_border),
+      tooltip: context.t(saved ? 'connectedSaved' : 'connectedSaveListing'),
+      icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,

@@ -115,6 +115,27 @@ function pageMarkup(document: ReservedSimulatedDocument, locale: 'en' | 'ar') {
   ].join('\n');
 }
 
+export function renderAgreementText(
+  reserved: ReservedSimulatedDocument,
+  language: 'en' | 'ar',
+) {
+  return sharp({
+    text: {
+      text: pageMarkup(reserved, language),
+      font: 'IBM Plex Sans Arabic 12',
+      fontfile: fontFile,
+      width: 1050,
+      dpi: 144,
+      // Pango mirrors alignment for right-to-left paragraphs, so 'left' starts
+      // English lines at the left edge and Arabic lines at the right edge.
+      align: 'left',
+      rgba: true,
+    },
+  })
+    .png()
+    .toBuffer();
+}
+
 export async function renderSimulatedAgreementPdf(
   reserved: ReservedSimulatedDocument,
   verificationBaseUrl?: string,
@@ -134,25 +155,14 @@ export async function renderSimulatedAgreementPdf(
   );
   const footerFont = await pdf.embedFont(StandardFonts.Helvetica);
   for (const language of ['en', 'ar'] as const) {
-    const rendered = await sharp({
-      text: {
-        text: pageMarkup(reserved, language),
-        font: 'IBM Plex Sans Arabic 12',
-        fontfile: fontFile,
-        width: 1050,
-        dpi: 144,
-        align: language === 'ar' ? 'right' : 'left',
-        rgba: true,
-      },
-    })
-      .png()
-      .toBuffer();
-    const image = await pdf.embedPng(rendered);
+    const image = await pdf.embedPng(
+      await renderAgreementText(reserved, language),
+    );
     const page = pdf.addPage(PageSizes.A4);
     const size = image.scaleToFit(page.getWidth() - 72, 670);
     page.drawImage(image, {
       ...size,
-      x: 36,
+      x: language === 'ar' ? page.getWidth() - 36 - size.width : 36,
       y: page.getHeight() - 32 - size.height,
     });
     page.drawImage(qr, { x: 36, y: 22, width: 88, height: 88 });
