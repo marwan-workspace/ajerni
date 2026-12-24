@@ -234,7 +234,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
               'listingQueryAmbiguousNeighborhood',
             ListingSearchIssue.budget => 'listingQueryAmbiguousBudget',
           },
-        if (_suggestionMessages.isEmpty &&
+        if (suggestion.issues.isEmpty &&
             (suggestion.hasFilters || suggestion.hasBudget))
           'listingQueryReady',
       ];

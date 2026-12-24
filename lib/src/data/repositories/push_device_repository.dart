@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'connected_account_repository.dart';
 import 'connected_api.dart';
 
-enum PushDeviceSyncResult { synced, endpointUnavailable, failed }
+enum PushDeviceSyncResult { synced, conflict, endpointUnavailable, failed }
 
 /// Generates and persists a stable random UUID v4 installation identifier.
 /// Contains no physical hardware identifiers or personal information.
@@ -36,6 +36,17 @@ class PushInstallationIdStore {
     return fresh;
   }
 
+  /// Generates and persists a fresh random UUID v4 installation identifier.
+  /// Used after a 409 registration conflict on account switch when prior
+  /// deregistration did not complete, without forcing reassignment.
+  Future<String> rotate() async {
+    final prefs = await SharedPreferences.getInstance();
+    final fresh = _generateUuidV4();
+    await prefs.setString(_storageKey, fresh);
+    _cached = fresh;
+    return fresh;
+  }
+
   String _generateUuidV4() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -58,6 +69,8 @@ class PushDeviceRepository {
 
   Future<String> installationId() => _installations.readOrCreate();
 
+  Future<String> rotateInstallationId() => _installations.rotate();
+
   Future<PushDeviceSyncResult> registerDevice({
     required String token,
     required String platform,
@@ -79,6 +92,9 @@ class PushDeviceRepository {
           response.statusCode == 204) {
         return PushDeviceSyncResult.synced;
       }
+      if (response.statusCode == 409) {
+        return PushDeviceSyncResult.conflict;
+      }
       if (response.statusCode == 404 || response.statusCode == 501) {
         return PushDeviceSyncResult.endpointUnavailable;
       }
@@ -88,6 +104,9 @@ class PushDeviceRepository {
       return PushDeviceSyncResult.failed;
     } on ConnectedApiException catch (error) {
       if (error.status == 401) rethrow;
+      if (error.status == 409) {
+        return PushDeviceSyncResult.conflict;
+      }
       if (error.status == 404 || error.status == 501) {
         return PushDeviceSyncResult.endpointUnavailable;
       }

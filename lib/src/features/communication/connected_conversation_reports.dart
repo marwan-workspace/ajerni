@@ -222,6 +222,21 @@ class _ConversationReportsScreenState
         _items.addAll(page.items);
         _cursor = page.nextCursor;
       });
+    } on ConnectedApiException catch (error) {
+      if (!mounted || !_sameActor) return;
+      if (error.status == 403 && _staff) {
+        setState(() {
+          _mayReview = false;
+          _staff = false;
+          _items = [];
+          _cursor = null;
+          _failed = false;
+        });
+        return;
+      }
+      setState(() {
+        _failed = true;
+      });
     } on Exception {
       if (mounted) {
         setState(() {
@@ -248,6 +263,28 @@ class _ConversationReportsScreenState
     });
     try {
       await _request(() => _repo.decide(id, decision, rationale));
+    } on ConnectedApiException catch (error) {
+      if (mounted && _sameActor) {
+        if (error.status == 403) {
+          setState(() {
+            _mayReview = false;
+            _staff = false;
+            _items = [];
+            _cursor = null;
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.t(
+                error.status == 403
+                    ? 'moderationDenied'
+                    : 'connectedAccountError',
+              ),
+            ),
+          ),
+        );
+      }
     } on Exception {
       if (mounted && _sameActor) {
         ScaffoldMessenger.of(context).showSnackBar(

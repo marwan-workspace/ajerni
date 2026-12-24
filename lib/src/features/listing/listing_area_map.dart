@@ -514,7 +514,8 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
         children: [
           CustomPaint(painter: _RegionPainter(p, colors, widget.radius)),
           for (final (key, city) in _referenceCities)
-            if (places.contains(p.point(city)))
+            if (places.contains(p.point(city)) &&
+                !(p.zoom >= 8 && detail == null && key == 'mapCityAmman'))
               IgnorePointer(
                 child: CustomSingleChildLayout(
                   delegate: _CityLabel(p.point(city), occupied),

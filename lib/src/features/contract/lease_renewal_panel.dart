@@ -99,6 +99,7 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
   }
 
   Future<void> _openEditor() async {
+    if (_busy) return;
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ContractRevisionEditor.renewal(
@@ -167,12 +168,13 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
                   spacing: 8,
                   children: [
                     FilledButton(
-                      onPressed: () =>
-                          _load(proposal: proposal.id, agree: true),
+                      onPressed: _busy
+                          ? null
+                          : () => _load(proposal: proposal.id, agree: true),
                       child: Text(context.t('leaseRenewalAgree')),
                     ),
                     OutlinedButton(
-                      onPressed: () => _load(proposal: proposal.id),
+                      onPressed: _busy ? null : () => _load(proposal: proposal.id),
                       child: Text(context.t('leaseRenewalDecline')),
                     ),
                   ],
@@ -180,12 +182,12 @@ class _LeaseRenewalPanelState extends ConsumerState<LeaseRenewalPanel> {
             ],
             if (state?.canPropose == true)
               OutlinedButton(
-                onPressed: _openEditor,
+                onPressed: _busy ? null : _openEditor,
                 child: Text(context.t('leaseRenewalPropose')),
               ),
             if (state != null)
               TextButton(
-                onPressed: _load,
+                onPressed: _busy ? null : _load,
                 child: Text(context.t('contractRefresh')),
               ),
           ],

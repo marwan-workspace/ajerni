@@ -16,7 +16,14 @@ final _moderationAccess = FutureProvider.autoDispose<bool>((ref) async {
   final account = ref.watch(connectedAccountProvider);
   if (account?.profile == null) return false;
   final repository = ref.watch(listingModerationRepositoryProvider);
-  return repository.hasAccess();
+  try {
+    return await ref
+        .read(connectedAccountProvider.notifier)
+        .runAuthenticated(repository.hasAccess);
+  } on ConnectedApiException catch (error) {
+    if (error.status == 401 || error.status == 403) return false;
+    rethrow;
+  }
 });
 
 class ListingModerationTile extends ConsumerWidget {
@@ -33,7 +40,7 @@ class ListingModerationTile extends ConsumerWidget {
       leading: const Icon(Icons.gavel_outlined),
       title: Text(context.t('moderationTitle')),
       subtitle: staff ? Text(context.t('staffListingHelp')) : null,
-      trailing: staff ? const Icon(Icons.chevron_right) : null,
+      trailing: staff ? const DirectionalIcon(Icons.chevron_right) : null,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ListingModerationScreen(actorId: actor),
