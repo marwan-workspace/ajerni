@@ -152,6 +152,20 @@ void main() {
     );
   }
 
+  test('a label near the right edge moves left, and only then gives up', () {
+    const size = Size(360, 360);
+    const label = Size(40, 14);
+    const point = Offset(336, 171);
+    final moved = freeLabelPosition(point, label, size, const []);
+    expect(moved, const Offset(290, 164));
+    expect(
+      freeLabelPosition(point, label, size, const [
+        Rect.fromLTWH(0, 0, 360, 360),
+      ]),
+      isNull,
+    );
+  });
+
   testWidgets(
     'the area picker still rounds the tapped location to the public grid',
     (tester) async {

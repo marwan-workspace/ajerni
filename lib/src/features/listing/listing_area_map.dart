@@ -225,6 +225,40 @@ class _RegionPainter extends CustomPainter {
       old.projection.zoom != projection.zoom;
 }
 
+/// Null when every nearby position would cover a pin, control or label.
+@visibleForTesting
+Offset? freeLabelPosition(
+  Offset point,
+  Size childSize,
+  Size size,
+  List<Rect> occupied,
+) {
+  final viewport = Offset.zero & size;
+  final preferred = _CityLabel.preferredPosition(point, childSize);
+  final nearby = occupied.where(
+    (rect) => rect.overlaps(preferred & childSize),
+  );
+  final candidates = [
+    preferred,
+    Offset(point.dx - 6 - childSize.width, preferred.dy),
+    for (final rect in nearby) ...[
+      Offset(rect.right, preferred.dy),
+      Offset(rect.left - childSize.width, preferred.dy),
+      Offset(point.dx - childSize.width / 2, rect.bottom),
+      Offset(point.dx - childSize.width / 2, rect.top - childSize.height),
+    ],
+  ];
+  for (final candidate in candidates) {
+    final bounds = candidate & childSize;
+    if (viewport.contains(bounds.topLeft) &&
+        viewport.contains(bounds.bottomRight) &&
+        !occupied.any(bounds.overlaps)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 // Place labels using actual localized text bounds. Moving only the label
 // keeps each public pin and its tap target fixed at the projected position.
 class _CityLabel extends SingleChildLayoutDelegate {
@@ -238,43 +272,11 @@ class _CityLabel extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) =>
-      freePosition(point, childSize, size, occupied) ??
+      freeLabelPosition(point, childSize, size, occupied) ??
       preferredPosition(point, childSize);
 
   static Offset preferredPosition(Offset point, Size childSize) =>
       point + Offset(6, -childSize.height / 2);
-
-  // Null when every nearby position would cover a pin, control or label.
-  static Offset? freePosition(
-    Offset point,
-    Size childSize,
-    Size size,
-    List<Rect> occupied,
-  ) {
-    final viewport = Offset.zero & size;
-    final preferred = preferredPosition(point, childSize);
-    final nearby = occupied.where(
-      (rect) => rect.overlaps(preferred & childSize),
-    );
-    final candidates = [
-      preferred,
-      for (final rect in nearby) ...[
-        Offset(rect.right, preferred.dy),
-        Offset(rect.left - childSize.width, preferred.dy),
-        Offset(point.dx - childSize.width / 2, rect.bottom),
-        Offset(point.dx - childSize.width / 2, rect.top - childSize.height),
-      ],
-    ];
-    for (final candidate in candidates) {
-      final bounds = candidate & childSize;
-      if (viewport.contains(bounds.topLeft) &&
-          viewport.contains(bounds.bottomRight) &&
-          !occupied.any(bounds.overlaps)) {
-        return candidate;
-      }
-    }
-    return null;
-  }
 
   @override
   bool shouldRelayout(_CityLabel oldDelegate) =>
@@ -505,7 +507,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
   }
 
   // Districts sit close together. Place them one at a time and leave out a
-  // label that has no free space until the visitor zooms in further.
+  // label that has no free space in the current view.
   List<Widget> _districtLabels(_MapProjection p, List<Rect> occupied) {
     final theme = Theme.of(context);
     final style = theme.textTheme.labelSmall?.copyWith(
@@ -520,7 +522,9 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
       final painter = TextPainter(
         text: TextSpan(
           text: text,
-          style: DefaultTextStyle.of(context).style.merge(style),
+          style: DefaultTextStyle.of(context).style.merge(style).copyWith(
+            fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
+          ),
         ),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
@@ -528,7 +532,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
       )..layout();
       final size = Size(painter.width.ceilToDouble() + 1, painter.height);
       painter.dispose();
-      final position = _CityLabel.freePosition(point, size, p.size, taken);
+      final position = freeLabelPosition(point, size, p.size, taken);
       if (position == null) continue;
       final bounds = position & size;
       taken.add(bounds.inflate(2));
