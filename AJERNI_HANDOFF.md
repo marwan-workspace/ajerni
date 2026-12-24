@@ -1,5 +1,9 @@
 # Ajerni — current engineering and workspace handoff
 
+## GP1 final checkpoint · 24 December 2026
+
+Product code is on `dev` at `c55c81a` after #143 and #144. Read the [acceptance record](docs/engineering/gp1-final-engineering-acceptance.md) for results, the Android build and recovery steps, and the [completion checklist](docs/engineering/gp1-completion-checklist.md) for the feature table and remaining work (#81, #82, #137). The Flutter, backend, integration, search and database checks passed locally, and the emulator rehearsal is complete. Legal review, independent evaluation, permitted rental data and hosted checks remain open. The API used in the rehearsal was built from `b772793`. Rebuild it from `dev` before the live demonstration to include the Copilot prompt and the corrected Arabic PDF. Older notes below are historical.
+
 ## GP1 rent comparisons · 24 December 2026
 
 Branch feat/82-gp1-comparable-rents from ecc7d6a (#82, AI-04). See docs/engineering/amman-valuation.md for private setup. The connected local API matched all 29 benchmark medians and 11 optional ad groups. Verified 297 backend unit, 67 HTTP, 10 AI fixture and 30 Python tests. No change to the individual rental abstention. Check GitHub for final mobile and integration results. Older progress notes below are historical.

@@ -1,5 +1,7 @@
 # Feature status and evidence matrix
 
+For the 24 December 2026 GP1 result per feature see the [completion checklist](gp1-completion-checklist.md). The table below is an earlier checkpoint.
+
 Migration 069 renames the frozen review copy and eight protected records. See the [database rollout](../database/README.md) and [local verification](v3-execution-state.md).
 
 For the V3 changes after the following baseline see [the execution record](v3-execution-state.md), [connected routes](v3-connected.md), [JOD rollout](jod-fils.md) and [API inventory](../api/endpoint-inventory.md).
