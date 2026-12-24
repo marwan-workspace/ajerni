@@ -5,6 +5,7 @@ import 'package:ajerni_app/src/core/theme/app_theme.dart';
 import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/features/auth/connected_account_screen.dart';
+import 'package:ajerni_app/src/features/listing/public_listing_card.dart';
 import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +38,38 @@ class _Accounts extends Fake implements ConnectedAccountRepository {
 }
 
 void main() {
+  testWidgets('the listing heart shows a save confirmed in this session', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        connectedAccountRepositoryProvider.overrideWithValue(_Accounts()),
+      ],
+    );
+    addTearDown(container.dispose);
+    final actor = container.read(connectedAccountProvider.notifier);
+    await actor.signIn('first', 'fixture');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: [AppLocalizations.delegate],
+          home: Scaffold(body: ListingSaveAction(listingId: 'unit')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Save listing'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+    await actor.setFavorite('unit', saved: true);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Listing saved'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    await actor.setFavorite('unit', saved: false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Save listing'), findsOneWidget);
+  });
+
   testWidgets(
     'a confirmed save survives reopening, clears on removal and never crosses sessions',
     (tester) async {

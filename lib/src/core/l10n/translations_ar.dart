@@ -696,7 +696,7 @@ const Map<String, String> arStrings = {
   'welcomeBackCaption': 'تم الدخول. لنجد بيتك القادم.',
   'welcomeHeadlineLine1': 'بيتك في عمّان،',
   'welcomeHeadlineLine2': 'بأسهل طريقة.',
-  'welcomeTagline': 'عقارات موثّقة وعقود رقمية، بلا عمولات مفاجئة.',
+  'welcomeTagline': 'إعلانات مباشرة وعقود رقمية، بلا عمولات مفاجئة.',
   'roleTenant': 'مستأجر',
   'roleTenantDesc': 'تصفّح المنازل وقدّم عروضًا.',
   'roleOwner': 'مالك',

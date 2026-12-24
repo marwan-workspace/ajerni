@@ -237,9 +237,22 @@ class _CityLabel extends SingleChildLayoutDelegate {
       constraints.loosen();
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) {
+  Offset getPositionForChild(Size size, Size childSize) =>
+      freePosition(point, childSize, size, occupied) ??
+      preferredPosition(point, childSize);
+
+  static Offset preferredPosition(Offset point, Size childSize) =>
+      point + Offset(6, -childSize.height / 2);
+
+  // Null when every nearby position would cover a pin, control or label.
+  static Offset? freePosition(
+    Offset point,
+    Size childSize,
+    Size size,
+    List<Rect> occupied,
+  ) {
     final viewport = Offset.zero & size;
-    final preferred = point + Offset(6, -childSize.height / 2);
+    final preferred = preferredPosition(point, childSize);
     final nearby = occupied.where(
       (rect) => rect.overlaps(preferred & childSize),
     );
@@ -260,7 +273,7 @@ class _CityLabel extends SingleChildLayoutDelegate {
         return candidate;
       }
     }
-    return preferred;
+    return null;
   }
 
   @override
@@ -491,6 +504,44 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
     }
   }
 
+  // Districts sit close together. Place them one at a time and leave out a
+  // label that has no free space until the visitor zooms in further.
+  List<Widget> _districtLabels(_MapProjection p, List<Rect> occupied) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
+    );
+    final taken = [...occupied];
+    final labels = <Widget>[];
+    for (final (key, district) in _ammanDistricts) {
+      final point = p.point(district);
+      if (!(Offset.zero & p.size).contains(point)) continue;
+      final text = context.t(key);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final size = Size(painter.width.ceilToDouble() + 1, painter.height);
+      painter.dispose();
+      final position = _CityLabel.freePosition(point, size, p.size, taken);
+      if (position == null) continue;
+      final bounds = position & size;
+      taken.add(bounds.inflate(2));
+      labels.add(
+        Positioned.fromRect(
+          rect: bounds,
+          child: IgnorePointer(child: Text(text, style: style, maxLines: 1)),
+        ),
+      );
+    }
+    return labels;
+  }
+
   Widget _mapLayer(_MapProjection p) {
     final colors = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelMedium;
@@ -525,20 +576,7 @@ class _ListingAreaMapState extends State<ListingAreaMap> {
                   ),
                 ),
               ),
-          if (p.zoom >= 8 && detail == null)
-            for (final (key, district) in _ammanDistricts)
-              if (places.contains(p.point(district)))
-                IgnorePointer(
-                  child: CustomSingleChildLayout(
-                    delegate: _CityLabel(p.point(district), occupied),
-                    child: Text(
-                      context.t(key),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant.withValues(alpha: 0.78),
-                      ),
-                    ),
-                  ),
-                ),
+          if (p.zoom >= 8 && detail == null) ..._districtLabels(p, occupied),
           for (final marker in markers)
             Positioned.fromRect(
               rect: marker.rect,
