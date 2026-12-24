@@ -52,3 +52,14 @@ The extra referrals include one licensed gallery. A single copied image in the s
 Before inspecting system output, have an independent reviewer label all pairs, including permitted shared imagery. Assign opaque IDs such as pair-001. Keep labels and system decisions in separate private CSV files with headers pair_id,refer and pair_id,flagged respectively. Use 1 for a referral and 0 otherwise. Adjudicate undecided cases before scoring. Include both positive and negative predictions from the same bounded candidate set.
 
 Run node backend/scripts/gp1-ai/score-referrals.mjs LABELS.csv PREDICTIONS.csv. Missing, extra and duplicate pairs fail validation. Undefined ratios return null. The automated check reproduces the existing 12 synthetic examples. It does not provide independent judgments or change moderation policy.
+
+## Additional scenario evaluation · 24 December 2026
+
+Cases 13–24 in gp1-gallery-review.sql use AI-authored synthetic labels assigned before inspecting the rule. The labels ask whether human review is warranted. The narratives include facts unavailable to the SQL rules. The twelve original fixtures remain separate.
+
+| Rule | TP | FP | TN | FN | Precision | Recall | F1 | Workload |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cross-city | 1 | 2 | 4 | 5 | 33.3% | 16.7% | 22.2% | 3/12 |
+| Including shared galleries | 2 | 4 | 2 | 4 | 33.3% | 33.3% | 33.3% | 6/12 |
+
+For example, pairs 13 and 14 have identical measured signals but opposite review labels. Shared amenities and licensed images can trigger review. Conflicting occupancy or payment claims without photo matches cannot. No new permissions, automated decisions or thresholds were introduced. Obtain independent human labels and privacy review before changing the rule.

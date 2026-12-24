@@ -1,5 +1,9 @@
 # Ajerni V3 execution record
 
+## AI verification · 24 December 2026
+
+Branch feat/82-independent-ai-validation from a5d8f91 (#81, #82). Backend 288 unit and 67 HTTP, 10 AI fixtures, 26 Python tests and disposable PostgreSQL replay with restore passed. See jordan-copilot.md, amman-valuation.md and g3-false-listings-detection.md for dated results and remaining evidence. Recheck GitHub for integration status. No model publication, production change or private data committed.
+
 PR #134 merged at d1e13d1. Branch fix/82-valuation-acceptance updates repeated rental imports, later sale evaluation, Copilot routing and blind referral scoring. See docs/engineering/amman-valuation.md, jordan-copilot.md and g3-false-listings-detection.md. Verify with node tool/verify.mjs backend ai and python -B -m unittest discover -s backend/scripts/valuation. Keep private data out of Git. Monthly estimates remain disabled without an eligible later holdout.
 
 ## Connected catalogue and evaluation follow-up (#76, #81, #82)

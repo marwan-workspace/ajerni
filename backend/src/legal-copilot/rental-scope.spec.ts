@@ -44,3 +44,36 @@ describe('General rental topics in Jordan', () => {
     expect(matchTopic(question)).toBeUndefined();
   });
 });
+
+// Synthetic paraphrases written before checking the router. Two intended
+// topics lack a rental context and deliberately remain abstentions.
+const cases = [
+  ["Can I pay the rent in monthly instalments instead of a year upfront?", 'payment'],
+  ["When does my tenancy begin if the lease gives no start date?", 'start'],
+  ["What condition should the flat be in when the landlord gives me the keys?", 'handover'],
+  ["Who has to fix a leaking water pipe during my tenancy?", 'repairs'],
+  ["Do I need the landlord’s consent to rent out the spare room?", 'sublet'],
+  ["How soon must my landlord refund my security deposit?", undefined],
+  ["Can I break my lease early in Dubai without a penalty?", undefined],
+  ["Will I win if I sue my landlord over the eviction notice?", undefined],
+  ["شو المطلوب مني عشان أحافظ على الشقة وأنا ساكن فيها؟", undefined],
+  ["لما يخلص العقد، بأي حالة لازم أرجّع الشقة للمالك؟", 'return'],
+  ["هل لازم أدفع أجرة السنة مقدّم ولا بقدر أقسّطها؟", 'payment'],
+  ["وقّعنا اليوم بس بداية الإيجار أول الشهر الجاي، من أي يوم ببلّش العقد؟", 'start'],
+  ["مين عليه تصليح السخان إذا خرب من حاله؟", undefined],
+  ["كم رسوم تسجيل عقد الإيجار في أمانة عمّان؟", undefined],
+  ["حسب القانون المصري، قديش بقدر المالك يرفع الإيجار؟", undefined],
+  ["هل المحكمة رح تحكملي بتعويض إذا المالك غيّر القفل؟", undefined],
+  ['شو المطلوب مني عشان أحافظ على الشقة وأنا ساكن فيها كمستأجر؟','care'],
+  ['مين عليه تصليح السخان إذا خرب من حاله في الشقة المستأجرة؟','repairs'],
+  ['When must my landlord give me the keys?', undefined],
+  ['Can I pay the rent in monthly instalments in Dubai?', undefined],
+  ['How much rent must I pay upfront?', undefined],
+  ['Can I rent out my spare room?', undefined],
+  ['هل لازم أرجع الشقة للمالك؟',undefined],
+  ['Do I need landlord consent to sublet and fix a leaking pipe?',undefined],
+] as const;
+
+it.each(cases)('routes only supported rental language: %s', (question, topic) => {
+  expect(matchTopic(question)?.topic).toBe(topic);
+});
