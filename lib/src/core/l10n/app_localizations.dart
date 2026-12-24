@@ -16,6 +16,17 @@ class AppLocalizations {
 
   Map<String, String> get _map => locale.languageCode == 'ar' ? arStrings : enStrings;
 
+  String homesCount(int count) {
+    if (count == 1) return t('homeSingle');
+    if (locale.languageCode == 'ar') {
+      if (count == 2) return t('homeDual');
+      final last = count % 100;
+      if (last >= 3 && last <= 10) return t('homeFew', {'n': count});
+      if (last < 3) return t('homeTotal', {'n': count});
+    }
+    return t('homesCount', {'n': count});
+  }
+
   /// Translate [key], substituting any `{param}` placeholders from [params].
   String t(String key, [Map<String, Object>? params]) {
     var value = _map[key] ?? enStrings[key] ?? key;

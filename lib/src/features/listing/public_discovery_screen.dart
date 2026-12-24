@@ -1436,9 +1436,7 @@ class _PublicDiscoveryScreenState extends ConsumerState<PublicDiscoveryScreen> {
                               children: [
                                 if (!_loading && !_failed)
                                   Text(
-                                    context.t('homesCount', {
-                                      'n': _items.length,
-                                    }),
+                                    context.l10n.homesCount(_items.length),
                                     style: context.type.sectionHeading.copyWith(
                                       color: colors.onSurface,
                                     ),
