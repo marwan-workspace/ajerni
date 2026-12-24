@@ -98,13 +98,14 @@ class MessagingRepository {
     );
   }
 
-  Future<ListingMessage> send(String conversationId, String body) async => ListingMessage.fromJson(
+  /// Retry with the same [key] so a lost reply never sends the message twice.
+  Future<ListingMessage> send(String conversationId, String body, {String? key}) async => ListingMessage.fromJson(
     readApiObject(
       await _account.sendAuthenticated(
         'POST',
         ['conversations', conversationId, 'messages'],
         body: {'body': body},
-        commandKey: newConnectedCommandKey(),
+        commandKey: key ?? newConnectedCommandKey(),
       ),
     ),
   );

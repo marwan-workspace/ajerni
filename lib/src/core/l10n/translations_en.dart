@@ -32,8 +32,7 @@ const Map<String, String> enStrings = {
   'welcomeBackCaption': "You're in. Let's find your next home.",
   'welcomeHeadlineLine1': 'Home in Amman,',
   'welcomeHeadlineLine2': 'made effortless.',
-  'welcomeTagline':
-      'Verified listings. Digital contracts. No commission surprises.',
+  'welcomeTagline': 'Straight from the owner, with a clear digital contract.',
   'roleTenant': 'Tenant',
   'roleOwner': 'Owner',
   'language': 'Language',

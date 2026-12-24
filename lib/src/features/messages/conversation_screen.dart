@@ -16,6 +16,7 @@ import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/app_user.dart';
+import '../../data/repositories/connected_api.dart' show newConnectedCommandKey;
 import '../../data/repositories/connected_inbox.dart';
 import '../../data/repositories/connected_messaging.dart';
 import '../moderation/report_dialog.dart';
@@ -40,6 +41,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   bool _sending = false;
+
+  /// The message being sent; kept after a failure so trying again cannot
+  /// deliver it twice.
+  ({String body, String key})? _outgoing;
   Object? _failed;
 
   @override
@@ -120,9 +125,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   Future<void> _send() async {
     final body = _input.text.trim();
     if (body.isEmpty || _sending) return;
+    final key = _outgoing?.body == body ? _outgoing!.key : newConnectedCommandKey();
+    _outgoing = (body: body, key: key);
     setState(() => _sending = true);
     try {
-      final sent = await _call((repo) => repo.send(widget.conversationId, body));
+      final sent = await _call((repo) => repo.send(widget.conversationId, body, key: key));
+      _outgoing = null;
       if (!mounted) return;
       setState(() {
         _items = [sent, ...?_items];

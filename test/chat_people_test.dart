@@ -26,7 +26,11 @@ http.Response _json(Object data, [int status = 200]) =>
     http.Response(jsonEncode(data), status, headers: {'content-type': 'application/json; charset=utf-8'});
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  final sendKeys = <String>[];
+  setUp(() {
+    sendKeys.clear();
+    SharedPreferences.setMockInitialValues({});
+  });
 
   Future<List<String>> open(
     WidgetTester tester,
@@ -55,6 +59,15 @@ void main() {
       }
       if (path == '/conversations') return _json({'items': [conversation], 'nextCursor': null});
       if (path == '/conversations/c1') return _json(conversation);
+      if (path == '/conversations/c1/messages' && request.method == 'POST') {
+        sendKeys.add(request.headers['idempotency-key']!);
+        // The first reply gets lost.
+        if (sendKeys.length == 1) throw http.ClientException('lost');
+        return _json({
+          'id': 'm${sendKeys.length}', 'senderId': 'me', 'createdAt': '2026-12-25T10:00:00Z', //
+          'body': (jsonDecode(request.body) as Map<String, dynamic>)['body'] as String,
+        }, 201);
+      }
       if (path == '/conversations/c1/messages') {
         Map<String, Object> message(String id, String from) =>
             {'id': id, 'senderId': from, 'body': 'Message $id', 'createdAt': '2026-12-25T10:00:00Z'};
@@ -121,6 +134,23 @@ void main() {
     expect(find.byType(CircleAvatar), findsNWidgets(3));
     expect(calls.where((call) => call == 'GET /profiles/rana/picture'), hasLength(1));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('trying again after a lost reply cannot send a message twice', (tester) async {
+    await open(tester, const ConversationScreen(conversationId: 'c1'));
+    Future<void> send(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.byIcon(Icons.send));
+      await tester.pumpAndSettle();
+    }
+
+    await send('Is it free?');
+    await send('Is it free?');
+    expect(sendKeys, hasLength(2));
+    expect(sendKeys.toSet(), hasLength(1));
+    // The same words sent again on purpose are a new message.
+    await send('Is it free?');
+    expect(sendKeys.toSet(), hasLength(2));
   });
 
   testWidgets('the picture can be removed from Edit profile', (tester) async {
