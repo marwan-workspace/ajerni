@@ -13,7 +13,7 @@ enum DealStage {
 
 enum VerificationStatus { notStarted, inProgress, verified }
 
-/// The single mock "rental journey" that walks a sample deal from offer to
+/// The single mock "rental journey" that walks a demo deal from offer to
 /// signed contract, exactly as traced by the 10 designed screens.
 class Deal {
   final Listing listing;

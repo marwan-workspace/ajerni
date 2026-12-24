@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/app_user.dart';
-import '../../data/repositories/marketplace_inbox_repository.dart';
+import '../../data/repositories/connected_inbox.dart';
 import 'auth_controller.dart';
 
 /// True when the signed-in account has at least one unread backend

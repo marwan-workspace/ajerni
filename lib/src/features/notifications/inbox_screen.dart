@@ -8,7 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
-import '../../data/repositories/marketplace_inbox_repository.dart';
+import '../../data/repositories/connected_inbox.dart';
 
 const _knownKinds = {
   'offer_received', 'offer_countered', 'offer_accepted', 'offer_rejected', 'offer_withdrawn',

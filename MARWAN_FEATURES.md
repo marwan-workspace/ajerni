@@ -8,6 +8,36 @@ Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 
 
 ---
 
+## Round 2: Marwan's `dev` at `68ca9e9` (24 December 2026)
+
+Branch `feat/awni-frontend-on-dev` = Marwan's `dev` backend/docs/android + Awni's frontend from `e42c32e`. Marwan's connected UI was again layered over Awni's screens, so the frontend was restored and his work is ported feature by feature. Read his versions with `git show origin/dev:<path>`. His repositories are reusable as-is; the screens are reference for behaviour only.
+
+| # | Feature in `dev` | Port from (`origin/dev`) | Status |
+| - | - | - | - |
+| R1 | Viewing appointments (§17) | `lib/src/features/communication/connected_viewings_screen.dart`, `data/repositories/listing_viewings_repository.dart` | ☐ To port |
+| R2 | Rental offers: create/counter/accept/reject/withdraw (§18) | `features/offer/connected_rental_offers_screen.dart`, `data/repositories/rental_offers_repository.dart` | ☐ To port |
+| R3 | Contracts, revisions, approvals (§19) | `features/contract/connected_contracts_screen.dart`, `contract_revision_editor.dart`, `data/repositories/contract_review_repository.dart` | ☐ To port |
+| R4 | Simulated signing, PDF, QR verify incl. camera scanner (§20) | `features/contract/simulated_signing_panel.dart`, `agreement_qr_scanner_screen.dart`, `agreement_preview_panel.dart`, `data/repositories/agreement_verifier.dart` (needs `mobile_scanner`, `flutter_file_dialog`) | ☐ To port |
+| R5 | Lease renewal (§21) | `features/contract/lease_renewal_panel.dart` | ☐ To port |
+| R6 | Property history (§22) | `features/contract/property_history_screen.dart` | ☐ To port |
+| R7 | Tenancy: inspections, maintenance, rent and deposit ledgers (§23) | `features/rentals/connected_*`, `tenancy_forms.dart`, `simulated_*_receipt.dart`, `data/repositories/tenancy_repository.dart`, `deposit_ledger_repository.dart`, `inspection_photos_repository.dart`, `maintenance_*_repository.dart` | ☐ To port |
+| R8 | Moderation: listing reports, appeals, conversation reports, false-listing signals, shared gallery review (§25–27) | `features/moderation/*`, `features/admin/connected_admin_screen.dart`, `features/communication/connected_conversation_reports.dart`, `features/listing/connected_listing_reports.dart` | ☐ To port |
+| R9 | Simulated ownership verification (§14) | inside `features/listing/connected_owner_listings_screen.dart` | ☐ To port |
+| R10 | Natural-language search, Jordanian phrasing, spoken room counts (§6) | `features/listing/listing_search_interpreter.dart`, `public_discovery_screen.dart` | ☐ To port |
+| R11 | Listing comparison (§9) | `features/listing/listing_comparison_screen.dart` | ☐ To port |
+| R12 | Favorite collections (§10) | `features/auth/favorite_collections_screen.dart`, `data/repositories/favorite_collections_repository.dart` | ☐ To port |
+| R13 | Push notifications (optional Firebase) + settings card | `core/notifications/*`, `features/notifications/push_settings_card.dart`, `data/repositories/push_device_repository.dart` (needs `firebase_*`, `flutter_local_notifications`) | ☐ To port |
+| R14 | Private profile details (phone, etc.) | `features/profile/edit_profile_screen.dart`, `GET/PUT /profiles/me/details` | ☐ To port |
+| R15 | Theme switcher (dark mode), logout confirmation | `core/theme/theme_controller.dart`, `features/profile/settings_screen.dart` | ☐ To port |
+| R16 | Unified customer sign-in, staff routing, password confirmation | `features/auth/connected_account_screen.dart`, `market_login_screen.dart` | ☐ To port |
+| R17 | Map upgrades: area map, neighborhood labels | `features/listing/listing_area_map.dart`, `features/home/listings_map_view.dart` | ☐ To port |
+| R18 | Valuation: rent comparables, bilingual asking ranges, open sale model | `features/valuation/valuation_screen.dart`, `rent_comparables.dart`, `features/listing/listing_prices.dart` | ☐ To port |
+| R19 | Copilot: asks for rental context, source-backed wording | `features/copilot/copilot_bubble.dart` | ☐ To port |
+
+Already fixed on restore: identity verification now calls the renamed `/identity-checks` route (was `/demo-identity`). Other renamed routes (`/ownership-checks`, `/sample-copilot`, `.../document`, `.../signing`, `.../renewal-draft`, `/agreement-verification`) are not called by the restored frontend yet; use the new names when porting.
+
+---
+
 ## Porting status (checked against the code, 21 December 2026)
 
 | # | Feature | Status |

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:ajerni_app/src/core/providers/auth_controller.dart';
 import 'package:ajerni_app/src/data/models/app_user.dart';
-import 'package:ajerni_app/src/data/repositories/connected_account_config.dart';
+import 'package:ajerni_app/src/data/repositories/connected_accounts.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,88 +73,6 @@ const _key = 'sb_publishable_fixture';
 }
 
 void main() {
-  test('connected sign-in cannot use fixture shortcuts', () async {
-    final s = _setUp(role: 'tenant');
-    final auth = s.container.read(authControllerProvider.notifier);
-    await expectLater(
-      auth.continueAsRole(UserRole.admin),
-      throwsA(isA<ConnectedApiException>()),
-    );
-    await expectLater(
-      auth.continueWithPhone('fixture'),
-      throwsA(isA<ConnectedApiException>()),
-    );
-    expect(s.container.read(authControllerProvider).role, UserRole.guest);
-    expect(s.calls, isEmpty);
-  });
-
-  test('a pending profile never inherits the previous user', () async {
-    final s = _setUp(role: null);
-    final auth = s.container.read(authControllerProvider.notifier);
-    auth.syncProfile(const ConnectedProfile('old', 'Previous', 'lessor', true));
-    expect(
-      await auth.signIn('new@example.test', 'pw', role: UserRole.owner),
-      SignInOutcome.needsProfile,
-    );
-    expect(s.container.read(authControllerProvider).role, UserRole.guest);
-    await auth.provision('New Tenant');
-    expect(s.container.read(authControllerProvider).id, 'new-user');
-  });
-
-  test(
-    'owner entry cannot grant ownership during tenant provisioning',
-    () async {
-      final s = _setUp(role: null);
-      final auth = s.container.read(authControllerProvider.notifier);
-      expect(
-        await auth.signIn('new@example.test', 'pw', role: UserRole.owner),
-        SignInOutcome.needsProfile,
-      );
-      await auth.provision('New Tenant');
-      expect(s.container.read(authControllerProvider).role, UserRole.tenant);
-    },
-  );
-
-  test('connected switches respect the current profile and logout', () async {
-    final s = _setUp(role: 'tenant');
-    final auth = s.container.read(authControllerProvider.notifier);
-    await auth.signIn('t@example.test', 'pw', role: UserRole.owner);
-    expect(s.container.read(authControllerProvider).role, UserRole.tenant);
-    for (final role in [UserRole.owner, UserRole.admin]) {
-      auth.switchRole(role);
-      expect(s.container.read(authControllerProvider).role, UserRole.tenant);
-    }
-    await auth.logOut();
-    auth.switchRole(UserRole.owner);
-    expect(s.container.read(authControllerProvider).role, UserRole.guest);
-  });
-
-  test(
-    'profile refresh drops revoked privileges and preserves permitted views',
-    () async {
-      final s = _setUp(role: 'lessor');
-      final auth = s.container.read(authControllerProvider.notifier);
-      await auth.signIn('o@example.test', 'pw', role: UserRole.owner);
-      auth.switchRole(UserRole.admin);
-      expect(s.container.read(authControllerProvider).role, UserRole.owner);
-      auth.switchRole(UserRole.tenant);
-      auth.syncProfile(
-        const ConnectedProfile('user-1', 'Owner', 'lessor', true),
-      );
-      expect(s.container.read(authControllerProvider).role, UserRole.tenant);
-      auth.switchRole(UserRole.owner);
-      auth.syncProfile(
-        const ConnectedProfile('user-1', 'Tenant', 'tenant', true),
-      );
-      expect(s.container.read(authControllerProvider).role, UserRole.tenant);
-      auth.syncProfile(
-        const ConnectedProfile('user-2', 'Staff', 'admin', true),
-      );
-      auth.switchRole(UserRole.tenant);
-      expect(s.container.read(authControllerProvider).role, UserRole.admin);
-    },
-  );
-
   test('an account signs in on the side chosen at the start', () async {
     final s = _setUp(role: 'lessor');
     final auth = s.container.read(authControllerProvider.notifier);

@@ -17,7 +17,7 @@ import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/marketplace_owner_listing_repository.dart';
+import '../../data/repositories/owner_listing_repository.dart';
 
 String ownerStatusLabel(BuildContext context, OwnerListingStatus status) => switch (status) {
   OwnerListingStatus.draft => context.t('statusDraft'),

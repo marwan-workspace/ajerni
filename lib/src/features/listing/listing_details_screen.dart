@@ -5,7 +5,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/providers/repository_providers.dart';
-import '../../data/repositories/marketplace_messaging_repository.dart';
+import '../../data/repositories/connected_messaging.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';

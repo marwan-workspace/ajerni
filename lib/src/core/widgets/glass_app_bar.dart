@@ -8,30 +8,21 @@ import '../theme/app_colors.dart';
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final List<Widget>? actions;
-  final Widget? leading;
 
-  const GlassAppBar({
-    super.key,
-    required this.title,
-    this.actions,
-    this.leading,
-  });
+  const GlassAppBar({super.key, required this.title, this.actions});
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = dark ? Theme.of(context).colorScheme.surface : AppColors.card;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
         child: AppBar(
-          leading: leading,
           title: Text(title),
           actions: actions,
-          backgroundColor: tint.withValues(alpha: dark ? 0.94 : 0.92),
+          backgroundColor: AppColors.card.withValues(alpha: 0.92),
           elevation: 0,
           surfaceTintColor: Colors.transparent,
         ),

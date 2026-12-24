@@ -44,7 +44,6 @@ class ConnectedApi {
     String method,
     List<String> path, {
     Map<String, String>? query,
-    String accept = 'application/json',
     String? token,
     String? publicKey,
     String? commandKey,
@@ -58,7 +57,7 @@ class ConnectedApi {
       resolve(path, query: query),
       abortTrigger: abort.future,
     )..followRedirects = false;
-    request.headers['Accept'] = accept;
+    request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (publicKey != null) request.headers['apikey'] = publicKey;
     if (commandKey != null) request.headers['Idempotency-Key'] = commandKey;
