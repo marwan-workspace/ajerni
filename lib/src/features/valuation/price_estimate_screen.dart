@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/geo/place_names.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
@@ -106,6 +107,17 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     }
   }
 
+  /// Keeps the neighborhood and bedrooms already chosen when the other price
+  /// type covers them too.
+  void _switchTo(String mode) {
+    final area = _areas.where((a) => a['mode'] == mode && a['name'] == _district).firstOrNull;
+    _mode = mode;
+    _condition = null;
+    _size.clear();
+    if (area == null) _district = null;
+    if (!((area?['bedrooms'] as List?)?.contains(_beds) ?? false)) _beds = null;
+  }
+
   void _change(VoidCallback action) {
     setState(() {
       _result = null;
@@ -170,6 +182,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       );
     }
 
+    // Rent first, whatever order the areas arrive in.
+    final modes = ['reference', 'rent', 'sale'].where((mode) => _areas.any((a) => a['mode'] == mode)).toList();
     final districts = _areas.where((a) => a['mode'] == _mode);
     final area = districts.where((v) => v['name'] == _district).firstOrNull;
     final benchmark = _mode == 'reference';
@@ -195,19 +209,20 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
             if (!_busy && !_error && _areas.isNotEmpty && !_areas.any((i) => i['mode'] == 'rent'))
               _note(Icons.info_outline, context.t('marketRentUnavailable')),
             if (_areas.isNotEmpty) ...[
-              _choice<String>(
-                'marketType',
-                _mode,
-                _areas.map((a) => a['mode'] as String).toSet().toList(),
-                (v) => context.t('market$v'),
-                (v) {
-                  _mode = v;
-                  _district = null;
-                  _beds = null;
-                  _condition = null;
-                  _size.clear();
-                },
-              ),
+              if (modes.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SegmentedToggle(
+                      labels: [for (final mode in modes) context.t('market$mode')],
+                      selectedIndex: modes.indexOf(_mode ?? ''),
+                      onChanged: (i) {
+                        if (!_busy && modes[i] != _mode) _change(() => _switchTo(modes[i]));
+                      },
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               Text(
                 context.t(benchmark ? 'marketBenchmark' : _mode == 'sale' ? 'marketSaleNote' : 'marketRentNote'),
@@ -217,7 +232,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                 'marketDistrict',
                 _district,
                 districts.map((a) => a['name'] as String).toList(),
-                (v) => v,
+                (v) => placeName(v, arabic: Localizations.localeOf(context).languageCode == 'ar'),
                 (v) {
                   _district = v;
                   _beds = null;

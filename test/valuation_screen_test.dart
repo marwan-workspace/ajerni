@@ -25,7 +25,7 @@ http.Response _json(Object data) => http.Response(
 Future<void> _open(
   WidgetTester tester,
   Locale locale,
-  Map<String, Object> area,
+  List<Map<String, Object>> areas,
   Map<String, Object> estimate,
 ) async {
   tester.view.physicalSize = const Size(800, 2400);
@@ -40,7 +40,7 @@ Future<void> _open(
     if (path.endsWith('/profiles/me')) {
       return _json({'id': 'u1', 'full_name': 'Fixture Person', 'role': 'tenant', 'is_verified': false});
     }
-    if (path.endsWith('/valuation/areas')) return _json([area]);
+    if (path.endsWith('/valuation/areas')) return _json(areas);
     if (path.endsWith('/valuation/estimate')) return _json(estimate);
     return http.Response('', 204);
   });
@@ -91,7 +91,7 @@ void main() {
     await _open(
       tester,
       const Locale('en'),
-      {'name': 'Khalda', 'mode': 'reference', 'bedrooms': [2], 'conditions': <String>[]},
+      [{'name': 'Khalda', 'mode': 'reference', 'bedrooms': [2], 'conditions': <String>[]}],
       {
         'status': 'benchmark',
         'mode': 'reference',
@@ -103,7 +103,7 @@ void main() {
         ],
       },
     );
-    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), 'Khalda');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '2');
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
@@ -118,7 +118,7 @@ void main() {
     await _open(
       tester,
       const Locale('ar'),
-      {'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300},
+      [{'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300}],
       {
         'status': 'estimate',
         'mode': 'sale',
@@ -133,9 +133,9 @@ void main() {
         'coveragePercent': 82.9,
       },
     );
-    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), 'Khalda');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'خلدا');
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
-    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(2), '١٠–١٩ سنة');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), '١٠–١٩ سنة');
     await tester.enterText(find.byType(TextField), '١٧٠');
     await tester.pumpAndSettle();
     await tester.tap(find.text('عرض السعر المطلوب'));
@@ -144,6 +144,36 @@ void main() {
     expect(find.textContaining('92593'), findsOneWidget);
     expect(find.textContaining('بيانات البيع'), findsOneWidget);
     expect(find.text('https://doi.org/10.17632/jc37zs34f5.2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switching from rent to sale adds size and more bedrooms', (tester) async {
+    await _open(
+      tester,
+      const Locale('en'),
+      [
+        {'name': 'Khalda', 'mode': 'sale', 'bedrooms': [2, 3, 4, 5], 'conditions': ['new'], 'minArea': 95, 'maxArea': 500},
+        {'name': 'Khalda', 'mode': 'reference', 'bedrooms': [1, 2, 3], 'conditions': <String>[]},
+      ],
+      {},
+    );
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('Sale price'));
+    await tester.pumpAndSettle();
+    expect(find.text('Khalda'), findsOneWidget, reason: 'the neighborhood is kept');
+    expect(find.text('3'), findsOneWidget, reason: 'the bedrooms are kept');
+    expect(find.byType(TextField), findsOneWidget);
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '5');
+    expect(find.text('5'), findsOneWidget);
+
+    // Rent has no figure for five bedrooms, so that choice is cleared.
+    await tester.tap(find.text('Monthly rent'));
+    await tester.pumpAndSettle();
+    expect(find.text('5'), findsNothing);
+    expect(find.text('Khalda'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
