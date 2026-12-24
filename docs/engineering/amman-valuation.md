@@ -122,6 +122,39 @@ The frozen sale comparison now derives the district median price per square metr
 
 The [JResi Jordan v1 file list](https://data.mendeley.com/datasets/jc37zs34f5/1) identifies a sale CSV. [Dawarna](https://dawarna.com/market/rent-index/) publishes aggregate references and [Jordan's Department of Statistics](https://dosweb.dos.gov.jo/DataBank/Census2015/HousingUnits/Housing_2.11.pdf) reports rent bands. None supplies the required dated apartment identities and verified lease durations. Keep them out of individual rental training.
 
+## Open sale dataset · 24 December 2026
+
+The sale model can now be trained from a public file, [JResi-Jordan-2025-2026](https://doi.org/10.17632/jc37zs34f5.2) by Nisrean Thalji, CC BY 4.0. Download `residential_for_sale_jordan.csv` in a browser. The converter checks its SHA-256 and copies only the trainer's fields. The app shows the credit under each sale estimate. The licence notes that third-party content may need further permission.
+
+```powershell
+py -B backend/scripts/valuation/open_sale_import.py "$openCsv" --out .ajerni-tools/open-sale.csv
+py -B backend/scripts/valuation/train.py --sale .ajerni-tools/open-sale.csv --index "$indexJson" --out .ajerni-tools/market.json
+node backend/scripts/valuation/import-local.mjs .ajerni-tools/market.json
+```
+
+Import this snapshot together with the app version that shows the new credit. The trainer and price formula are unchanged. Of 5,203 rows, 2,697 apartments remained: 1,774 for training, 456 for calibration and 467 for testing. The converter drops prices outside 150 to 3,000 JOD per square metre, a limit set before scoring. It ignores `area_m2`, which disagreed with the advertisement text in 2,556 of 2,992 comparable Amman apartments. `surface_area` matched the text in all 2,556.
+
+| Metric | Previous model | Open dataset |
+| --- | ---: | ---: |
+| Test advertisements supported | 89/160 | 392/467 |
+| Neighborhoods | 24 | 45 |
+| Mean absolute error (JOD) | 22,764.57 | 20,558.58 |
+| Neighborhood baseline error (JOD) | 26,560.12 | 23,745.74 |
+| Reduction | 14.3% | 13.4% |
+| Mean absolute percentage error | 17.3% | 16.3% |
+| Coverage of the nominal 80% interval | 75.3% | 82.9% |
+
+The columns use different test advertisements, so their errors must not be compared directly. On 300 shared advertisements in a separate experiment, a refit with the same inputs had an MAE of 22,831 JOD against 22,364 for the previous model, a difference within chance. Some of these advertisements may have been in the previous model's development data. The gain is wider support, not lower error.
+
+The paired mean reduction against the baseline was 3,187.15 JOD, with a descriptive 95% interval of 1,558.39 to 4,812.24 from 2,000 resamples. The model had lower error in 229 of 392 cases. It did worse than the baseline in 4 of the 19 neighborhoods with at least eight supported test advertisements: 7th Circle, Shafa Badran, Tabarboor and Um Uthaiena.
+
+Limits:
+
+- The file has no date per advertisement. The displayed date, 26 July 2026, is when the publisher uploaded it. No later sample has been scored with this model.
+- The experiment also tried floor, furnishing, bathrooms, amenities and boosted trees. None was clearly better. Its test advertisements overlap this test set, so these figures are not from an untouched sample.
+- Prices are asking prices from online advertisements. They do not establish market value or accuracy across Amman.
+- Individual rent prediction stays disabled. The dataset has no rents.
+
 ## GP1 rental comparison supplement · 24 December 2026
 
 The authenticated POST /api/v1/valuation/estimate can return an optional comparables array alongside an existing neighborhood reference. Both Flutter price screens distinguish the Dawarna benchmark from OpenSooq asking rents. Each supplemental group gives capture date, billing period, ad count and monthly JOD equivalents of the first quartile, median and third quartile. Yearly prices are divided by twelve. They do not establish a minimum contract term. A group matches the area and bedroom count only. Size, furnishing and lease terms can vary.

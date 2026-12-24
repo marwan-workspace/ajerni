@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/widgets/common_widgets.dart';
 
+/// Credit required by the licence of the sale training data.
+const saleDataCredit =
+    'JResi-Jordan 2025–2026, N. Thalji · CC BY 4.0 · adapted\nhttps://doi.org/10.17632/jc37zs34f5.2';
+
 /// The API groups matching ads by billing period. All amounts are monthly.
 class RentComparables extends StatelessWidget {
   const RentComparables({super.key, required this.rows});

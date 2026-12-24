@@ -94,7 +94,7 @@ The journeys ran on a Pixel 7 emulator with synthetic accounts, against the shar
 
 ### Sale valuation
 
-A regularized robust regression on the log of asking price per square metre. Full record in [the valuation guide](amman-valuation.md).
+A regularized robust regression on the log of asking price per square metre. Full record in [the valuation guide](amman-valuation.md). The table below describes the earlier model. A [refit on an open dataset](amman-valuation.md#open-sale-dataset--24-december-2026) supports more neighborhoods.
 
 | | Original test | Later sample |
 | --- | ---: | ---: |
