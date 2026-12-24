@@ -504,10 +504,10 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
       // Account switch or sign-out: isolate notifications and pending routes.
       _deliveryDedup.clear();
       _tapDedup.clear();
-      await _bridge.cancelAllLocalAlerts();
-      if (_disposed || generation != _sessionGeneration) return;
     }
 
+    // Publish the new actor before yielding so a rapid switch back cannot
+    // mistake the old actor for the current one and skip the transition.
     state = state.copyWith(
       activeActorId: () => actorId,
       registration: actorId == null || switchedAccount
@@ -517,6 +517,10 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
       lastForegroundEvent: () => null,
     );
 
+    if (switchedAccount) {
+      await _bridge.cancelAllLocalAlerts();
+      if (_disposed || generation != _sessionGeneration) return;
+    }
     if (actorId == null) return;
     if (!_initialized) await initialize();
     if (_disposed || generation != _sessionGeneration) return;
@@ -667,7 +671,14 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
         return;
       }
       if (result == PushDeviceSyncResult.conflict && allowConflictRetry) {
+        if (!state.enabledByUser) return;
         await repo.rotateInstallationId();
+        if (_disposed ||
+            generation != _sessionGeneration ||
+            state.activeActorId != actorId ||
+            !state.enabledByUser) {
+          return;
+        }
         await _bridge.revokeToken();
         if (_disposed ||
             generation != _sessionGeneration ||

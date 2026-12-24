@@ -422,10 +422,18 @@ void main() {
         );
 
         final switchFuture = controller.syncActor('actor-2');
-        // Immediately after account switch begins, previous actor's route must be cleared.
+        expect(controller.state.pendingRoute, isNull);
+        expect(controller.state.activeActorId, 'actor-2');
+        // The old route must also stay cleared after asynchronous cleanup.
         await Future<void>.delayed(Duration.zero);
         expect(controller.state.pendingRoute, isNull);
         await switchFuture;
+        expect(controller.state.activeActorId, 'actor-2');
+        expect(controller.state.pendingRoute, isNull);
+
+        final first = controller.syncActor('actor-1');
+        final latest = controller.syncActor('actor-2');
+        await Future.wait([first, latest]);
         expect(controller.state.activeActorId, 'actor-2');
         expect(controller.state.pendingRoute, isNull);
       },
