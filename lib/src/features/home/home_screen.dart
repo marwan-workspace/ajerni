@@ -57,6 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         body: Stack(
           children: [
             _OwnerHomeBody(isAr: isAr, user: user),
+            const StatusBarCover(),
             PositionedDirectional(
               bottom: AppDimens.navHeight + AppDimens.navBottomOffset + 16,
               end: 20,
@@ -98,8 +99,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       8,
                     ),
                     child: listingsAsync.when(
-                      data: (listings) => Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      data: (listings) => SpacedLine(
                         children: [
                           Text(context.count('homes', listings.length), style: context.type.sectionHeading),
                           SegmentedToggle(
@@ -110,7 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ],
                       ),
                       loading: () => const SizedBox(height: 32),
-                      error: (e, _) => Text('$e'),
+                      error: (_, _) => const SizedBox.shrink(),
                     ),
                   ),
                 ),
@@ -135,7 +135,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     error: (e, _) => SliverFillRemaining(
                       hasScrollBody: false,
-                      child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingsProvider)),
+                      child: ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
                     ),
                   )
                 else
@@ -175,12 +175,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     error: (e, _) => SliverFillRemaining(
                       hasScrollBody: false,
-                      child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingsProvider)),
+                      child: ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
                     ),
                   ),
               ],
             ),
           ),
+          const StatusBarCover(),
         ],
       ),
     );
@@ -198,123 +199,43 @@ class _OwnerHomeBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final connected = ref.watch(connectedAccountsEnabledProvider);
-    final deal = ref.watch(dealControllerProvider);
-    final hasPendingOffer = deal != null &&
-        deal.listing.ownerId == user.id &&
-        (deal.stage == DealStage.offerSent || deal.stage == DealStage.counterReceived);
-
-    if (connected) {
-      final ownedAsync = ref.watch(ownedListingsProvider);
-      final openOffers = ref
+    // Real accounts read the backend; the sample mode reads the mock deal.
+    final AsyncValue<List<Widget>> rows;
+    final int? openOffers;
+    final VoidCallback? showOffers;
+    final VoidCallback reload;
+    if (ref.watch(connectedAccountsEnabledProvider)) {
+      rows = ref.watch(ownedListingsProvider).whenData(
+        (homes) => [for (final home in homes) _OwnedListingPreviewRow(listing: home, isAr: isAr)],
+      );
+      openOffers = ref
           .watch(rentalOffersProvider)
           .valueOrNull
           ?.where((offer) => offer.isOpen && offer.lessorId == user.id)
           .length;
-      return RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(ownedListingsProvider);
-          ref.invalidate(rentalOffersProvider);
-        },
-        color: AppColors.green,
-        backgroundColor: AppColors.card,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          slivers: [
-            SliverToBoxAdapter(child: _OwnerHeader(isAr: isAr, user: user)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 18, AppDimens.screenPadding, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _StatCard(
-                        icon: Icons.home_work_outlined,
-                        label: context.t('myListings'),
-                        value: ownedAsync.maybeWhen(data: (l) => '${l.length}', orElse: () => '—'),
-                        onTap: () => context.push('/my-listings'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _StatCard(
-                        icon: Icons.local_offer_outlined,
-                        label: context.t('pendingOffersCount'),
-                        value: openOffers == null ? '—' : '$openOffers',
-                        onTap: () {
-                          ref.read(rentalsTabProvider.notifier).state = 1;
-                          context.go('/rentals');
-                        },
-                        highlighted: (openOffers ?? 0) > 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(context.t('yourListingsSection'), style: context.type.sectionHeading),
-                    if (ownedAsync.maybeWhen(data: (l) => l.isNotEmpty, orElse: () => false))
-                      TextButton(
-                        onPressed: () => context.push('/my-listings'),
-                        child: Text(context.t('viewAll')),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            ownedAsync.when(
-              data: (listings) {
-                if (listings.isEmpty) {
-                  return SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: EmptyState(
-                      icon: Icons.home_work_outlined,
-                      title: context.t('addAListingPrompt'),
-                      action: SecondaryButton(
-                        label: context.t('addAListing'),
-                        expand: false,
-                        onPressed: () async {
-                          final changed = await context.push<bool>('/create-listing');
-                          if (changed == true) ref.invalidate(ownedListingsProvider);
-                        },
-                      ),
-                    ),
-                  );
-                }
-                final shown = listings.take(3).toList();
-                return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
-                  sliver: SliverList.separated(
-                    itemCount: shown.length,
-                    separatorBuilder: (context, i) => const SizedBox(height: 12),
-                    itemBuilder: (context, i) => _OwnedListingPreviewRow(listing: shown[i], isAr: isAr),
-                  ),
-                );
-              },
-              loading: () => SliverPadding(
-                padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
-                sliver: const SliverToBoxAdapter(child: ListingListSkeleton()),
-              ),
-              error: (e, _) => SliverFillRemaining(
-                hasScrollBody: false,
-                child: ErrorState(message: '$e', onRetry: () => ref.invalidate(ownedListingsProvider)),
-              ),
-            ),
-          ],
-        ),
+      showOffers = () {
+        ref.read(rentalsTabProvider.notifier).state = 1;
+        context.go('/rentals');
+      };
+      reload = () {
+        ref.invalidate(ownedListingsProvider);
+        ref.invalidate(rentalOffersProvider);
+      };
+    } else {
+      rows = ref.watch(myListingsProvider(user.id)).whenData(
+        (homes) => [for (final home in homes) _OwnerListingRow(listing: home, isAr: isAr)],
       );
+      final deal = ref.watch(dealControllerProvider);
+      final pending = deal != null &&
+          deal.listing.ownerId == user.id &&
+          (deal.stage == DealStage.offerSent || deal.stage == DealStage.counterReceived);
+      openOffers = pending ? 1 : 0;
+      showOffers = pending ? () => context.push('/owner-offer') : null;
+      reload = () => ref.invalidate(myListingsProvider(user.id));
     }
 
-    final listingsAsync = ref.watch(myListingsProvider(user.id));
-
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(myListingsProvider(user.id)),
+      onRefresh: () async => reload(),
       color: AppColors.green,
       backgroundColor: AppColors.card,
       child: CustomScrollView(
@@ -330,7 +251,7 @@ class _OwnerHomeBody extends ConsumerWidget {
                     child: _StatCard(
                       icon: Icons.home_work_outlined,
                       label: context.t('myListings'),
-                      value: listingsAsync.maybeWhen(data: (l) => '${l.length}', orElse: () => '—'),
+                      value: rows.maybeWhen(data: (l) => '${l.length}', orElse: () => '—'),
                       onTap: () => context.push('/my-listings'),
                     ),
                   ),
@@ -339,9 +260,9 @@ class _OwnerHomeBody extends ConsumerWidget {
                     child: _StatCard(
                       icon: Icons.local_offer_outlined,
                       label: context.t('pendingOffersCount'),
-                      value: hasPendingOffer ? '1' : '0',
-                      onTap: hasPendingOffer ? () => context.push('/owner-offer') : null,
-                      highlighted: hasPendingOffer,
+                      value: '${openOffers ?? '—'}',
+                      onTap: showOffers,
+                      highlighted: (openOffers ?? 0) > 0,
                     ),
                   ),
                 ],
@@ -351,11 +272,10 @@ class _OwnerHomeBody extends ConsumerWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: SpacedLine(
                 children: [
                   Text(context.t('yourListingsSection'), style: context.type.sectionHeading),
-                  if (listingsAsync.maybeWhen(data: (l) => l.isNotEmpty, orElse: () => false))
+                  if (rows.maybeWhen(data: (l) => l.isNotEmpty, orElse: () => false))
                     TextButton(
                       onPressed: () => context.push('/my-listings'),
                       child: Text(context.t('viewAll')),
@@ -364,39 +284,37 @@ class _OwnerHomeBody extends ConsumerWidget {
               ),
             ),
           ),
-          listingsAsync.when(
-            data: (listings) {
-              if (listings.isEmpty) {
-                return SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: Icons.home_work_outlined,
-                    title: context.t('addAListingPrompt'),
-                    action: SecondaryButton(
-                      label: context.t('addAListing'),
-                      expand: false,
-                      onPressed: () => context.push('/create-listing'),
+          rows.when(
+            data: (all) => all.isEmpty
+                ? SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.home_work_outlined,
+                      title: context.t('addAListingPrompt'),
+                      action: SecondaryButton(
+                        label: context.t('addAListing'),
+                        expand: false,
+                        onPressed: () async {
+                          if (await context.push<bool>('/create-listing') == true) reload();
+                        },
+                      ),
+                    ),
+                  )
+                : SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
+                    sliver: SliverList.separated(
+                      itemCount: all.length.clamp(0, 3),
+                      separatorBuilder: (context, i) => const SizedBox(height: 12),
+                      itemBuilder: (context, i) => all[i],
                     ),
                   ),
-                );
-              }
-              final shown = listings.take(3).toList();
-              return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
-                sliver: SliverList.separated(
-                  itemCount: shown.length,
-                  separatorBuilder: (context, i) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _OwnerListingRow(listing: shown[i], isAr: isAr),
-                ),
-              );
-            },
-            loading: () => SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
-              sliver: const SliverToBoxAdapter(child: ListingListSkeleton()),
+            loading: () => const SliverPadding(
+              padding: EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
+              sliver: SliverToBoxAdapter(child: ListingListSkeleton()),
             ),
-            error: (e, _) => SliverFillRemaining(
+            error: (_, _) => SliverFillRemaining(
               hasScrollBody: false,
-              child: ErrorState(message: '$e', onRetry: () => ref.invalidate(myListingsProvider(user.id))),
+              child: ErrorState(onRetry: reload),
             ),
           ),
         ],
@@ -692,12 +610,14 @@ class _HeaderState extends ConsumerState<_Header> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, color: AppColors.rustText, size: 16),
-                    const SizedBox(width: 4),
-                    Text(context.t('locationLabel'), style: context.type.small.copyWith(color: AppColors.rustText, fontWeight: FontWeight.w600)),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, color: AppColors.rustText, size: 16),
+                      const SizedBox(width: 4),
+                      Flexible(child: Text(context.t('locationLabel'), style: context.type.small.copyWith(color: AppColors.rustText, fontWeight: FontWeight.w600))),
+                    ],
+                  ),
                 ),
                 const _NotificationBell(),
               ],
@@ -711,7 +631,7 @@ class _HeaderState extends ConsumerState<_Header> {
                 Expanded(
                   child: Container(
                     height: AppDimens.inputHeight,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(AppDimens.buttonRadiusPill),
@@ -742,6 +662,12 @@ class _HeaderState extends ConsumerState<_Header> {
                             onSubmitted: (value) => runSmartSearch(context, ref, value),
                           ),
                         ),
+                        if (filter.query.isNotEmpty)
+                          IconButton(
+                            tooltip: context.t('clearSearch'),
+                            onPressed: () => ref.read(listingFilterProvider.notifier).state = filter.copyWith(query: ''),
+                            icon: const Icon(Icons.cancel, size: 20, color: AppColors.textMuted),
+                          ),
                       ],
                     ),
                   ),
@@ -801,7 +727,8 @@ class _FeaturedSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 242,
+            // The text under the photo grows with the phone's text size.
+            height: 134 + MediaQuery.textScalerOf(context).scale(108),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
@@ -830,7 +757,6 @@ class _FeaturedCard extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: EdgeInsets.zero,
         child: SizedBox(
           width: 210,
@@ -863,6 +789,7 @@ class _FeaturedCard extends StatelessWidget {
                     _RatingRow(rating: listing.rating, reviewCount: listing.reviewCount, compact: true),
                     const SizedBox(height: 6),
                     RichText(
+                      textScaler: MediaQuery.textScalerOf(context),
                       text: TextSpan(
                         children: [
                           TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.cardTitleMedium),
@@ -923,7 +850,6 @@ class ListingCard extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -966,6 +892,7 @@ class ListingCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: RichText(
+                          textScaler: MediaQuery.textScalerOf(context),
                           text: TextSpan(
                             children: [
                               TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),

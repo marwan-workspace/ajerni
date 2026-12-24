@@ -274,7 +274,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               icon: const Icon(Icons.tune),
             ),
           if (connected && _items.any((n) => n.readAt == null))
-            TextButton(onPressed: _markAll, child: Text(context.t('markAllRead'))),
+            IconButton(
+              tooltip: context.t('markAllRead'),
+              onPressed: _markAll,
+              icon: const Icon(Icons.done_all),
+            ),
         ],
       ),
       body: SafeArea(

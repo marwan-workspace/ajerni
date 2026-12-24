@@ -144,6 +144,7 @@ class OwnerOfferScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   RichText(
+                                    textScaler: MediaQuery.textScalerOf(context),
                                     text: TextSpan(
                                       children: [
                                         TextSpan(text: '${deal.offerAmount} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),

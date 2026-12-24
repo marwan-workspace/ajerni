@@ -144,7 +144,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     constraints: BoxConstraints(
                       minHeight: constraints.maxHeight,
                     ),
-                    child: IntrinsicHeight(child: _buildContent(context)),
+                    child: IntrinsicHeight(child: AutofillGroup(child: _buildContent(context))),
                   ),
                 );
               },
@@ -215,6 +215,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   labelText: context.t('passwordLabel'),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
+                    tooltip: context.t(_obscurePassword ? 'showPassword' : 'hidePassword'),
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined

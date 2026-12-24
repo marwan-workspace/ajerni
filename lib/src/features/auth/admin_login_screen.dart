@@ -25,6 +25,12 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
   bool _obscurePassword = true;
 
   Future<void> _signIn() async {
+    if (_loading) return;
+    if (_emailController.text.trim().isEmpty || _passwordController.text.isEmpty) {
+      setState(() => _error = context.t('loginFieldsRequired'));
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
@@ -53,7 +59,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       _loading = false;
       _error = errorKey == null ? null : context.t(errorKey);
     });
-    if (errorKey == null) context.push('/admin');
+    if (errorKey == null) context.go('/admin');
   }
 
   @override
@@ -71,7 +77,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppDimens.screenPadding),
-          child: Column(
+          child: AutofillGroup(child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 16),
@@ -100,6 +106,9 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
               TextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
                 decoration: InputDecoration(
                   labelText: context.t('emailLabel'),
                   prefixIcon: const Icon(Icons.alternate_email),
@@ -109,10 +118,15 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
               TextField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
+                enableSuggestions: false,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _signIn(),
                 decoration: InputDecoration(
                   labelText: context.t('passwordLabel'),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
+                    tooltip: context.t(_obscurePassword ? 'showPassword' : 'hidePassword'),
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined
@@ -125,9 +139,12 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: context.type.small.copyWith(color: AppColors.error),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: context.type.small.copyWith(color: AppColors.error),
+                  ),
                 ),
               ],
               const SizedBox(height: 24),
@@ -145,7 +162,7 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
                 ),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );

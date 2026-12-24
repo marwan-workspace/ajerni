@@ -37,16 +37,6 @@ class ListingSearchSuggestion {
   final Set<ListingSearchIssue> issues;
 
   bool get hasBudget => min.isNotEmpty || max.isNotEmpty;
-  bool get hasFilters =>
-      purpose != null ||
-      city != null ||
-      neighborhood != null ||
-      amenities.isNotEmpty ||
-      minBedrooms != null ||
-      minBathrooms != null ||
-      minAreaSqm != null ||
-      maxAreaSqm != null ||
-      propertyType != null;
 }
 
 const _cities = {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/favorites_provider.dart';
@@ -24,6 +25,7 @@ class FavoriteButton extends ConsumerWidget {
         tint: Colors.white,
         tintOpacity: 0.45,
         onTap: () async {
+          HapticFeedback.selectionClick();
           final ok = await ref.read(favoritesProvider.notifier).toggle(listingId);
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context)

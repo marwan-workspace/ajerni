@@ -103,7 +103,6 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
               radius: AppDimens.cardRadiusLarge,
               tint: AppColors.card,
               tintOpacity: 0.6,
-              blurSigma: 16,
               padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

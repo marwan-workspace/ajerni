@@ -33,10 +33,6 @@ class AuthController extends StateNotifier<AppUser> {
   ConnectedAccountRepository get _account =>
       _ref.read(connectedAccountRepositoryProvider);
 
-  Future<void> continueWithPhone(String phone) async {
-    state = await _repo.continueWithPhone(phone);
-  }
-
   Future<void> continueAsRole(UserRole role) async {
     state = await _repo.continueAsRole(role);
   }
@@ -44,8 +40,8 @@ class AuthController extends StateNotifier<AppUser> {
   /// Signs in with the backend. One account serves both sides, so [role] only
   /// picks the interface (tenant or owner); it can be switched from Profile.
   /// Staff accounts open the staff area from either sign-in. An ordinary
-  /// account on the admin sign-in is signed out with [WrongAccountType]. Bad credentials or network errors throw
-  /// ConnectedApiException.
+  /// account on the admin sign-in is signed out with [WrongAccountType]. Bad
+  /// credentials or network errors throw ConnectedApiException.
   Future<SignInOutcome> signIn(
     String email,
     String password, {
@@ -75,11 +71,6 @@ class AuthController extends StateNotifier<AppUser> {
     final profile = await _account.provision(fullName);
     if (generation == _generation) state = _userFrom(profile, _chosenRole);
   }
-
-  /// Saves the display name on the backend. The phone number has no backend
-  /// field, so it stays a local-only detail.
-  Future<void> renameProfile(String fullName) =>
-      authenticated((account) => account.rename(fullName));
 
   /// Abandons a sign-in that stopped at profile creation.
   Future<void> cancelSignIn() {
@@ -166,6 +157,14 @@ class AuthController extends StateNotifier<AppUser> {
         .toUpperCase();
   }
 }
+
+/// Reopens a saved session at launch. Offline or expired just stays signed
+/// out, and a slow server never holds the welcome screen back for long.
+final sessionRestoreProvider = FutureProvider<void>((ref) async {
+  try {
+    await ref.read(authControllerProvider.notifier).restore().timeout(const Duration(seconds: 5));
+  } catch (_) {}
+});
 
 final authControllerProvider = StateNotifierProvider<AuthController, AppUser>(
   (ref) => AuthController(ref.read(authRepositoryProvider), ref),

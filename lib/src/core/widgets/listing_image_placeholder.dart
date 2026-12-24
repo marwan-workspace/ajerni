@@ -44,6 +44,8 @@ class ListingImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final illustration = _buildIllustration();
+    // Decode no larger than the screen needs; photos can be far bigger.
+    final cacheWidth = (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context)).round();
     final hasNetwork = photoUrl != null && photoUrl!.isNotEmpty;
     if (!hasNetwork && photoAsset == null) return illustration;
 
@@ -52,6 +54,7 @@ class ListingImagePlaceholder extends StatelessWidget {
       return Image.asset(
         photoAsset!,
         fit: BoxFit.cover,
+        cacheWidth: cacheWidth,
         errorBuilder: (context, error, stackTrace) => illustration,
       );
     }
@@ -65,6 +68,7 @@ class ListingImagePlaceholder extends StatelessWidget {
             ? Image.network(
                 photoUrl!,
                 fit: BoxFit.cover,
+                cacheWidth: cacheWidth,
                 loadingBuilder: (context, child, loadingProgress) =>
                     loadingProgress == null ? child : illustration,
                 errorBuilder: (context, error, stackTrace) => assetOrIllustration(),

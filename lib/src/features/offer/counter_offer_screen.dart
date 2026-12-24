@@ -94,6 +94,7 @@ class CounterOfferScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   RichText(
+                                    textScaler: MediaQuery.textScalerOf(context),
                                     text: TextSpan(
                                       children: [
                                         TextSpan(text: '${deal.counterAmount} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),

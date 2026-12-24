@@ -138,7 +138,7 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
                             const SizedBox(height: 14),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: List.generate(6, (i) => _CodeBox(
+                              children: List.generate(6, (i) => Flexible(child: _CodeBox(
                                     controller: _controllers[i],
                                     focusNode: _focusNodes[i],
                                     onChanged: (value) {
@@ -150,15 +150,14 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
                                         _focusNodes[i - 1].requestFocus();
                                       }
                                     },
-                                  )),
+                                  ))),
                             ),
                             if (_error != null) ...[
                               const SizedBox(height: 10),
                               Text(_error!, style: context.type.small.copyWith(color: AppColors.error)),
                             ],
                             const SizedBox(height: 14),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            SpacedLine(
                               children: [
                                 Text(
                                   _secondsLeft > 0
@@ -184,7 +183,7 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
                               children: [
                                 const Icon(Icons.shield_outlined, size: 18, color: AppColors.green),
                                 const SizedBox(width: 8),
-                                Text(context.t('whatSigningDoes'), style: context.type.cardTitleMedium),
+                                Expanded(child: Text(context.t('whatSigningDoes'), style: context.type.cardTitleMedium)),
                               ],
                             ),
                             const SizedBox(height: 8),

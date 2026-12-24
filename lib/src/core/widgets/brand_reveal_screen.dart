@@ -57,6 +57,18 @@ class _BrandRevealScreenState extends State<BrandRevealScreen> with SingleTicker
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce Motion: skip the entrance and go straight to Home.
+    if (MediaQuery.disableAnimationsOf(context) && !_controller.isCompleted) {
+      _controller.stop();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.go('/home');
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();

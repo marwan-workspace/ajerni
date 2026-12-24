@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/l10n/locale_controller.dart';
-import 'core/providers/auth_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
@@ -34,11 +33,6 @@ class _AjerniAppState extends ConsumerState<AjerniApp>
       value: 1,
     );
     _appliedLocale = ref.read(localeControllerProvider);
-    // Reopen a saved backend session; offline or expired just stays signed out.
-    ref
-        .read(authControllerProvider.notifier)
-        .restore()
-        .catchError((Object _) {});
   }
 
   @override

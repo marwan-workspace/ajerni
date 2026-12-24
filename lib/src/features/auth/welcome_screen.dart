@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
@@ -43,6 +44,13 @@ class WelcomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Someone already signed in goes straight to Home without seeing this page.
+    if (ref.watch(sessionRestoreProvider).isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.card,
+        body: Center(child: AjerniLogo(width: 96)),
+      );
+    }
     final locale = ref.watch(localeControllerProvider);
     final isAr = locale.languageCode == 'ar';
 
@@ -52,7 +60,7 @@ class WelcomeScreen extends ConsumerWidget {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/images/Sunlit limestone townhouse with balconies.png',
+            'assets/images/welcome_townhouse.jpg',
             fit: BoxFit.cover,
           ),
           // Scrim fading up from the bottom so the branding/buttons panel
@@ -84,7 +92,6 @@ class WelcomeScreen extends ConsumerWidget {
                         radius: 999,
                         tint: Colors.white,
                         tintOpacity: 0.85,
-                        blurSigma: 14,
                         padding: EdgeInsets.zero,
                         child: Material(
                           color: Colors.transparent,
@@ -92,7 +99,7 @@ class WelcomeScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(999),
                             onTap: () => ref.read(localeControllerProvider.notifier).toggle(),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -111,8 +118,12 @@ class WelcomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const Spacer(),
-                Padding(
+                // Sits at the bottom; scrolls when large text needs the room.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SingleChildScrollView(
+                      reverse: true,
                   padding: const EdgeInsets.fromLTRB(
                     AppDimens.screenPadding,
                     0,
@@ -144,6 +155,8 @@ class WelcomeScreen extends ConsumerWidget {
                         onPressed: () => context.push('/login', extra: UserRole.owner),
                       ),
                     ],
+                  ),
+                    ),
                   ),
                 ),
               ],

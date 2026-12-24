@@ -28,6 +28,13 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Use the camera to scan QR codes printed on Ajerni rental agreements for verification.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Find rental homes near you when you search by distance.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ar</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos to add to your Ajerni property listing.</string>
 	<key>UIBackgroundModes</key>

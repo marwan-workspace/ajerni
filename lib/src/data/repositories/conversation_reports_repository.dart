@@ -49,15 +49,6 @@ class ConversationReportsRepository {
     );
   }
 
-  Future<bool> mayReview() async =>
-      readApiObject(
-        await _account.sendAuthenticated('GET', [
-          'conversation-reports',
-          'review-access',
-        ]),
-      )['allowed'] ==
-      true;
-
   Future<ConversationReportPage> list({
     required bool staff,
     String? status,

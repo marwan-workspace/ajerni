@@ -122,13 +122,6 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
     context.push('/owner-offer');
   }
 
-  String _formatDate(DateTime d, bool isAr) {
-    const monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-    final month = isAr ? monthsAr[d.month - 1] : monthsEn[d.month - 1];
-    return '${d.day} $month ${d.year}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
@@ -214,14 +207,15 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                                   prefixIcon: Icon(Icons.event_outlined),
                                   suffixIcon: Icon(Icons.expand_more),
                                 ),
-                                child: Text(_formatDate(_moveInDate, isAr)),
+                                child: Text(formatDay(context, _moveInDate)),
                               ),
                             ),
                             const SizedBox(height: 18),
-                            Row(
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 6,
                               children: [
                                 Text(context.t('messageToOwner'), style: context.type.cardTitleMedium),
-                                const SizedBox(width: 6),
                                 Text(context.t('optional'), style: context.type.small),
                               ],
                             ),
@@ -248,7 +242,7 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                                 children: [
                                   KeyValueRow(label: context.t('monthlyRent'), value: '${_rentController.text} ${isAr ? 'دينار' : 'JOD'}'),
                                   KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', _durationMonths)),
-                                  KeyValueRow(label: context.t('moveInDate'), value: _formatDate(_moveInDate, isAr), showDivider: false),
+                                  KeyValueRow(label: context.t('moveInDate'), value: formatDay(context, _moveInDate), showDivider: false),
                                 ],
                               ),
                             ),

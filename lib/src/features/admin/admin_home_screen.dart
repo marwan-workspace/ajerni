@@ -137,7 +137,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             padding: EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 20),
                             child: AdminListSkeleton(),
                           ),
-                          error: (e, _) => ErrorState(message: '$e', onRetry: () => ref.invalidate(reportsProvider)),
+                          error: (e, _) => ErrorState(onRetry: () => ref.invalidate(reportsProvider)),
                         ),
                         listingsAsync.when(
                           data: (listings) => ListView.separated(
@@ -196,7 +196,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             padding: EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 20),
                             child: AdminListSkeleton(),
                           ),
-                          error: (e, _) => ErrorState(message: '$e', onRetry: () => ref.invalidate(listingsProvider)),
+                          error: (e, _) => ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
                         ),
                         EmptyState(icon: Icons.support_agent_outlined, title: context.t('noSupportTickets')),
                       ],

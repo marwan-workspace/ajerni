@@ -81,15 +81,6 @@ class ListingModerationRepository {
 
   final ConnectedAccountRepository _account;
 
-  Future<bool> hasAccess() async {
-    final response = await _account.sendAuthenticated('GET', [
-      'moderation',
-      ModerationQueue.reports.resource,
-      'access',
-    ]);
-    return readApiObject(response)['allowed'] == true;
-  }
-
   Future<List<FalseListingSignal>> falseListingSignals() async {
     final data = readApiObject(
       await _account.sendAuthenticated(

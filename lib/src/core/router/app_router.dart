@@ -1,9 +1,12 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/auth_controller.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/brand_reveal_screen.dart';
+import '../widgets/buttons.dart';
+import '../widgets/common_widgets.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/admin_login_screen.dart';
@@ -88,6 +91,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         _ => '/home',
       };
     },
+    errorBuilder: (context, state) => Scaffold(
+      body: EmptyState(
+        icon: Icons.explore_off_outlined,
+        title: context.t('pageNotFound'),
+        action: SecondaryButton(
+          label: context.t('goHome'),
+          expand: false,
+          onPressed: () => context.go('/welcome'),
+        ),
+      ),
+    ),
     routes: [
       GoRoute(path: '/welcome', builder: (c, s) => const WelcomeScreen()),
       GoRoute(

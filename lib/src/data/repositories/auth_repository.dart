@@ -1,18 +1,14 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/app_user.dart';
 import '../mock/dev_admin_credentials.dart';
 
 abstract class AuthRepository {
-  Future<AppUser> continueWithPhone(String phone);
   Future<AppUser> continueAsRole(UserRole role);
   Future<AppUser?> signInAdmin(String email, String password);
 }
 
 class MockAuthRepository implements AuthRepository {
-  @override
-  Future<AppUser> continueWithPhone(String phone) async {
-    return AppUser(id: 'u_layla', name: 'Layla Haddad', initials: 'LH', phone: phone, role: UserRole.tenant);
-  }
-
   @override
   Future<AppUser> continueAsRole(UserRole role) async {
     if (role == UserRole.owner) {
@@ -25,7 +21,8 @@ class MockAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser?> signInAdmin(String email, String password) async {
-    if (email.trim().toLowerCase() == kDevAdminEmail && password == kDevAdminPassword) {
+    // The sample staff login only exists in development builds.
+    if (kDebugMode && email.trim().toLowerCase() == kDevAdminEmail && password == kDevAdminPassword) {
       return const AppUser(id: 'u_admin', name: 'Admin', initials: 'AD', phone: '', role: UserRole.admin);
     }
     return null;

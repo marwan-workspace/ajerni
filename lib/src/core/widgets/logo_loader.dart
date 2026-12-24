@@ -35,6 +35,7 @@ class _LogoLoaderState extends State<LogoLoader> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return AjerniLogo(width: widget.size);
     return SizedBox(
       width: widget.size + 28,
       height: widget.size + 28,

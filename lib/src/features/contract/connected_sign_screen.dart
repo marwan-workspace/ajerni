@@ -251,7 +251,7 @@ class CodeBoxes extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   for (var i = 0; i < 6; i++)
-                    Container(
+                    Flexible(child: Container(
                       width: AppDimens.iconButtonSize,
                       height: 56,
                       alignment: Alignment.center,
@@ -267,7 +267,7 @@ class CodeBoxes extends StatelessWidget {
                         i < controller.text.length ? controller.text[i] : '',
                         style: context.type.cardTitle.copyWith(fontSize: 22),
                       ),
-                    ),
+                    )),
                 ],
               ),
             ),

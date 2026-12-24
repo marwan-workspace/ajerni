@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../data/models/app_user.dart';
+import '../rentals/rentals_screen.dart' show rentalsTabProvider;
 
 /// No design PNG exists for this screen (handoff section 18, Q4); built in
 /// the Ajerni visual language.
@@ -41,7 +42,7 @@ class ProfileScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(user.name.isEmpty ? context.t('roleTenant') : user.name, style: context.type.cardTitle),
-                            LtrText(user.phone, style: context.type.small),
+                            if (user.phone.isNotEmpty) LtrText(user.phone, style: context.type.small),
                           ],
                         ),
                       ),
@@ -87,7 +88,7 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 10),
                 ],
                 _MenuTile(icon: Icons.edit_outlined, label: context.t('editProfile'), onTap: () => context.push('/edit-profile')),
-                if (user.role == UserRole.tenant || user.role == UserRole.owner) ..._hubTiles(context, user.role == UserRole.owner, ref.read(authControllerProvider.notifier).isConnected),
+                if (user.role == UserRole.tenant || user.role == UserRole.owner) ..._hubTiles(context, ref, user.role == UserRole.owner, ref.read(authControllerProvider.notifier).isConnected),
                 _MenuTile(icon: Icons.verified_outlined, label: context.t('verifyAContract'), onTap: () => context.push('/verify-contract')),
                 _MenuTile(icon: Icons.settings_outlined, label: context.t('settings'), onTap: () => context.push('/settings')),
                 const SizedBox(height: 10),
@@ -96,11 +97,17 @@ class ProfileScreen extends ConsumerWidget {
                     children: [
                       const Icon(Icons.language, color: AppColors.green),
                       const SizedBox(width: 14),
-                      Expanded(child: Text(context.t('language'), style: context.type.cardTitleMedium)),
-                      SegmentedToggle(
-                        labels: [context.t('englishLabel'), context.t('arabicLabel')],
-                        selectedIndex: isAr ? 1 : 0,
-                        onChanged: (i) => ref.read(localeControllerProvider.notifier).setLocale(Locale(i == 1 ? 'ar' : 'en')),
+                      Expanded(
+                        child: SpacedLine(
+                          children: [
+                            Text(context.t('language'), style: context.type.cardTitleMedium),
+                            SegmentedToggle(
+                              labels: [context.t('englishLabel'), context.t('arabicLabel')],
+                              selectedIndex: isAr ? 1 : 0,
+                              onChanged: (i) => ref.read(localeControllerProvider.notifier).setLocale(Locale(i == 1 ? 'ar' : 'en')),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -141,7 +148,12 @@ Widget _sectionLabel(BuildContext context, String key) => Padding(
 
 /// Marwan's account hub, split by who is using it: tenants see their saved
 /// items and requests, owners see their listings and what tenants sent them.
-List<Widget> _hubTiles(BuildContext context, bool owner, bool connected) {
+List<Widget> _hubTiles(BuildContext context, WidgetRef ref, bool owner, bool connected) {
+  void openRentals(int tab) {
+    ref.read(rentalsTabProvider.notifier).state = tab;
+    context.go('/rentals');
+  }
+
   return [
     _sectionLabel(context, 'hubActivity'),
     if (owner)
@@ -153,9 +165,9 @@ List<Widget> _hubTiles(BuildContext context, bool owner, bool connected) {
     _MenuTile(
       icon: Icons.local_offer_outlined,
       label: context.t(owner ? 'hubOffersReceived' : 'hubMyOffers'),
-      onTap: () => context.go('/rentals'),
+      onTap: () => openRentals(1),
     ),
-    _MenuTile(icon: Icons.description_outlined, label: context.t('hubContracts'), onTap: () => context.go('/rentals')),
+    _MenuTile(icon: Icons.description_outlined, label: context.t('hubContracts'), onTap: () => openRentals(0)),
     _MenuTile(
       icon: Icons.notifications_none,
       label: context.t('hubNotifications'),

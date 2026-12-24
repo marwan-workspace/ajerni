@@ -154,7 +154,6 @@ class _ConversationTile extends ConsumerWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [

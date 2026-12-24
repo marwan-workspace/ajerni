@@ -20,7 +20,6 @@ class InfoCard extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.62,
-        blurSigma: 18,
         padding: padding,
         child: child,
       ),
@@ -153,7 +152,7 @@ class SpecChip extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: AppColors.textMuted),
         const SizedBox(width: 6),
-        Text(label, style: context.type.small.copyWith(color: AppColors.textBody)),
+        Flexible(child: Text(label, style: context.type.small.copyWith(color: AppColors.textBody))),
       ],
     );
   }
@@ -183,23 +182,32 @@ class SegmentedToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: List.generate(labels.length, (i) {
           final selected = i == selectedIndex;
-          return GestureDetector(
-            onTap: () => onChanged(i),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: selected ? AppColors.green : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: selected
-                    ? [BoxShadow(color: AppColors.green.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
-                    : null,
-              ),
-              child: Text(
-                labels[i],
-                style: context.type.chip.copyWith(
-                  color: selected ? Colors.white : AppColors.textMain,
-                  fontSize: 14,
+          return Flexible(
+            child: Semantics(
+              button: true,
+              selected: selected,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  constraints: const BoxConstraints(minHeight: 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.green : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: selected
+                        ? [BoxShadow(color: AppColors.green.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
+                        : null,
+                  ),
+                  child: Text(
+                    labels[i],
+                    textAlign: TextAlign.center,
+                    style: context.type.chip.copyWith(
+                      color: selected ? Colors.white : AppColors.textMain,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -208,6 +216,40 @@ class SegmentedToggle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A heading with something at the other end of the line. The second part moves
+/// to its own line when large text leaves no room for both.
+class SpacedLine extends StatelessWidget {
+  final List<Widget> children;
+  const SpacedLine({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: children,
+    ),
+  );
+}
+
+/// Keeps the clock and battery readable: content that scrolls under the
+/// status bar disappears behind this strip instead of mixing with it.
+class StatusBarCover extends StatelessWidget {
+  const StatusBarCover({super.key});
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: MediaQuery.paddingOf(context).top,
+    child: const ColoredBox(color: AppColors.card),
+  );
 }
 
 /// The single "nothing here" treatment used across every screen (empty
@@ -250,9 +292,10 @@ class EmptyState extends StatelessWidget {
 /// loads data (handoff/quality-rules: "error with retry", never a bare
 /// exception string).
 class ErrorState extends StatelessWidget {
-  final String message;
+  /// Defaults to "we couldn't reach Ajerni"; never pass a raw exception.
+  final String? message;
   final VoidCallback? onRetry;
-  const ErrorState({super.key, required this.message, this.onRetry});
+  const ErrorState({super.key, this.message, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +309,7 @@ class ErrorState extends StatelessWidget {
             const SizedBox(height: 14),
             Text(context.t('somethingWentWrong'), style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             const SizedBox(height: 6),
-            Text(message, style: context.type.small, textAlign: TextAlign.center),
+            Text(message ?? context.t('loginConnectionError'), style: context.type.small, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               SecondaryButton(label: context.t('retry'), expand: false, onPressed: onRetry),

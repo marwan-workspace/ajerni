@@ -121,8 +121,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  SpacedLine(
                     children: [
                       Text(context.t('priceRangeFilter'), style: context.type.cardTitleMedium),
                       LtrText(
@@ -139,8 +138,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                     onChanged: (v) => setState(() => _price = v),
                   ),
                   const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  SpacedLine(
                     children: [
                       Text(context.t('sizeFilter'), style: context.type.cardTitleMedium),
                       LtrText(
@@ -161,6 +159,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 10,
+                    runSpacing: 10,
                     children: [6, 12, 24].map((m) {
                       final selected = _duration == m;
                       return _AppChoiceChip(
@@ -190,6 +189,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 10,
+                    runSpacing: 10,
                     children: [1, 2, 3, 4].map((n) {
                       final selected = _minBedrooms == n;
                       return _AppChoiceChip(
@@ -204,6 +204,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 10,
+                    runSpacing: 10,
                     children: [1, 2, 3].map((n) {
                       final selected = _minBathrooms == n;
                       return _AppChoiceChip(
@@ -235,6 +236,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 10,
+                    runSpacing: 10,
                     children: [
                       _AppChoiceChip(
                         label: context.t('radiusAny'),

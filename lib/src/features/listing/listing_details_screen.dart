@@ -59,11 +59,22 @@ class ListingDetailsScreen extends ConsumerWidget {
       body: listingAsync.when(
         loading: () => const ListingDetailsSkeleton(),
         error: (e, _) => SafeArea(
-          child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingByIdProvider(listingId))),
+          child: ErrorState(onRetry: () => ref.invalidate(listingByIdProvider(listingId))),
         ),
         data: (listing) {
           if (listing == null) {
-            return const ListingDetailsSkeleton();
+            return SafeArea(
+              child: EmptyState(
+                icon: Icons.home_work_outlined,
+                title: context.t('listingUnavailable'),
+                body: context.t('listingUnavailableBody'),
+                action: SecondaryButton(
+                  label: context.t('goHome'),
+                  expand: false,
+                  onPressed: () => context.go('/home'),
+                ),
+              ),
+            );
           }
           return Stack(
             children: [
@@ -98,6 +109,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                             const SizedBox(height: 14),
                           ],
                           RichText(
+                            textScaler: MediaQuery.textScalerOf(context),
                             text: TextSpan(
                               children: [
                                 TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),
@@ -117,8 +129,10 @@ class ListingDetailsScreen extends ConsumerWidget {
                           const SizedBox(height: 18),
                           if (listing.beds > 0 || listing.baths > 0 || listing.areaSqm > 0)
                             InfoCard(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceAround,
+                                spacing: 16,
+                                runSpacing: 8,
                                 children: [
                                   if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t(listing.beds == 1 ? 'bedOne' : 'bedsCount', {'n': listing.beds})),
                                   if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t(listing.baths == 1 ? 'bathOne' : 'bathsCount', {'n': listing.baths})),
@@ -294,7 +308,7 @@ class _ImageHeaderState extends ConsumerState<_ImageHeader> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(context.t('detailsTitle'), style: context.type.cardTitleMedium.copyWith(color: AppColors.textMain, fontSize: 18)),
+                Expanded(child: Text(context.t('detailsTitle'), style: context.type.cardTitleMedium.copyWith(color: AppColors.textMain, fontSize: 18))),
               ],
             ),
           ),

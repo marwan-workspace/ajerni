@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_accounts.dart';
 import 'connected_api.dart';
@@ -57,7 +56,6 @@ class OwnedListing {
   bool get canArchive => status == OwnerListingStatus.draft || status == OwnerListingStatus.available;
   bool get canMarkRented => status == OwnerListingStatus.reserved;
   bool get canPublish => status == OwnerListingStatus.draft;
-  bool get canUnpublish => status == OwnerListingStatus.available;
   bool get canUnarchive => status == OwnerListingStatus.archived;
 
   /// Public cover photo URL when this listing is published and has a cover photo.
@@ -269,7 +267,3 @@ class OwnerListingRepository {
     if (response.statusCode != 204) throw ConnectedApiException(response.statusCode);
   }
 }
-
-final ownerListingRepositoryProvider = Provider<OwnerListingRepository>(
-  (ref) => OwnerListingRepository(ref.watch(connectedAccountRepositoryProvider)),
-);

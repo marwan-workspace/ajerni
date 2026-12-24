@@ -40,7 +40,6 @@ final listingPhotoUrlsProvider = FutureProvider.family<List<String>, String>((re
   }
 });
 
-final notificationsProvider = FutureProvider((ref) => ref.read(notificationRepositoryProvider).getNotifications());
 final reportsProvider = FutureProvider((ref) => ref.read(adminRepositoryProvider).getReports());
 final myListingsProvider = FutureProvider.family(
   (ref, String ownerId) => ref.read(listingRepositoryProvider).getListingsByOwner(ownerId),
@@ -53,6 +52,15 @@ final ownedListingsProvider = FutureProvider<List<OwnedListing>>((ref) async {
   final userId = ref.watch(authControllerProvider.select((user) => user.id));
   final auth = ref.read(authControllerProvider.notifier);
   if (userId.isEmpty || !auth.isConnected) return const [];
-  final page = await auth.authenticated((account) => OwnerListingRepository(account).list());
-  return page.items;
+  return auth.authenticated((account) async {
+    final owned = OwnerListingRepository(account);
+    final homes = <OwnedListing>[];
+    String? cursor;
+    do {
+      final page = await owned.list(cursor: cursor);
+      homes.addAll(page.items);
+      cursor = page.nextCursor;
+    } while (cursor != null && homes.length < 200);
+    return homes;
+  });
 });

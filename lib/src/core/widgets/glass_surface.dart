@@ -10,6 +10,8 @@ class GlassSurface extends StatelessWidget {
   final double radius;
   final Color tint;
   final double tintOpacity;
+  /// Blur is costly to draw, so only set it over photos or scrolling content;
+  /// on a plain page it changes nothing.
   final double blurSigma;
   final EdgeInsetsGeometry? padding;
   final bool showRim;
@@ -22,7 +24,7 @@ class GlassSurface extends StatelessWidget {
     this.radius = 24,
     this.tint = Colors.white,
     this.tintOpacity = 0.55,
-    this.blurSigma = 24,
+    this.blurSigma = 0,
     this.padding,
     this.showRim = true,
     this.shadow,
@@ -32,11 +34,7 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: Container(
+    final surface = Container(
           padding: padding,
           decoration: BoxDecoration(
             borderRadius: borderRadius,
@@ -84,8 +82,15 @@ class GlassSurface extends StatelessWidget {
                   ],
                 )
               : child,
-        ),
-      ),
+    );
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: blurSigma == 0
+          ? surface
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: surface,
+            ),
     );
   }
 }
@@ -110,19 +115,19 @@ class GlassCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Material(
-          color: tint.withValues(alpha: tintOpacity),
-          shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.4), width: 1)),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(width: size, height: size, child: Center(child: child)),
-          ),
-        ),
+    final button = Material(
+      color: tint.withValues(alpha: tintOpacity),
+      shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.4), width: 1)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: size, height: size, child: Center(child: child)),
       ),
+    );
+    return ClipOval(
+      child: tintOpacity == 1
+          ? button
+          : BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: button),
     );
   }
 }

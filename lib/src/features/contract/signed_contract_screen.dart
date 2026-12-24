@@ -51,7 +51,7 @@ class SignedContractScreen extends ConsumerWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(context.t('contractSignedTitle'), style: context.type.cardTitleMedium.copyWith(color: AppColors.textMain, fontSize: 18)),
+                            Expanded(child: Text(context.t('contractSignedTitle'), style: context.type.cardTitleMedium.copyWith(color: AppColors.textMain, fontSize: 18))),
                             Semantics(
                               button: true,
                               label: MaterialLocalizations.of(context).closeButtonLabel,
@@ -110,6 +110,7 @@ class SignedContractScreen extends ConsumerWidget {
                             Text(listing.locationLineFor(isAr), style: context.type.small.copyWith(color: AppColors.rustText)),
                             const SizedBox(height: 8),
                             RichText(
+                              textScaler: MediaQuery.textScalerOf(context),
                               text: TextSpan(
                                 children: [
                                   TextSpan(text: '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
@@ -154,8 +155,7 @@ class SignedContractScreen extends ConsumerWidget {
                             KeyValueRow(label: context.t('contractNo'), value: deal.contractNumber ?? '', ltrValue: true),
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              child: SpacedLine(
                                 children: [
                                   Text(context.t('statusLabel'), style: context.type.bodyMuted),
                                   Text(

@@ -530,7 +530,7 @@ class _People extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            StatusBadge(context.t(label), tone: tone),
+            Flexible(child: StatusBadge(context.t(label), tone: tone)),
           ],
         ),
       );

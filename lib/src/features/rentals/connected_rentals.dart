@@ -101,7 +101,6 @@ class _ContractCard extends ConsumerWidget {
           radius: AppDimens.cardRadiusLarge,
           tint: AppColors.card,
           tintOpacity: 0.6,
-          blurSigma: 16,
           padding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

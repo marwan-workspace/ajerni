@@ -32,6 +32,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -88,7 +89,6 @@ class ListingCardSkeleton extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,11 +188,11 @@ class ListingDetailsSkeleton extends StatelessWidget {
                   const SizedBox(height: 18),
                   Row(
                     children: const [
-                      SkeletonBlock(width: 90, height: 60, radius: 14),
+                      Expanded(child: SkeletonBlock(height: 60, radius: 14)),
                       SizedBox(width: 10),
-                      SkeletonBlock(width: 90, height: 60, radius: 14),
+                      Expanded(child: SkeletonBlock(height: 60, radius: 14)),
                       SizedBox(width: 10),
-                      SkeletonBlock(width: 90, height: 60, radius: 14),
+                      Expanded(child: SkeletonBlock(height: 60, radius: 14)),
                     ],
                   ),
                   const SizedBox(height: 22),
@@ -225,7 +225,6 @@ class AdminCardSkeleton extends StatelessWidget {
         radius: AppDimens.cardRadius,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

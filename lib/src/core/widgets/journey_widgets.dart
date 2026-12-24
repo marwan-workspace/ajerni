@@ -132,6 +132,7 @@ class JourneyPage extends StatelessWidget {
                     child: body,
                   ),
           ),
+          const StatusBarCover(),
           if (action != null)
             PositionedDirectional(start: 0, end: 0, bottom: 0, child: StickyActionBar(child: action!)),
         ],

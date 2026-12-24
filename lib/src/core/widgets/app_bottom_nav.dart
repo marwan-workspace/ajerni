@@ -47,7 +47,6 @@ class AppBottomNav extends StatelessWidget {
         // floating surface instead of a glass effect on white.
         tint: const Color(0xFFEDEAE0),
         tintOpacity: 1,
-        blurSigma: 0,
         padding: EdgeInsets.zero,
         borderColor: const Color(0xFFCFCBBC),
         shadow: [
@@ -60,33 +59,42 @@ class AppBottomNav extends StatelessWidget {
             children: List.generate(tabs.length, (i) {
               final tab = tabs[i];
               final active = i == currentIndex;
+              final unread = messagesUnread && tab == NavTab.messages;
               return Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppDimens.navRadius),
-                  onTap: () => onTap(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Icon(tab.icon, color: active ? AppColors.green : AppColors.navInactive, size: 22),
-                          if (messagesUnread && tab == NavTab.messages)
-                            const Positioned(
-                              right: -2,
-                              top: -2,
-                              child: CircleAvatar(radius: 4, backgroundColor: AppColors.badgeDot),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.t(tab.labelKey),
-                        style: context.type.navLabel.copyWith(
-                          color: active ? AppColors.green : AppColors.navInactive,
+                child: Semantics(
+                  button: true,
+                  selected: active,
+                  value: unread ? context.t('unreadLabel') : null,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppDimens.navRadius),
+                    onTap: () => onTap(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(tab.icon, color: active ? AppColors.green : AppColors.navInactive, size: 22),
+                            if (unread)
+                              const Positioned(
+                                right: -2,
+                                top: -2,
+                                child: CircleAvatar(radius: 4, backgroundColor: AppColors.badgeDot),
+                              ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        // The pill has a fixed height, so its labels only grow a little.
+                        Text(
+                          context.t(tab.labelKey),
+                          maxLines: 1,
+                          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                          style: context.type.navLabel.copyWith(
+                            color: active ? AppColors.green : AppColors.navInactive,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );

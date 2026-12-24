@@ -74,7 +74,6 @@ class ConnectedProfile {
   /// lessor and admin roles are assigned on the server.
   final String role;
   final bool isVerified;
-  bool get isLessor => role == 'lessor';
 }
 
 class _Session {
@@ -235,15 +234,6 @@ class ConnectedAccountRepository {
       mobile: data['mobile'] as String,
       city: data['city'] as String,
     );
-  }
-
-  Future<ConnectedProfile> rename(String fullName) async {
-    final response = await sendAuthenticated(
-      'PATCH',
-      ['profiles', 'me'],
-      body: {'fullName': fullName.trim()},
-    );
-    return ConnectedProfile.fromJson(readApiObject(response));
   }
 
   Future<http.Response> sendAuthenticated(

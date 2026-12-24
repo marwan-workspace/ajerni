@@ -61,6 +61,7 @@ class VerifyIdentityScreen extends ConsumerWidget {
                                   Text(context.t('agreedTerms'), style: context.type.cardTitleMedium),
                                   const SizedBox(height: 10),
                                   RichText(
+                                    textScaler: MediaQuery.textScalerOf(context),
                                     text: TextSpan(
                                       children: [
                                         TextSpan(text: '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),

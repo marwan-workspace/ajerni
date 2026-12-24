@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connected_accounts.dart';
 import 'connected_api.dart';
@@ -120,15 +119,6 @@ class ListingGalleryRepository {
     return _finalize(propertyId, receipt.id);
   }
 
-  Future<void> setCaption(String propertyId, String photoId, String caption) async {
-    final response = await _account.sendAuthenticated(
-      'PUT',
-      ['properties', 'mine', propertyId, 'photos', photoId, 'caption'],
-      body: {'caption': caption},
-    );
-    if (response.statusCode != 204) throw ConnectedApiException(response.statusCode);
-  }
-
   Future<void> order(String propertyId, List<String> ids) async {
     final response = await _account.sendAuthenticated(
       'PUT',
@@ -146,7 +136,3 @@ class ListingGalleryRepository {
     if (response.statusCode != 204) throw ConnectedApiException(response.statusCode);
   }
 }
-
-final listingGalleryRepositoryProvider = Provider<ListingGalleryRepository>(
-  (ref) => ListingGalleryRepository(ref.watch(connectedAccountRepositoryProvider)),
-);

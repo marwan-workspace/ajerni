@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_header.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 
@@ -53,13 +54,6 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
     if (picked != null) setState(() => _moveInDate = picked);
   }
 
-  String _formatDate(DateTime d, bool isAr) {
-    const monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-    final month = isAr ? monthsAr[d.month - 1] : monthsEn[d.month - 1];
-    return '${d.day} $month ${d.year}';
-  }
-
   String _initialsOf(String name) {
     final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return '';
@@ -78,7 +72,7 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
       backgroundColor: AppColors.sand,
       body: listingAsync.when(
         loading: () => const LogoLoadingView(),
-        error: (e, _) => SafeArea(child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingByIdProvider(widget.listingId)))),
+        error: (e, _) => SafeArea(child: ErrorState(onRetry: () => ref.invalidate(listingByIdProvider(widget.listingId)))),
         data: (listing) {
           if (listing == null) {
             return SafeArea(child: EmptyState(icon: Icons.home_work_outlined, title: context.t('noResultsTitle')));
@@ -177,7 +171,7 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
                                 prefixIcon: Icon(Icons.event_outlined),
                                 suffixIcon: Icon(Icons.expand_more),
                               ),
-                              child: Text(_formatDate(_moveInDate, isAr)),
+                              child: Text(formatDay(context, _moveInDate)),
                             ),
                           ),
                           const SizedBox(height: 18),

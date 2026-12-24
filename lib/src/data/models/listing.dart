@@ -136,7 +136,6 @@ class Listing {
   String area(bool isAr) => isAr ? areaAr : areaEn;
   String city(bool isAr) => isAr ? cityAr : cityEn;
   String description(bool isAr) => isAr ? descriptionAr : descriptionEn;
-  String get locationLine => locationLineFor(false);
   String locationLineFor(bool isAr) {
     final a = area(isAr).trim();
     final c = city(isAr).trim();

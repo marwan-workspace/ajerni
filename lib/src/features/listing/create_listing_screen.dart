@@ -139,7 +139,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       body: SafeArea(
         child: listingAsync.when(
           loading: () => const LogoLoadingView(),
-          error: (e, _) => ErrorState(message: '$e', onRetry: () => ref.invalidate(listingByIdProvider(widget.listingId!))),
+          error: (e, _) => ErrorState(onRetry: () => ref.invalidate(listingByIdProvider(widget.listingId!))),
           data: (listing) {
             if (listing == null) {
               return ErrorState(message: context.t('listingNotFound'), onRetry: () => context.pop());
