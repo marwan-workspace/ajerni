@@ -217,13 +217,16 @@ bool _positiveMention(
     );
 
 // In "مش مفروشة للايجار", the negation belongs to the amenity alone. A
-// conjunction may extend it, so those phrases remain negated.
+// conjunction may extend it, so those phrases remain negated. A room count
+// joined to و, as in "بدون مصعد و٣ غرف", is a separate request.
 final _negatedAmenity = RegExp(
-  r'^\s*(?:' +
+  // The lookahead and backreference keep the longest amenity, so a following
+  // conjunction cannot be missed by matching a shorter form.
+  r'^\s*(?=((?:' +
       _amenities.values.join('|') +
       r'|فرش)(?=[^' +
       _letters +
-      r'])(?!\s*,?\s*(?:(?:or|and|nor|او)(?:\s|$)|و))',
+      r'])))\1(?!\s*[,،]?\s*(?:(?:or|and|nor|او)(?:\s|$)|و))',
 );
 
 const _arabicMaximum =
@@ -251,9 +254,17 @@ final _range = RegExp(
       _amount +
       r')(?![0-9.,])',
 );
-// A dash can join many kinds of numbers, so the currency must be stated.
+// A dash can join many kinds of numbers. Require a stated currency and no
+// spaces, because a spaced dash often separates a floor or street number. A
+// lower bound under 100 is more likely one of those numbers than a rent.
 final _dashRange = RegExp(
-  '($_amount)\\s*[-–]\\s*($_amount)\\s*$_unit(?![$_letters])',
+  '((?=[0-9]{3}|[0-9]+,)$_amount)[-–]($_amount)\\s*$_unit(?![$_letters])',
+);
+// Lease lengths such as "6 to 12 months" are not budgets.
+final _duration = RegExp(
+  r'(?:[0-9]{1,2}\s*(?:-|–|and|to|الى|الي|ل|و)\s*)?(?<![0-9.,])[0-9]{1,2}\s*-?\s*(?:months?|years?|weeks?|days?|شهر(?:ين)?|شهور|اشهر|سن[ةه]|سنوات|سنين|اسبوع|اسابيع|يوم|ايام)(?![' +
+      _letters +
+      r'])',
 );
 final _upper = RegExp(
   r'(?:under|below|up to|at most|no more than|maximum|max|budget|اقل من|تحت|لحد|حتي|ب?حد اقصي|ميزانيتي|(?:^|[^' +
@@ -275,7 +286,7 @@ final _measurement = RegExp(
       _amount +
       r'\s*(?:' +
       _areaUnit +
-      r')?\s*(?:and|to|الى|الي|ل|و)\s+)?' +
+      r')?\s*(?:(?:and|to|الى|الي)\s+|[لو]\s*))?' +
       r'(?:(?:over|above|at least|minimum|min|under|below|up to|at most|maximum|max|اكثر من|فوق|حد ادني|علي الاقل|اقل من|تحت|ب?حد اقصي)\s+)?' +
       _amount +
       r'\s*[- ]?(?:bedrooms?|beds?|br|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|sqm|m²|m2|غرف(?:ة|ه|تين)?|نوم|حمام(?:ات|ين)?|متر(?:ا)?(?:\s+مربع)?|م²|م2)' +
@@ -507,11 +518,12 @@ int? _extractCount(
   const unclear = (min: '', max: '', uncertain: true);
   if (_spelledJod.hasMatch(text)) return unclear;
   // Avoid reading a floor area or a bedroom count as a JOD amount.
-  text = text.replaceAll(_measurement, ' ');
+  // The bar stops a leftover number from joining the next price as a range.
+  text = text.replaceAll(_measurement, ' | ').replaceAll(_duration, ' | ');
   if (!RegExp(r'[0-9]').hasMatch(text)) return empty;
   if (_foreign(text) ||
       _words(
-        r'usd|eur|sar|aed|gbp|dollars?|euros?|riyals?|دولار|يورو|ريال|درهم|لير(?:ة|ه|ات)\s+(?:سوري|لبناني|تركي)[ةه]',
+        r'usd|eur|sar|aed|gbp|dollars?|euros?|riyals?|دولار|يورو|ريال|درهم|لير(?:ة|ه|ات)\s+(?:سوري|لبناني|تركي)[ةه]?',
       ).hasMatch(text)) {
     return unclear;
   }

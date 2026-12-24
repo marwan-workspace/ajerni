@@ -22,14 +22,16 @@ After normalization, 4/4 development queries, 12/12 transfer queries and the man
 
 ## Everyday Jordanian phrasing · 24 December 2026 (AI-05)
 
-`listing_search_jordanian_phrasing_test.dart` holds 16 queries (12 Arabic, 4 English) written by the developer before the first run. On `a2a0e04`, 6 of 16 matched every expected field.
+`listing_search_jordanian_phrasing_test.dart` holds 16 queries (11 Arabic, 5 English) written by the developer before the first run. On `a2a0e04`, 6 of 16 matched every expected field.
 
 Four expectations were then corrected, because they contradicted recorded behavior. A price without a stated bound, and an amount in thousands such as `90k` or ٩٠ ألف, prompt the user to review the budget. The parser was changed for the other six misses:
 
 - نوم counts as a bedroom unit, and a joined و may precede a digit, as in و٢ حمام.
 - اسانسير means elevator, and الزرقا means Zarqa.
 - ليرة is read as JOD. Syrian, Lebanese and Turkish lira prompt a budget review.
-- ل can join a range. A dash can too when the currency is stated.
-- In مش مفروشة للايجار the negation applies to the furniture alone. It no longer removes the purpose, place or room count. A following conjunction keeps the earlier cautious reading.
+- ل can join a range. A dash can too when the currency is stated, there are no spaces around it and the lower bound is at least 100.
+- In مش مفروشة للايجار the negation applies to the furniture alone. It no longer removes the purpose, place or room count. A following conjunction keeps the earlier cautious reading, except for a room count joined to و.
 
-All 16 now match, together with seven boundary cases added with the change. The earlier search sets are unchanged and still pass. This is a tuned regression score by the same author. It does not estimate accuracy on real user phrasing.
+A separate review of the first version found that a leftover room, area, street or floor number could join the next price and become a budget without a prompt. Examples are `flat for rent 2-3 bedrooms 400 jod` and شقة للايجار طابق 3 - 400 دينار. It also found that lease lengths such as من ٦ الى ١٢ شهر were read as budgets, and that ليرة سوري was read as JOD. These now leave the budget empty, with a prompt when a price is present. The review queries are kept as 16 regression cases.
+
+All 16 original queries now match, together with seven boundary cases and the 16 review cases. The earlier search sets are unchanged and still pass. This is a tuned regression score by the same author. It does not estimate accuracy on real user phrasing.

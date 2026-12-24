@@ -184,8 +184,81 @@ final _boundaries = [
   ),
 ];
 
+// Found by a separate review. A number that belongs to rooms, area, a street,
+// a floor or a lease length must never become a budget without a prompt.
+final _reviewed = [
+  _c(
+    'flat for rent 2-3 bedrooms 400 jod',
+    purpose: _rent,
+    beds: 3,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار ٢-٣ غرف ٤٠٠ دينار',
+    purpose: _rent,
+    beds: 3,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'flat for rent circle 7 - 400 jod',
+    purpose: _rent,
+    area: '7th Circle',
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار الدوار 7 - 400 دينار',
+    purpose: _rent,
+    area: '7th Circle',
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار طابق 3 - 400 دينار',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار من ٢ ل٣ غرف ٤٠٠ دينار',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c('شقة للايجار من ٦ ل ١٢ شهر', purpose: _rent, type: 'apartment'),
+  _c('شقة للايجار من ٦ الى ١٢ شهر', purpose: _rent, type: 'apartment'),
+  _c(
+    'flat for rent from 6 to 12 months under 400 jod',
+    purpose: _rent,
+    max: '400',
+    type: 'apartment',
+  ),
+  _c(
+    'شقة للايجار ٣٠٠-٤٥٠ ليرة سوري',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار من ٣٠٠ ل ٤٥٠ ليرة سوري',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c('شقة بدون مصعد، او موقف بعمان', type: 'apartment'),
+  _c('شقة بدون موقف سيارات و٣ غرف', beds: 3, type: 'apartment'),
+  _c(
+    'flat for rent floor 3-400 jod',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+];
+
 void main() {
-  for (final c in [..._cases, ..._boundaries]) {
+  for (final c in [..._cases, ..._boundaries, ..._reviewed]) {
     test(c.query, () {
       final r = interpretListingSearch(c.query);
       expect(
@@ -214,6 +287,16 @@ void main() {
           'reviewBudget': c.reviewBudget,
         },
       );
+    });
+  }
+  for (final query in [
+    'apartment for rent 100-120 sqm 500 jd',
+    'شقة للايجار من ١٠٠ ل١٥٠ متر ٤٠٠ دينار',
+  ]) {
+    test('area is not a budget: $query', () {
+      final r = interpretListingSearch(query);
+      expect((r.min, r.max), ('', ''));
+      expect(r.issues, contains(ListingSearchIssue.budget));
     });
   }
 }
