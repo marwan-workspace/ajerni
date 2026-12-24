@@ -387,6 +387,7 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('حدود الدقة والبيانات'), findsOneWidget);
+        expect(find.textContaining('JResi-Jordan'), findsOneWidget);
         expect(find.textContaining('د.أ'), findsWidgets);
         expect(tester.takeException(), isNull);
       },

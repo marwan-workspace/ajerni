@@ -407,6 +407,13 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                           "${context.t('marketCoverage')}: ${ltr("${result['coveragePercent']}%")}",
                           style: context.type.small,
                         ),
+                        if (_mode == 'sale') ...[
+                          const SizedBox(height: 8),
+                          const SelectableText(
+                            saleDataCredit,
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ],
                       ] else ...[
                         const SizedBox(height: 8),
                         const SelectableText(
