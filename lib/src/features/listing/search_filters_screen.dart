@@ -40,6 +40,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
   late Set<String> _amenities;
   double? _radiusKm;
   (double, double)? _radiusCenter;
+  MapArea? _mapArea;
 
   @override
   void initState() {
@@ -55,6 +56,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     _amenities = {...?current.amenities};
     _radiusKm = current.radiusKm;
     _radiusCenter = current.radiusCenter;
+    _mapArea = current.mapArea;
   }
 
   static RangeValues _within(RangeValues range, double min, double max) =>
@@ -66,6 +68,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     setState(() {
       _radiusKm = km;
       _radiusCenter = center;
+      _mapArea = null;
     });
   }
 
@@ -86,6 +89,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     amenities: _amenities.isEmpty ? null : _amenities,
     radiusCenter: _radiusKm == null ? null : _radiusCenter,
     radiusKm: _radiusKm,
+    mapArea: _mapArea,
   );
 
   @override
@@ -240,12 +244,19 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                     children: [
                       _AppChoiceChip(
                         label: context.t('radiusAny'),
-                        selected: _radiusKm == null,
+                        selected: _radiusKm == null && _mapArea == null,
                         onTap: () => setState(() {
                           _radiusKm = null;
                           _radiusCenter = null;
+                          _mapArea = null;
                         }),
                       ),
+                      if (_mapArea != null)
+                        _AppChoiceChip(
+                          label: context.t('mapArea'),
+                          selected: true,
+                          onTap: () => setState(() => _mapArea = null),
+                        ),
                       ...[1.0, 3.0, 5.0, 10.0].map((km) {
                         final selected = _radiusKm == km;
                         return _AppChoiceChip(
@@ -297,6 +308,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                             _amenities = {};
                             _radiusKm = null;
                             _radiusCenter = null;
+                            _mapArea = null;
                           }),
                         ),
                       ),

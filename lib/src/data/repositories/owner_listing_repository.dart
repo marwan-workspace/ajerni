@@ -1,6 +1,7 @@
 
 import 'connected_accounts.dart';
 import 'connected_api.dart';
+import 'jod.dart';
 
 enum OwnerListingStatus { draft, available, reserved, rented, sold, archived }
 
@@ -31,7 +32,7 @@ class OwnedListing {
       city: json['city'] as String,
       addressLine: json['addressLine'] as String,
       status: OwnerListingStatus.values.byName(json['status'] as String),
-      priceJod: rent == null ? null : double.tryParse(rent['amount'] as String? ?? '')?.round(),
+      priceJod: rent == null ? null : parseJod(rent['amount'] as String? ?? ''),
       bedrooms: json['bedrooms'] as int?,
       bathrooms: json['bathrooms'] as int?,
       areaSqm: json['areaSqm'] as int?,
@@ -46,7 +47,7 @@ class OwnedListing {
   final String city;
   final String addressLine;
   final OwnerListingStatus status;
-  final int? priceJod;
+  final num? priceJod;
   final int? bedrooms;
   final int? bathrooms;
   final int? areaSqm;
@@ -89,7 +90,7 @@ class OwnerDraft {
   final String city;
   final String addressLine;
   final String description;
-  final int priceJod;
+  final num priceJod;
 
   Map<String, Object?> toJson() {
     final title = this.title.trim();

@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_inbox.dart';
+import '../notifications/push_settings_card.dart';
 
 /// No design PNG exists for this screen (handoff section 18, Q4); built in
 /// the Ajerni visual language. Connected accounts change their real in-app
@@ -119,7 +120,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           padding: const EdgeInsets.all(AppDimens.screenPadding),
           children: [
             if (ref.read(authControllerProvider.notifier).isConnected)
-              ..._connectedAlerts(context)
+              ...[const PushSettingsCard(), const SizedBox(height: 20), ..._connectedAlerts(context)]
             else ...[
               InfoCard(
                 child: Row(

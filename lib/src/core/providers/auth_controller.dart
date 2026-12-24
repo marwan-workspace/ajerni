@@ -3,6 +3,7 @@ import '../../data/models/app_user.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_accounts.dart';
+import '../notifications/push_notification_service.dart';
 import 'repository_providers.dart';
 
 enum SignInOutcome { signedIn, needsProfile }
@@ -25,6 +26,7 @@ class AuthController extends StateNotifier<AppUser> {
   final Ref _ref;
   int _generation = 0;
   UserRole _chosenRole = UserRole.tenant;
+  Future<void> _signingOut = Future.value();
   AuthController(this._repo, this._ref) : super(AppUser.guest);
 
   /// True when signing in goes to the real backend instead of the mocks.
@@ -48,6 +50,7 @@ class AuthController extends StateNotifier<AppUser> {
     required UserRole role,
   }) async {
     final generation = ++_generation;
+    await _signingOut;
     final profile = await _account.signIn(email, password);
     // A sign-out started meanwhile wins over this late response.
     if (generation != _generation) throw const ConnectedApiException(401);
@@ -122,8 +125,25 @@ class AuthController extends StateNotifier<AppUser> {
 
   void logOut() {
     _generation++;
+    if (isConnected) _signingOut = _endSession();
+    _ref.read(guestBrowsingProvider.notifier).state = false;
     state = AppUser.guest;
-    if (isConnected) _account.signOut();
+  }
+
+  /// This phone stops getting the account's notifications before the session
+  /// that is allowed to say so ends.
+  Future<void> _endSession() async {
+    if (_ref.read(pushConfigProvider).isConfigured) {
+      try {
+        await _ref
+            .read(pushNotificationControllerProvider.notifier)
+            .prepareSignOut()
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {
+        // Signing out must work without the notification service.
+      }
+    }
+    await _account.signOut();
   }
 
   void switchRole(UserRole role) => state = state.copyWith(role: role);
@@ -148,6 +168,17 @@ class AuthController extends StateNotifier<AppUser> {
         picture: profile.avatarUrl,
       );
 }
+
+/// True after choosing to look around without an account. Signing out, or a
+/// session the server rejects, still goes back to the welcome screen.
+final guestBrowsingProvider = StateProvider<bool>((ref) => false);
+
+/// True while a visitor without an account is looking around the real app.
+final isGuestProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(connectedAccountsEnabledProvider) &&
+      ref.watch(authControllerProvider.select((user) => user.role == UserRole.guest)),
+);
 
 /// Reopens a saved session at launch. Offline or expired just stays signed
 /// out, and a slow server never holds the welcome screen back for long.

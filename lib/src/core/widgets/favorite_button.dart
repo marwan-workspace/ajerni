@@ -6,6 +6,7 @@ import '../providers/favorites_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
 import 'glass_surface.dart';
+import 'members_only.dart';
 
 /// The heart on listing cards and the details screen.
 class FavoriteButton extends ConsumerWidget {
@@ -25,6 +26,7 @@ class FavoriteButton extends ConsumerWidget {
         tint: Colors.white,
         tintOpacity: 0.45,
         onTap: () async {
+          if (askGuestToLogIn(context, ref)) return;
           HapticFeedback.selectionClick();
           final ok = await ref.read(favoritesProvider.notifier).toggle(listingId);
           if (!ok && context.mounted) {

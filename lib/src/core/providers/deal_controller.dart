@@ -14,7 +14,7 @@ class DealController extends StateNotifier<Deal?> {
     required Listing listing,
     required String tenantName,
     required String tenantInitials,
-    required int amount,
+    required num amount,
     required int durationMonths,
     required DateTime moveInDate,
     required String message,
@@ -42,7 +42,7 @@ class DealController extends StateNotifier<Deal?> {
     required Listing listing,
     required String tenantName,
     required String tenantInitials,
-    required int rentAmount,
+    required num rentAmount,
     required int durationMonths,
     required DateTime moveInDate,
   }) {
@@ -60,7 +60,7 @@ class DealController extends StateNotifier<Deal?> {
     );
   }
 
-  void ownerSendsCounter(int amount) {
+  void ownerSendsCounter(num amount) {
     final d = state;
     if (d == null) return;
     state = d.copyWith(counterAmount: amount, stage: DealStage.counterReceived);

@@ -12,8 +12,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/geo/listing_geo.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/providers/listing_filter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/models/listing.dart';
 
 /// Loads the Android map engine ahead of time, so the first tap on Map doesn't
@@ -31,13 +33,25 @@ Future<void> warmUpMap() async {
 /// The Map tab: listings as green "price box" markers (Airbnb-style), framed
 /// so every home is in view. Prices never wait for the phone's location.
 class ListingsMapView extends StatefulWidget {
-  const ListingsMapView({super.key, required this.listings, this.visible = true});
+  const ListingsMapView({
+    super.key,
+    required this.listings,
+    required this.onAreaChanged,
+    this.area,
+    this.visible = true,
+  });
 
   final List<Listing> listings;
 
   /// False while the map is kept ready behind the list, so that it stops
   /// following the phone's location.
   final bool visible;
+
+  /// The part of the map being searched, if one was chosen.
+  final MapArea? area;
+
+  /// Called with the part of the map on screen, or null to search everywhere.
+  final ValueChanged<MapArea?> onAreaChanged;
 
   @override
   State<ListingsMapView> createState() => _ListingsMapViewState();
@@ -58,6 +72,10 @@ class _ListingsMapViewState extends State<ListingsMapView> {
   double _zoom = 0;
   double _groupedZoom = 0;
 
+  /// Tells a move made by hand from the map framing the homes by itself.
+  bool _touched = false;
+  bool _movedByHand = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -76,6 +94,9 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     super.didUpdateWidget(oldWidget);
     if (listEquals(oldWidget.listings, widget.listings)) return;
     _buildMarkers();
+    // The person chose this part of the map, so it stays where it is.
+    if (widget.area != null) return;
+    _touched = _movedByHand = false;
     _controller?.animateCamera(CameraUpdate.newCameraPosition(_frame()));
   }
 
@@ -176,6 +197,23 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     setState(() => _markers = markers);
   }
 
+  void _cameraStopped() {
+    if (_touched && !_movedByHand) setState(() => _movedByHand = true);
+    _regroup();
+  }
+
+  Future<void> _searchHere() async {
+    final bounds = await _controller?.getVisibleRegion();
+    if (bounds == null || !mounted) return;
+    setState(() => _touched = _movedByHand = false);
+    widget.onAreaChanged((
+      south: bounds.southwest.latitude,
+      west: bounds.southwest.longitude,
+      north: bounds.northeast.latitude,
+      east: bounds.northeast.longitude,
+    ));
+  }
+
   void _regroup() {
     final wasSeparate = _groupedZoom >= _separateZoom;
     final isSeparate = _zoom >= _separateZoom;
@@ -241,19 +279,73 @@ class _ListingsMapViewState extends State<ListingsMapView> {
   }
 
   @override
-  Widget build(BuildContext context) => GoogleMap(
-    initialCameraPosition: _frame(),
-    markers: _markers,
-    // Keeps the Google logo and the camera's centre clear of the nav bar.
-    padding: EdgeInsets.only(bottom: _bottomInset + MediaQuery.paddingOf(context).bottom),
-    myLocationEnabled: _locationAllowed && widget.visible,
-    myLocationButtonEnabled: _locationAllowed,
-    zoomControlsEnabled: false,
-    mapToolbarEnabled: false,
-    // The map, not the page behind it, follows the finger.
-    gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
-    onCameraMove: (camera) => _zoom = camera.zoom,
-    onCameraIdle: _regroup,
-    onMapCreated: (controller) => _controller = controller,
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Listener(
+        onPointerDown: (_) => _touched = true,
+        child: GoogleMap(
+          initialCameraPosition: _frame(),
+          markers: _markers,
+          // Keeps the Google logo and the camera's centre clear of the nav bar.
+          padding: EdgeInsets.only(bottom: _bottomInset + MediaQuery.paddingOf(context).bottom),
+          myLocationEnabled: _locationAllowed && widget.visible,
+          myLocationButtonEnabled: _locationAllowed,
+          zoomControlsEnabled: false,
+          mapToolbarEnabled: false,
+          // The map, not the page behind it, follows the finger.
+          gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+          onCameraMove: (camera) => _zoom = camera.zoom,
+          onCameraIdle: _cameraStopped,
+          onMapCreated: (controller) => _controller = controller,
+        ),
+      ),
+      if (_movedByHand || widget.area != null)
+        PositionedDirectional(
+          top: 12,
+          start: 60, // clear of the "my location" button
+          end: 60,
+          child: Center(
+            child: _movedByHand
+                ? _AreaButton(icon: Icons.search, label: context.t('mapSearchArea'), onTap: _searchHere)
+                : _AreaButton(
+                    icon: Icons.close,
+                    label: context.t('mapClearArea'),
+                    onTap: () => widget.onAreaChanged(null),
+                  ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _AreaButton extends StatelessWidget {
+  const _AreaButton({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.card,
+    elevation: 3,
+    shape: const StadiumBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: AppColors.green),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(label, style: context.type.body.copyWith(color: AppColors.green, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }

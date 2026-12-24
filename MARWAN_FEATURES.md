@@ -26,11 +26,13 @@ Branch `feat/awni-frontend-on-dev` = Marwan's `dev` backend/docs/android + Awni'
 | R10 | Natural-language search, Jordanian phrasing, spoken room counts (§6) | `features/listing/listing_search_interpreter.dart`, `public_discovery_screen.dart` | ✅ Ported |
 | R11 | Listing comparison (§9) | `features/listing/listing_comparison_screen.dart` | ✅ Ported |
 | R12 | Favorite collections (§10) | `features/auth/favorite_collections_screen.dart`, `data/repositories/favorite_collections_repository.dart` | ✅ Ported |
-| R13 | Push notifications (optional Firebase) + settings card | `core/notifications/*`, `features/notifications/push_settings_card.dart`, `data/repositories/push_device_repository.dart` (needs `firebase_*`, `flutter_local_notifications`) | ☐ To port (needs a Firebase project) |
+| R13 | Push notifications (optional Firebase) + settings card | `core/notifications/*`, `features/notifications/push_settings_card.dart`, `data/repositories/push_device_repository.dart` (needs `firebase_*`, `flutter_local_notifications`) | ✅ Ported (one switch in Settings; tapping opens the page it is about). Off until a Firebase project is set up, so real delivery is untested |
 | R14 | Private profile details (phone, etc.) | `features/profile/edit_profile_screen.dart`, `GET/PUT /profiles/me/details` | ✅ Ported |
 | R15 | Theme switcher (dark mode), logout confirmation | `core/theme/theme_controller.dart`, `features/profile/settings_screen.dart` | ⚠️ Partial: logout confirmation ported; dark mode left out so the light design stays unchanged |
 | R16 | Unified customer sign-in, staff routing, password confirmation | `features/auth/connected_account_screen.dart`, `market_login_screen.dart` | ✅ Ported |
-| R17 | Map upgrades: area map, neighborhood labels | `features/listing/listing_area_map.dart`, `features/home/listings_map_view.dart` | ⚠️ Partial: the original Google map is kept; clustering and offline area map not ported |
+| R17 | Map upgrades: area map, neighborhood labels | `features/listing/listing_area_map.dart`, `features/home/listings_map_view.dart` | ✅ Ported to the original Google map: homes group when zoomed out, and "Search this area" keeps the homes on screen. The offline area map is left out |
+| R20 | Browsing without an account | `core/widgets/members_only.dart`, `core/router/app_router.dart` | ✅ Ported (homes, details, filters and map are open; private pages ask to log in) |
+| R21 | Exact rents to the fils (§32) | `data/repositories/jod.dart` | ✅ Ported (listing rents are no longer rounded; whole dinars look the same) |
 | R18 | Valuation: rent comparables, bilingual asking ranges, open sale model | `features/valuation/valuation_screen.dart`, `rent_comparables.dart`, `features/listing/listing_prices.dart` | ✅ Ported (sale + rent checked on emulator, EN + AR; comparables panel needs private data) |
 | R19 | Copilot: asks for rental context, source-backed wording | `features/copilot/copilot_bubble.dart` | ✅ Ported |
 

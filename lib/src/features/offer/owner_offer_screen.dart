@@ -15,7 +15,7 @@ import '../../core/widgets/sticky_action_bar.dart';
 class OwnerOfferScreen extends ConsumerWidget {
   const OwnerOfferScreen({super.key});
 
-  Future<void> _counter(BuildContext context, WidgetRef ref, int suggested) async {
+  Future<void> _counter(BuildContext context, WidgetRef ref, num suggested) async {
     final controller = TextEditingController(text: suggested.toString());
     final amount = await showDialog<int>(
       context: context,

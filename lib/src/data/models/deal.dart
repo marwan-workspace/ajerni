@@ -20,12 +20,12 @@ class Deal {
   final String tenantName;
   final String tenantInitials;
 
-  final int offerAmount;
+  final num offerAmount;
   final int leaseDurationMonths;
   final DateTime moveInDate;
   final String message;
 
-  final int? counterAmount;
+  final num? counterAmount;
   final DealStage stage;
 
   final VerificationStatus ownerVerification;
@@ -64,15 +64,15 @@ class Deal {
     required this.leaseEnd,
   });
 
-  int get agreedRent => counterAmount ?? offerAmount;
+  num get agreedRent => counterAmount ?? offerAmount;
   bool get bothSigned => ownerSignedAt != null && tenantSignedAt != null;
 
   Deal copyWith({
-    int? offerAmount,
+    num? offerAmount,
     int? leaseDurationMonths,
     DateTime? moveInDate,
     String? message,
-    int? counterAmount,
+    num? counterAmount,
     bool clearCounter = false,
     DealStage? stage,
     VerificationStatus? ownerVerification,

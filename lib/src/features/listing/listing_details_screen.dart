@@ -16,6 +16,7 @@ import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/favorite_button.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../core/widgets/members_only.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/amenities.dart';
@@ -34,6 +35,7 @@ Future<void> _messageOwner(BuildContext context, WidgetRef ref, String listingId
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('messagingPlaceholder'))));
     return;
   }
+  if (askGuestToLogIn(context, ref)) return;
   try {
     final conversation = await auth.authenticated((account) => MessagingRepository(account).open(listingId));
     if (!context.mounted) return;
@@ -222,7 +224,9 @@ class ListingDetailsScreen extends ConsumerWidget {
                               child: TextLinkButton(
                                 label: context.t('listingReportAction'),
                                 color: AppColors.textMuted,
-                                onPressed: () => reportListing(context, listing.id),
+                                onPressed: () {
+                                  if (!askGuestToLogIn(context, ref)) reportListing(context, listing.id);
+                                },
                               ),
                             ),
                           ],

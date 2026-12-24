@@ -12,8 +12,8 @@ class Listing {
   final String areaAr;
   final String cityEn;
   final String cityAr;
-  final int priceJod;
-  final int minPriceJod;
+  final num priceJod;
+  final num minPriceJod;
   final int beds;
   final int baths;
   final int areaSqm;
@@ -88,8 +88,8 @@ class Listing {
     String? titleAr,
     String? areaEn,
     String? areaAr,
-    int? priceJod,
-    int? minPriceJod,
+    num? priceJod,
+    num? minPriceJod,
     int? beds,
     int? baths,
     int? areaSqm,

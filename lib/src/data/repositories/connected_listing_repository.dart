@@ -2,6 +2,7 @@ import '../../core/geo/place_names.dart';
 import '../models/listing.dart';
 import 'connected_api.dart';
 import 'listing_repository.dart';
+import 'jod.dart';
 
 final _arabic = RegExp(r'[؀-ۿ]');
 const _bedroomWords = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5};
@@ -46,7 +47,7 @@ Listing? listingFromBackend(
 }) {
   final rent = json['monthlyRent'];
   if (rent is! Map<String, dynamic> || rent['currency'] != 'JOD') return null;
-  final price = double.tryParse(rent['amount'] as String? ?? '')?.round();
+  final price = parseJod(rent['amount'] as String? ?? '');
   if (price == null) return null;
 
   final id = json['id'] as String;

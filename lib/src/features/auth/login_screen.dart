@@ -89,7 +89,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await auth.cancelSignIn();
       } else if (mounted) {
         final staff = ref.read(authControllerProvider).role == UserRole.admin;
-        context.go(staff ? '/admin' : '/entering');
+        // Someone who was looking around goes on from the same page.
+        final cameFromBrowsing = ref.read(guestBrowsingProvider) && context.canPop();
+        if (!staff && cameFromBrowsing) {
+          // Signing in refreshes the router; closing before that would reopen this page.
+          await WidgetsBinding.instance.endOfFrame;
+          if (mounted) context.pop();
+        } else {
+          context.go(staff ? '/admin' : '/entering');
+        }
         return;
       }
     } on WrongAccountType {

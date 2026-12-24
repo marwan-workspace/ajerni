@@ -152,7 +152,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     sliver: SliverFillRemaining(
                       hasScrollBody: false,
                       child: listingsAsync.when(
-                        data: (listings) => ListingsMapView(listings: listings, visible: _viewIndex == 1),
+                        data: (listings) => ListingsMapView(
+                          listings: listings,
+                          visible: _viewIndex == 1,
+                          area: filter.mapArea,
+                          onAreaChanged: (area) => ref.read(listingFilterProvider.notifier).state = area == null
+                              ? filter.copyWith(clearMapArea: true)
+                              : filter.copyWith(mapArea: area, clearRadius: true),
+                        ),
                         loading: () => const Center(child: CircularProgressIndicator()),
                         error: (e, _) => ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
                       ),

@@ -7,7 +7,9 @@ import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/members_only.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../data/models/app_user.dart';
@@ -20,9 +22,8 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isGuestProvider)) return const _GuestProfile();
     final user = ref.watch(authControllerProvider);
-    final locale = ref.watch(localeControllerProvider);
-    final isAr = locale.languageCode == 'ar';
 
     return Scaffold(
       backgroundColor: AppColors.sand,
@@ -93,26 +94,7 @@ class ProfileScreen extends ConsumerWidget {
                 _MenuTile(icon: Icons.verified_outlined, label: context.t('verifyAContract'), onTap: () => context.push('/verify-contract')),
                 _MenuTile(icon: Icons.settings_outlined, label: context.t('settings'), onTap: () => context.push('/settings')),
                 const SizedBox(height: 10),
-                InfoCard(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.language, color: AppColors.green),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: SpacedLine(
-                          children: [
-                            Text(context.t('language'), style: context.type.cardTitleMedium),
-                            SegmentedToggle(
-                              labels: [context.t('englishLabel'), context.t('arabicLabel')],
-                              selectedIndex: isAr ? 1 : 0,
-                              onChanged: (i) => ref.read(localeControllerProvider.notifier).setLocale(Locale(i == 1 ? 'ar' : 'en')),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const _LanguageCard(),
                 if (user.role == UserRole.admin) ...[
                   const SizedBox(height: 10),
                   _MenuTile(icon: Icons.admin_panel_settings_outlined, label: context.t('adminArea'), onTap: () => context.push('/admin')),
@@ -211,4 +193,76 @@ class _MenuTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class _LanguageCard extends ConsumerWidget {
+  const _LanguageCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
+    return InfoCard(
+      child: Row(
+        children: [
+          const Icon(Icons.language, color: AppColors.green),
+          const SizedBox(width: 14),
+          Expanded(
+            child: SpacedLine(
+              children: [
+                Text(context.t('language'), style: context.type.cardTitleMedium),
+                SegmentedToggle(
+                  labels: [context.t('englishLabel'), context.t('arabicLabel')],
+                  selectedIndex: isAr ? 1 : 0,
+                  onChanged: (i) => ref.read(localeControllerProvider.notifier).setLocale(Locale(i == 1 ? 'ar' : 'en')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Profile for someone looking around without an account.
+class _GuestProfile extends ConsumerWidget {
+  const _GuestProfile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    backgroundColor: AppColors.sand,
+    body: SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 140),
+        children: [
+          Text(context.t('profileTitle'), style: context.type.sectionHeading),
+          const SizedBox(height: 18),
+          InfoCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.t('guestTitle'), style: context.type.cardTitle),
+                const SizedBox(height: 4),
+                Text(context.t('guestProfile'), style: context.type.small),
+                const SizedBox(height: 16),
+                PrimaryButton(label: context.t('logInButton'), onPressed: () => askGuestToLogIn(context, ref)),
+                const SizedBox(height: 10),
+                SecondaryButton(label: context.t('signUpLink'), onPressed: () => context.push('/signup')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _LanguageCard(),
+          const SizedBox(height: 10),
+          _MenuTile(icon: Icons.help_outline, label: context.t('settingsHelp'), onTap: () => context.push('/help')),
+          _MenuTile(
+            icon: Icons.privacy_tip_outlined,
+            label: context.t('settingsPrivacy'),
+            onTap: () => context.push('/privacy'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

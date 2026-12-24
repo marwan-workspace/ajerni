@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/copilot/copilot_bubble.dart';
+import '../providers/auth_controller.dart';
 import '../providers/inbox_providers.dart';
 import '../theme/app_colors.dart';
 import 'app_bottom_nav.dart';
@@ -22,7 +23,7 @@ class AppShell extends ConsumerWidget {
       body: Stack(
         children: [
           navigationShell,
-          const Positioned.fill(child: CopilotBubbleLayer()),
+          if (!ref.watch(isGuestProvider)) const Positioned.fill(child: CopilotBubbleLayer()),
           Positioned(
             left: 0,
             right: 0,

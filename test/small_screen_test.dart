@@ -2,7 +2,6 @@
 // both languages, and text at normal and double size. An overflow throws, so
 // simply opening each screen is the check.
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +12,8 @@ import 'package:ajerni_app/src/core/providers/deal_controller.dart';
 import 'package:ajerni_app/src/core/providers/repository_providers.dart';
 import 'package:ajerni_app/src/core/router/app_router.dart';
 import 'package:ajerni_app/src/data/models/app_user.dart';
+
+import 'support/app_fonts.dart';
 
 const _signedOut = ['/welcome', '/login', '/admin-login'];
 const _tenant = [
@@ -25,27 +26,8 @@ const _owner = ['/home', '/my-listings', '/create-listing', '/edit-listing/l1', 
 
 const _journey = ['/rentals', '/owner-offer', '/counter-offer', '/verify', '/review', '/sign', '/signed'];
 
-Future<void> _loadFonts() async {
-  const files = {
-    'DM Sans': ['dm_sans/DMSans-Variable.ttf'],
-    'IBM Plex Sans Arabic': [
-      'ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf',
-      'ibm_plex_sans_arabic/IBMPlexSansArabic-Medium.ttf',
-      'ibm_plex_sans_arabic/IBMPlexSansArabic-SemiBold.ttf',
-      'ibm_plex_sans_arabic/IBMPlexSansArabic-Bold.ttf',
-    ],
-  };
-  for (final MapEntry(key: family, value: paths) in files.entries) {
-    final loader = FontLoader(family);
-    for (final path in paths) {
-      loader.addFont(rootBundle.load('assets/fonts/$path'));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadAppFonts);
 
   for (final language in ['en', 'ar']) {
     for (final scale in [1.0, 2.0]) {

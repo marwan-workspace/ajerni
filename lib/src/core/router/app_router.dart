@@ -7,6 +7,7 @@ import '../widgets/app_shell.dart';
 import '../widgets/brand_reveal_screen.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/members_only.dart';
 import '../../features/auth/welcome_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/admin_login_screen.dart';
@@ -74,11 +75,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       const open = {'/welcome', '/login', '/admin-login', '/signup', '/forgot-password'};
-      // A rejected session signs the person out; send them back to the start.
       if (auth.role == UserRole.guest &&
           ref.read(authControllerProvider.notifier).isConnected &&
           !open.contains(state.matchedLocation)) {
-        return '/welcome';
+        // A rejected session signs the person out; send them back to the start.
+        if (!ref.read(guestBrowsingProvider)) return '/welcome';
+        // Someone looking around is asked to log in only for private pages.
+        const browsing = {
+          '/home', '/notifications', '/rentals', '/valuation', '/profile', //
+          '/search-filters', '/help', '/privacy',
+        };
+        if (!browsing.contains(state.matchedLocation) && !state.matchedLocation.startsWith('/details/')) {
+          return '/login';
+        }
       }
       // Staff screens stay with staff; the backend checks every queue again.
       if (state.matchedLocation.startsWith('/admin') &&
@@ -144,7 +153,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/notifications',
                 builder: (c, s) => ref.read(connectedAccountsEnabledProvider)
-                    ? const ConnectedMessagesScreen()
+                    ? const MembersOnly(
+                        icon: Icons.chat_bubble_outline,
+                        reason: 'guestMessages',
+                        child: ConnectedMessagesScreen(),
+                      )
                     : const NotificationsScreen(),
               ),
             ],
@@ -153,7 +166,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/rentals',
-                builder: (c, s) => const RentalsScreen(),
+                builder: (c, s) => const MembersOnly(
+                  icon: Icons.description_outlined,
+                  reason: 'guestRentals',
+                  child: RentalsScreen(),
+                ),
               ),
             ],
           ),
@@ -161,7 +178,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/valuation',
-                builder: (c, s) => const ValuationScreen(),
+                builder: (c, s) => const MembersOnly(
+                  icon: Icons.insights_outlined,
+                  reason: 'guestPrices',
+                  child: ValuationScreen(),
+                ),
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/notifications/push_notification_models.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -10,39 +11,6 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_inbox.dart';
-
-const _knownKinds = {
-  'offer_received', 'offer_countered', 'offer_accepted', 'offer_rejected', 'offer_withdrawn',
-  'message_received', 'viewing_requested', 'viewing_confirmed', 'viewing_declined', 'viewing_cancelled',
-  'viewing_reminder', 'contract_version_reviewed', 'maintenance_requested', 'maintenance_acknowledged',
-  'maintenance_scheduled', 'maintenance_completed', 'saved_search_match', 'demo_tenancy_active',
-  'demo_renewal_draft', 'renewal_proposed', 'renewal_responded', 'lease_expiry_reminder',
-  'payment_due_reminder',
-};
-
-String _kindKey(String kind) => _knownKinds.contains(kind) ? 'inbox_$kind' : 'inboxUnknown';
-
-/// The page a notification is about, or null when there is nothing to open.
-String? noticeRoute(String kind, String resourceId) {
-  if (!RegExp(r'^[A-Za-z0-9-]{1,64}$').hasMatch(resourceId)) return null;
-  return switch (kind) {
-    'message_received' => '/conversation/$resourceId',
-    'saved_search_match' => '/details/$resourceId',
-    'payment_due_reminder' => '/tenancy/rent/$resourceId',
-    _ when kind.startsWith('viewing_') => '/viewings/$resourceId',
-    _ when kind.startsWith('offer_') => '/offers/$resourceId',
-    _ when kind.startsWith('maintenance_') => '/tenancy/maintenance/$resourceId',
-    'contract_version_reviewed' ||
-    'demo_tenancy_active' ||
-    'tenancy_active' ||
-    'demo_renewal_draft' ||
-    'renewal_draft' ||
-    'renewal_proposed' ||
-    'renewal_responded' ||
-    'lease_expiry_reminder' => '/contracts/$resourceId',
-    _ => null,
-  };
-}
 
 String _when(DateTime time) {
   final t = time.toLocal();
@@ -244,7 +212,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.t(_kindKey(n.kind)),
+                      context.t(noticeKindKey(n.kind)),
                       style: unread ? context.type.cardTitle : context.type.cardTitleMedium.copyWith(color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 3),

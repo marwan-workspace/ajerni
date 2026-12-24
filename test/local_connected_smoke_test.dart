@@ -408,7 +408,7 @@ void main() {
         title: 'Synthetic mobile owner revision',
         city: 'Amman',
         addressLine: 'Synthetic revised street address',
-        priceJod: 820,
+        priceJod: 820.25,
       );
       await owned.update(id, edited);
       expect((await owned.get(id)).addressLine, edited.addressLine);
@@ -419,7 +419,7 @@ void main() {
       final publisher = PrivateInboxRepository(owner);
       bool matches(InboxNotice n) =>
           n.kind == 'saved_search_match' && n.resourceId == id;
-      for (final max in ['820.000', '830.000']) {
+      for (final max in ['820.250', '830.000']) {
         final searchId = newConnectedCommandKey();
         await savedSearches.save(
           searchId,
@@ -452,7 +452,7 @@ void main() {
       expect(publicResponse['title'], edited.title);
       expect(publicResponse.containsKey('addressLine'), isFalse);
       expect(publicResponse.containsKey('address_line'), isFalse);
-      expect((await guest.getListingById(id))?.priceJod, 820);
+      expect((await guest.getListingById(id))?.priceJod, 820.25);
 
       await owned.archive(id);
       await owned.archive(id);

@@ -17,6 +17,7 @@ import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/rental_offers_repository.dart';
+import '../../data/repositories/jod.dart';
 
 String offerErrorKey(Object error) => switch (error) {
   FormatException() || ConnectedApiException(status: 400) => 'offerInvalidTerms',
@@ -148,8 +149,8 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
     final mine = current.proposerId == actor;
     final iAmOwner = offer.lessorId == actor;
     final home = ref.watch(journeyHomeProvider(offer.propertyId)).valueOrNull;
-    final rent = double.tryParse(terms.monthlyRent);
-    final delta = home == null || rent == null ? 0 : (rent - home.priceJod).round();
+    final rent = parseJod(terms.monthlyRent);
+    final delta = home == null || rent == null ? 0 : jodDifference(rent, home.priceJod);
     final stage = !offer.isOpen ? offer.status.name : (mine ? 'waiting' : 'yourTurn');
     final earlier = offer.revisions.where((item) => item.number != offer.revision).toList()
       ..sort((a, b) => b.number.compareTo(a.number));

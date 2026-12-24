@@ -11,6 +11,7 @@ import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../data/models/app_user.dart';
+import '../../data/repositories/connected_accounts.dart';
 
 /// First screen the app opens on: the owner's welcome-screen concept — the
 /// Amman street photo fills the entire screen, with a scrim fading up from
@@ -154,6 +155,17 @@ class WelcomeScreen extends ConsumerWidget {
                         label: context.t('continueAsOwner'),
                         onPressed: () => context.push('/login', extra: UserRole.owner),
                       ),
+                      if (ref.watch(connectedAccountsEnabledProvider))
+                        Center(
+                          child: TextLinkButton(
+                            label: context.t('browseAsGuest'),
+                            color: AppColors.green,
+                            onPressed: () {
+                              ref.read(guestBrowsingProvider.notifier).state = true;
+                              context.go('/home');
+                            },
+                          ),
+                        ),
                     ],
                   ),
                     ),

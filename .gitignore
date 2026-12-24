@@ -58,3 +58,7 @@ backend/.env
 # Local SDKs and private rehearsal artifacts
 /.ajerni-tools/
 /ajerni documents/
+
+# Firebase project files stay on the computer that builds the app
+google-services.json
+GoogleService-Info.plist
