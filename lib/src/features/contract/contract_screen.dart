@@ -211,6 +211,7 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
     final (hero, hint, step) = switch (contract.status) {
       ContractStatus.active => ('contractHeroActive', 'contractHintActive', 4),
       ContractStatus.draft when bothSigned => ('allSetTitle', 'simulatedSigningBoth', 4),
+      ContractStatus.draft when signed != null && signed.yours => ('contractHeroWaiting', 'contractHintWaiting', 3),
       ContractStatus.draft when digest != null => ('contractHeroSign', 'contractHintSign', 3),
       ContractStatus.draft => ('contractReadyTitle', 'reviewSubtitle', 2),
       _ => ('contractHeroPast', 'contractHintPast', 0),
@@ -222,7 +223,10 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
         title: context.t(isDraft ? 'reviewContractTitle' : 'contractRecord'),
         eyebrow: context.t('contractStatus_${contract.status.wireName}'),
         heroTitle: context.t(hero),
-        subtitle: context.t(hint),
+        subtitle: context.t(
+          bothSigned && isDraft && version.startsOn.isAfter(DateTime.now()) ? 'contractHintStartsLater' : hint,
+          {'date': formatDay(context, version.startsOn)},
+        ),
         totalSteps: isDraft ? 4 : 0,
         currentStep: step,
       ),
@@ -437,7 +441,9 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
             onPressed: _busy ? null : () => _save(version.id, open ? digest : null),
           )
         : null;
-    if (open && bothSigned && isOwner) {
+    // The backend refuses to activate before the lease starts, so the button
+    // appears on that day.
+    if (open && bothSigned && isOwner && !version.startsOn.isAfter(DateTime.now())) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [

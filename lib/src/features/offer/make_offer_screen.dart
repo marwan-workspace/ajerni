@@ -159,6 +159,7 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                             InfoCard(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.symmetric(vertical: 12),

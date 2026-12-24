@@ -131,32 +131,34 @@ class ListingDetailsScreen extends ConsumerWidget {
                           const SizedBox(height: 8),
                           Text(listing.description(isAr), style: context.type.body),
                           const SizedBox(height: 22),
-                          Text(context.t('amenities'), style: context.type.sectionHeading),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: listing.amenityKeys.map((key) {
-                              final label = isAr ? _amenityLabelsAr[key] ?? key : _amenityLabelsEn[key] ?? key;
-                              return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: AppColors.card,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(_amenityIcons[key] ?? Icons.check, size: 16, color: AppColors.textBody),
-                                    const SizedBox(width: 6),
-                                    Text(label, style: context.type.small.copyWith(color: AppColors.textBody)),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                          const SizedBox(height: 22),
+                          if (listing.amenityKeys.isNotEmpty) ...[
+                            Text(context.t('amenities'), style: context.type.sectionHeading),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: listing.amenityKeys.map((key) {
+                                final label = isAr ? _amenityLabelsAr[key] ?? key : _amenityLabelsEn[key] ?? key;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.card,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(_amenityIcons[key] ?? Icons.check, size: 16, color: AppColors.textBody),
+                                      const SizedBox(width: 6),
+                                      Text(label, style: context.type.small.copyWith(color: AppColors.textBody)),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 22),
+                          ],
                           Text(context.t('leaseTerms'), style: context.type.sectionHeading),
                           const SizedBox(height: 10),
                           InfoCard(

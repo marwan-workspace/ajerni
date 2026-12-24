@@ -913,6 +913,10 @@ const Map<String, String> enStrings = {
   'contractSendTerms': 'Send new terms',
   'contractHeroActive': 'Your home is rented.',
   'contractHintActive': 'Rent, repairs and inspections for this home are all here.',
+  'contractHeroWaiting': 'You signed.',
+  'contractHintWaiting': 'Waiting for the other person to sign.',
+  'contractHintStartsLater':
+      'Both of you signed. It is not legally binding. The owner can start the tenancy on {date}.',
   'contractHeroSign': 'Ready to sign.',
   'contractHintSign': 'You both approved these terms. The text is now locked.',
   'contractHeroPast': 'Your contract record.',

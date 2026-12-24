@@ -900,6 +900,10 @@ const Map<String, String> arStrings = {
   'contractSendTerms': 'إرسال الشروط الجديدة',
   'contractHeroActive': 'البيت مؤجَّر.',
   'contractHintActive': 'الأجرة والصيانة والمعاينات لهذا البيت كلها هنا.',
+  'contractHeroWaiting': 'تم توقيعك.',
+  'contractHintWaiting': 'بانتظار توقيع الطرف الآخر.',
+  'contractHintStartsLater':
+      'وقّع الطرفان، والتوقيع غير ملزم قانونيًا. يمكن للمالك بدء الإيجار في {date}.',
   'contractHeroSign': 'العقد جاهز للتوقيع.',
   'contractHintSign': 'وافق كلاكما على هذه الشروط، وتم تثبيت النص.',
   'contractHeroPast': 'سجل العقد.',

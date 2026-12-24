@@ -54,7 +54,7 @@ class _ModerationQueueTabState extends ConsumerState<ModerationQueueTab> {
     final queue = _queue;
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => CaseScreen(
+        builder: (context) => CaseScreen(
           title: context.t('reportReason_${item.reason.wireName}'),
           listingId: item.propertyId,
           sections: [
@@ -206,7 +206,7 @@ class _ConversationReportQueueScreenState extends ConsumerState<ConversationRepo
   Future<void> _open(ConversationReport item, Future<void> Function() refresh) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => CaseScreen(
+        builder: (context) => CaseScreen(
           title: context.t('reportReason_${item.reason}'),
           sections: [
             ('reportedMessageLabel', item.evidence),
