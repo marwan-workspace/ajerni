@@ -86,7 +86,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       data: (listings) => Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(context.t('homesCount', {'n': listings.length}), style: context.type.sectionHeading),
+                          Text(context.l10n.homesCount(listings.length), style: context.type.sectionHeading),
                           SegmentedToggle(
                             labels: [context.t('listView'), context.t('mapView')],
                             selectedIndex: _viewIndex,
