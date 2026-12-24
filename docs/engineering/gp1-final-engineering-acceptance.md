@@ -24,7 +24,7 @@ All five branches start from `a2a0e04`. Checkouts are worktrees under the ignore
 
 | Workstream | Branch | Checkout | Final commit | PR | State |
 | --- | --- | --- | --- | --- | --- |
-| Lead, documentation | `docs/137-gp1-final-acceptance` | `fa-lead` | Head of the PR | PR_LINK | Open for review |
+| Lead, documentation | `docs/137-gp1-final-acceptance` | `fa-lead` | Head of the PR | [#142](https://github.com/marwan-workspace/ajerni/pull/142) | Open for review |
 | Valuation and data | `feat/82-valuation-quality` | `fa-valuation` | `a2a0e04` (no commits) | None | Not started, local only |
 | Copilot and detection | `feat/81-copilot-and-detection` | `fa-ai` | `a2a0e04` (no commits) | None | Not started, local only |
 | Search and mobile | `feat/137-search-and-mobile-acceptance` | `fa-mobile` | `a2a0e04` (no commits) | None | Not started, local only |
