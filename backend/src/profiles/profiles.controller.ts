@@ -72,7 +72,6 @@ export class ProfilesController {
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiProduces('image/webp')
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
-  @ApiNotFoundResponse({ type: ApiErrorResponse })
   async picture(
     @Req() { user }: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,

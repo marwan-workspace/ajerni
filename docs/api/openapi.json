@@ -1146,7 +1146,7 @@
           "404": {
             "description": "",
             "content": {
-              "image/webp": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorResponse"
                 }
