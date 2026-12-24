@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_api.dart';
+import 'rent_comparables.dart';
 
 /// Amman apartment price estimates from the backend's `/valuation` endpoints.
 /// Needs a real signed-in account, so mock mode shows an explanation instead.
@@ -222,6 +223,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   _size.clear();
                 },
               ),
+              const SizedBox(height: 6),
+              Text(context.t('marketUnsupportedAreaHint'), style: context.type.small),
               if (area != null) ...[
                 _choice<int>('marketBeds', _beds, (area['bedrooms'] as List).cast<int>(), (v) => v.toString(), (v) => _beds = v),
                 if (!benchmark) ...[
@@ -240,7 +243,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     onChanged: (_) => _change(() {}),
                     decoration: InputDecoration(
                       labelText: context.t('marketSize'),
-                      helperText: "${area['minArea']} – ${area['maxArea']} m²",
+                      helperText: "${ltr("${area['minArea']} – ${area['maxArea']}")} ${context.t('unitSqm')}",
                     ),
                   ),
                 ],
@@ -270,25 +273,35 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "${result['jod']} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
+                        "${ltr('${result['jod']}')} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
                         style: context.type.priceMedium.copyWith(color: AppColors.green),
                       ),
                       const SizedBox(height: 10),
-                      Text("${context.t('marketDate')}: ${result['asOf']}", style: context.type.body),
-                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${result['count']}", style: context.type.body),
+                      Text("${context.t('marketDate')}: ${ltr('${result['asOf']}')}", style: context.type.body),
+                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
                       if (!benchmark) ...[
                         const SizedBox(height: 6),
-                        Text("${context.t('marketInterval')}: ${result['lowerJod']} – ${result['upperJod']} JOD", style: context.type.body),
-                        Text("${context.t('marketValidation')}: ${result['tested']}/${result['totalTestRows']}", style: context.type.small),
-                        Text("${context.t('marketMae')}: ${result['maeJod']} JOD", style: context.type.small),
-                        Text("${context.t('marketCoverage')}: ${result['coveragePercent']}%", style: context.type.small),
+                        Text("${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}", style: context.type.body),
+                        Text("${context.t('marketValidation')}: ${ltr("${result['tested']}/${result['totalTestRows']}")}", style: context.type.small),
+                        Text("${context.t('marketMae')}: ${ltr("${result['maeJod']}")} ${context.t('unitJod')}", style: context.type.small),
+                        Text("${context.t('marketCoverage')}: ${ltr("${result['coveragePercent']}%")}", style: context.type.small),
+                        if (_mode == 'sale') ...[
+                          const SizedBox(height: 8),
+                          Text(context.t('marketSaleCredit'), style: context.type.small),
+                          const SelectableText(saleDataUrl, textDirection: TextDirection.ltr),
+                        ],
                       ] else ...[
                         const SizedBox(height: 8),
                         const SelectableText(
                           'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/',
                           textDirection: TextDirection.ltr,
                         ),
+                        RentComparables(rows: result['comparables']),
                       ],
+                      const Divider(height: 22),
+                      Text(context.t('marketUncertaintyTitle'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(context.t('marketUncertaintyNote'), style: context.type.small),
                     ],
                   ),
                 ),

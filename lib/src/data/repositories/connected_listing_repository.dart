@@ -20,6 +20,13 @@ const _cityAr = {'Amman': 'عمّان', 'Irbid': 'إربد', 'Zarqa': 'الزر�
   return (en: latin.join(' · '), ar: arabic.join(' · '));
 }
 
+/// Bundled stock photo for a listing id, used when the listing has no
+/// uploaded cover. Deterministic so a listing keeps the same image.
+String fallbackListingPhotoAsset(String id) {
+  final index = id.codeUnits.fold<int>(0, (a, b) => a + b) % 8 + 1;
+  return 'assets/images/listings/l$index.jpg';
+}
+
 /// Turns a backend listing into the app's [Listing]. Values the backend does
 /// not hold (owner, ratings) are left empty rather than invented, and the cards
 /// hide them. Returns null for sale-only listings, which this rental app does
@@ -86,6 +93,10 @@ Listing? listingFromBackend(
     archVariant: id.codeUnits.fold<int>(0, (a, b) => a + b),
     rating: 0,
     photoUrl: photoUrl,
+    // Listings without an uploaded cover still show a real photo: a stable
+    // pick from the bundled stock set (same listing -> same image on every
+    // screen). An uploaded cover in [photoUrl] always takes precedence.
+    photoAsset: fallbackListingPhotoAsset(id),
     latitude: latitudeE2 == null ? null : latitudeE2 / 100.0,
     longitude: longitudeE2 == null ? null : longitudeE2 / 100.0,
     propertyType: json['propertyType'] as String?,

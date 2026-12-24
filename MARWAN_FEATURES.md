@@ -31,7 +31,7 @@ Branch `feat/awni-frontend-on-dev` = Marwan's `dev` backend/docs/android + Awni'
 | R15 | Theme switcher (dark mode), logout confirmation | `core/theme/theme_controller.dart`, `features/profile/settings_screen.dart` | ☐ To port |
 | R16 | Unified customer sign-in, staff routing, password confirmation | `features/auth/connected_account_screen.dart`, `market_login_screen.dart` | ☐ To port |
 | R17 | Map upgrades: area map, neighborhood labels | `features/listing/listing_area_map.dart`, `features/home/listings_map_view.dart` | ☐ To port |
-| R18 | Valuation: rent comparables, bilingual asking ranges, open sale model | `features/valuation/valuation_screen.dart`, `rent_comparables.dart`, `features/listing/listing_prices.dart` | ☐ To port |
+| R18 | Valuation: rent comparables, bilingual asking ranges, open sale model | `features/valuation/valuation_screen.dart`, `rent_comparables.dart`, `features/listing/listing_prices.dart` | ✅ Ported (sale + rent checked on emulator, EN + AR; comparables panel needs private data) |
 | R19 | Copilot: asks for rental context, source-backed wording | `features/copilot/copilot_bubble.dart` | ☐ To port |
 
 Already fixed on restore: identity verification now calls the renamed `/identity-checks` route (was `/demo-identity`). Other renamed routes (`/ownership-checks`, `/sample-copilot`, `.../document`, `.../signing`, `.../renewal-draft`, `/agreement-verification`) are not called by the restored frontend yet; use the new names when porting.

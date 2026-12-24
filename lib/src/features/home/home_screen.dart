@@ -23,6 +23,7 @@ import '../../data/models/deal.dart';
 import '../../data/models/listing.dart';
 import '../../data/repositories/connected_accounts.dart';
 import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/connected_listing_repository.dart' show fallbackListingPhotoAsset;
 import '../../data/repositories/owner_listing_repository.dart';
 import '../listing/connected_my_listings_screen.dart';
 import 'listings_map_view.dart';
@@ -601,7 +602,12 @@ class _OwnedListingPreviewRow extends ConsumerWidget {
               child: SizedBox(
                 width: 52,
                 height: 52,
-                child: ListingImagePlaceholder(variant: variant, height: 52, photoUrl: photoUrl),
+                child: ListingImagePlaceholder(
+                  variant: variant,
+                  height: 52,
+                  photoUrl: photoUrl,
+                  photoAsset: fallbackListingPhotoAsset(listing.id),
+                ),
               ),
             ),
             const SizedBox(width: 12),
