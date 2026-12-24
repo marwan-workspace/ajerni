@@ -252,7 +252,7 @@ final _range = RegExp(
       _unit +
       r')?\s*(?:and|to|الى|الي|ل|و)\s*(' +
       _amount +
-      r')(?![0-9.,])',
+      r')(?![0-9]|[.,][0-9])',
 );
 // A dash can join many kinds of numbers. Require a stated currency and no
 // spaces, because a spaced dash often separates a floor or street number. A
@@ -260,9 +260,10 @@ final _range = RegExp(
 final _dashRange = RegExp(
   '((?=[0-9]{3}|[0-9]+,)$_amount)[-–]($_amount)\\s*$_unit(?![$_letters])',
 );
-// Lease lengths such as "6 to 12 months" are not budgets.
+// Lease lengths such as "6 to 12 months" are not budgets. The boundary comes
+// first so that a match cannot start inside a price, as in "450 و 6 شهور".
 final _duration = RegExp(
-  r'(?:[0-9]{1,2}\s*(?:-|–|and|to|الى|الي|ل|و)\s*)?(?<![0-9.,])[0-9]{1,2}\s*-?\s*(?:months?|years?|weeks?|days?|شهر(?:ين)?|شهور|اشهر|سن[ةه]|سنوات|سنين|اسبوع|اسابيع|يوم|ايام)(?![' +
+  r'(?<![0-9.,])(?:[0-9]{1,2}\s*(?:-|–|and|to|الى|الي|ل|و)\s*)?(?<![0-9.,])[0-9]{1,2}\s*-?\s*(?:months?|years?|weeks?|days?|شهر(?:ين)?|شهور|اشهر|سن[ةه]|سنوات|سنين|اسبوع|اسابيع|يوم|ايام)(?![' +
       _letters +
       r'])',
 );
@@ -273,20 +274,21 @@ final _upper = RegExp(
       _arabicMaximum +
       r')\s*[:=]?\s*(' +
       _amount +
-      r')(?![0-9.,])',
+      r')(?![0-9]|[.,][0-9])',
 );
 final _lower = RegExp(
   r'(?:over|above|at least|minimum|min|اكثر من|فوق|حد ادني|ابتداء من)\s*[:=]?\s*(' +
       _amount +
-      r')(?![0-9.,])',
+      r')(?![0-9]|[.,][0-9])',
 );
 final _quoted = RegExp('($_amount)\\s*$_unit');
+// "ابتداء من 300" is a minimum price, so it cannot start an area range.
 final _measurement = RegExp(
-  r'(?:(?:between|from|(?:ما\s+)?بين|من)\s+' +
+  r'(?:(?:between|from|(?:ما\s+)?بين|(?<!ابتداء )من)\s+' +
       _amount +
       r'\s*(?:' +
       _areaUnit +
-      r')?\s*(?:(?:and|to|الى|الي)\s+|[لو]\s*))?' +
+      r')?\s*(?:and|to|الى|الي|ل|و)\s+)?' +
       r'(?:(?:over|above|at least|minimum|min|under|below|up to|at most|maximum|max|اكثر من|فوق|حد ادني|علي الاقل|اقل من|تحت|ب?حد اقصي)\s+)?' +
       _amount +
       r'\s*[- ]?(?:bedrooms?|beds?|br|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|sqm|m²|m2|غرف(?:ة|ه|تين)?|نوم|حمام(?:ات|ين)?|متر(?:ا)?(?:\s+مربع)?|م²|م2)' +
@@ -558,6 +560,10 @@ int? _extractCount(
     return unclear;
   }
   final range = ranges.singleOrNull;
+  // A range that ends below 100 usually counts people, minutes or floors.
+  if (range != null && double.parse(range[2]!.replaceAll(',', '')) < 100) {
+    return unclear;
+  }
   final min = range?[1]?.replaceAll(',', '') ?? lows.singleOrNull ?? '';
   final max = range?[2]?.replaceAll(',', '') ?? highs.singleOrNull ?? '';
   if (min.isEmpty && max.isEmpty) {

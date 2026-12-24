@@ -255,9 +255,104 @@ final _reviewed = [
     type: 'apartment',
     reviewBudget: true,
   ),
+  _c(
+    'شقة للايجار لحد ٤٠٠ ل ١٢ شهر',
+    purpose: _rent,
+    type: 'apartment',
+    max: '400',
+  ),
+  _c(
+    'شقة للايجار لحد ٤٥٠ و٣ شهور تامين',
+    purpose: _rent,
+    type: 'apartment',
+    max: '450',
+  ),
+  _c(
+    'flat for rent under 450 - 12 months',
+    purpose: _rent,
+    type: 'apartment',
+    max: '450',
+  ),
+  _c(
+    'شقة للايجار ابتداء من ٣٠٠ ل ١٢ شهر',
+    purpose: _rent,
+    type: 'apartment',
+    min: '300',
+  ),
+  _c('للبيع لحد 90000 و 2 سنة', purpose: DiscoveryPurpose.sale, max: '90000'),
+  _c(
+    'شقة للايجار من ٢ ل ٣ اشخاص',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار من ٥ ل ١٠ دقايق من الجامعة',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار طابق من ١ ل ٣ بسعر ٤٠٠ دينار',
+    purpose: _rent,
+    type: 'apartment',
+    reviewBudget: true,
+  ),
+  _c(
+    'شقة للايجار ابتداء من ٣٠٠ و٣ غرف',
+    purpose: _rent,
+    type: 'apartment',
+    min: '300',
+    beds: 3,
+  ),
+  _c(
+    'شقة للايجار ابتداء من ٣٠٠ و٢ حمام',
+    purpose: _rent,
+    type: 'apartment',
+    min: '300',
+    baths: 2,
+  ),
 ];
 
+// Joins a price to another numbered fact in many ways. The budget must be the
+// stated price, or be empty with a prompt.
+void _checkCombinations() {
+  const facts = [
+    '3 غرف', '٣ غرف', '2 حمام', '120 متر', 'طابق 3', '6 شهور', '12 شهر', //
+    '2 سنة', '3 bedrooms', '120 sqm', 'floor 3', '12 months', '2 years',
+  ];
+  const joins = [' ', ' و ', ' و', ' ل ', ' ل', ' - ', ', ', '، ', ' and '];
+  const prices = {
+    'لحد 450': ('', '450'),
+    'under 450': ('', '450'),
+    'ابتداء من 300': ('300', ''),
+    'at least 300': ('300', ''),
+    'من 300 الى 450': ('300', '450'),
+    'between 300 and 450': ('300', '450'),
+    '300-450 jod': ('300', '450'),
+    '450 دينار': ('', ''),
+  };
+  final wrong = <String>[];
+  for (final MapEntry(key: price, value: expected) in prices.entries) {
+    for (final fact in facts) {
+      for (final join in joins) {
+        for (final q in ['$price$join$fact', '$fact$join$price']) {
+          final r = interpretListingSearch('apartment for rent $q');
+          final prompted = r.issues.contains(ListingSearchIssue.budget);
+          final empty = r.min.isEmpty && r.max.isEmpty;
+          if ((r.min, r.max) != expected && !(empty && prompted)) {
+            wrong.add('$q => ${r.min}..${r.max}');
+          }
+        }
+      }
+    }
+  }
+  expect(wrong, isEmpty);
+}
+
 void main() {
+  test('a price stays intact beside another number', _checkCombinations);
+
   for (final c in [..._cases, ..._boundaries, ..._reviewed]) {
     test(c.query, () {
       final r = interpretListingSearch(c.query);
