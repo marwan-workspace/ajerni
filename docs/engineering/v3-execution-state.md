@@ -1,5 +1,9 @@
 # Ajerni V3 execution record
 
+## GP1 rent comparisons · 24 December 2026
+
+Branch feat/82-gp1-comparable-rents from ecc7d6a (#82, AI-04). See docs/engineering/amman-valuation.md for private setup. The connected local API matched all 29 benchmark medians and 11 optional ad groups. Verified 297 backend unit, 67 HTTP, 10 AI fixture and 30 Python tests. No change to the individual rental abstention. Check GitHub for final mobile and integration results. Older progress notes below are historical.
+
 ## GP1 language and evaluation follow-up · 24 December 2026
 
 Branch feat/82-rental-research-audit from 2843e65 (#81, #82, #137). Copilot recognizes repair questions comparing landlord and tenant in Arabic or English. Arabic bedroom and bathroom expressions with attached prepositions now apply their count filters. The connected search fixture checks 31 queries including fractional budget boundaries. Backend 295 unit and 67 HTTP checks, 10 AI fixtures, 26 Python tests and 58 focused Flutter tests passed. See the valuation and photo review records below for limitations. Verify current integration on GitHub.
