@@ -30,6 +30,15 @@ String _plain(String text) => text
     .replaceAll(RegExp('[أإآ]'), 'ا')
     .replaceAll('ة', 'ه');
 
+/// A stored place name in the reader's language; unknown names stay as stored.
+String placeName(String stored, {required bool arabic}) {
+  final plain = _plain(stored);
+  for (final MapEntry(key: en, value: ar) in placeNamesAr.entries) {
+    if (_plain(en) == plain || _plain(ar) == plain) return arabic ? ar : en;
+  }
+  return stored;
+}
+
 /// [query] itself plus the other-language spelling when it is a known place.
 List<String> placeSpellings(String query) {
   final plain = _plain(query);

@@ -113,7 +113,7 @@ class SignedContractScreen extends ConsumerWidget {
                               text: TextSpan(
                                 children: [
                                   TextSpan(text: '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
-                                  TextSpan(text: '${context.t('perMonth')} · ${context.t('monthsUnit', {'n': deal.leaseDurationMonths})}', style: context.type.small),
+                                  TextSpan(text: '${context.t('perMonth')} · ${context.count('months', deal.leaseDurationMonths)}', style: context.type.small),
                                 ],
                               ),
                             ),

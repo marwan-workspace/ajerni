@@ -120,7 +120,7 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
                                   Text(context.t('youAreSigning'), style: context.type.small),
                                   Text(listing.title(isAr), style: context.type.cardTitleMedium),
                                   Text(
-                                    '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'} ${context.t('perMonth')} · ${context.t('monthsUnit', {'n': deal.leaseDurationMonths})}',
+                                    '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'} ${context.t('perMonth')} · ${context.count('months', deal.leaseDurationMonths)}',
                                     style: context.type.small,
                                   ),
                                 ],

@@ -164,7 +164,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                     children: [6, 12, 24].map((m) {
                       final selected = _duration == m;
                       return _AppChoiceChip(
-                        label: context.t('monthsUnit', {'n': m}),
+                        label: context.count('months', m),
                         selected: selected,
                         onTap: () => setState(() => _duration = selected ? null : m),
                       );

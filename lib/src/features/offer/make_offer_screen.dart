@@ -198,7 +198,7 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                               initialValue: _durationMonths,
                               decoration: const InputDecoration(prefixIcon: Icon(Icons.calendar_month_outlined)),
                               items: [6, 12, 24]
-                                  .map((m) => DropdownMenuItem(value: m, child: Text(context.t('monthsUnit', {'n': m}))))
+                                  .map((m) => DropdownMenuItem(value: m, child: Text(context.count('months', m))))
                                   .toList(),
                               onChanged: (v) => setState(() => _durationMonths = v ?? _durationMonths),
                             ),
@@ -246,7 +246,7 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                               child: Column(
                                 children: [
                                   KeyValueRow(label: context.t('monthlyRent'), value: '${_rentController.text} ${isAr ? 'دينار' : 'JOD'}'),
-                                  KeyValueRow(label: context.t('leaseDuration'), value: context.t('monthsUnit', {'n': _durationMonths})),
+                                  KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', _durationMonths)),
                                   KeyValueRow(label: context.t('moveInDate'), value: _formatDate(_moveInDate, isAr), showDivider: false),
                                 ],
                               ),

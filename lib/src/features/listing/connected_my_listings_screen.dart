@@ -16,6 +16,7 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../data/repositories/connected_listing_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/owner_listing_repository.dart';
 
@@ -403,7 +404,7 @@ class _OwnedListingCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(listing.title, style: context.type.sectionHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(bilingualTitle(listing.title, arabic: context.isAr), style: context.type.sectionHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 6),
                       Text(listing.city, style: context.type.body),
                       if (listing.priceJod != null) ...[

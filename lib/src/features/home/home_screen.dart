@@ -25,7 +25,7 @@ import '../rentals/rentals_screen.dart' show rentalsTabProvider;
 import '../../data/models/listing.dart';
 import '../../data/repositories/connected_accounts.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/connected_listing_repository.dart' show fallbackListingPhotoAsset;
+import '../../data/repositories/connected_listing_repository.dart' show bilingualTitle, fallbackListingPhotoAsset;
 import '../../data/repositories/owner_listing_repository.dart';
 import '../listing/connected_my_listings_screen.dart';
 import '../listing/smart_search_sheet.dart';
@@ -101,7 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       data: (listings) => Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(context.t('homesCount', {'n': listings.length}), style: context.type.sectionHeading),
+                          Text(context.count('homes', listings.length), style: context.type.sectionHeading),
                           SegmentedToggle(
                             labels: [context.t('listView'), context.t('mapView')],
                             selectedIndex: _viewIndex,
@@ -462,7 +462,7 @@ class _NotificationBell extends ConsumerWidget {
             context.go('/notifications');
             return;
           }
-          context.push('/inbox').then((_) => ref.invalidate(inboxHasUnreadProvider));
+          context.push('/inbox').then((_) => refreshUnread(ref));
         },
         child: Stack(
           clipBehavior: Clip.none,
@@ -629,7 +629,7 @@ class _OwnedListingPreviewRow extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(listing.title, style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(bilingualTitle(listing.title, arabic: isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(
                     listing.priceJod == null ? listing.city : '${listing.priceJod} $currency ${context.t('perMonth')}',

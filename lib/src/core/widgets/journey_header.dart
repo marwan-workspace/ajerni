@@ -46,9 +46,7 @@ class JourneyHeader extends StatelessWidget {
                 _HeaderIconButton(
                   icon: useCloseIcon
                       ? Icons.close
-                      : (Directionality.of(context) == TextDirection.rtl
-                          ? Icons.arrow_forward
-                          : Icons.arrow_back),
+                      : (Icons.arrow_back),
                   onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(width: 12),

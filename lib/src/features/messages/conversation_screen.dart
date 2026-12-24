@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
+import '../../core/providers/inbox_providers.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/sticky_action_bar.dart';
+import '../../data/repositories/connected_inbox.dart';
 import '../../data/repositories/connected_messaging.dart';
 import '../moderation/report_dialog.dart';
 
@@ -66,12 +68,31 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         _next = page.nextCursor;
         _loading = false;
       });
+      await _clearAlerts();
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _failed = error;
         _loading = false;
       });
+    }
+  }
+
+  /// The messages are on screen now, so their inbox alerts are read too.
+  /// Best effort: a failure only leaves the dot showing.
+  Future<void> _clearAlerts() async {
+    try {
+      await ref.read(authControllerProvider.notifier).authenticated((account) async {
+        final inbox = PrivateInboxRepository(account);
+        for (final notice in (await inbox.list(unreadOnly: true)).items) {
+          if (notice.kind == 'message_received' && notice.resourceId == widget.conversationId) {
+            await inbox.markRead(notice.id);
+          }
+        }
+      });
+      if (mounted) refreshUnread(ref);
+    } on Exception catch (error) {
+      debugPrint('Message alerts not cleared: ${error.runtimeType}');
     }
   }
 

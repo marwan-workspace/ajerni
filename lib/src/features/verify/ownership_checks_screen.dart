@@ -11,6 +11,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../data/repositories/connected_listing_repository.dart';
 import '../../data/repositories/owner_listing_repository.dart';
 
 /// Pick one of your listings to send for the simulated ownership review.
@@ -51,7 +52,7 @@ class OwnershipChecksScreen extends ConsumerWidget {
                         for (final listing in open)
                           LinkCard(
                             icon: Icons.apartment_outlined,
-                            title: listing.title,
+                            title: bilingualTitle(listing.title, arabic: context.isAr),
                             subtitle: listing.city,
                             onTap: () => context.push('/ownership/${listing.id}'),
                           ),

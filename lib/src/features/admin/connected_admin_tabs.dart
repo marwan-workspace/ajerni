@@ -10,6 +10,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/paged_list.dart';
+import '../../data/repositories/connected_listing_repository.dart';
 import '../../data/repositories/conversation_reports_repository.dart';
 import '../../data/repositories/listing_moderation_repository.dart';
 import '../moderation/case_screen.dart';
@@ -86,7 +87,7 @@ class _ModerationQueueTabState extends ConsumerState<ModerationQueueTab> {
       ),
       const SizedBox(height: 14),
       _StatusPicker(
-        prefix: 'moderationStatus_',
+        prefix: _queue == ModerationQueue.reports ? 'reportStatus_' : 'appealStatus_',
         values: _queue.statuses,
         value: _status,
         onChanged: (status) => setState(() => _status = status),
@@ -149,7 +150,7 @@ class FalseListingsTab extends ConsumerWidget {
             for (final listing in [signal.first, signal.second])
               LinkCard(
                 icon: Icons.apartment_outlined,
-                title: listing.title,
+                title: bilingualTitle(listing.title, arabic: context.isAr),
                 subtitle: listing.city,
                 onTap: () => openListing(context, listing.id),
               ),

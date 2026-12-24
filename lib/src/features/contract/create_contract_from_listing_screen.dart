@@ -128,7 +128,7 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
                                 ),
                                 KeyValueRow(
                                   label: context.t('leaseDuration'),
-                                  value: context.t('monthsUnit', {'n': _durationMonths}),
+                                  value: context.count('months', _durationMonths),
                                 ),
                                 KeyValueRow(
                                   label: context.t('landlord'),

@@ -70,7 +70,7 @@ class VerifyIdentityScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '${context.t('monthsUnit', {'n': deal.leaseDurationMonths})} · ${context.t('startsOn', {'date': ltr('${deal.leaseStart.day}/${deal.leaseStart.month}/${deal.leaseStart.year}')})}',
+                                    '${context.count('months', deal.leaseDurationMonths)} · ${context.t('startsOn', {'date': ltr('${deal.leaseStart.day}/${deal.leaseStart.month}/${deal.leaseStart.year}')})}',
                                     style: context.type.small,
                                   ),
                                 ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/copilot/copilot_bubble.dart';
+import '../providers/inbox_providers.dart';
 import '../theme/app_colors.dart';
 import 'app_bottom_nav.dart';
 
@@ -9,12 +11,12 @@ import 'app_bottom_nav.dart';
 /// Each branch keeps its own navigation stack via [StatefulShellRoute], so
 /// switching tabs never discards history and the system back button pops
 /// within the active tab before it ever reaches "exit app".
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
   const AppShell({super.key, required this.navigationShell});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.sand,
       body: Stack(
@@ -27,10 +29,11 @@ class AppShell extends StatelessWidget {
             bottom: 0,
             child: AppBottomNav(
               currentIndex: navigationShell.currentIndex,
-              onTap: (index) => navigationShell.goBranch(
-                index,
-                initialLocation: index == navigationShell.currentIndex,
-              ),
+              messagesUnread: ref.watch(messagesHaveUnreadProvider),
+              onTap: (index) {
+                refreshUnread(ref);
+                navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
+              },
             ),
           ),
         ],

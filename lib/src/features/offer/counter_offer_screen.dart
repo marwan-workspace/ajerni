@@ -110,7 +110,7 @@ class CounterOfferScreen extends ConsumerWidget {
                               ),
                             ),
                             const Divider(height: 1),
-                            KeyValueRow(label: context.t('leaseDuration'), value: context.t('monthsUnit', {'n': deal.leaseDurationMonths})),
+                            KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', deal.leaseDurationMonths)),
                             KeyValueRow(
                               label: context.t('moveInDate'),
                               value: '${deal.moveInDate.day}/${deal.moveInDate.month}/${deal.moveInDate.year}',

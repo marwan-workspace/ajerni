@@ -334,9 +334,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                   onPressed: () =>
                       context.canPop() ? context.pop() : context.go('/welcome'),
                   icon: Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? Icons.arrow_forward
-                        : Icons.arrow_back,
+                    Icons.arrow_back,
                     color: AppColors.textMain,
                   ),
                 ),

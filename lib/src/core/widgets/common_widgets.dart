@@ -85,7 +85,9 @@ class DirectionalIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final child = Icon(icon, color: color, size: size);
-    return isRtl ? Transform.flip(flipX: true, child: child) : child;
+    // Many Material icons already mirror themselves; flipping those again
+    // would point them the wrong way.
+    return isRtl && !icon.matchTextDirection ? Transform.flip(flipX: true, child: child) : child;
   }
 }
 

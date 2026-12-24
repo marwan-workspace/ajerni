@@ -8,11 +8,10 @@ import 'glass_surface.dart';
 class NavTab {
   final IconData icon;
   final String labelKey;
-  final bool showDot;
-  const NavTab(this.icon, this.labelKey, {this.showDot = false});
+  const NavTab(this.icon, this.labelKey);
 
   static const home = NavTab(Icons.home_outlined, 'navHome');
-  static const messages = NavTab(Icons.chat_bubble_outline, 'navMessages', showDot: true);
+  static const messages = NavTab(Icons.chat_bubble_outline, 'navMessages');
   static const rentals = NavTab(Icons.description_outlined, 'navRentals');
   static const valuation = NavTab(Icons.insights_outlined, 'navPrices');
   static const profile = NavTab(Icons.person_outline, 'navProfile');
@@ -25,7 +24,9 @@ class NavTab {
 class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
-  const AppBottomNav({super.key, required this.currentIndex, required this.onTap});
+  /// Marks the Messages tab while something there is unread.
+  final bool messagesUnread;
+  const AppBottomNav({super.key, required this.currentIndex, required this.onTap, this.messagesUnread = false});
 
   static const tabs = [NavTab.home, NavTab.messages, NavTab.rentals, NavTab.valuation, NavTab.profile];
 
@@ -70,7 +71,7 @@ class AppBottomNav extends StatelessWidget {
                         clipBehavior: Clip.none,
                         children: [
                           Icon(tab.icon, color: active ? AppColors.green : AppColors.navInactive, size: 22),
-                          if (tab.showDot)
+                          if (messagesUnread && tab == NavTab.messages)
                             const Positioned(
                               right: -2,
                               top: -2,

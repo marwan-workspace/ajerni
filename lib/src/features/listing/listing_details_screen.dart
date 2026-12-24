@@ -163,7 +163,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Column(
                               children: [
-                                KeyValueRow(label: context.t('leaseDuration'), value: context.t('monthsUnit', {'n': listing.leaseDurationMonths})),
+                                KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', listing.leaseDurationMonths)),
                                 KeyValueRow(label: context.t('paymentSchedule'), value: context.t(listing.paymentScheduleKey)),
                                 KeyValueRow(
                                   label: context.t('utilities'),
@@ -262,7 +262,6 @@ class _ImageHeaderState extends ConsumerState<_ImageHeader> {
   @override
   Widget build(BuildContext context) {
     final listing = widget.listing;
-    final isAr = Directionality.of(context) == TextDirection.rtl;
     final galleryUrls = ref.watch(listingPhotoUrlsProvider(listing.id)).value ?? const <String>[];
     final photoUrls = galleryUrls.isNotEmpty
         ? galleryUrls
@@ -289,7 +288,7 @@ class _ImageHeaderState extends ConsumerState<_ImageHeader> {
                     tint: AppColors.surfaceMuted,
                     tintOpacity: 1,
                     onTap: () => Navigator.of(context).maybePop(),
-                    child: Icon(isAr ? Icons.arrow_forward : Icons.arrow_back, color: AppColors.textMain),
+                    child: Icon(Icons.arrow_back, color: AppColors.textMain),
                   ),
                 ),
                 const SizedBox(width: 12),

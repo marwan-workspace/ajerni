@@ -1,3 +1,4 @@
+import '../../core/geo/place_names.dart';
 import '../models/listing.dart';
 import 'connected_api.dart';
 import 'listing_repository.dart';
@@ -18,6 +19,14 @@ const _cityAr = {'Amman': 'عمّان', 'Irbid': 'إربد', 'Zarqa': 'الزر�
   final latin = parts.where((p) => !_arabic.hasMatch(p)).toList();
   final arabic = parts.where(_arabic.hasMatch).toList();
   return (en: latin.join(' · '), ar: arabic.join(' · '));
+}
+
+/// One language of a stored title such as "English title · area · Arabic title".
+String bilingualTitle(String stored, {required bool arabic}) {
+  final title = _bilingual(stored);
+  final wanted = arabic ? title.ar : title.en;
+  final other = arabic ? title.en : title.ar;
+  return (wanted.isEmpty ? other : wanted).split(' · ').first;
 }
 
 /// Bundled stock photo for a listing id, used when the listing has no
@@ -42,10 +51,8 @@ Listing? listingFromBackend(
 
   final id = json['id'] as String;
   final rawTitle = json['title'] as String? ?? '';
-  final title = _bilingual(rawTitle);
-  // The title is "English title · neighborhood · Arabic title": keep only the first English part.
-  final titleEn = title.en.split(' · ').first;
-  final titleAr = title.ar.isEmpty ? titleEn : title.ar.split(' · ').first;
+  final titleEn = bilingualTitle(rawTitle, arabic: false);
+  final titleAr = bilingualTitle(rawTitle, arabic: true);
   final description = _bilingual(json['description'] as String?);
   final neighborhood = (json['neighborhood'] as String?) ?? '';
   final city = (json['city'] as String?) ?? '';
@@ -74,8 +81,8 @@ Listing? listingFromBackend(
     ownerVerified: false,
     titleEn: titleEn,
     titleAr: titleAr,
-    areaEn: neighborhood,
-    areaAr: neighborhood,
+    areaEn: placeName(neighborhood, arabic: false),
+    areaAr: placeName(neighborhood, arabic: true),
     cityEn: city,
     cityAr: _cityAr[city] ?? city,
     priceJod: price,

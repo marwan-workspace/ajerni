@@ -30,7 +30,7 @@ int? leaseMonths(DateTime start, DateTime? end) {
 /// "12 months", or the end date when the term isn't a whole number of months.
 String leaseLength(BuildContext context, DateTime start, DateTime? end) {
   final months = leaseMonths(start, end);
-  if (months != null) return context.t('monthsUnit', {'n': months});
+  if (months != null) return context.count('months', months);
   return end == null ? context.t('leaseOpenEnded') : context.t('leaseUntil', {'date': formatDay(context, end)});
 }
 
@@ -130,7 +130,7 @@ class LeaseTermsFields extends StatelessWidget {
                 DropdownMenuItem(
                   value: n,
                   child: Text(
-                    n == 0 ? leaseLength(context, controller.start, controller.end) : context.t('monthsUnit', {'n': n}),
+                    n == 0 ? leaseLength(context, controller.start, controller.end) : context.count('months', n),
                   ),
                 ),
             ],

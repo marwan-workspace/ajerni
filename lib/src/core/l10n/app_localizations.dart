@@ -14,6 +14,20 @@ class AppLocalizations {
     return result!;
   }
 
+  /// A counted noun, such as "12 months". Arabic has separate forms for one,
+  /// two, 3 to 10, and 11 or more.
+  String count(String noun, int n) => t(
+    '${noun}_${switch (n) {
+      1 => 'one',
+      2 => 'two',
+      _ => switch (n % 100) {
+        >= 3 && <= 10 => 'few',
+        _ => 'many',
+      },
+    }}',
+    {'n': n},
+  );
+
   Map<String, String> get _map => locale.languageCode == 'ar' ? arStrings : enStrings;
 
   /// Translate [key], substituting any `{param}` placeholders from [params].
@@ -47,4 +61,6 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
 extension AppLocalizationsContext on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
   String t(String key, [Map<String, Object>? params]) => l10n.t(key, params);
+  bool get isAr => l10n.locale.languageCode == 'ar';
+  String count(String noun, int n) => l10n.count(noun, n);
 }

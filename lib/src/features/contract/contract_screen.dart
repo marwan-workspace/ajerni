@@ -247,7 +247,7 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
             KeyValueRow(label: context.t('startsLabel'), value: formatDay(context, version.startsOn)),
             if (version.endsOn != null)
               KeyValueRow(label: context.t('endsLabel'), value: formatDay(context, version.endsOn!)),
-            KeyValueRow(label: context.t('paymentLabel'), value: context.t('monthlyOnThe1st'), showDivider: false),
+            KeyValueRow(label: context.t('paymentLabel'), value: context.t('monthly'), showDivider: false),
           ],
         ),
         const SizedBox(height: 22),
