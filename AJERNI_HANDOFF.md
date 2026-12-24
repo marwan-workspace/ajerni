@@ -1,5 +1,9 @@
 # Ajerni — current engineering and workspace handoff
 
+## GP1 acceptance handoff · 24 December 2026
+
+Read [the acceptance record](docs/engineering/gp1-final-engineering-acceptance.md) first (#137). It covers `dev` at `a2a0e04` and contains documentation only. It lists the checks rerun, the checks skipped, the remaining work in order and the report corrections. The emulator rehearsal and the Flutter, integration and database reruns are still to do.
+
 ## GP1 rent comparisons · 24 December 2026
 
 Branch feat/82-gp1-comparable-rents from ecc7d6a (#82, AI-04). See docs/engineering/amman-valuation.md for private setup. The connected local API matched all 29 benchmark medians and 11 optional ad groups. Verified 297 backend unit, 67 HTTP, 10 AI fixture and 30 Python tests. No change to the individual rental abstention. Check GitHub for final mobile and integration results. Older progress notes below are historical.
