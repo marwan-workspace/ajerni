@@ -73,3 +73,7 @@ The bounded matcher accepts additional phrasing for lease start, maintenance and
 ## End-of-lease boundaries (#81)
 
 Nine additional authored cases initially failed and now pass. The router accepts bounded maintenance, subletting and commencement expressions in English and Arabic. It declines questions about handover or repair liability at the end of a lease where the available passages do not establish the answer. The 33 routing examples are development regressions. The separate 24-case local check also verifies controller responses and 16 source references. Neither test constitutes legal review.
+
+## Bilingual paraphrase evaluation · 24 December 2026
+
+A separate AI agent proposed 16 synthetic questions before seeing the router. On a5d8f91 the router recognized 0 of 10 intended topics and refused all six unsupported prompts. After vocabulary and phrase changes it recognized 8 of 10 and refused the same six. The two misses concern apartment care and a broken heater without explicit rental context. With tenant or leased-apartment context both route correctly. Keep these as regression cases in rental-scope.spec.ts. This is a tuned topic test. It does not measure legal accuracy, resolve specific dates or establish independent human acceptance. Both referenced PDFs matched recorded hashes on recheck. Qualified Jordanian legal and bilingual citation review remains pending.

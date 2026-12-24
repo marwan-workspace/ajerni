@@ -16,6 +16,18 @@ function normalize(v: string) {
     .replace(/\bin charge of (?=(?:(?:ordinary|routine) )?(?:upkeep|maintenance|repairs)\b)/gu, 'responsible for ')
     .replace(/\blease take effect\b/gu, 'lease start')
     .replace(/\brent out (part of )?((?:a |the )?(?:rented )?(?:apartment|home|flat)) to another person\b/gu, 'sublet $1$2')
+    .replace(/\btenancy\b/gu, 'lease')
+    .replace(/\bupfront\b/gu, 'advance')
+    .replace(/\bgives no start date\b/gu, 'without start date')
+    .replace(/^what condition (.+) when (?:the )?(landlord|lessor) gives (?:me|us|the tenant) the keys$/u, 'what condition $1 at handover by $2')
+    .replace(/\b(landlord|lessor) gives (?:me|us|the tenant) the keys\b/gu, '$1 deliver keys')
+    .replace(/\bleaking (?:water )?pipe\b/gu, 'defect')
+    .replace(/\b(landlord|lessor) (consent|permission) to rent out (?:a|my|the) (?:spare )?room\b/gu, '$1 $2 to sublet part of the property')
+    .replace(/(^| )اجره(?= |$)/gu, '$1الاجره')
+    .replace(/(^| )كمستاجر(?= |$)/gu, '$1المستاجر')
+    .replace(/(^| )اقسطها(?= |$)/gu, '$1تقسيط')
+    .replace(/(^| )احافظ(?= |$)/gu, '$1المحافظه')
+    .replace(/(^| )ارجع(?= |$)/gu, '$1ارجاع')
     .replace(/يدخل عقد الايجار حيز التنفيذ/gu, 'يبدا عقد الايجار')
     .replace(/تاجير (جزء من )?الشقه لشخص اخر/gu, 'تاجير $1الشقه للغير')
     .replace(/\bsub-let(ting)?\b/gu, 'sublet$1')
@@ -70,6 +82,13 @@ const anchors: Record<Topic, Set<string>> = {
   addendum: words('addendum annex ملحق الملحق'),
   certificate: words('qr certificate شهادة الشهادة'),
 };
+const phrasing: Partial<Record<Topic, Set<string>>> = {
+  payment: words('monthly instead year السنة ولا'),
+  start: words('if وقعنا اليوم بس أول الشهر الجاي أي يوم'),
+  care: words('مني عشان وأنا ساكن فيها'),
+  repairs: words('السخان إذا خرب حاله'),
+  return: words('لما يخلص للمالك'),
+};
 const allowed = new Set([
   ...rental,
   ...context,
@@ -90,8 +109,6 @@ export function matchTopic(question: string): Query | undefined {
   )
     return;
   const tokens = [...words(question)];
-  if (!tokens.some((w) => rental.has(w)) || tokens.some((w) => !allowed.has(w)))
-    return;
   const includes = (r: RegExp) => tokens.some((w) => r.test(w));
   const hits = (Object.keys(anchors) as Topic[]).filter((t) =>
     tokens.some((w) => anchors[t].has(w)),
@@ -109,6 +126,9 @@ export function matchTopic(question: string): Query | undefined {
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
+  if (tokens.some((w) => !allowed.has(w) && !phrasing[topic]?.has(w))) return;
+  const contractReturn = topic === 'return' && tokens.includes('العقد') && tokens.includes('للمالك') && tokens.includes('يخلص');
+  if (!contractReturn && !tokens.some((w) => rental.has(w))) return;
   // The handover and upkeep passages do not resolve end-of-lease claims.
   if (
     (topic === 'handover' || topic === 'repairs') &&
