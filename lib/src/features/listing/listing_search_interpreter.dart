@@ -130,12 +130,12 @@ final _bedroomNumeric = RegExp(
       r'])([0-9]{1,2})\s*[- ]?(?:bedrooms?|beds?|br|rooms?|غرف(?:ة|ه)?(?:\s+نوم)?)(?![a-z0-9\u0621-\u064a])',
 );
 final _bedroomDualAr = RegExp(
-  r'(?:^|[^' + _letters + r'])و?(?:غرفتين(?:\s+نوم)?)(?![a-z0-9\u0621-\u064a])',
+  r'(?:^|[^' + _letters + r'])و?ب?غرفتين(?:\s+نوم)?(?![a-z0-9\u0621-\u064a])',
 );
 final _bedroomSingleAr = RegExp(
   r'(?:^|[^' +
       _letters +
-      r'])و?(?:غرف[هة]\s+(?:نوم|واحد[هة]))(?![a-z0-9\u0621-\u064a])',
+      r'])و?ب?غرف[هة]\s+(?:نوم|واحد[هة])(?![a-z0-9\u0621-\u064a])',
 );
 
 final _bathroomNumeric = RegExp(
@@ -144,10 +144,10 @@ final _bathroomNumeric = RegExp(
       r'])([0-9]{1,2})\s*[- ]?(?:bathrooms?|baths?|حمام(?:ات)?)(?![a-z0-9\u0621-\u064a])',
 );
 final _bathroomDualAr = RegExp(
-  r'(?:^|[^' + _letters + r'])و?(?:حمامين)(?![a-z0-9\u0621-\u064a])',
+  r'(?:^|[^' + _letters + r'])و?ب?حمامين(?![a-z0-9\u0621-\u064a])',
 );
 final _bathroomSingleAr = RegExp(
-  r'(?:^|[^' + _letters + r'])و?(?:حمام\s+واحد)(?![a-z0-9\u0621-\u064a])',
+  r'(?:^|[^' + _letters + r'])و?ب?حمام\s+واحد(?![a-z0-9\u0621-\u064a])',
 );
 
 const _areaUnit =

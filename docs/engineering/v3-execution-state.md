@@ -1,5 +1,9 @@
 # Ajerni V3 execution record
 
+## GP1 language and evaluation follow-up · 24 December 2026
+
+Branch feat/82-rental-research-audit from 2843e65 (#81, #82, #137). Copilot recognizes repair questions comparing landlord and tenant in Arabic or English. Arabic bedroom and bathroom expressions with attached prepositions now apply their count filters. The connected search fixture checks 31 queries including fractional budget boundaries. Backend 295 unit and 67 HTTP checks, 10 AI fixtures, 26 Python tests and 58 focused Flutter tests passed. See the valuation and photo review records below for limitations. Verify current integration on GitHub.
+
 ## AI verification · 24 December 2026
 
 Branch feat/82-independent-ai-validation from a5d8f91 (#81, #82). Backend 288 unit and 67 HTTP, 10 AI fixtures, 26 Python tests and disposable PostgreSQL replay with restore passed. See jordan-copilot.md, amman-valuation.md and g3-false-listings-detection.md for dated results and remaining evidence. Recheck GitHub for integration status. No model publication, production change or private data committed.

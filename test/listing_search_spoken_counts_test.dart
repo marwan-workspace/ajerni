@@ -176,6 +176,19 @@ void main() {
       });
     }
   }
+  test('Arabic attached prefixes preserve room counts and budget', () {
+    final result = interpretListingSearch(
+      'شقة للإيجار في عمان بغرفتين وبحمامين لحد ٤٥٠ دينار',
+    );
+    expect(result.minBedrooms, 2);
+    expect(result.minBathrooms, 2);
+    expect(result.max, '450');
+    expect(result.issues, isEmpty);
+
+    final single = interpretListingSearch('شقة بغرفة نوم وبحمام واحد');
+    expect(single.minBedrooms, 1);
+    expect(single.minBathrooms, 1);
+  });
   test('spoken counts leave manual specifications and limits intact', () {
     const manual = PublicListingQuery(
       minBedrooms: 4,
