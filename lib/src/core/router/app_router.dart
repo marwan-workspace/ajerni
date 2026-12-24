@@ -15,20 +15,28 @@ import '../../features/listing/create_listing_screen.dart';
 import '../../features/listing/connected_listing_editor_screen.dart';
 import '../../features/listing/connected_my_listings_screen.dart';
 import '../../data/repositories/connected_accounts.dart';
+import '../../data/repositories/tenancy_repository.dart' show TenancyArea;
 import '../../features/listing/search_filters_screen.dart';
 import '../../features/offer/make_offer_screen.dart';
 import '../../features/offer/owner_offer_screen.dart';
 import '../../features/offer/counter_offer_screen.dart';
+import '../../features/offer/offer_screen.dart';
 import '../../features/verify/verify_identity_screen.dart';
 import '../../features/contract/create_contract_from_listing_screen.dart';
 import '../../features/contract/review_contract_screen.dart';
+import '../../features/contract/contract_screen.dart';
+import '../../features/contract/connected_sign_screen.dart';
+import '../../features/contract/property_history_screen.dart';
 import '../../features/contract/sign_contract_screen.dart';
 import '../../features/contract/signed_contract_screen.dart';
 import '../../features/contract/verify_contract_code_screen.dart';
 import '../../features/rentals/rentals_screen.dart';
+import '../../features/rentals/tenancy_item_screen.dart';
+import '../../features/rentals/tenancy_list_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/messages/messages_screen.dart';
 import '../../features/messages/conversation_screen.dart';
+import '../../features/messages/viewings_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/my_listings_screen.dart';
@@ -203,6 +211,39 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/conversation/:id',
         builder: (c, s) => ConversationScreen(conversationId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/conversation/:id/viewings',
+        builder: (c, s) => ViewingsScreen(conversationId: s.pathParameters['id']!),
+      ),
+      GoRoute(path: '/viewings/:id', builder: (c, s) => ViewingScreen(viewingId: s.pathParameters['id']!)),
+      GoRoute(path: '/offers/:id', builder: (c, s) => OfferScreen(offerId: s.pathParameters['id']!)),
+      GoRoute(path: '/contracts/:id', builder: (c, s) => ContractScreen(contractId: s.pathParameters['id']!)),
+      GoRoute(
+        path: '/contracts/:id/history',
+        builder: (c, s) => PropertyHistoryScreen(contractId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/contracts/:id/sign/:version/:digest',
+        builder: (c, s) => ConnectedSignScreen(
+          contractId: s.pathParameters['id']!,
+          versionId: s.pathParameters['version']!,
+          digest: s.pathParameters['digest']!,
+        ),
+      ),
+      GoRoute(
+        path: '/contracts/:id/tenancy/:area',
+        builder: (c, s) => TenancyListScreen(
+          contractId: s.pathParameters['id']!,
+          area: TenancyArea.values.byName(s.pathParameters['area']!),
+        ),
+      ),
+      GoRoute(
+        path: '/tenancy/:area/:id',
+        builder: (c, s) => TenancyItemScreen(
+          area: TenancyArea.values.byName(s.pathParameters['area']!),
+          itemId: s.pathParameters['id']!,
+        ),
       ),
       GoRoute(path: '/identity', builder: (c, s) => const IdentityDemoScreen()),
       GoRoute(path: '/saved-searches', builder: (c, s) => const SavedSearchesScreen()),

@@ -57,8 +57,13 @@ class KeyValueRow extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: context.type.bodyMuted),
-              ltrValue ? LtrText(value, style: valueStyle) : Text(value, style: valueStyle),
+              Flexible(child: Text(label, style: context.type.bodyMuted)),
+              const SizedBox(width: 12),
+              Flexible(
+                child: ltrValue
+                    ? LtrText(value, style: valueStyle)
+                    : Text(value, style: valueStyle, textAlign: TextAlign.end),
+              ),
             ],
           ),
         ),

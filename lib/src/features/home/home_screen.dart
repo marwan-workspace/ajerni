@@ -5,6 +5,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/providers/deal_controller.dart';
+import '../../core/providers/rental_journey_providers.dart';
 import '../../core/providers/inbox_providers.dart';
 import '../../core/providers/listing_filter.dart';
 import '../../core/providers/repository_providers.dart';
@@ -20,6 +21,7 @@ import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/deal.dart';
+import '../rentals/rentals_screen.dart' show rentalsTabProvider;
 import '../../data/models/listing.dart';
 import '../../data/repositories/connected_accounts.dart';
 import '../../data/repositories/connected_api.dart';
@@ -203,8 +205,16 @@ class _OwnerHomeBody extends ConsumerWidget {
 
     if (connected) {
       final ownedAsync = ref.watch(ownedListingsProvider);
+      final openOffers = ref
+          .watch(rentalOffersProvider)
+          .valueOrNull
+          ?.where((offer) => offer.isOpen && offer.lessorId == user.id)
+          .length;
       return RefreshIndicator(
-        onRefresh: () async => ref.invalidate(ownedListingsProvider),
+        onRefresh: () async {
+          ref.invalidate(ownedListingsProvider);
+          ref.invalidate(rentalOffersProvider);
+        },
         color: AppColors.green,
         backgroundColor: AppColors.card,
         child: CustomScrollView(
@@ -229,9 +239,12 @@ class _OwnerHomeBody extends ConsumerWidget {
                       child: _StatCard(
                         icon: Icons.local_offer_outlined,
                         label: context.t('pendingOffersCount'),
-                        value: hasPendingOffer ? '1' : '0',
-                        onTap: hasPendingOffer ? () => context.push('/owner-offer') : null,
-                        highlighted: hasPendingOffer,
+                        value: openOffers == null ? '—' : '$openOffers',
+                        onTap: () {
+                          ref.read(rentalsTabProvider.notifier).state = 1;
+                          context.go('/rentals');
+                        },
+                        highlighted: (openOffers ?? 0) > 0,
                       ),
                     ),
                   ],

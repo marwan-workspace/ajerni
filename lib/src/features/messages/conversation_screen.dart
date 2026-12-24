@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
@@ -118,7 +119,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final listing = conversation == null ? null : ref.watch(listingByIdProvider(conversation.propertyId)).valueOrNull;
     return Scaffold(
       backgroundColor: AppColors.sand,
-      appBar: GlassAppBar(title: listing?.title(isAr) ?? context.t('navMessages')),
+      appBar: GlassAppBar(
+        title: listing?.title(isAr) ?? context.t('navMessages'),
+        actions: [
+          IconButton(
+            tooltip: context.t('viewingsTitle'),
+            onPressed: conversation == null ? null : () => context.push('/conversation/${conversation.id}/viewings'),
+            icon: const Icon(Icons.event_outlined),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: _loading
             ? const LogoLoadingView()

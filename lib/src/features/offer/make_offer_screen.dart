@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
+import '../../core/providers/connected_call.dart';
+import '../../core/providers/rental_journey_providers.dart';
 import '../../core/providers/deal_controller.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_colors.dart';
@@ -13,9 +15,13 @@ import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_header.dart';
+import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/lease_terms_fields.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/listing.dart';
+import '../../data/repositories/rental_offers_repository.dart';
+import 'offer_screen.dart' show isFinalAnswer, offerErrorKey;
 
 class MakeOfferScreen extends ConsumerStatefulWidget {
   final String listingId;
@@ -29,8 +35,11 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
   late final TextEditingController _rentController;
   final _messageController = TextEditingController();
   int _durationMonths = 12;
-  DateTime _moveInDate = DateTime(2026, 12, 1);
+  DateTime _moveInDate = defaultMoveIn();
   Listing? _listing;
+  RentalOfferCommand? _pending;
+  bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
@@ -40,7 +49,7 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
       if (listing != null && mounted) {
         setState(() {
           _listing = listing;
-          _rentController.text = (listing.priceJod - 20).toString();
+          _rentController.text = (ref.isConnected ? listing.priceJod : listing.priceJod - 20).toString();
         });
       }
     });
@@ -57,15 +66,48 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _moveInDate,
-      firstDate: DateTime(2026, 1, 1),
-      lastDate: DateTime(2028, 12, 31),
+      firstDate: DateUtils.dateOnly(DateTime.now()),
+      lastDate: DateTime(DateTime.now().year + 2, 12, 31),
     );
     if (picked != null) setState(() => _moveInDate = picked);
+  }
+
+  /// Sends the offer to the owner. A command that got no clear answer is kept,
+  /// so pressing the button again can never create a second offer.
+  Future<void> _sendConnected(Listing listing) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final command = _pending ??= RentalOfferCommand.create(
+        listing.id,
+        RentalOfferTerms(
+          monthlyRent: _rentController.text,
+          startsOn: _moveInDate,
+          endsOn: leaseEnd(_moveInDate, _durationMonths),
+          notes: _messageController.text,
+        ),
+      );
+      final id = await ref.connected(() => ref.read(rentalOffersRepositoryProvider).send(command));
+      ref.invalidate(rentalOffersProvider);
+      if (mounted) context.pushReplacement('/offers/$id');
+    } catch (error) {
+      if (isFinalAnswer(error)) _pending = null;
+      if (mounted) setState(() => _error = offerErrorKey(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _send() {
     final listing = _listing;
     if (listing == null) return;
+    if (ref.isConnected) {
+      _sendConnected(listing);
+      return;
+    }
     final amount = int.tryParse(_rentController.text) ?? listing.priceJod;
     final user = ref.read(authControllerProvider);
     ref.read(dealControllerProvider.notifier).startOffer(
@@ -211,6 +253,8 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                             ),
                             const SizedBox(height: 14),
                             Text(context.t('ownerCanRespondNote'), style: context.type.small),
+                            if (_error != null) ...[const SizedBox(height: 14), ErrorNote(_error!)],
+                            if (_busy) const BusyBar(),
                           ],
                         ),
                       ),
@@ -222,7 +266,10 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                   end: 0,
                   bottom: 0,
                   child: StickyActionBar(
-                    child: PrimaryButton(label: context.t('sendOffer'), onPressed: _send),
+                    child: PrimaryButton(
+                      label: context.t(_pending != null && !_busy ? 'offerRetryAction' : 'sendOffer'),
+                      onPressed: _busy ? null : _send,
+                    ),
                   ),
                 ),
               ],

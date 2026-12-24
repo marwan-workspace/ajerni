@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
@@ -20,6 +21,28 @@ const _knownKinds = {
 };
 
 String _kindKey(String kind) => _knownKinds.contains(kind) ? 'inbox_$kind' : 'inboxUnknown';
+
+/// The page a notification is about, or null when there is nothing to open.
+String? noticeRoute(String kind, String resourceId) {
+  if (!RegExp(r'^[A-Za-z0-9-]{1,64}$').hasMatch(resourceId)) return null;
+  return switch (kind) {
+    'message_received' => '/conversation/$resourceId',
+    'saved_search_match' => '/details/$resourceId',
+    'payment_due_reminder' => '/tenancy/rent/$resourceId',
+    _ when kind.startsWith('viewing_') => '/viewings/$resourceId',
+    _ when kind.startsWith('offer_') => '/offers/$resourceId',
+    _ when kind.startsWith('maintenance_') => '/tenancy/maintenance/$resourceId',
+    'contract_version_reviewed' ||
+    'demo_tenancy_active' ||
+    'tenancy_active' ||
+    'demo_renewal_draft' ||
+    'renewal_draft' ||
+    'renewal_proposed' ||
+    'renewal_responded' ||
+    'lease_expiry_reminder' => '/contracts/$resourceId',
+    _ => null,
+  };
+}
 
 String _when(DateTime time) {
   final t = time.toLocal();
@@ -202,7 +225,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-        onTap: () => _markRead(n),
+        onTap: () {
+          _markRead(n);
+          final route = noticeRoute(n.kind, n.resourceId);
+          if (route != null) context.push(route);
+        },
         child: InfoCard(
           child: Row(
             children: [

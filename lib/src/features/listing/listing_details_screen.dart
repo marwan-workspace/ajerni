@@ -16,6 +16,7 @@ import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/favorite_button.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/amenities.dart';
 import '../../data/models/listing.dart';
@@ -26,7 +27,7 @@ const _amenityLabelsAr = amenityLabelsAr;
 
 /// Opens (or resumes) the real conversation with this listing's owner; in
 /// mock mode there is no backend to talk to, so it just explains that.
-Future<void> _messageOwner(BuildContext context, WidgetRef ref, String listingId) async {
+Future<void> _messageOwner(BuildContext context, WidgetRef ref, String listingId, {bool viewing = false}) async {
   final auth = ref.read(authControllerProvider.notifier);
   if (!auth.isConnected) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('messagingPlaceholder'))));
@@ -36,6 +37,7 @@ Future<void> _messageOwner(BuildContext context, WidgetRef ref, String listingId
     final conversation = await auth.authenticated((account) => MessagingRepository(account).open(listingId));
     if (!context.mounted) return;
     context.push('/conversation/${conversation.id}');
+    if (viewing) context.push('/conversation/${conversation.id}/viewings');
   } catch (_) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('conversationOpenFailed'))));
@@ -191,6 +193,15 @@ class ListingDetailsScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
+                          if (ref.read(authControllerProvider.notifier).isConnected) ...[
+                            const SizedBox(height: 10),
+                            LinkCard(
+                              icon: Icons.event_outlined,
+                              title: context.t('viewingRequest'),
+                              subtitle: context.t('viewingRequestHint'),
+                              onTap: () => _messageOwner(context, ref, listing.id, viewing: true),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -251,7 +262,7 @@ class _ImageHeaderState extends ConsumerState<_ImageHeader> {
     final pageIndex = _page.clamp(0, photoUrls.isEmpty ? 0 : photoUrls.length - 1);
     final counterLabel = photoUrls.length > 1
         ? '${pageIndex + 1} / ${photoUrls.length}'
-        : (photoUrls.isEmpty && listing.photoAsset != null ? '1 / 6' : null);
+        : null;
 
     return Column(
       children: [
