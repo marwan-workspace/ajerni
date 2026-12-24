@@ -19,3 +19,17 @@ Before the change, 2/4 development and 5/12 transfer queries matched exactly. Th
 The six earlier next-holdout cases now run with bilingual_listing_evaluation_test.dart and should be treated as regressions in future rounds.
 
 After normalization, 4/4 development queries, 12/12 transfer queries and the manual-filter check passed.
+
+## Everyday Jordanian phrasing · 24 December 2026 (AI-05)
+
+`listing_search_jordanian_phrasing_test.dart` holds 16 queries (12 Arabic, 4 English) written by the developer before the first run. On `a2a0e04`, 6 of 16 matched every expected field.
+
+Four expectations were then corrected, because they contradicted recorded behavior. A price without a stated bound, and an amount in thousands such as `90k` or ٩٠ ألف, prompt the user to review the budget. The parser was changed for the other six misses:
+
+- نوم counts as a bedroom unit, and a joined و may precede a digit, as in و٢ حمام.
+- اسانسير means elevator, and الزرقا means Zarqa.
+- ليرة is read as JOD. Syrian, Lebanese and Turkish lira prompt a budget review.
+- ل can join a range. A dash can too when the currency is stated.
+- In مش مفروشة للايجار the negation applies to the furniture alone. It no longer removes the purpose, place or room count. A following conjunction keeps the earlier cautious reading.
+
+All 16 now match, together with seven boundary cases added with the change. The earlier search sets are unchanged and still pass. This is a tuned regression score by the same author. It does not estimate accuracy on real user phrasing.

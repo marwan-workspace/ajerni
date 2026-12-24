@@ -80,7 +80,7 @@ class ListingSearchSuggestion {
 const _cities = {
   'Amman': r'amman|عمان',
   'Irbid': r'irbid|اربد',
-  'Zarqa': r'zarqa|الزرقاء|زرقاء',
+  'Zarqa': r'zarqa|الزرقاء?|زرقاء',
   'Aqaba': r'aqaba|العقبه|العقبة',
   'Madaba': r'madaba|مادبا',
   'Salt': r'as salt|salt|السلط',
@@ -108,7 +108,7 @@ const _amenities = {
   'furnished': r'furnished|مفروش[هة]?|مؤثث[هة]?',
   'parking':
       r'parking|garage|ب?موقف(?: سيارات)?|ب?مواقف(?: سيارات)?|كراج|جراج|باركنج',
-  'elevator': r'elevator|lift|ب?مصعد|ب?اصنصير',
+  'elevator': r'elevator|lift|ب?مصعد|ب?اصنصير|ب?اسانسير',
   'balcony': r'balcony|شرف[هة]|بلكون(?:[هة])?',
   'air_conditioning': r'air[ -]condition(?:ing|ed)|a/c|ac|تكييف|مكيف[هة]?',
 };
@@ -127,7 +127,7 @@ const _propertyTypes = {
 final _bedroomNumeric = RegExp(
   r'(?:^|[^' +
       _letters +
-      r'])([0-9]{1,2})\s*[- ]?(?:bedrooms?|beds?|br|rooms?|غرف(?:ة|ه)?(?:\s+نوم)?)(?![a-z0-9\u0621-\u064a])',
+      r'])و?([0-9]{1,2})\s*[- ]?(?:bedrooms?|beds?|br|rooms?|غرف(?:ة|ه)?(?:\s+نوم)?|نوم)(?![a-z0-9\u0621-\u064a])',
 );
 final _bedroomDualAr = RegExp(
   r'(?:^|[^' + _letters + r'])و?ب?غرفتين(?:\s+نوم)?(?![a-z0-9\u0621-\u064a])',
@@ -141,7 +141,7 @@ final _bedroomSingleAr = RegExp(
 final _bathroomNumeric = RegExp(
   r'(?:^|[^' +
       _letters +
-      r'])([0-9]{1,2})\s*[- ]?(?:bathrooms?|baths?|حمام(?:ات)?)(?![a-z0-9\u0621-\u064a])',
+      r'])و?([0-9]{1,2})\s*[- ]?(?:bathrooms?|baths?|حمام(?:ات)?)(?![a-z0-9\u0621-\u064a])',
 );
 final _bathroomDualAr = RegExp(
   r'(?:^|[^' + _letters + r'])و?ب?حمامين(?![a-z0-9\u0621-\u064a])',
@@ -155,7 +155,7 @@ const _areaUnit =
 final _areaRange = RegExp(
   r'(?:between|from|(?:ما\s+)?بين|من)\s+([0-9]{2,5})\s*(?:' +
       _areaUnit +
-      r')?\s*(?:and|to|الى|الي|و)\s*([0-9]{2,5})\s*' +
+      r')?\s*(?:and|to|الى|الي|ل|و)\s*([0-9]{2,5})\s*' +
       _areaUnit +
       r'(?![a-z0-9\u0621-\u064a])',
 );
@@ -190,18 +190,41 @@ final _clauseBoundary = RegExp(
   r'|[,،]\s*(?=(?:under|below|up to|at most|over|above|between|budget|بحد اقصي|حتي|اقل من|تحت)(?:\s|[:=]))',
 );
 
-bool _isNegated(String text, int start) {
+bool _isNegated(String text, int start, {bool amenityEndsNegation = false}) {
   final boundary = _clauseBoundary
       .allMatches(text)
       .takeWhile((match) => match.start <= start)
       .lastOrNull;
   final clause = text.substring(boundary?.end ?? 0, start + 1);
-  return _scope.allMatches(clause).lastOrNull?.namedGroup('negative') != null;
+  final scope = _scope.allMatches(clause).lastOrNull;
+  if (scope?.namedGroup('negative') == null) return false;
+  return !amenityEndsNegation ||
+      !_negatedAmenity.hasMatch(clause.substring(scope!.end));
 }
 
-bool _positiveMention(String text, String words) => _words(
-  words,
-).allMatches(text).any((match) => !_isNegated(text, match.start));
+bool _positiveMention(
+  String text,
+  String words, {
+  bool amenityEndsNegation = false,
+}) => _words(words)
+    .allMatches(text)
+    .any(
+      (match) => !_isNegated(
+        text,
+        match.start,
+        amenityEndsNegation: amenityEndsNegation,
+      ),
+    );
+
+// In "مش مفروشة للايجار", the negation belongs to the amenity alone. A
+// conjunction may extend it, so those phrases remain negated.
+final _negatedAmenity = RegExp(
+  r'^\s*(?:' +
+      _amenities.values.join('|') +
+      r'|فرش)(?=[^' +
+      _letters +
+      r'])(?!\s*,?\s*(?:(?:or|and|nor|او)(?:\s|$)|و))',
+);
 
 const _arabicMaximum =
     r'(?:(?:بسعر\s+ما|لا)\s+(?:(?:يزيد|تزيد)\s+عن|(?:يتجاوز|تتجاوز)(?:\s+عن)?)|ما\s+ب[يت]زيد\s+عن)';
@@ -218,15 +241,19 @@ final _amenityBeforePrice = RegExp(
   r'(?:^|\s)(?:' + _amenities.values.join('|') + r'|فرش)\s+(?:بسعر\s+)?$',
 );
 const _amount = r'[0-9]{1,12}(?:,[0-9]{3})*(?:\.[0-9]{1,3})?';
-const _unit = r'(?:jod|jd|دينار(?: اردني)?|د[.]ا)';
+const _unit = r'(?:jod|jd|دينار(?: اردني)?|لير(?:ة|ه|ات)|د[.]ا)';
 final _range = RegExp(
   r'(?:between|from|(?:ما\s+)?بين|من)\s+(' +
       _amount +
       r')\s*(?:' +
       _unit +
-      r')?\s*(?:and|to|الى|الي|و)\s*(' +
+      r')?\s*(?:and|to|الى|الي|ل|و)\s*(' +
       _amount +
       r')(?![0-9.,])',
+);
+// A dash can join many kinds of numbers, so the currency must be stated.
+final _dashRange = RegExp(
+  '($_amount)\\s*[-–]\\s*($_amount)\\s*$_unit(?![$_letters])',
 );
 final _upper = RegExp(
   r'(?:under|below|up to|at most|no more than|maximum|max|budget|اقل من|تحت|لحد|حتي|ب?حد اقصي|ميزانيتي|(?:^|[^' +
@@ -248,16 +275,16 @@ final _measurement = RegExp(
       _amount +
       r'\s*(?:' +
       _areaUnit +
-      r')?\s*(?:and|to|الى|الي|و)\s+)?' +
+      r')?\s*(?:and|to|الى|الي|ل|و)\s+)?' +
       r'(?:(?:over|above|at least|minimum|min|under|below|up to|at most|maximum|max|اكثر من|فوق|حد ادني|علي الاقل|اقل من|تحت|ب?حد اقصي)\s+)?' +
       _amount +
-      r'\s*[- ]?(?:bedrooms?|beds?|br|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|sqm|m²|m2|غرف(?:ة|ه|تين)?|حمام(?:ات|ين)?|متر(?:ا)?(?:\s+مربع)?|م²|م2)' +
+      r'\s*[- ]?(?:bedrooms?|beds?|br|rooms?|bathrooms?|baths?|square (?:meters?|metres?|feet)|sq\.?\s*(?:m|ft)|sqm|m²|m2|غرف(?:ة|ه|تين)?|نوم|حمام(?:ات|ين)?|متر(?:ا)?(?:\s+مربع)?|م²|م2)' +
       r'(?![' +
       _letters +
       r'])',
 );
 final _spelledJod = RegExp(
-  r'(?:^|\s)(?:مية|مئة|مائه|الف|مليون|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين)(?:\s+و?(?:عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين))?\s+دينار(?:\s|$)',
+  r'(?:^|\s)(?:مية|مئة|مائه|الف|مليون|عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين)(?:\s+و?(?:عشرين|ثلاثين|اربعين|خمسين|ستين|سبعين|ثمانين|تسعين))?\s+(?:دينار|لير[ةه])(?:\s|$)',
 );
 final _foreign = RegExp(r'[$€£]').hasMatch;
 
@@ -318,10 +345,12 @@ ListingSearchSuggestion interpretListingSearch(String source) {
   final rent = _positiveMention(
     text,
     r'rent|rental|monthly|للايجار|است[يئ]جار|ايجار|شهري(?:ا)?|(?:بدي|بدنا|اريد(?: ان)?|نريد(?: ان)?)\s+(?:استاجر|نستاجر)',
+    amenityEndsNegation: true,
   );
   final sale = _positiveMention(
     text,
     r'buy|sale|selling|للبيع|بيع|شراء|اشتري|نشتري',
+    amenityEndsNegation: true,
   );
   // "Jabal Amman" denotes one neighborhood, not an explicit city filter.
   final cityText = text.replaceAll(
@@ -329,11 +358,23 @@ ListingSearchSuggestion interpretListingSearch(String source) {
     ' ',
   );
   final city = _cities.entries
-      .where((entry) => _positiveMention(cityText, 'و?ب?(?:${entry.value})'))
+      .where(
+        (entry) => _positiveMention(
+          cityText,
+          'و?ب?(?:${entry.value})',
+          amenityEndsNegation: true,
+        ),
+      )
       .map((entry) => entry.key)
       .toList();
   final neighborhood = _neighborhoods.entries
-      .where((entry) => _positiveMention(text, 'و?ب?(?:${entry.value})'))
+      .where(
+        (entry) => _positiveMention(
+          text,
+          'و?ب?(?:${entry.value})',
+          amenityEndsNegation: true,
+        ),
+      )
       .map((entry) => entry.key)
       .toList();
   final amenities = _amenities.entries
@@ -400,7 +441,8 @@ bool _isSpecNegated(String text, int start) {
   final lastScope = _scope.allMatches(clause).lastOrNull;
   if (lastScope?.namedGroup('negative') == null) return false;
   final afterNeg = clause.substring(lastScope!.end);
-  return !_propertyTypeWord.hasMatch(afterNeg);
+  return !_propertyTypeWord.hasMatch(afterNeg) &&
+      !_negatedAmenity.hasMatch(afterNeg);
 }
 
 int? _extractCount(
@@ -469,7 +511,7 @@ int? _extractCount(
   if (!RegExp(r'[0-9]').hasMatch(text)) return empty;
   if (_foreign(text) ||
       _words(
-        r'usd|eur|sar|aed|gbp|dollars?|euros?|riyals?|دولار|يورو|ريال|درهم',
+        r'usd|eur|sar|aed|gbp|dollars?|euros?|riyals?|دولار|يورو|ريال|درهم|لير(?:ة|ه|ات)\s+(?:سوري|لبناني|تركي)[ةه]',
       ).hasMatch(text)) {
     return unclear;
   }
@@ -477,7 +519,7 @@ int? _extractCount(
       RegExp(r'[0-9]\s*k\b').hasMatch(text)) {
     return unclear;
   }
-  if ([_range, _upper, _lower].any(
+  if ([_range, _dashRange, _upper, _lower].any(
     (pattern) => pattern
         .allMatches(text)
         .any(
@@ -488,7 +530,7 @@ int? _extractCount(
   )) {
     return unclear;
   }
-  final ranges = _range.allMatches(text).toList();
+  final ranges = [..._range.allMatches(text), ..._dashRange.allMatches(text)];
   final lows = _lower
       .allMatches(text)
       .map((match) => match[1]!.replaceAll(',', ''))

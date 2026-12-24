@@ -1,0 +1,219 @@
+import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
+import 'package:ajerni_app/src/features/listing/listing_search_interpreter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+typedef _Case = ({
+  String query,
+  DiscoveryPurpose? purpose,
+  String? city,
+  String? area,
+  String min,
+  String max,
+  int? beds,
+  int? baths,
+  String? type,
+  Set<String> amenities,
+  bool reviewBudget,
+});
+
+_Case _c(
+  String query, {
+  DiscoveryPurpose? purpose,
+  String? city,
+  String? area,
+  String min = '',
+  String max = '',
+  int? beds,
+  int? baths,
+  String? type,
+  Set<String> amenities = const {},
+  bool reviewBudget = false,
+}) => (
+  query: query,
+  purpose: purpose,
+  city: city,
+  area: area,
+  min: min,
+  max: max,
+  beds: beds,
+  baths: baths,
+  type: type,
+  amenities: amenities,
+  reviewBudget: reviewBudget,
+);
+
+const _rent = DiscoveryPurpose.rent;
+const _sale = DiscoveryPurpose.sale;
+
+// Everyday phrasing written by the developer before running the interpreter.
+// This is a regression set, not an independent relevance evaluation. Four
+// expectations changed after the first run: a price without a stated bound and
+// amounts in thousands keep the existing prompt to review the budget.
+final _cases = [
+  _c(
+    'بدي استأجر شقة ٣ نوم بخلدا',
+    purpose: _rent,
+    area: 'Khalda',
+    beds: 3,
+    type: 'apartment',
+  ),
+  _c(
+    'شقة ٢ نوم و٢ حمام بعبدون',
+    area: 'Abdoun',
+    beds: 2,
+    baths: 2,
+    type: 'apartment',
+  ),
+  _c(
+    'شقة للايجار بالجبيهة لحد ٤٠٠ ليرة',
+    purpose: _rent,
+    area: 'Jubeiha',
+    max: '400',
+    type: 'apartment',
+  ),
+  _c(
+    'استوديو مفروش للايجار بعمان ٢٥٠ ليرة',
+    purpose: _rent,
+    city: 'Amman',
+    reviewBudget: true,
+    type: 'studio',
+    amenities: {'furnished'},
+  ),
+  _c(
+    'شقة للايجار من ٣٠٠ ل ٤٥٠ دينار',
+    purpose: _rent,
+    min: '300',
+    max: '450',
+    type: 'apartment',
+  ),
+  _c(
+    'flat to rent in Abdoun 300-450 jod',
+    purpose: _rent,
+    area: 'Abdoun',
+    min: '300',
+    max: '450',
+    type: 'apartment',
+  ),
+  _c(
+    'شقة للبيع بدابوق تحت ٩٠ الف',
+    purpose: _sale,
+    area: 'Dabouq',
+    reviewBudget: true,
+    type: 'apartment',
+  ),
+  _c(
+    'apartment for sale in Khalda under 90k',
+    purpose: _sale,
+    area: 'Khalda',
+    reviewBudget: true,
+    type: 'apartment',
+  ),
+  _c(
+    'فيلا للبيع فوق ٣٠٠ ألف دينار',
+    purpose: _sale,
+    reviewBudget: true,
+    type: 'villa',
+  ),
+  _c(
+    'بيت للإيجار بإربد ثلاث غرف وحمامين',
+    purpose: _rent,
+    city: 'Irbid',
+    beds: 3,
+    baths: 2,
+    type: 'house',
+  ),
+  _c(
+    'شقة غرفتين وصالة بالشميساني مع اسانسير',
+    area: 'Shmeisani',
+    beds: 2,
+    type: 'apartment',
+    amenities: {'elevator'},
+  ),
+  _c(
+    'شقة مع كراج وبلكونة بالصويفية',
+    area: 'Sweifieh',
+    type: 'apartment',
+    amenities: {'parking', 'balcony'},
+  ),
+  _c(
+    'one bedroom flat in Shmeisani with a lift',
+    area: 'Shmeisani',
+    beds: 1,
+    type: 'apartment',
+    amenities: {'elevator'},
+  ),
+  _c(
+    'looking to rent a 2br in Jabal Amman, max 600 jd',
+    purpose: _rent,
+    area: 'Jabal Amman',
+    max: '600',
+    beds: 2,
+  ),
+  _c(
+    'unfurnished flat for rent in Zarqa',
+    purpose: _rent,
+    city: 'Zarqa',
+    type: 'apartment',
+  ),
+  _c(
+    'شقة فاضية مش مفروشة للايجار بالزرقا',
+    purpose: _rent,
+    city: 'Zarqa',
+    type: 'apartment',
+  ),
+];
+
+// Added with the change to hold its limits.
+final _boundaries = [
+  _c('شقة بدون مصعد ٣ غرف بعبدون', area: 'Abdoun', beds: 3, type: 'apartment'),
+  _c('شقة بدون مصعد او موقف بعمان', type: 'apartment'),
+  _c('مش للايجار، للبيع بخلدا', purpose: _sale, area: 'Khalda'),
+  _c(
+    'شقة للايجار لحد ٤٠٠ ليرة سورية',
+    purpose: _rent,
+    reviewBudget: true,
+    type: 'apartment',
+  ),
+  _c('flat for rent 2-3 bedrooms', purpose: _rent, beds: 3, type: 'apartment'),
+  _c('rent flat, call 079-555', purpose: _rent, type: 'apartment'),
+  _c(
+    'rent flat 450-300 jod',
+    purpose: _rent,
+    reviewBudget: true,
+    type: 'apartment',
+  ),
+];
+
+void main() {
+  for (final c in [..._cases, ..._boundaries]) {
+    test(c.query, () {
+      final r = interpretListingSearch(c.query);
+      expect(
+        {
+          'purpose': r.purpose,
+          'city': r.city,
+          'area': r.neighborhood,
+          'min': r.min,
+          'max': r.max,
+          'beds': r.minBedrooms,
+          'baths': r.minBathrooms,
+          'type': r.propertyType,
+          'amenities': r.amenities,
+          'reviewBudget': r.issues.contains(ListingSearchIssue.budget),
+        },
+        {
+          'purpose': c.purpose,
+          'city': c.city,
+          'area': c.area,
+          'min': c.min,
+          'max': c.max,
+          'beds': c.beds,
+          'baths': c.baths,
+          'type': c.type,
+          'amenities': c.amenities,
+          'reviewBudget': c.reviewBudget,
+        },
+      );
+    });
+  }
+}
