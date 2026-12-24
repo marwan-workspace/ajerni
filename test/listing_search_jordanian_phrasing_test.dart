@@ -387,8 +387,15 @@ void main() {
   for (final query in [
     'apartment for rent 100-120 sqm 500 jd',
     'شقة للايجار من ١٠٠ ل١٥٠ متر ٤٠٠ دينار',
+    'شقة للايجار ابتداء من 100 الى 150 متر',
+    'شقة للايجار ابتداء من ٢ الى ٣ غرف',
+    'شقة للايجار ابتداءً من ١٠٠ الى ١٥٠ متر لحد ٤٠٠ دينار',
+    'flat for rent min 2, max 3 bedrooms under 400 jod',
+    'flat for rent at least 2, preferably 3 bedrooms, 400 jod',
+    'flat for rent floors above 3, 400 jod',
+    'house for sale under 90, 000 jod',
   ]) {
-    test('area is not a budget: $query', () {
+    test('asks for a budget review: $query', () {
       final r = interpretListingSearch(query);
       expect((r.min, r.max), ('', ''));
       expect(r.issues, contains(ListingSearchIssue.budget));

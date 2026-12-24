@@ -282,7 +282,11 @@ final _lower = RegExp(
       r')(?![0-9]|[.,][0-9])',
 );
 final _quoted = RegExp('($_amount)\\s*$_unit');
-// "ابتداء من 300" is a minimum price, so it cannot start an area range.
+// "ابتداء من 300" can be a minimum price, so it does not start an area range
+// here. _budget asks for a review when it does belong to an area or room range.
+final _minimumBeforeMeasurement = RegExp(
+  r'ابتداء من\s+[0-9.,]+\s*(?:to|الى|الي|ل)\s+$',
+);
 final _measurement = RegExp(
   r'(?:(?:between|from|(?:ما\s+)?بين|(?<!ابتداء )من)\s+' +
       _amount +
@@ -521,6 +525,14 @@ int? _extractCount(
   if (_spelledJod.hasMatch(text)) return unclear;
   // Avoid reading a floor area or a bedroom count as a JOD amount.
   // The bar stops a leftover number from joining the next price as a range.
+  if (_measurement
+      .allMatches(text)
+      .any(
+        (match) =>
+            _minimumBeforeMeasurement.hasMatch(text.substring(0, match.start)),
+      )) {
+    return unclear;
+  }
   text = text.replaceAll(_measurement, ' | ').replaceAll(_duration, ' | ');
   if (!RegExp(r'[0-9]').hasMatch(text)) return empty;
   if (_foreign(text) ||
@@ -560,14 +572,15 @@ int? _extractCount(
     return unclear;
   }
   final range = ranges.singleOrNull;
-  // A range that ends below 100 usually counts people, minutes or floors.
-  if (range != null && double.parse(range[2]!.replaceAll(',', '')) < 100) {
-    return unclear;
-  }
   final min = range?[1]?.replaceAll(',', '') ?? lows.singleOrNull ?? '';
   final max = range?[2]?.replaceAll(',', '') ?? highs.singleOrNull ?? '';
   if (min.isEmpty && max.isEmpty) {
     return _quoted.hasMatch(text) ? unclear : empty;
+  }
+  // A limit below 100 usually counts people, rooms, minutes or floors.
+  final limits = range == null ? [min, max] : [max];
+  if (limits.any((value) => value.isNotEmpty && double.parse(value) < 100)) {
+    return unclear;
   }
   if (!PublicListingQuery(
     purpose: DiscoveryPurpose.rent,
