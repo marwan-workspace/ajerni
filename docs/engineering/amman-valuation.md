@@ -103,3 +103,15 @@ The converter now marks both hashed references with aj1_ on export. Treat this p
 For sales, run python backend/scripts/valuation/evaluate_sale.py SNAPSHOT ORIGINAL_CSV LATER_CSV privately. Match the snapshot to the original development export and remove repeated ad IDs before scoring. The command rejects overlapping dates, excludes matching profiles (neighborhood, area, bedrooms, age) and repeated later profiles, and reports aggregate errors without fitting. Profile equivalence is a conservative proxy, not proof of unique properties. Samples with fewer than 20 supported rows are labelled small. Estimates concern asking prices only. Do not tune against the later set.
 
 An initial 23 December check of frozen revision 59ce7b14 on 24 newer Amman examples supported 14 and declined nine by district and one by area. MAE was 28,377.29 JOD and mean absolute percentage error was 13.0%. This convenience sample is too small for a market-wide claim. The monthly ad research sample lacks verified property groups, lease duration and observation dates spanning multiple days. It was excluded from training.
+
+## Private capture validation · 24 December 2026
+
+Use research_rentals.py only with the private, prefiltered Amman apartment monthly asking-price captures. It assumes that source contract and cannot authenticate a provider or establish data rights. Keep all inputs and outputs outside Git. Use the same Python environment as train.py.
+
+    python backend/scripts/valuation/research_rentals.py --input DAY1.csv DAY2.csv --template missing.csv
+    python backend/scripts/valuation/research_rentals.py --input DAY1.csv DAY2.csv DAY3.csv --evidence verified.csv --out development.csv
+    python backend/scripts/valuation/research_rentals.py --input LATER.csv --evidence verified-later.csv --development development.csv --out later.csv
+
+The private template contains date and ad digest. Supply only verified rows, with the provider's stable pseudonymous apartment group, permission record reference and actual lease duration in months. Never substitute an ad ID or infer duration from monthly billing. Run without --out for counts. Repeated captures use the earliest valid record per group. Check every rejection with the data provider. The export verifies date partitions, supported examples and later independence. Existing trainer and publication checks still apply.
+
+The 23 and 24 December captures have 151 and 155 observations, respectively. All 151 earlier ads recur. The 155 distinct ads yield zero verified groups. No capture was used for training. Collect at least 150 verified apartments over three development dates with enough distinct groups for training, calibration and test, plus another 20 supported, independent apartments on a later date. The frozen sale estimator and neighborhood references remain separate.
