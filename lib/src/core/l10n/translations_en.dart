@@ -392,7 +392,6 @@ const Map<String, String> enStrings = {
   'radiusFilter': 'Distance from me',
   'radiusAny': 'Any distance',
   'radiusKm': '{n} km',
-  'mapLocating': 'Finding your location…',
 
   // Notifications
   'notificationsTitle': 'Notifications',
@@ -419,8 +418,16 @@ const Map<String, String> enStrings = {
   'verifyAContract': 'Verify a contract',
   'adminArea': 'Admin area',
   'nameLabel': 'Full name',
-  'editProfileSubtitle':
-      'Update how your name and phone number appear to others.',
+  'nameRequired': 'Enter your name.',
+  'contactDetailsTitle': 'Contact details',
+  'phoneOptionalLabel': 'Mobile number (optional)',
+  'cityOptionalHint': 'City (optional)',
+  'cityClear': 'Leave city empty',
+  'savingChanges': 'Saving…',
+  'profileSaveFailed': 'Your changes were not saved. Check your connection and try again.',
+  'discardChangesTitle': 'Discard changes?',
+  'discardChangesBody': 'Your edits have not been saved.',
+  'discardChanges': 'Discard',
   'profileUpdated': 'Profile updated.',
   'noListingsOwnerYet': "You haven't listed a property yet.",
   'addAListing': 'Add a listing',

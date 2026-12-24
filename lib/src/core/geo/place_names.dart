@@ -21,6 +21,16 @@ const placeNamesAr = {
   'Dabouq': 'دابوق',
   'Shmeisani': 'الشميساني',
   'Jubeiha': 'الجبيهة',
+  'Abdali': 'العبدلي',
+  'Jabal Al-Weibdeh': 'جبل اللويبدة',
+  'Deir Ghbar': 'دير غبار',
+  'Marj El Hamam': 'مرج الحمام',
+  'Um Uthaina': 'أم أذينة',
+  'Al Rabieh': 'الرابية',
+  "Tla' Ali": 'تلاع العلي',
+  'Tabarboor': 'طبربور',
+  'Shafa Badran': 'شفا بدران',
+  'Mecca Street': 'شارع مكة',
 };
 
 String _plain(String text) => text

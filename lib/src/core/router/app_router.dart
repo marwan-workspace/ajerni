@@ -63,10 +63,11 @@ import '../../features/verify/ownership_checks_screen.dart';
 /// route pushed on the root navigator, which is why it correctly covers
 /// the floating tab bar and pops back to the right tab.
 final routerProvider = Provider<GoRouter>((ref) {
-  // Re-runs the redirect when the signed-in user changes (e.g. a saved
-  // session restored on launch).
+  // Re-runs the redirect when someone signs in or out or changes role (e.g. a
+  // saved session restored on launch). Not for a new name or phone number: a
+  // refresh while Edit profile closes would open it again.
   final authChanges = ValueNotifier(0);
-  ref.listen(authControllerProvider, (_, _) => authChanges.value++);
+  ref.listen(authControllerProvider.select((user) => (user.id, user.role)), (_, _) => authChanges.value++);
   final router = GoRouter(
     initialLocation: '/welcome',
     refreshListenable: authChanges,

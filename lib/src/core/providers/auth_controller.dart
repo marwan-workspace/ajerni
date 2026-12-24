@@ -131,7 +131,7 @@ class AuthController extends StateNotifier<AppUser> {
   void updateProfile({required String name, required String phone}) {
     state = state.copyWith(
       name: name,
-      initials: _initialsOf(name),
+      initials: initialsOf(name),
       phone: phone,
     );
   }
@@ -140,22 +140,10 @@ class AuthController extends StateNotifier<AppUser> {
       AppUser(
         id: profile.id,
         name: profile.fullName,
-        initials: _initialsOf(profile.fullName),
+        initials: initialsOf(profile.fullName),
         phone: '',
         role: role ?? roleFromBackend(profile.role),
       );
-
-  static String _initialsOf(String name) {
-    final words = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.isNotEmpty)
-        .toList();
-    if (words.isEmpty) return '';
-    if (words.length == 1) return words.first.substring(0, 1).toUpperCase();
-    return (words.first.substring(0, 1) + words.last.substring(0, 1))
-        .toUpperCase();
-  }
 }
 
 /// Reopens a saved session at launch. Offline or expired just stays signed

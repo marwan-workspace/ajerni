@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../data/models/app_user.dart' show initialsOf;
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/deal_controller.dart';
@@ -52,13 +53,6 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
       lastDate: DateTime(2028, 12, 31),
     );
     if (picked != null) setState(() => _moveInDate = picked);
-  }
-
-  String _initialsOf(String name) {
-    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return '';
-    if (words.length == 1) return words.first.substring(0, 1).toUpperCase();
-    return (words.first.substring(0, 1) + words.last.substring(0, 1)).toUpperCase();
   }
 
   bool get _canSubmit => _tenantNameController.text.trim().isNotEmpty;
@@ -195,7 +189,7 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
                             ref.read(dealControllerProvider.notifier).ownerStartsContract(
                                   listing: listing,
                                   tenantName: tenantName,
-                                  tenantInitials: _initialsOf(tenantName),
+                                  tenantInitials: initialsOf(tenantName),
                                   rentAmount: listing.priceJod,
                                   durationMonths: _durationMonths,
                                   moveInDate: _moveInDate,

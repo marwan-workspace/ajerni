@@ -1,160 +1,259 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/geo/listing_geo.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_dimens.dart';
 import '../../data/models/listing.dart';
 
-/// The Map tab: listings as green "price box" markers (Airbnb-style),
-/// centered on the device's current location by default.
+/// Loads the Android map engine ahead of time, so the first tap on Map doesn't
+/// wait for it.
+Future<void> warmUpMap() async {
+  final maps = GoogleMapsFlutterPlatform.instance;
+  if (maps is! GoogleMapsFlutterAndroid) return;
+  try {
+    await maps.warmup();
+  } catch (_) {
+    // Only a head start: the map still loads by itself when it is opened.
+  }
+}
+
+/// The Map tab: listings as green "price box" markers (Airbnb-style), framed
+/// so every home is in view. Prices never wait for the phone's location.
 class ListingsMapView extends StatefulWidget {
-  const ListingsMapView({super.key, required this.listings});
+  const ListingsMapView({super.key, required this.listings, this.visible = true});
 
   final List<Listing> listings;
+
+  /// False while the map is kept ready behind the list, so that it stops
+  /// following the phone's location.
+  final bool visible;
 
   @override
   State<ListingsMapView> createState() => _ListingsMapViewState();
 }
 
 class _ListingsMapViewState extends State<ListingsMapView> {
+  static final Map<(String, double, bool), Future<BitmapDescriptor>> _icons = {};
+
+  /// From this zoom on, neighbouring public pins no longer overlap.
+  static const _separateZoom = 12.9;
+
+  static const _bottomInset = AppDimens.navHeight + AppDimens.navBottomOffset;
+
   GoogleMapController? _controller;
-  (double, double)? _center;
-  bool _locating = true;
+  bool _locationAllowed = false;
   Set<Marker> _markers = {};
-  final Map<int, BitmapDescriptor> _priceIcons = {};
+  bool _started = false;
+  double _zoom = 0;
+  double _groupedZoom = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _locate();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) {
+      _buildMarkers(); // the language of the group labels may have changed
+      return;
+    }
+    _started = true;
+    _zoom = _frame().zoom;
+    _buildMarkers();
+    _askForLocation();
   }
 
   @override
   void didUpdateWidget(covariant ListingsMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.listings != widget.listings) _buildMarkers();
+    if (listEquals(oldWidget.listings, widget.listings)) return;
+    _buildMarkers();
+    _controller?.animateCamera(CameraUpdate.newCameraPosition(_frame()));
   }
 
-  Future<void> _locate() async {
-    final center = await currentOrFallbackLocation();
-    if (!mounted) return;
-    setState(() {
-      _center = center;
-      _locating = false;
-    });
-    await _buildMarkers();
-    final (lat, lng) = center;
-    _controller?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(lat, lng), 13));
+  /// Only for the blue dot and the "my location" button.
+  Future<void> _askForLocation() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      final allowed = permission == LocationPermission.always || permission == LocationPermission.whileInUse;
+      if (mounted && allowed) setState(() => _locationAllowed = true);
+    } catch (_) {
+      // The map is fully usable without the phone's location.
+    }
+  }
+
+  /// The camera that fits every home, worked out up front so the map loads one
+  /// set of tiles instead of loading Amman and then moving.
+  CameraPosition _frame() {
+    if (widget.listings.isEmpty) {
+      return CameraPosition(target: LatLng(ammanFallback.$1, ammanFallback.$2), zoom: 12);
+    }
+    final points = widget.listings.map(listingCoordinates);
+    final south = points.map((p) => p.$1).reduce(math.min);
+    final north = points.map((p) => p.$1).reduce(math.max);
+    final west = points.map((p) => p.$2).reduce(math.min);
+    final east = points.map((p) => p.$2).reduce(math.max);
+    final latitude = (south + north) / 2;
+
+    // At zoom z the world is 256 * 2^z points wide.
+    final screen = MediaQuery.sizeOf(context);
+    double zoomFor(double points, double degrees) =>
+        degrees <= 0 ? 14 : math.log(points * 360 / (256 * degrees)) / math.ln2;
+    final zoom = math.min(
+      zoomFor(screen.width * 0.75, east - west),
+      zoomFor(screen.height * 0.4, (north - south) / math.cos(latitude * math.pi / 180)),
+    );
+    return CameraPosition(target: LatLng(latitude, (west + east) / 2), zoom: zoom.clamp(6, 14).toDouble());
+  }
+
+  /// Homes whose prices would cover each other at the current zoom.
+  List<List<Listing>> _groups() {
+    if (_zoom >= _separateZoom) {
+      return [
+        for (final listing in widget.listings) [listing],
+      ];
+    }
+    final scale = 256 * math.pow(2, _zoom) / 360; // points per degree
+    final groups = <List<Listing>>[];
+    for (final listing in widget.listings) {
+      final (lat, lng) = listingCoordinates(listing);
+      final near = groups.where((group) {
+        final (groupLat, groupLng) = listingCoordinates(group.first);
+        return (groupLng - lng).abs() * scale < 76 &&
+            (groupLat - lat).abs() * scale / math.cos(lat * math.pi / 180) < 34;
+      }).firstOrNull;
+      near == null ? groups.add([listing]) : near.add(listing);
+    }
+    return groups;
   }
 
   Future<void> _buildMarkers() async {
+    final listings = widget.listings;
+    final zoom = _groupedZoom = _zoom;
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final groups = _groups();
+    final icons = await Future.wait([
+      for (final group in groups)
+        _icon(
+          group.length == 1 ? '${group.single.priceJod} JOD' : context.count('homes', group.length),
+          pixelRatio,
+          isGroup: group.length > 1,
+        ),
+    ]);
+    if (!mounted || listings != widget.listings || zoom != _groupedZoom) return;
+
+    // Public pins are rounded, so homes can share one: stack those prices.
+    final sharing = <(double, double), int>{};
     final markers = <Marker>{};
-    for (final listing in widget.listings) {
-      final icon = await _iconFor(listing.priceJod);
-      final (lat, lng) = listingCoordinates(listing);
+    for (final (i, group) in groups.indexed) {
+      final listing = group.first;
+      final point = listingCoordinates(listing);
+      final position = LatLng(point.$1, point.$2);
+      final above = sharing.update(point, (n) => n + 1, ifAbsent: () => 0);
       markers.add(
         Marker(
-          markerId: MarkerId(listing.id),
-          position: LatLng(lat, lng),
-          icon: icon,
-          anchor: const Offset(0.5, 1),
-          onTap: () => context.push('/details/${listing.id}'),
+          markerId: MarkerId(group.length == 1 ? listing.id : 'group-${listing.id}'),
+          position: position,
+          icon: icons[i],
+          anchor: Offset(0.5, 1.0 + above),
+          onTap: () => group.length == 1
+              ? context.push('/details/${listing.id}')
+              : _controller?.animateCamera(
+                  CameraUpdate.newLatLngZoom(position, math.min(_zoom + 2, _separateZoom + 0.1)),
+                ),
         ),
       );
     }
-    if (!mounted) return;
     setState(() => _markers = markers);
   }
 
-  Future<BitmapDescriptor> _iconFor(int priceJod) async {
-    final cached = _priceIcons[priceJod];
-    if (cached != null) return cached;
-    final icon = await _priceBoxIcon('$priceJod JOD');
-    _priceIcons[priceJod] = icon;
-    return icon;
+  void _regroup() {
+    final wasSeparate = _groupedZoom >= _separateZoom;
+    final isSeparate = _zoom >= _separateZoom;
+    if (wasSeparate && isSeparate) return;
+    if ((_zoom - _groupedZoom).abs() >= 0.25) _buildMarkers();
   }
 
-  /// Draws a rounded green pill with the price text and rasterizes it to a
+  static Future<BitmapDescriptor> _icon(String text, double pixelRatio, {required bool isGroup}) => _icons.putIfAbsent(
+    (text, pixelRatio, isGroup),
+    () => _pill(
+      text,
+      pixelRatio,
+      fill: isGroup ? Colors.white : AppColors.green,
+      ink: isGroup ? AppColors.green : Colors.white,
+    ),
+  );
+
+  /// Draws a rounded pill (green for a price, white for a group) and rasterizes it to a
   /// [BitmapDescriptor], giving an Airbnb-style price marker instead of the
   /// default map pin.
-  Future<BitmapDescriptor> _priceBoxIcon(String text) async {
+  static Future<BitmapDescriptor> _pill(
+    String text,
+    double pixelRatio, {
+    required Color fill,
+    required Color ink,
+  }) async {
     final textPainter = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700),
+        style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: RegExp(r'[\u0600-\u06FF]').hasMatch(text) ? TextDirection.rtl : TextDirection.ltr,
     )..layout();
 
-    const paddingH = 20.0;
-    const paddingV = 14.0;
-    final width = textPainter.width + paddingH * 2;
-    final height = textPainter.height + paddingV * 2;
+    const paddingH = 10.0;
+    const paddingV = 7.0;
+    const margin = 2.0; // room for the outline and shadow
+    final pill = Rect.fromLTWH(margin, margin, textPainter.width + paddingH * 2, textPainter.height + paddingV * 2);
+    final size = Size(pill.width + margin * 2, pill.height + margin * 2);
 
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final rect = Rect.fromLTWH(0, 0, width, height);
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(height / 2));
-
-    final shadowPaint = Paint()..color = Colors.black.withValues(alpha: 0.25);
-    canvas.drawRRect(rrect.shift(const Offset(0, 2)), shadowPaint);
-
-    final fillPaint = Paint()..color = AppColors.green;
-    canvas.drawRRect(rrect, fillPaint);
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-
-    textPainter.paint(canvas, Offset(paddingH, paddingV));
+    final canvas = Canvas(recorder)..scale(pixelRatio);
+    final shape = RRect.fromRectAndRadius(pill, Radius.circular(pill.height / 2));
+    canvas
+      ..drawRRect(shape.shift(const Offset(0, 1)), Paint()..color = Colors.black.withValues(alpha: 0.25))
+      ..drawRRect(shape, Paint()..color = fill)
+      ..drawRRect(
+        shape,
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+    textPainter.paint(canvas, pill.topLeft + const Offset(paddingH, paddingV));
 
     final picture = recorder.endRecording();
-    final image = await picture.toImage(width.ceil(), height.ceil());
+    final image = await picture.toImage((size.width * pixelRatio).ceil(), (size.height * pixelRatio).ceil());
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List());
+    picture.dispose();
+    image.dispose();
+    textPainter.dispose();
+    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), imagePixelRatio: pixelRatio);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final center = _center ?? ammanFallback;
-    final (lat, lng) = center;
-
-    return Stack(
-      children: [
-        GoogleMap(
-          initialCameraPosition: CameraPosition(target: LatLng(lat, lng), zoom: 13),
-          markers: _markers,
-          myLocationEnabled: true,
-          myLocationButtonEnabled: true,
-          zoomControlsEnabled: false,
-          onMapCreated: (controller) => _controller = controller,
-        ),
-        if (_locating)
-          Positioned(
-            top: 12,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Text(context.t('mapLocating'), style: context.type.small),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => GoogleMap(
+    initialCameraPosition: _frame(),
+    markers: _markers,
+    // Keeps the Google logo and the camera's centre clear of the nav bar.
+    padding: EdgeInsets.only(bottom: _bottomInset + MediaQuery.paddingOf(context).bottom),
+    myLocationEnabled: _locationAllowed && widget.visible,
+    myLocationButtonEnabled: _locationAllowed,
+    zoomControlsEnabled: false,
+    mapToolbarEnabled: false,
+    // The map, not the page behind it, follows the finger.
+    gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+    onCameraMove: (camera) => _zoom = camera.zoom,
+    onCameraIdle: _regroup,
+    onMapCreated: (controller) => _controller = controller,
+  );
 }

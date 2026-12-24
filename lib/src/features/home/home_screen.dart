@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,6 +42,22 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _viewIndex = 0; // 0 = list, 1 = map
+  bool _mapOpened = false; // once opened, the map stays ready behind the list
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first homes are on screen, get the map engine ready.
+    _mapWarmUp = Timer(const Duration(seconds: 1), warmUpMap);
+  }
+
+  late final Timer _mapWarmUp;
+
+  @override
+  void dispose() {
+    _mapWarmUp.cancel();
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
     ref.invalidate(listingsProvider);
@@ -105,7 +123,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           SegmentedToggle(
                             labels: [context.t('listView'), context.t('mapView')],
                             selectedIndex: _viewIndex,
-                            onChanged: (i) => setState(() => _viewIndex = i),
+                            onChanged: (i) => setState(() {
+                              _viewIndex = i;
+                              if (i == 1) _mapOpened = true;
+                            }),
                           ),
                         ],
                       ),
@@ -114,31 +135,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ),
-                listingsAsync.when(
-                  data: (listings) {
-                    final featured = listings.where((l) => l.featured).toList();
-                    if (featured.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
-                    return SliverToBoxAdapter(child: _FeaturedSection(listings: featured, isAr: isAr));
-                  },
-                  loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  error: (e, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-                ),
-                if (_viewIndex == 1)
+                if (_viewIndex == 0)
                   listingsAsync.when(
-                    data: (listings) => SliverFillRemaining(
+                    data: (listings) {
+                      final featured = listings.where((l) => l.featured).toList();
+                      if (featured.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+                      return SliverToBoxAdapter(child: _FeaturedSection(listings: featured, isAr: isAr));
+                    },
+                    loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                    error: (e, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                  ),
+                if (_mapOpened)
+                  SliverOffstage(
+                    key: const ValueKey('map'),
+                    offstage: _viewIndex != 1,
+                    sliver: SliverFillRemaining(
                       hasScrollBody: false,
-                      child: ListingsMapView(listings: listings),
+                      child: listingsAsync.when(
+                        data: (listings) => ListingsMapView(listings: listings, visible: _viewIndex == 1),
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
+                      ),
                     ),
-                    loading: () => SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: const Center(child: CircularProgressIndicator()),
-                    ),
-                    error: (e, _) => SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
-                    ),
-                  )
-                else
+                  ),
+                if (_viewIndex == 0)
                   listingsAsync.when(
                     data: (listings) => listings.isEmpty
                         ? SliverFillRemaining(

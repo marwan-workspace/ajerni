@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/geo/place_names.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -9,6 +12,16 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/journey_widgets.dart';
+import '../../data/models/app_user.dart' show initialsOf;
+import '../../data/repositories/connected_accounts.dart' show PrivateDetails;
+import 'jordan_mobile.dart';
+
+/// The cities people can pick, as stored by the backend.
+const _cities = [
+  'Amman', 'Zarqa', 'Irbid', 'Aqaba', 'Salt', 'Madaba', //
+  'Jerash', 'Ajloun', 'Mafraq', 'Karak', 'Tafilah', 'Ma’an',
+];
 
 /// No design PNG exists for this screen (handoff section 18, Q4); built in
 /// the Ajerni visual language. A real account saves its private contact details
@@ -21,155 +34,247 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _cityController;
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _phoneFocus = FocusNode();
   late final bool _connected;
-  bool _busy = false;
+  String _city = '';
+  PrivateDetails? _saved; // null until loaded
+  bool _saving = false;
   bool _loadFailed = false;
 
   @override
   void initState() {
     super.initState();
     final user = ref.read(authControllerProvider);
-    _nameController = TextEditingController(text: user.name);
-    _phoneController = TextEditingController(text: user.phone);
-    _cityController = TextEditingController();
     _connected = ref.read(authControllerProvider.notifier).isConnected;
-    if (_connected) Future.microtask(_load);
+    if (_connected) {
+      _name.text = user.name;
+      _load();
+    } else {
+      _show((fullName: user.name, mobile: user.phone, city: ''));
+    }
+    // The number's own listener waits until the person leaves the field before
+    // calling it wrong.
+    for (final source in <Listenable>[_name, _phone, _phoneFocus]) {
+      source.addListener(_changed);
+    }
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _cityController.dispose();
+    _name.dispose();
+    _phone.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
-  /// Jordanian mobile numbers only: local `07[789]xxxxxxx` (10 digits) or
-  /// the same number with the `+962`/`00962`/`962` country code in place of
-  /// the leading 0 — spaces and dashes are ignored.
-  static bool _isValidJordanianPhone(String raw) {
-    var digits = raw.replaceAll(RegExp(r'[\s-]'), '');
-    if (digits.startsWith('+962')) {
-      digits = '0${digits.substring(4)}';
-    } else if (digits.startsWith('00962')) {
-      digits = '0${digits.substring(5)}';
-    } else if (digits.startsWith('962')) {
-      digits = '0${digits.substring(3)}';
-    }
-    return RegExp(r'^07[789]\d{7}$').hasMatch(digits);
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _show(PrivateDetails details) {
+    _name.text = details.fullName;
+    _phone.text = formatJordanMobile(details.mobile);
+    _city = details.city;
+    _saved = details;
+  }
+
+  PrivateDetails get _edited => (fullName: _name.text.trim(), mobile: internationalMobile(_phone.text), city: _city);
+
+  bool get _dirty {
+    final saved = _saved;
+    if (saved == null) return false;
+    final edited = _edited;
+    return edited.fullName != saved.fullName ||
+        edited.mobile != internationalMobile(saved.mobile) ||
+        edited.city != saved.city;
   }
 
   /// With a real account the number is optional.
-  bool get _phoneValid {
-    final phone = _phoneController.text.trim();
-    return (_connected && phone.isEmpty) || _isValidJordanianPhone(phone);
-  }
+  bool get _phoneValid => (_connected && _phone.text.isEmpty) || isJordanMobile(_phone.text);
 
-  /// `+9627XXXXXXXX`, the form the backend stores.
-  static String _international(String raw) {
-    final digits = raw.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^(?:00962|962|0)'), '');
-    return digits.isEmpty ? '' : '+962$digits';
-  }
+  bool get _canSave => !_saving && _dirty && _edited.fullName.isNotEmpty && _phoneValid;
 
   Future<void> _load() async {
-    setState(() {
-      _busy = true;
-      _loadFailed = false;
-    });
+    if (_loadFailed) setState(() => _loadFailed = false);
     try {
       final details = await ref.read(authControllerProvider.notifier).authenticated((account) => account.details());
-      if (!mounted) return;
-      _nameController.text = details.fullName;
-      _phoneController.text = details.mobile;
-      _cityController.text = details.city;
+      if (mounted) setState(() => _show(details));
     } catch (_) {
-      if (mounted) _loadFailed = true;
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
   Future<void> _save() async {
     final auth = ref.read(authControllerProvider.notifier);
-    final name = _nameController.text.trim();
-    var phone = _phoneController.text.trim();
-    if (auth.isConnected) {
-      phone = _international(phone);
-      setState(() => _busy = true);
+    FocusScope.of(context).unfocus();
+    var details = _edited;
+    if (_connected) {
+      setState(() => _saving = true);
       try {
-        await auth.authenticated(
-          (account) => account.details((fullName: name, mobile: phone, city: _cityController.text.trim())),
-        );
+        details = await auth.authenticated((account) => account.details(details));
       } catch (_) {
         if (!mounted) return;
-        setState(() => _busy = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('connectedAccountError'))));
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('profileSaveFailed'))));
         return;
       }
       if (!mounted) return;
     }
-    auth.updateProfile(name: name, phone: phone);
+    HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('profileUpdated'))));
+    auth.updateProfile(name: details.fullName, phone: formatJordanMobile(details.mobile));
     context.pop();
+  }
+
+  Future<void> _leave() async {
+    final discard = await confirmAction(
+      context,
+      title: context.t('discardChangesTitle'),
+      body: context.t('discardChangesBody'),
+      confirm: context.t('discardChanges'),
+      destructive: true,
+    );
+    if (discard && mounted) context.pop();
+  }
+
+  Future<void> _pickCity(bool arabic) async {
+    FocusScope.of(context).unfocus();
+    final current = placeName(_city, arabic: false);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.card,
+      builder: (sheet) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * 0.7),
+        child: SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(sheet.t('cityLabel'), style: sheet.type.sectionHeading),
+              ),
+              // Older profiles could hold any typed city; keep it on offer.
+              for (final city in {if (_city.isNotEmpty) current, ..._cities})
+                ListTile(
+                  title: Text(placeName(city, arabic: arabic)),
+                  selected: city == current,
+                  selectedColor: AppColors.green,
+                  trailing: city == current ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(sheet, city),
+                ),
+              if (_city.isNotEmpty)
+                ListTile(
+                  title: Text(sheet.t('cityClear'), style: sheet.type.bodyMuted),
+                  onTap: () => Navigator.pop(sheet, ''),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && picked != current && mounted) setState(() => _city = picked);
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authControllerProvider);
-    return Scaffold(
-      backgroundColor: AppColors.sand,
-      appBar: GlassAppBar(title: context.t('editProfile')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppDimens.screenPadding),
-          children: [
-            Center(child: AvatarInitials(initials: user.initials.isEmpty ? '?' : user.initials, radius: 36)),
-            const SizedBox(height: 14),
-            Text(context.t('editProfileSubtitle'), style: context.type.small, textAlign: TextAlign.center),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _nameController,
-              textCapitalization: TextCapitalization.words,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.t('nameLabel'),
-                prefixIcon: const Icon(Icons.person_outline),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: context.t('phoneLabel'),
-                hintText: context.t('phoneHint'),
-                prefixIcon: const Icon(Icons.phone_outlined),
-                errorText: _phoneController.text.trim().isEmpty || _phoneValid ? null : context.t('phoneInvalid'),
-              ),
-            ),
-            if (_connected) ...[
-              const SizedBox(height: 16),
-              TextField(
-                controller: _cityController,
-                maxLength: 80,
-                decoration: InputDecoration(
-                  labelText: context.t('cityLabel'),
-                  prefixIcon: const Icon(Icons.location_city_outlined),
+    final arabic = ref.watch(localeControllerProvider).languageCode == 'ar';
+    final loading = _saved == null;
+    final enabled = !loading && !_saving;
+    final phoneWrong = _phone.text.isNotEmpty && !_phoneFocus.hasFocus && !_phoneValid;
+
+    return PopScope(
+      canPop: !_dirty && !_saving,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !_saving) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.sand,
+        appBar: GlassAppBar(title: context.t('editProfile')),
+        body: SafeArea(
+          child: _loadFailed
+              ? ErrorState(onRetry: _load)
+              : ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(AppDimens.screenPadding),
+                  children: [
+                    Center(
+                      child: ExcludeSemantics(
+                        child: AvatarInitials(
+                          initials: _name.text.trim().isEmpty ? '?' : initialsOf(_name.text),
+                          radius: 40,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: _name,
+                      enabled: enabled,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.name],
+                      inputFormatters: [LengthLimitingTextInputFormatter(150)],
+                      decoration: InputDecoration(
+                        labelText: context.t('nameLabel'),
+                        prefixIcon: const Icon(Icons.person_outline),
+                        errorText: !loading && _edited.fullName.isEmpty ? context.t('nameRequired') : null,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Text(context.t('contactDetailsTitle'), style: context.type.sectionHeading),
+                    if (_connected) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.lock_outline, size: 16, color: AppColors.textMuted),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(context.t('profileDetailsPrivate'), style: context.type.small)),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _phone,
+                      focusNode: _phoneFocus,
+                      enabled: enabled,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.done,
+                      textDirection: TextDirection.ltr,
+                      textAlign: arabic ? TextAlign.right : TextAlign.left,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      inputFormatters: const [JordanMobileFormatter()],
+                      decoration: InputDecoration(
+                        labelText: context.t(_connected ? 'phoneOptionalLabel' : 'phoneLabel'),
+                        hintText: context.t('phoneHint'),
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                        errorText: phoneWrong ? context.t('phoneInvalid') : null,
+                        errorMaxLines: 3,
+                      ),
+                    ),
+                    if (_connected) ...[
+                      const SizedBox(height: 16),
+                      Semantics(
+                        button: true,
+                        label: context.t('cityLabel'),
+                        child: PickerField(
+                          icon: Icons.location_city_outlined,
+                          value: _city.isEmpty ? null : placeName(_city, arabic: arabic),
+                          hint: context.t('cityOptionalHint'),
+                          onTap: enabled ? () => _pickCity(arabic) : null,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    if (loading || _saving) const BusyBar(),
+                    PrimaryButton(
+                      label: context.t(_saving ? 'savingChanges' : 'saveChanges'),
+                      onPressed: _canSave ? _save : null,
+                    ),
+                  ],
                 ),
-              ),
-              Text(context.t('profileDetailsPrivate'), style: context.type.small),
-            ],
-            if (_loadFailed) ErrorState(message: context.t('connectedAccountError'), onRetry: _load),
-            const SizedBox(height: 24),
-            PrimaryButton(
-              label: context.t('save'),
-              onPressed: _busy || _loadFailed || _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
-            ),
-          ],
         ),
       ),
     );
