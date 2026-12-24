@@ -285,7 +285,7 @@ final _quoted = RegExp('($_amount)\\s*$_unit');
 // "ابتداء من 300" can be a minimum price, so it does not start an area range
 // here. _budget asks for a review when it does belong to an area or room range.
 final _minimumBeforeMeasurement = RegExp(
-  r'ابتداء من\s+[0-9.,]+\s*(?:to|الى|الي|ل)\s+$',
+  r'ابتداء من\s+[0-9.,]+\s*(?:to|الى|الي|ل)\s*$',
 );
 final _measurement = RegExp(
   r'(?:(?:between|from|(?:ما\s+)?بين|(?<!ابتداء )من)\s+' +
