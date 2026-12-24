@@ -119,12 +119,16 @@ class AvatarInitials extends StatelessWidget {
   final Color background;
   final Color foreground;
 
+  /// Covers the initials once there is one.
+  final ImageProvider? image;
+
   const AvatarInitials({
     super.key,
     required this.initials,
     this.radius = 22,
     this.background = AppColors.green,
     this.foreground = Colors.white,
+    this.image,
   });
 
   @override
@@ -132,9 +136,17 @@ class AvatarInitials extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: background,
+      foregroundImage: image,
+      // A picture that cannot be read leaves the initials showing.
+      onForegroundImageError: image == null ? null : (_, _) {},
       child: Text(
         initials,
-        style: TextStyle(color: foreground, fontWeight: FontWeight.w700, fontFamily: context.type.body.fontFamily),
+        style: TextStyle(
+          color: foreground,
+          fontWeight: FontWeight.w700,
+          fontFamily: context.type.body.fontFamily,
+          fontSize: radius < 18 ? radius * 0.75 : null,
+        ),
       ),
     );
   }

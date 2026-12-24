@@ -412,6 +412,15 @@ const Map<String, String> enStrings = {
   // Profile
   'profileTitle': 'Profile',
   'editProfile': 'Edit profile',
+  'pictureAdd': 'Add profile picture',
+  'pictureChange': 'Change profile picture',
+  'pictureGallery': 'Choose from gallery',
+  'pictureCamera': 'Take a photo',
+  'pictureRemove': 'Remove picture',
+  'pictureUpdated': 'Profile picture updated.',
+  'pictureRemoved': 'Profile picture removed.',
+  'pictureFailed': 'Could not change the picture. Try again.',
+  'pictureVisibility': 'People you message can see your name and picture.',
   'myListings': 'My listings',
   'settings': 'Settings',
   'logOut': 'Log out',
@@ -660,7 +669,7 @@ const Map<String, String> enStrings = {
   'privacy_details':
       'Your name, number and city',
   'privacyBody_details':
-      'Your account uses your email and name. Your mobile number and city are optional, and only you can see them in the app.',
+      'Your account uses your email and name. Your mobile number and city are optional, and only you can see them in the app. People you message see your name and profile picture.',
   'privacy_chats':
       'Messages and viewings',
   'privacyBody_chats':
@@ -676,7 +685,7 @@ const Map<String, String> enStrings = {
   'privacy_camera':
       'Camera and photos',
   'privacyBody_camera':
-      'The camera scans contract QR codes. Ajerni uploads only the photos you choose. Listing photos are public. Repair and inspection photos are for that rental only.',
+      'The camera scans contract QR codes and can take your profile picture. Ajerni uploads only the photos you choose. Listing photos are public. Repair and inspection photos are for that rental only.',
   'privacy_copilot':
       'Legal Copilot',
   'privacyBody_copilot':

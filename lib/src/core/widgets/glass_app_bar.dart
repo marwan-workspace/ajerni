@@ -7,13 +7,16 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final List<Widget>? actions;
 
-  const GlassAppBar({super.key, required this.title, this.actions});
+  /// Shown in place of the plain [title].
+  final Widget? titleWidget;
+
+  const GlassAppBar({super.key, required this.title, this.actions, this.titleWidget});
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(title: Text(title), actions: actions);
+    return AppBar(title: titleWidget ?? Text(title), actions: actions);
   }
 }

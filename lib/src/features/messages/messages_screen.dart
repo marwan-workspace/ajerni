@@ -13,6 +13,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../core/widgets/person_avatar.dart';
 import '../../data/repositories/connected_messaging.dart';
 
 /// Real conversations between tenants and owners about a listing — opened
@@ -128,6 +129,7 @@ class _ConnectedMessagesScreenState extends ConsumerState<ConnectedMessagesScree
           final amOwner = conversation.ownerId == myId;
           return _ConversationTile(
             conversation: conversation,
+            personId: conversation.otherId(myId),
             roleLabel: context.t(amOwner ? 'conversationInquirer' : 'propertyOwner'),
             onTap: () => context.push('/conversation/${conversation.id}'),
           );
@@ -139,14 +141,22 @@ class _ConnectedMessagesScreenState extends ConsumerState<ConnectedMessagesScree
 
 class _ConversationTile extends ConsumerWidget {
   final Conversation conversation;
+  final String personId;
   final String roleLabel;
   final VoidCallback onTap;
-  const _ConversationTile({required this.conversation, required this.roleLabel, required this.onTap});
+  const _ConversationTile({
+    required this.conversation,
+    required this.personId,
+    required this.roleLabel,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
     final listing = ref.watch(listingByIdProvider(conversation.propertyId)).valueOrNull;
+    final home = listing?.title(isAr) ?? context.t('listingUnavailable');
+    final contact = conversation.contact;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
@@ -157,23 +167,28 @@ class _ConversationTile extends ConsumerWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            const CircleAvatar(
-              radius: 20,
-              backgroundColor: AppColors.segmentBg,
-              child: Icon(Icons.chat_bubble_outline, color: AppColors.green),
-            ),
+            if (contact == null)
+              const CircleAvatar(
+                radius: 24,
+                backgroundColor: AppColors.segmentBg,
+                child: Icon(Icons.chat_bubble_outline, color: AppColors.green),
+              )
+            else
+              PersonAvatar(id: personId, name: contact.name, picture: contact.picture, radius: 24),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    listing?.title(isAr) ?? context.t('listingUnavailable'),
+                    contact?.name ?? home,
                     style: context.type.cardTitleMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
+                  if (contact != null)
+                    Text(home, style: context.type.body, maxLines: 1, overflow: TextOverflow.ellipsis),
                   Text(roleLabel, style: context.type.small),
                 ],
               ),

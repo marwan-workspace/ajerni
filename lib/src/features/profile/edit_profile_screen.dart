@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/geo/place_names.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
@@ -13,8 +14,10 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/journey_widgets.dart';
-import '../../data/models/app_user.dart' show initialsOf;
+import '../../core/widgets/person_avatar.dart';
 import '../../data/repositories/connected_accounts.dart' show PrivateDetails;
+import '../../data/repositories/profile_pictures.dart';
+import '../rentals/photo_evidence_card.dart' show photoContentType;
 import 'jordan_mobile.dart';
 
 /// The cities people can pick, as stored by the backend.
@@ -42,6 +45,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   PrivateDetails? _saved; // null until loaded
   bool _saving = false;
   bool _loadFailed = false;
+  bool _pictureBusy = false;
 
   @override
   void initState() {
@@ -139,6 +143,76 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (discard && mounted) context.pop();
   }
 
+  /// The picture saves at once, separately from the fields below it.
+  Future<void> _changePicture() async {
+    FocusScope.of(context).unfocus();
+    final hasPicture = ref.read(authControllerProvider).picture != null;
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.card,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: AppColors.green),
+              title: Text(sheet.t('pictureGallery')),
+              onTap: () => Navigator.pop(sheet, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined, color: AppColors.green),
+              title: Text(sheet.t('pictureCamera')),
+              onTap: () => Navigator.pop(sheet, ImageSource.camera),
+            ),
+            if (hasPicture)
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: AppColors.error),
+                title: Text(sheet.t('pictureRemove'), style: const TextStyle(color: AppColors.error)),
+                onTap: () => Navigator.pop(sheet, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final auth = ref.read(authControllerProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    var message = context.t(choice == 'remove' ? 'pictureRemoved' : 'pictureUpdated');
+    final failed = context.t('pictureFailed');
+    try {
+      Uint8List? bytes;
+      if (choice is ImageSource) {
+        final file = await ImagePicker().pickImage(
+          source: choice,
+          preferredCameraDevice: CameraDevice.front,
+          requestFullMetadata: false,
+          maxWidth: 640,
+          maxHeight: 640,
+          imageQuality: 85,
+        );
+        if (file == null) return;
+        bytes = await file.readAsBytes();
+      }
+      if (mounted) setState(() => _pictureBusy = true);
+      final type = bytes == null ? null : photoContentType(bytes);
+      if (bytes != null && (type == null || bytes.length > profilePictureSourceLimit)) {
+        throw const FormatException('Unsupported picture');
+      }
+      final profile = await auth.authenticated((account) {
+        final pictures = ProfilePicturesRepository(account);
+        return bytes == null ? pictures.remove() : pictures.save(bytes, type!);
+      });
+      auth.updatePicture(profile.avatarUrl);
+    } catch (error) {
+      debugPrint('Picture not changed: ${error.runtimeType}');
+      message = failed;
+    } finally {
+      if (mounted) setState(() => _pictureBusy = false);
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _pickCity(bool arabic) async {
     FocusScope.of(context).unfocus();
     final current = placeName(_city, arabic: false);
@@ -182,6 +256,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final arabic = ref.watch(localeControllerProvider).languageCode == 'ar';
+    final me = ref.watch(authControllerProvider);
     final loading = _saved == null;
     final enabled = !loading && !_saving;
     final phoneWrong = _phone.text.isNotEmpty && !_phoneFocus.hasFocus && !_phoneValid;
@@ -202,13 +277,31 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   padding: const EdgeInsets.all(AppDimens.screenPadding),
                   children: [
                     Center(
-                      child: ExcludeSemantics(
-                        child: AvatarInitials(
-                          initials: _name.text.trim().isEmpty ? '?' : initialsOf(_name.text),
-                          radius: 40,
+                      child: GestureDetector(
+                        onTap: _connected && !_pictureBusy ? _changePicture : null,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            PersonAvatar(id: me.id, name: _name.text, picture: me.picture, radius: 48),
+                            if (_pictureBusy) const CircularProgressIndicator(color: Colors.white),
+                          ],
                         ),
                       ),
                     ),
+                    if (_connected) ...[
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: _pictureBusy ? null : _changePicture,
+                          icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                          label: Text(context.t(me.picture == null ? 'pictureAdd' : 'pictureChange')),
+                        ),
+                      ),
+                      Text(
+                        context.t('pictureVisibility'),
+                        style: context.type.small,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     TextField(
                       controller: _name,

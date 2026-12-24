@@ -136,6 +136,8 @@ class AuthController extends StateNotifier<AppUser> {
     );
   }
 
+  void updatePicture(String? picture) => state = state.withPicture(picture);
+
   static AppUser _userFrom(ConnectedProfile profile, [UserRole? role]) =>
       AppUser(
         id: profile.id,
@@ -143,6 +145,7 @@ class AuthController extends StateNotifier<AppUser> {
         initials: initialsOf(profile.fullName),
         phone: '',
         role: role ?? roleFromBackend(profile.role),
+        picture: profile.avatarUrl,
       );
 }
 

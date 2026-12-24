@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const repository = fileURLToPath(new URL('../../', import.meta.url));
 const backend = join(repository, 'backend');
-const project = join(repository, '.ajerni-local-supabase');
+// Another checkout can share the stack that is already running.
+const project =
+  process.env.AJERNI_LOCAL_PROJECT ??
+  join(repository, '.ajerni-local-supabase');
 const origin = 'http://127.0.0.1:54321';
 const localConfig = join(project, 'supabase');
 const jwtSecretFile = join(localConfig, 'jwt-secret');

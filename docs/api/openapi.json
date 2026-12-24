@@ -938,6 +938,252 @@
         ]
       }
     },
+    "/api/v1/profiles/me/picture": {
+      "put": {
+        "operationId": "ProfilesController_savePicture",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMaintenancePhotoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Profiles"
+        ]
+      },
+      "delete": {
+        "operationId": "ProfilesController_removePicture",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Profiles"
+        ]
+      }
+    },
+    "/api/v1/profiles/{id}/picture": {
+      "get": {
+        "operationId": "ProfilesController_picture",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Profiles"
+        ]
+      }
+    },
     "/api/v1/profiles/me/details": {
       "get": {
         "operationId": "ProfilesController_details",
@@ -13893,27 +14139,25 @@
           "status"
         ]
       },
-      "ProfileDetailsDto": {
+      "AddMaintenancePhotoDto": {
         "type": "object",
         "properties": {
-          "fullName": {
+          "contentType": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 150
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
           },
-          "mobile": {
+          "image": {
             "type": "string",
-            "pattern": "^(?:[+]9627[789][0-9]{7})?$"
-          },
-          "city": {
-            "type": "string",
-            "maxLength": 80
+            "format": "byte",
+            "maxLength": 699052
           }
         },
         "required": [
-          "fullName",
-          "mobile",
-          "city"
+          "contentType",
+          "image"
         ]
       },
       "ProfileMeResponse": {
@@ -13953,6 +14197,29 @@
           "avatar_url",
           "is_verified",
           "created_at"
+        ]
+      },
+      "ProfileDetailsDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "mobile": {
+            "type": "string",
+            "pattern": "^(?:[+]9627[789][0-9]{7})?$"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "fullName",
+          "mobile",
+          "city"
         ]
       },
       "ProvisionProfileDto": {
@@ -15182,6 +15449,23 @@
           "expectedRevision"
         ]
       },
+      "ConversationContactDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Changes with every new picture. Null without one."
+          }
+        },
+        "required": [
+          "name",
+          "avatarUrl"
+        ]
+      },
       "ConversationDto": {
         "type": "object",
         "properties": {
@@ -15204,6 +15488,14 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "contact": {
+            "description": "The other person in the conversation",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConversationContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -15211,7 +15503,8 @@
           "propertyId",
           "inquirerId",
           "ownerId",
-          "createdAt"
+          "createdAt",
+          "contact"
         ]
       },
       "ConversationPageDto": {
@@ -17387,27 +17680,6 @@
         "required": [
           "canUpload",
           "items"
-        ]
-      },
-      "AddMaintenancePhotoDto": {
-        "type": "object",
-        "properties": {
-          "contentType": {
-            "type": "string",
-            "enum": [
-              "image/jpeg",
-              "image/png"
-            ]
-          },
-          "image": {
-            "type": "string",
-            "format": "byte",
-            "maxLength": 699052
-          }
-        },
-        "required": [
-          "contentType",
-          "image"
         ]
       },
       "MaintenancePhotoIdDto": {

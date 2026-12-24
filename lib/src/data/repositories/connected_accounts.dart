@@ -58,13 +58,14 @@ final connectedAccountsEnabledProvider = Provider<bool>(
 );
 
 class ConnectedProfile {
-  const ConnectedProfile(this.id, this.fullName, this.role, this.isVerified);
+  const ConnectedProfile(this.id, this.fullName, this.role, this.isVerified, {this.avatarUrl});
   factory ConnectedProfile.fromJson(Map<String, dynamic> json) =>
       ConnectedProfile(
         json['id'] as String,
         json['full_name'] as String,
         json['role'] as String,
         json['is_verified'] as bool,
+        avatarUrl: json['avatar_url'] as String?,
       );
 
   final String id;
@@ -74,6 +75,9 @@ class ConnectedProfile {
   /// lessor and admin roles are assigned on the server.
   final String role;
   final bool isVerified;
+
+  /// Changes with every new picture; null when the person has none.
+  final String? avatarUrl;
 }
 
 class _Session {

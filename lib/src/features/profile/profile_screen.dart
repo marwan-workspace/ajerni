@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../data/models/app_user.dart';
 import '../rentals/rentals_screen.dart' show rentalsTabProvider;
@@ -35,7 +36,7 @@ class ProfileScreen extends ConsumerWidget {
                 InfoCard(
                   child: Row(
                     children: [
-                      AvatarInitials(initials: user.initials.isEmpty ? '?' : user.initials, radius: 26),
+                      PersonAvatar(id: user.id, name: user.name, picture: user.picture, radius: 26),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(

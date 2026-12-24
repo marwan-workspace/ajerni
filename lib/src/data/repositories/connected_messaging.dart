@@ -9,6 +9,7 @@ class Conversation {
     required this.inquirerId,
     required this.ownerId,
     required this.createdAt,
+    this.contact,
   });
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
@@ -17,6 +18,10 @@ class Conversation {
     inquirerId: json['inquirerId'] as String,
     ownerId: json['ownerId'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String),
+    contact: switch (json['contact']) {
+      {'name': final String name, 'avatarUrl': final String? picture} => (name: name, picture: picture),
+      _ => null,
+    },
   );
 
   final String id;
@@ -24,6 +29,11 @@ class Conversation {
   final String inquirerId;
   final String ownerId;
   final DateTime createdAt;
+
+  /// The other person. Null when the backend is too old to say who it is.
+  final ({String name, String? picture})? contact;
+
+  String otherId(String myId) => ownerId == myId ? inquirerId : ownerId;
 }
 
 typedef ConversationPage = ({List<Conversation> items, String? nextCursor});

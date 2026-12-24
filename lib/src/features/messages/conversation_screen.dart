@@ -13,10 +13,14 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/logo_loader.dart';
+import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/sticky_action_bar.dart';
+import '../../data/models/app_user.dart';
 import '../../data/repositories/connected_inbox.dart';
 import '../../data/repositories/connected_messaging.dart';
 import '../moderation/report_dialog.dart';
+
+final _startsArabic = RegExp(r'^[^A-Za-z\u0590-\u08FF]*[\u0590-\u08FF]');
 
 /// One conversation thread: the owner and the prospective tenant trading
 /// real messages about a single listing (handoff section 16).
@@ -135,13 +139,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
-    final myId = ref.watch(authControllerProvider.select((user) => user.id));
+    final me = ref.watch(authControllerProvider);
     final conversation = _conversation;
     final listing = conversation == null ? null : ref.watch(listingByIdProvider(conversation.propertyId)).valueOrNull;
     return Scaffold(
       backgroundColor: AppColors.sand,
       appBar: GlassAppBar(
         title: listing?.title(isAr) ?? context.t('navMessages'),
+        titleWidget: conversation?.contact == null
+            ? null
+            : _ContactTitle(conversation: conversation!, myId: me.id, listing: listing?.title(isAr)),
         actions: [
           IconButton(
             tooltip: context.t('viewingsTitle'),
@@ -162,7 +169,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ? ErrorState(message: context.t('conversationsLoadFailed'), onRetry: _load)
             : Column(
                 children: [
-                  Expanded(child: _thread(context, myId)),
+                  Expanded(child: _thread(context, me)),
                   StickyActionBar(
                     child: Row(
                       children: [
@@ -190,7 +197,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
   }
 
-  Widget _thread(BuildContext context, String myId) {
+  Widget _thread(BuildContext context, AppUser me) {
     final items = _items ?? const [];
     if (items.isEmpty) {
       return EmptyState(icon: Icons.chat_bubble_outline, title: context.t('noMessagesYet'));
@@ -210,9 +217,27 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           );
         }
         final message = items[i];
-        final mine = message.senderId == myId;
-        return Align(
-          alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+        final mine = message.senderId == me.id;
+        final contact = _conversation?.contact;
+        // Newest first: the picture sits by the last message of each run.
+        final endsRun = i == 0 || items[i - 1].senderId != message.senderId;
+        final avatar = contact == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SizedBox(
+                  width: 28,
+                  child: endsRun
+                      ? PersonAvatar(
+                          id: message.senderId,
+                          name: mine ? me.name : contact.name,
+                          picture: mine ? me.picture : contact.picture,
+                          radius: 14,
+                        )
+                      : null,
+                ),
+              );
+        final bubble = Flexible(
           child: GestureDetector(
             onLongPress: mine ? null : () => reportConversation(context, widget.conversationId, messageId: message.id),
             child: Container(
@@ -220,17 +245,70 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
               decoration: BoxDecoration(
-                color: mine ? AppColors.green : AppColors.card,
+                color: mine ? AppColors.green : AppColors.segmentBg,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
                 message.body,
+                // Follows the message's own language, not the app's.
+                textDirection: _startsArabic.hasMatch(message.body) ? TextDirection.rtl : TextDirection.ltr,
                 style: context.type.body.copyWith(color: mine ? Colors.white : AppColors.textMain),
               ),
             ),
           ),
         );
+        return Row(
+          mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (!mine && avatar != null) ...[avatar, const SizedBox(width: 8)],
+            bubble,
+            if (mine && avatar != null) ...[const SizedBox(width: 8), avatar],
+          ],
+        );
       },
+    );
+  }
+}
+
+/// Who the chat is with, and about which home.
+class _ContactTitle extends StatelessWidget {
+  final Conversation conversation;
+  final String myId;
+  final String? listing;
+  const _ContactTitle({required this.conversation, required this.myId, required this.listing});
+
+  @override
+  Widget build(BuildContext context) {
+    final contact = conversation.contact!;
+    return Row(
+      children: [
+        PersonAvatar(id: conversation.otherId(myId), name: contact.name, picture: contact.picture, radius: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                contact.name,
+                style: context.type.cardTitleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+              ),
+              if (listing != null)
+                Text(
+                  listing!,
+                  style: context.type.small,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
