@@ -77,3 +77,9 @@ Nine additional authored cases initially failed and now pass. The router accepts
 ## Bilingual paraphrase evaluation · 24 December 2026
 
 A separate AI agent proposed 16 synthetic questions before seeing the router. On a5d8f91 the router recognized 0 of 10 intended topics and refused all six unsupported prompts. After vocabulary and phrase changes it recognized 8 of 10 and refused the same six. The two misses concern apartment care and a broken heater without explicit rental context. With tenant or leased-apartment context both route correctly. Keep these as regression cases in rental-scope.spec.ts. This is a tuned topic test. It does not measure legal accuracy, resolve specific dates or establish independent human acceptance. Both referenced PDFs matched recorded hashes on recheck. Qualified Jordanian legal and bilingual citation review remains pending.
+
+## Asking for the missing rental detail · 24 December 2026 (#81)
+
+A question such as “Who handles routine repairs in the apartment?” matches a supported topic only after the reader says it concerns a lease. The API now marks these refusals with `needsContext: true`. The app asks for more detail and gives an example instead of showing the general out-of-scope message. The response remains `unsupported`, contains no sources and makes no provider call. A question that already mentions a rental, or that stays unsupported once a tenant is mentioned, keeps the ordinary refusal.
+
+Fourteen developer-written English and Arabic cases in rental-scope.spec.ts and one controller case hold this boundary. They measure when the prompt appears. They do not measure legal accuracy.

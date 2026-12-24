@@ -235,7 +235,12 @@ void main() {
             );
           }
           return http.Response(
-            jsonEncode({'status': 'unsupported', 'sources': [], 'mode': 'local'}),
+            jsonEncode({
+              'status': 'unsupported',
+              'sources': [],
+              'mode': 'local',
+              if (step == 3) 'needsContext': true,
+            }),
             200,
             headers: {'content-type': 'application/json'},
           );
@@ -274,6 +279,17 @@ void main() {
         await tester.tap(find.byTooltip('Send'));
         await tester.pumpAndSettle();
         expect(find.text('Outside supported rental scope'), findsOneWidget);
+
+        // A covered topic without rental wording asks for context instead.
+        await tester.enterText(find.byType(TextField), 'Who handles repairs?');
+        await tester.pump();
+        await tester.tap(find.byTooltip('Send'));
+        await tester.pumpAndSettle();
+        expect(find.text('More detail needed'), findsOneWidget);
+        expect(
+          find.textContaining('Mention the tenant, landlord or lease'),
+          findsOneWidget,
+        );
       },
     );
 

@@ -202,3 +202,16 @@ export function matchTopic(question: string): Query | undefined {
       : 'general overview';
   return { topic, focus };
 }
+
+/**
+ * True when one supported topic was recognized and only the rental context is
+ * missing, so the person can be asked to add it. Every other scope rule must
+ * still pass once a tenant is mentioned. This never selects a source.
+ */
+export function needsRentalContext(question: string): boolean {
+  if (matchTopic(question)) return false;
+  if ([...words(question)].some((word) => rental.has(word))) return false;
+  return ['tenant', 'المستأجر'].some(
+    (party) => matchTopic(`${question} ${party}`) !== undefined,
+  );
+}
