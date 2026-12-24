@@ -63,3 +63,7 @@ Cases 13–24 in gp1-gallery-review.sql use AI-authored synthetic labels assigne
 | Including shared galleries | 2 | 4 | 2 | 4 | 33.3% | 33.3% | 33.3% | 6/12 |
 
 For example, pairs 13 and 14 have identical measured signals but opposite review labels. Shared amenities and licensed images can trigger review. Conflicting occupancy or payment claims without photo matches cannot. No new permissions, automated decisions or thresholds were introduced. Obtain independent human labels and privacy review before changing the rule.
+
+## Offline photo experiment · 24 December 2026
+
+The backend verification group runs photo-similarity.test.mjs. Normalized grayscale pixel correlation on 24 by 24 thumbnails identified 12 resized JPEG versions and rejected 12 different synthetic frames at a provisional 0.98 threshold. Uniform inputs abstain. No user photos are read or retained. Simple geometric fixtures cannot measure performance on real apartments. Crops may be missed and visually similar interiors may match. This experiment has no access to staff queues or enforcement. Independent review and privacy approval remain prerequisites for deployment.
