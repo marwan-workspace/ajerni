@@ -89,6 +89,25 @@ describe('asking for rental context', () => {
     expect(needsRentalContext(question)).toBe(true);
   });
 
+  // The app prompt suggests these words, so adding any of them must work.
+  it.each(['المستأجر', 'المؤجر', 'في عقد الإيجار', 'في عقد إيجار'])(
+    'answers the Arabic repair question once it says %s',
+    (detail) => {
+      expect(
+        matchTopic(`مين عليه تصليح السخان إذا خرب من حاله ${detail}؟`),
+      ).toBeDefined();
+    },
+  );
+
+  it.each(['for the tenant', 'for the landlord', 'under a lease'])(
+    'answers the English repair question once it says %s',
+    (detail) => {
+      expect(
+        matchTopic(`Who handles routine repairs in the apartment ${detail}?`),
+      ).toBeDefined();
+    },
+  );
+
   it.each([
     // Already answered.
     'Who handles routine rental repairs?',
