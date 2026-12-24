@@ -1,8 +1,8 @@
 # Ajerni — current engineering and workspace handoff
 
-## GP1 acceptance handoff · 24 December 2026
+## GP1 final checkpoint · 24 December 2026
 
-Read [the acceptance record](docs/engineering/gp1-final-engineering-acceptance.md) first (#137). It covers `dev` at `a2a0e04` and contains documentation only. It lists the checks rerun, the checks skipped, the remaining work in order and the report corrections. The emulator rehearsal and the Flutter, integration and database reruns are still to do.
+Product code is on `dev` at `c55c81a` after #143 and #144. Read the [acceptance record](docs/engineering/gp1-final-engineering-acceptance.md) for results, the Android build and recovery steps, and the [completion checklist](docs/engineering/gp1-completion-checklist.md) for the feature table and remaining work (#81, #82, #137). The Flutter, backend, integration, search and database checks passed locally, and the emulator rehearsal is complete. Legal review, independent evaluation, permitted rental data and hosted checks remain open. The API used in the rehearsal was built from `b772793`. Rebuild it from `dev` before the live demonstration to include the Copilot prompt and the corrected Arabic PDF. Older notes below are historical.
 
 ## GP1 rent comparisons · 24 December 2026
 

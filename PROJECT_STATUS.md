@@ -1,5 +1,9 @@
 # Ajerni project status
 
+## GP1 final checkpoint · 24 December 2026
+
+Product code is on `dev` at `c55c81a` after #143 and #144. Read the [acceptance record](docs/engineering/gp1-final-engineering-acceptance.md) for results, the Android build and recovery steps, and the [completion checklist](docs/engineering/gp1-completion-checklist.md) for the feature table and remaining work (#81, #82, #137). The Flutter, backend, integration, search and database checks passed locally, and the emulator rehearsal is complete. Legal review, independent evaluation, permitted rental data and hosted checks remain open. The table below is an earlier checkpoint.
+
 [Backend review through migration 070](docs/engineering/backend-final-handoff.md) covers 139 API operations, optional device alerts and AI evaluation. Mobile integration and external acceptance remain separate.
 
 ## V3 engineering checkpoint · 17 December 2026
