@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/rental_journey_providers.dart';
@@ -37,6 +38,9 @@ String formatJod(BuildContext context, String amount) {
   final short = amount.contains('.') ? amount.replaceFirst(RegExp(r'\.?0+$'), '') : amount;
   return '${ltr(short)} ${context.t('unitJod')}';
 }
+
+/// Opens a public listing, from any screen.
+void openListing(BuildContext context, String id) => context.push('/details/$id');
 
 void showNotice(BuildContext context, String key) {
   ScaffoldMessenger.of(context)

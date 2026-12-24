@@ -126,12 +126,6 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-void _comingSoon(BuildContext context) {
-  ScaffoldMessenger.of(context)
-    ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(context.t('comingSoon'))));
-}
-
 Widget _sectionLabel(BuildContext context, String key) => Padding(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
       child: Text(context.t(key), style: context.type.small),
@@ -164,8 +158,8 @@ List<Widget> _hubTiles(BuildContext context, bool owner, bool connected) {
     _sectionLabel(context, 'hubTrust'),
     _MenuTile(icon: Icons.badge_outlined, label: context.t('demoIdentityTitle'), onTap: () => context.push('/identity')),
     if (owner)
-      _MenuTile(icon: Icons.apartment_outlined, label: context.t('hubOwnershipVerification'), onTap: () => _comingSoon(context)),
-    _MenuTile(icon: Icons.flag_outlined, label: context.t('hubReports'), onTap: () => _comingSoon(context)),
+      _MenuTile(icon: Icons.apartment_outlined, label: context.t('hubOwnershipVerification'), onTap: () => context.push('/ownership')),
+    _MenuTile(icon: Icons.flag_outlined, label: context.t('hubReports'), onTap: () => context.push('/reports')),
   ];
 }
 

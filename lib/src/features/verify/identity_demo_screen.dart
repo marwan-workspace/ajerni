@@ -10,10 +10,24 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 
-/// Simulated identity review against the backend's `/identity-checks` endpoints.
-/// It uses synthetic evidence only and does not change real verification.
+/// Simulated identity or ownership review against the backend's
+/// `/identity-checks` and `/ownership-checks` endpoints. It uses synthetic
+/// evidence only and does not change real verification or official records.
 class IdentityDemoScreen extends ConsumerStatefulWidget {
-  const IdentityDemoScreen({super.key});
+  final String _resource;
+  final String? listingId;
+
+  /// Staff queue only: the reviewer has no application of their own here.
+  final bool reviewOnly;
+
+  const IdentityDemoScreen({super.key, this.reviewOnly = false}) : _resource = 'identity-checks', listingId = null;
+  const IdentityDemoScreen.ownership({super.key, required String this.listingId})
+    : _resource = 'ownership-checks',
+      reviewOnly = false;
+  const IdentityDemoScreen.ownershipQueue({super.key})
+    : _resource = 'ownership-checks',
+      listingId = null,
+      reviewOnly = true;
 
   @override
   ConsumerState<IdentityDemoScreen> createState() => _IdentityDemoScreenState();
@@ -35,7 +49,7 @@ class _IdentityDemoScreenState extends ConsumerState<IdentityDemoScreen> {
 
   Future<Map<String, dynamic>> _send(String method, List<String> parts, [Map<String, Object?>? body]) =>
       _auth.authenticated(
-        (account) async => readApiObject(await account.sendAuthenticated(method, ['identity-checks', ...parts], body: body)),
+        (account) async => readApiObject(await account.sendAuthenticated(method, [widget._resource, ...parts], body: body)),
       );
 
   Future<void> _refresh({String? scenario, String? reviewId, String? decision}) async {
@@ -45,10 +59,11 @@ class _IdentityDemoScreenState extends ConsumerState<IdentityDemoScreen> {
       _failed = false;
     });
     try {
-      if (scenario != null) await _send('POST', ['me'], {'scenario': scenario});
+      final own = widget.listingId == null ? ['me'] : ['listings', widget.listingId!];
+      if (scenario != null) await _send('POST', own, {'scenario': scenario});
       if (reviewId != null && decision != null) await _send('PUT', ['reviews', reviewId], {'decision': decision});
-      final status = await _send('GET', ['me']);
-      final reviewer = status['canReview'] == true;
+      final status = widget.reviewOnly ? const <String, dynamic>{} : await _send('GET', own);
+      final reviewer = widget.reviewOnly || status['canReview'] == true;
       final queue = reviewer ? await _send('GET', ['reviews']) : null;
       if (!mounted) return;
       setState(() {
@@ -103,6 +118,11 @@ class _IdentityDemoScreenState extends ConsumerState<IdentityDemoScreen> {
           children: [
             Text(context.t('demoIdentity_${item['scenario']}'), style: context.type.cardTitle),
             LtrText(id.substring(0, 8), style: context.type.small),
+            if (item['listingId'] case final String listing)
+              Text(
+                context.t('simulatedOwnershipListing', {'reference': listing.split('-').first}),
+                style: context.type.small,
+              ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -132,16 +152,27 @@ class _IdentityDemoScreenState extends ConsumerState<IdentityDemoScreen> {
   Widget build(BuildContext context) {
     final connected = _auth.isConnected;
     final request = _request;
+    final ownership = widget._resource == 'ownership-checks';
+    final title = context.t(
+      !ownership
+          ? (widget.reviewOnly ? 'simulatedIdentityQueue' : 'demoIdentityTitle')
+          : (widget.reviewOnly ? 'simulatedOwnershipQueue' : 'simulatedOwnershipTitle'),
+    );
+    final details = context.t(
+      !ownership
+          ? (widget.reviewOnly ? 'staffChecks' : 'demoIdentityDetails')
+          : (widget.reviewOnly ? 'simulatedOwnershipQueueDetails' : 'simulatedOwnershipDetails'),
+    );
     return Scaffold(
       backgroundColor: AppColors.sand,
-      appBar: GlassAppBar(title: context.t('demoIdentityTitle')),
+      appBar: GlassAppBar(title: title),
       body: SafeArea(
         child: !connected
-            ? EmptyState(icon: Icons.badge_outlined, title: context.t('demoIdentityTitle'), body: context.t('needsConnection'))
+            ? EmptyState(icon: Icons.badge_outlined, title: title, body: context.t('needsConnection'))
             : ListView(
                 padding: const EdgeInsets.all(AppDimens.screenPadding),
                 children: [
-                  Text(context.t('demoIdentityDetails'), style: context.type.small),
+                  Text(details, style: context.type.small),
                   const SizedBox(height: 14),
                   if (_busy) const LinearProgressIndicator(color: AppColors.green),
                   if (_failed)
@@ -164,11 +195,13 @@ class _IdentityDemoScreenState extends ConsumerState<IdentityDemoScreen> {
                         ],
                       ),
                     )
-                  else if (!_busy)
+                  else if (!_busy && !widget.reviewOnly)
                     _scenarioPicker(),
                   if (_canReview && !_failed) ...[
-                    const SizedBox(height: 22),
-                    Text(context.t('demoIdentityQueue'), style: context.type.sectionHeading),
+                    if (!widget.reviewOnly) ...[
+                      const SizedBox(height: 22),
+                      Text(context.t('demoIdentityQueue'), style: context.type.sectionHeading),
+                    ],
                     const SizedBox(height: 10),
                     if (_queue.isEmpty && !_busy) Text(context.t('demoIdentityEmpty'), style: context.type.small),
                     for (final item in _queue) _queueItem(item),

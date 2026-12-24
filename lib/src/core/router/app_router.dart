@@ -48,6 +48,9 @@ import '../../features/profile/saved_searches_screen.dart';
 import '../../features/profile/settings_screen.dart';
 import '../../features/valuation/price_estimate_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
+import '../../features/admin/connected_admin_tabs.dart' show ConversationReportQueueScreen;
+import '../../features/moderation/my_reports_screen.dart';
+import '../../features/verify/ownership_checks_screen.dart';
 
 /// Tab roots (Home, Messages, My rentals, Prices, Profile) live inside a
 /// [StatefulShellRoute] so each keeps its own back stack. Every other
@@ -69,6 +72,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (auth.role == UserRole.guest &&
           ref.read(authControllerProvider.notifier).isConnected &&
           !open.contains(state.matchedLocation)) {
+        return '/welcome';
+      }
+      // Staff screens stay with staff; the backend checks every queue again.
+      if (state.matchedLocation.startsWith('/admin') &&
+          state.matchedLocation != '/admin-login' &&
+          auth.role != UserRole.admin) {
         return '/welcome';
       }
       if (state.matchedLocation != '/welcome') return null;
@@ -248,7 +257,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/identity', builder: (c, s) => const IdentityDemoScreen()),
       GoRoute(path: '/saved-searches', builder: (c, s) => const SavedSearchesScreen()),
       GoRoute(path: '/saved-listings', builder: (c, s) => const SavedListingsScreen()),
+      GoRoute(path: '/ownership', builder: (c, s) => const OwnershipChecksScreen()),
+      GoRoute(
+        path: '/ownership/:id',
+        builder: (c, s) => IdentityDemoScreen.ownership(listingId: s.pathParameters['id']!),
+      ),
+      GoRoute(path: '/reports', builder: (c, s) => const MyReportsScreen()),
       GoRoute(path: '/admin', builder: (c, s) => const AdminHomeScreen()),
+      GoRoute(path: '/admin/identity', builder: (c, s) => const IdentityDemoScreen(reviewOnly: true)),
+      GoRoute(path: '/admin/ownership', builder: (c, s) => const IdentityDemoScreen.ownershipQueue()),
+      GoRoute(path: '/admin/conversation-reports', builder: (c, s) => const ConversationReportQueueScreen()),
     ],
   );
   ref.onDispose(() {

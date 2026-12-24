@@ -14,6 +14,7 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/repositories/connected_messaging.dart';
+import '../moderation/report_dialog.dart';
 
 /// One conversation thread: the owner and the prospective tenant trading
 /// real messages about a single listing (handoff section 16).
@@ -47,9 +48,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     super.dispose();
   }
 
-  Future<T> _call<T>(Future<T> Function(MessagingRepository repo) action) => ref
-      .read(authControllerProvider.notifier)
-      .authenticated((account) => action(MessagingRepository(account)));
+  Future<T> _call<T>(Future<T> Function(MessagingRepository repo) action) =>
+      ref.read(authControllerProvider.notifier).authenticated((account) => action(MessagingRepository(account)));
 
   Future<void> _load() async {
     setState(() {
@@ -127,39 +127,44 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             onPressed: conversation == null ? null : () => context.push('/conversation/${conversation.id}/viewings'),
             icon: const Icon(Icons.event_outlined),
           ),
+          IconButton(
+            tooltip: context.t('conversationReportAccount'),
+            onPressed: conversation == null ? null : () => reportConversation(context, conversation.id),
+            icon: const Icon(Icons.flag_outlined),
+          ),
         ],
       ),
       body: SafeArea(
         child: _loading
             ? const LogoLoadingView()
             : _failed != null
-                ? ErrorState(message: context.t('conversationsLoadFailed'), onRetry: _load)
-                : Column(
-                    children: [
-                      Expanded(child: _thread(context, myId)),
-                      StickyActionBar(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _input,
-                                minLines: 1,
-                                maxLines: 4,
-                                textInputAction: TextInputAction.send,
-                                decoration: InputDecoration(hintText: context.t('messageHint')),
-                                onSubmitted: (_) => _send(),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            IconButton(
-                              onPressed: _sending ? null : _send,
-                              icon: const Icon(Icons.send, color: AppColors.green),
-                            ),
-                          ],
+            ? ErrorState(message: context.t('conversationsLoadFailed'), onRetry: _load)
+            : Column(
+                children: [
+                  Expanded(child: _thread(context, myId)),
+                  StickyActionBar(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _input,
+                            minLines: 1,
+                            maxLines: 4,
+                            textInputAction: TextInputAction.send,
+                            decoration: InputDecoration(hintText: context.t('messageHint')),
+                            onSubmitted: (_) => _send(),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        IconButton(
+                          onPressed: _sending ? null : _send,
+                          icon: const Icon(Icons.send, color: AppColors.green),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
+              ),
       ),
     );
   }
@@ -179,10 +184,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: TextButton(
-                onPressed: _loadingMore ? null : _loadMore,
-                child: Text(context.t('loadMore')),
-              ),
+              child: TextButton(onPressed: _loadingMore ? null : _loadMore, child: Text(context.t('loadMore'))),
             ),
           );
         }
@@ -190,17 +192,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         final mine = message.senderId == myId;
         return Align(
           alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
-            decoration: BoxDecoration(
-              color: mine ? AppColors.green : AppColors.card,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              message.body,
-              style: context.type.body.copyWith(color: mine ? Colors.white : AppColors.textMain),
+          child: GestureDetector(
+            onLongPress: mine ? null : () => reportConversation(context, widget.conversationId, messageId: message.id),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
+              decoration: BoxDecoration(
+                color: mine ? AppColors.green : AppColors.card,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                message.body,
+                style: context.type.body.copyWith(color: mine ? Colors.white : AppColors.textMain),
+              ),
             ),
           ),
         );

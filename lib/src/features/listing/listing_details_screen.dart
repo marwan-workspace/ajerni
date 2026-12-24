@@ -20,6 +20,7 @@ import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/sticky_action_bar.dart';
 import '../../data/amenities.dart';
 import '../../data/models/listing.dart';
+import '../moderation/report_dialog.dart';
 
 const _amenityIcons = amenityIcons;
 const _amenityLabelsEn = amenityLabelsEn;
@@ -200,6 +201,13 @@ class ListingDetailsScreen extends ConsumerWidget {
                               title: context.t('viewingRequest'),
                               subtitle: context.t('viewingRequestHint'),
                               onTap: () => _messageOwner(context, ref, listing.id, viewing: true),
+                            ),
+                            Center(
+                              child: TextLinkButton(
+                                label: context.t('listingReportAction'),
+                                color: AppColors.textMuted,
+                                onPressed: () => reportListing(context, listing.id),
+                              ),
                             ),
                           ],
                         ],
