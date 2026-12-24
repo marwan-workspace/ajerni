@@ -40,6 +40,9 @@ describe('Jordanian rental copilot', () => {
     ['When does the lease commence?', 669],
     ['متى يبدأ سريان عقد الإيجار؟', 669],
     ['Who is responsible for routine rental upkeep?', 681],
+    ['Who handles routine repairs, the landlord or the tenant?', 681],
+    ['من يتحمل الصيانة العادية، المؤجر أم المستأجر؟', 681],
+    ['مين عليه التصليح، المستأجر ولا المالك؟', 681],
     ['مين مسؤول عن تصليح الشقة المستأجرة؟', 681],
     ['When does the lease start?', 669],
     ['مين يتحمل الصيانة في عقد الإيجار؟', 681],
@@ -82,6 +85,10 @@ describe('Jordanian rental copilot', () => {
   });
   it.each([
     'When does rent start?',
+    'Who handles repairs, the landlord or the tenant or my owner?',
+    'Who handles repairs, the landlord or the tenant in Dubai?',
+    'مين عليه التصليح، المالك ولا صاحب البيت؟',
+    'متى يجب التصليح على المؤجر أم المستأجر؟',
     'متى تبدأ الأجرة؟',
     'When does tenant care start?',
     'When does a tenant start?',
