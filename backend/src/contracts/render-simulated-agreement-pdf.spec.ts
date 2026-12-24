@@ -1,12 +1,14 @@
 import { createHash, webcrypto } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
 import { renderSimulatedDocumentVerifier } from './simulated-document-verifier';
 import {
   simulatedVerificationUrl,
   resolveSimulatedVerificationRuntime,
 } from './simulated-verification-origin';
 import {
+  renderAgreementText,
   renderSimulatedAgreementPdf,
   type ReservedSimulatedDocument,
 } from './render-simulated-agreement-pdf';
@@ -44,6 +46,32 @@ describe('issued agreement', () => {
       'http://127.0.0.1:3000/api/v1/agreement-verification/' +
         synthetic.id,
     );
+  });
+
+  it.each([
+    ['en', 'left'],
+    ['ar', 'right'],
+  ] as const)('starts %s lines at the %s edge', async (language, edge) => {
+    const { data, info } = await sharp(
+      await renderAgreementText(synthetic, language),
+    )
+      .extractChannel('alpha')
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const band = Math.round(info.width * 0.04);
+    const inkRows = (from: number) => {
+      let rows = 0;
+      for (let y = 0; y < info.height; y++) {
+        const start = y * info.width + from;
+        if (data.subarray(start, start + band).some((alpha) => alpha > 0))
+          rows++;
+      }
+      return rows;
+    };
+    const left = inkRows(0);
+    const right = inkRows(info.width - band);
+    if (edge === 'left') expect(left).toBeGreaterThan(right * 2);
+    else expect(right).toBeGreaterThan(left * 2);
   });
 
   const localSimulation = {
