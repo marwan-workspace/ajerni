@@ -69,3 +69,7 @@ The optional ranker now receives only the public English summaries for the local
 ## Bilingual scope evaluation (#81)
 
 The bounded matcher accepts additional phrasing for lease start, maintenance and handover. It abstains on subletting before or after a lease. On the development examples, supported matches rose from 4/12 to 12/12 and correct refusals from 10/12 to 12/12. After building the backend, run node backend/scripts/evaluate-rental-scope.mjs for a separate synthetic set. All 12 expected topics and 12 refusals matched locally. These tests measure topic selection only. They use no external provider and establish neither citation accuracy nor legal validity. Independent bilingual evaluation and Jordanian legal review remain open.
+
+## End-of-lease boundaries (#81)
+
+Nine additional authored cases initially failed and now pass. The router accepts bounded maintenance, subletting and commencement expressions in English and Arabic. It declines questions about handover or repair liability at the end of a lease where the available passages do not establish the answer. The 33 routing examples are development regressions. The separate 24-case local check also verifies controller responses and 16 source references. Neither test constitutes legal review.

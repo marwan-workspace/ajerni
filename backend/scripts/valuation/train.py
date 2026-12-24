@@ -3,7 +3,7 @@ No URLs, raw records, contact details or exact addresses leave the trainer.
 """
 import argparse
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
 import csv
@@ -62,7 +62,9 @@ def read_rows(path, kind):
                 price = int(r['price'].replace(',', ''))
                 area = int(r['surface_area'].removesuffix(' m2'))
                 feature = AGES[r['building_age']]
-                day = date.fromisoformat(r['scraped_at'][:10])
+                day = datetime.fromisoformat(r['scraped_at']).date()
+                if day > date.today():
+                    raise ValueError()
                 beds = int(r['bedrooms'])
                 name = clean(r['neighborhood'])
                 if (re.search(r'[@:/\\]|\d{4}|\b(?:unit|building|عمارة|بناية)\b', name, re.I)

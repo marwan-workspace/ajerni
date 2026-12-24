@@ -116,6 +116,7 @@ const checks = new Map([
         '--test',
         'backend/scripts/gp1-ai/legal-copilot-fixture.test.mjs',
         'backend/scripts/gp1-ai/rent-valuation-fixture.test.mjs',
+        'backend/scripts/gp1-ai/score-referrals.test.mjs',
       ]),
   ],
   ['backend', verifyBackend],

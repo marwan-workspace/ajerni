@@ -2,6 +2,12 @@ import { matchTopic } from './rental-scope';
 
 describe('General rental topics in Jordan', () => {
   test.each([
+    ['Who is responsible for maintaining a leased apartment?', 'repairs'],
+    ['Who is in charge of routine upkeep in a rented home?', 'repairs'],
+    ['May a tenant rent out part of a leased apartment to another person?', 'sublet'],
+    ['When does the lease take effect?', 'start'],
+    ['متى يدخل عقد الإيجار حيز التنفيذ؟', 'start'],
+    ['هل يجوز للمستأجر تأجير جزء من الشقة لشخص آخر؟', 'sublet'],
     ['Who is responsible for fixing defects in a rented apartment?', 'repairs'],
     ['Who looks after ordinary repairs in a rented flat?', 'repairs'],
     ['Who hands over the keys to the tenant?', 'handover'],
@@ -20,6 +26,9 @@ describe('General rental topics in Jordan', () => {
 
   test.each([
     'How do I get back my rent payment after returning the apartment?',
+    'Who handles repairs after the end of my lease?',
+    'Who must deliver the apartment after the end of the lease?',
+    'من المسؤول عن الصيانة بعد انتهاء عقد الإيجار؟',
     'When must the tenant pay for repairs?',
     'What is the rent payment schedule in Dubai?',
     'Can I sublet after the end of my lease?',

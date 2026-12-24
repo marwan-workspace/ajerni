@@ -1,5 +1,7 @@
 # Ajerni V3 execution record
 
+PR #134 merged at d1e13d1. Branch fix/82-valuation-acceptance updates repeated rental imports, later sale evaluation, Copilot routing and blind referral scoring. See docs/engineering/amman-valuation.md, jordan-copilot.md and g3-false-listings-detection.md. Verify with node tool/verify.mjs backend ai and python -B -m unittest discover -s backend/scripts/valuation. Keep private data out of Git. Monthly estimates remain disabled without an eligible later holdout.
+
 ## Connected catalogue and evaluation follow-up (#76, #81, #82)
 
 PR #133 merged into dev at f75e676. On feat/76-catalogue-evaluation, the local seed adds six synthetic Amman apartments in a second ID range without changing the original twelve benchmark IDs. Seed once with node backend/scripts/local.mjs seed. With the local API running, use node backend/scripts/seed-listing-photos.mjs --extension-only and node backend/scripts/check-fixture-rentals.mjs --extension. The first run added 18 photos and the second added zero. These images are reused illustrative assets. Do not include these homes in valuation research.
