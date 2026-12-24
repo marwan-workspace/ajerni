@@ -1,5 +1,9 @@
 # Ajerni — current engineering and workspace handoff
 
+## GP1 rent comparisons · 24 December 2026
+
+Branch feat/82-gp1-comparable-rents from ecc7d6a (#82, AI-04). See docs/engineering/amman-valuation.md for private setup. The connected local API matched all 29 benchmark medians and 11 optional ad groups. Verified 297 backend unit, 67 HTTP, 10 AI fixture and 30 Python tests. No change to the individual rental abstention. Check GitHub for final mobile and integration results. Older progress notes below are historical.
+
 PR #134 merged at d1e13d1. Branch fix/82-valuation-acceptance updates repeated rental imports, later sale evaluation, Copilot routing and blind referral scoring. See docs/engineering/amman-valuation.md, jordan-copilot.md and g3-false-listings-detection.md. Verify with node tool/verify.mjs backend ai and python -B -m unittest discover -s backend/scripts/valuation. Keep private data out of Git. Monthly estimates remain disabled without an eligible later holdout.
 
 PRs #131 and #132 merged into dev at 647eb86 and e7f5c66. The follow-up branch feat/82-bilingual-search-and-review adds migration 071 and an optional gallery filter. See [review evidence](docs/engineering/g3-false-listings-detection.md), [sale evaluation](docs/engineering/amman-valuation.md), [search](docs/engineering/g6-bilingual-search-overnight-evaluation.md) and [Copilot](docs/engineering/jordan-copilot.md). Verify with node tool/verify.mjs backend ai mobile integration after preparing the local stack. Independent evaluation, licensed rental observations and staging remain open.

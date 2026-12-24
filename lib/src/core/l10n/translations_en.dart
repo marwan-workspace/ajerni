@@ -75,6 +75,13 @@ const Map<String, String> enStrings = {
   'marketDate': 'Data date',
   'marketInterval': 'Experimental range',
   'marketObservations': 'Listings',
+  'marketComparableTitle': 'OpenSooq asking rents',
+  'marketComparableNote':
+      'These ads match the neighborhood and bedroom count. The sample does not appraise an individual apartment.',
+  'marketYearlyAds': 'Yearly listings · monthly equivalent',
+  'marketMonthlyAds': 'Monthly listings',
+  'marketMedianRent': 'Median rent',
+  'marketMiddleHalf': 'Middle 50% (Q1–Q3)',
   'marketValidation': 'Supported test examples across all areas',
   'marketMae': 'Mean absolute error',
   'marketCoverage': 'Test prices inside range',

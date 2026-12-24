@@ -6,6 +6,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../data/repositories/connected_account_repository.dart';
 import '../../data/repositories/connected_api.dart';
 import '../auth/connected_account_screen.dart';
+import 'rent_comparables.dart';
 
 class ValuationScreen extends ConsumerStatefulWidget {
   const ValuationScreen({super.key, required this.actor});
@@ -431,6 +432,7 @@ class _MarketState extends ConsumerState<ValuationScreen> {
                             const SelectableText(
                               'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/',
                             ),
+                            RentComparables(rows: result['comparables']),
                           ],
                         ],
                       ),

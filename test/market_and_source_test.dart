@@ -1,5 +1,7 @@
 import 'package:ajerni_app/src/features/auth/rental_law_screen.dart';
 import 'package:ajerni_app/src/features/valuation/valuation_screen.dart';
+import 'package:ajerni_app/src/features/valuation/rent_comparables.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'dart:convert';
 
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
@@ -13,6 +15,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 const _actor = 'fixture-actor';
+const _yearly = {
+  'billing': 'yearly',
+  'asOf': '2026-12-24',
+  'count': 20,
+  'lowerJod': 420.833,
+  'medianJod': 541.667,
+  'upperJod': 650,
+};
 
 class _FixtureAccount extends ConnectedAccountController {
   @override
@@ -152,6 +162,7 @@ void main() {
         'count': 12,
         'asOf': '2026-10-10',
         'jod': 375,
+        'comparables': [_yearly],
       });
     });
     expect(find.textContaining('individual apartment'), findsOneWidget);
@@ -168,6 +179,56 @@ void main() {
     expect(find.bySemanticsLabel('375 JOD / month'), findsOneWidget);
     expect(find.bySemanticsLabel('Listings 12'), findsOneWidget);
     expect(find.textContaining('Dawarna'), findsOneWidget);
+    expect(find.text('OpenSooq asking rents'), findsOneWidget);
+    expect(find.textContaining('monthly equivalent'), findsOneWidget);
+    expect(find.textContaining('541.667'), findsOneWidget);
+    expect(find.textContaining('420.833 – 650'), findsOneWidget);
+    expect(find.textContaining('2026-12-24'), findsOneWidget);
+    expect(find.text('Monthly listings'), findsNothing);
     expect(find.textContaining('total sale'), findsNothing);
+  });
+
+  testWidgets('Arabic rent samples wrap and skip invalid rows', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(280, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Future<void> showRows(Object? rows) => tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: Scaffold(
+          body: SingleChildScrollView(child: RentComparables(rows: rows)),
+        ),
+      ),
+    );
+    for (final data in [
+      null,
+      'bad',
+      [
+        null,
+        {..._yearly, 'count': 0},
+        {..._yearly, 'count': 7},
+        {..._yearly, 'upperJod': 100},
+      ],
+    ]) {
+      await showRows(data);
+      await tester.pumpAndSettle();
+      expect(find.byType(Text), findsNothing);
+    }
+    await showRows([
+      _yearly,
+      {..._yearly, 'billing': 'monthly', 'medianJod': 600},
+      {..._yearly, 'asOf': '2026-02-30'},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('السوق المفتوح'), findsOneWidget);
+    expect(find.textContaining('ما يعادله شهرياً'), findsOneWidget);
+    expect(find.text('إعلانات الإيجار الشهري'), findsOneWidget);
+    expect(find.textContaining('وسيط الإيجار'), findsNWidgets(2));
+    expect(find.textContaining('600'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -14,6 +14,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { localComparables, rangesFor } from './comparables';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { ApiErrorResponse } from '../http/api-error.filter';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -31,6 +32,7 @@ import {
 @UseGuards(SupabaseAuthGuard)
 @Controller('valuation')
 export class ValuationController {
+  private readonly comparisons = localComparables(process.env);
   constructor(private readonly supabase: SupabaseService) {}
   private async load(): Promise<unknown> {
     // Only the server may read coefficients. No client-supplied filters reach this RPC.
@@ -51,6 +53,11 @@ export class ValuationController {
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: Estimate })
   async estimate(@Body() input: MarketInput) {
-    return predict(await this.load(), input);
+    const estimate = predict(await this.load(), input);
+    if (estimate.status === 'benchmark') {
+      const rows = rangesFor(this.comparisons, input);
+      if (rows.length) estimate.comparables = rows;
+    }
+    return estimate;
   }
 }
