@@ -48,7 +48,11 @@ function flutter(...args) {
 
 function verifyBackend() {
   npm('run', 'lint');
-  run(process.execPath, ['--test', 'backend/scripts/inbox-delivery.test.mjs']);
+  run(process.execPath, [
+    '--test',
+    'backend/scripts/inbox-delivery.test.mjs',
+    'backend/scripts/gp1-ai/photo-similarity.test.mjs',
+  ]);
   npm('test', '--', '--runInBand');
   npm('run', 'test:e2e', '--', '--runInBand');
   run('git', ['ls-files', '--error-unmatch', 'docs/api/openapi.json']);

@@ -108,7 +108,8 @@ export function matchTopic(question: string): Query | undefined {
     )
   )
     return;
-  const tokens = [...words(question)];
+  const normalized = normalize(question);
+  const tokens = [...new Set(normalized.split(' '))];
   const includes = (r: RegExp) => tokens.some((w) => r.test(w));
   const hits = (Object.keys(anchors) as Topic[]).filter((t) =>
     tokens.some((w) => anchors[t].has(w)),
@@ -126,7 +127,23 @@ export function matchTopic(question: string): Query | undefined {
   );
   if (topics.length !== 1) return;
   const topic = topics[0];
-  if (tokens.some((w) => !allowed.has(w) && !phrasing[topic]?.has(w))) return;
+  // Allow a choice of parties only in a repair question. Check every
+  // occurrence before deduplication so a second "or" cannot slip through.
+  const vocabulary =
+    topic === 'repairs'
+      ? normalized
+          .replace(
+            /\b(landlord|tenant) or (?:the )?(tenant|landlord)\b/gu,
+            '$1 $2',
+          )
+          .replace(
+            /(^| )(المالك|المؤجر|المستاجر) (?:ام|ولا) (المالك|المؤجر|المستاجر)(?= |$)/gu,
+            '$1$2 $3',
+          )
+          .split(' ')
+      : tokens;
+  if (vocabulary.some((w) => !allowed.has(w) && !phrasing[topic]?.has(w)))
+    return;
   const contractReturn = topic === 'return' && tokens.includes('العقد') && tokens.includes('للمالك') && tokens.includes('يخلص');
   if (!contractReturn && !tokens.some((w) => rental.has(w))) return;
   // The handover and upkeep passages do not resolve end-of-lease claims.
@@ -151,7 +168,7 @@ export function matchTopic(question: string): Query | undefined {
   if (
     topic === 'return' &&
     /(?:^| )(?:return(?:ed)? (?:(?:the|my|paid) )?(?:rent|payment|payments)|(?:رد|يرد|اعاده|يعيد|يرجع|ارجاع) (?:بدل )?(?:الاجره|الايجار|ايجار|ايجاري))(?: |$)/u.test(
-      normalize(question),
+      normalized,
     )
   )
     return;
