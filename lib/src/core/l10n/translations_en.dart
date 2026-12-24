@@ -402,7 +402,7 @@ const Map<String, String> enStrings = {
   // Verify a contract
   'verifyContractTitle': 'Verify a contract',
   'verifyContractSubtitle':
-      'Enter the verification code from a signed contract or its QR code.',
+      'Check that a contract PDF is the copy Ajerni issued and that nobody changed it. Use its QR code, or enter the code below.',
   'enterCodeHint': 'Verification code',
   'verifyButton': 'Verify',
   'contractValid': 'This contract is authentic and unchanged.',
@@ -618,10 +618,71 @@ const Map<String, String> enStrings = {
   'settingsAbout': 'About',
   'settingsAppVersion': 'Version',
   'settingsHelp': 'Help & support',
-  'settingsPrivacy': 'Privacy policy',
-  'settingsHelpPlaceholder': 'Help & support is a placeholder in this build.',
-  'settingsPrivacyPlaceholder':
-      'Privacy policy is a placeholder in this build.',
+  'settingsPrivacy': 'Privacy',
+  'helpIntro':
+      'Short answers to common questions.',
+  'help_offer':
+      'How do I make an offer?',
+  'helpBody_offer':
+      'Open a home and tap Make an offer. Choose the rent, dates and lease length. The owner can accept, decline or send a counter-offer. Follow it in My rentals, under Offers.',
+  'help_viewing':
+      'How do I visit a home first?',
+  'helpBody_viewing':
+      'Open the home, tap Request viewing and pick a time. The owner confirms it or suggests changes in your chat.',
+  'help_signing':
+      'How does signing work?',
+  'helpBody_signing':
+      'After an offer is accepted, the owner creates the contract. You both review and approve it, then each confirm with a code. This is a student project, so signing is simulated and is not legally binding.',
+  'help_qr':
+      'What is the QR code on a contract for?',
+  'helpBody_qr':
+      'It lets anyone check that a contract PDF is the copy Ajerni issued and that nobody edited it. Scan the code, then choose the PDF on your phone. If even one number was changed, the app says it differs.',
+  'help_rent':
+      'Do payments move real money?',
+  'helpBody_rent':
+      'No. Rent, deposits and CliQ payments are recorded for demonstration only. Never treat them as proof that money was paid.',
+  'help_owner':
+      'How do I list my home?',
+  'helpBody_owner':
+      'In Profile, switch to owner. Then tap the plus button on Home, add the details and photos, and publish. You can edit, archive or bring back a listing from My listings.',
+  'help_report':
+      'Something looks wrong. What do I do?',
+  'helpBody_report':
+      'Open the listing and tap Report listing. In a chat, press and hold a message to report it. Staff review reports, and you can follow yours in Profile, under My reports.',
+  'privacyIntro':
+      'What Ajerni keeps and who can see it. This describes the student project version and is not a legal policy.',
+  'privacy_details':
+      'Your name, number and city',
+  'privacyBody_details':
+      'Your account uses your email and name. Your mobile number and city are optional, and only you can see them in the app.',
+  'privacy_chats':
+      'Messages and viewings',
+  'privacyBody_chats':
+      'Only you and the other person can open your chat. If one of you reports a message, staff can read that message.',
+  'privacy_contracts':
+      'Offers and contracts',
+  'privacyBody_contracts':
+      'Only the tenant and the owner can open them. Checking a QR code shows only the PDF\'s fingerprint, never names or terms. A PDF you choose to check stays on your phone.',
+  'privacy_location':
+      'Location',
+  'privacyBody_location':
+      'Used only if you allow it, to show homes near you. Ajerni does not send your location to its server. The map itself is provided by Google.',
+  'privacy_camera':
+      'Camera and photos',
+  'privacyBody_camera':
+      'The camera scans contract QR codes. Ajerni uploads only the photos you choose. Listing photos are public. Repair and inspection photos are for that rental only.',
+  'privacy_copilot':
+      'Legal Copilot',
+  'privacyBody_copilot':
+      'Your question goes to Ajerni\'s server and is not passed on. An outside AI service may receive a topic label, such as "repairs", to help rank public sources.',
+  'privacy_device':
+      'On this phone',
+  'privacyBody_device':
+      'Your sign-in is kept in the phone\'s secure storage, and your password is never saved by the app. Your language and some homes you viewed are also remembered here.',
+  'privacy_delete':
+      'Deleting your account',
+  'privacyBody_delete':
+      'You cannot delete your account in the app yet. Logging out removes your sign-in from this phone.',
 
   // Admin
   'adminPanelTitle': 'Admin panel',

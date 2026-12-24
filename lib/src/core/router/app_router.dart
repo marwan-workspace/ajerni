@@ -40,6 +40,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/messages/messages_screen.dart';
 import '../../features/messages/conversation_screen.dart';
 import '../../features/messages/viewings_screen.dart';
+import '../../features/profile/info_screens.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/my_listings_screen.dart';
@@ -230,6 +231,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             : const MyListingsScreen(),
       ),
       GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
+      GoRoute(path: '/help', builder: (c, s) => const HelpScreen()),
+      GoRoute(path: '/privacy', builder: (c, s) => const PrivacyScreen()),
       GoRoute(path: '/copilot', builder: (c, s) => const CopilotScreen()),
       GoRoute(path: '/inbox', builder: (c, s) => const InboxScreen()),
       GoRoute(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
@@ -61,7 +62,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _preferences = previous);
-      _placeholderNotice(context.t('inboxPreferencesFailed'));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('inboxPreferencesFailed'))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -106,10 +107,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
     ];
-  }
-
-  void _placeholderNotice(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -190,12 +187,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _SettingsTile(
               icon: Icons.help_outline,
               label: context.t('settingsHelp'),
-              onTap: () => _placeholderNotice(context.t('settingsHelpPlaceholder')),
+              onTap: () => context.push('/help'),
             ),
             _SettingsTile(
               icon: Icons.privacy_tip_outlined,
               label: context.t('settingsPrivacy'),
-              onTap: () => _placeholderNotice(context.t('settingsPrivacyPlaceholder')),
+              onTap: () => context.push('/privacy'),
             ),
             const SizedBox(height: 10),
             InfoCard(

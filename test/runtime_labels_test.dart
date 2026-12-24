@@ -11,6 +11,7 @@ import 'package:ajerni_app/src/data/repositories/maintenance_assignment_reposito
 import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
 import 'package:ajerni_app/src/data/repositories/tenancy_repository.dart';
 import 'package:ajerni_app/src/features/listing/listing_search_interpreter.dart';
+import 'package:ajerni_app/src/features/profile/info_screens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,6 +40,8 @@ void main() {
     'inspectionReview': _names(InspectionReviewDecision.values),
     'inspectionReviewAction': _names(InspectionReviewDecision.values),
     'smartSearchIssue': _names(ListingSearchIssue.values),
+    for (final kind in ['help', 'helpBody']) kind: helpTopics.keys,
+    for (final kind in ['privacy', 'privacyBody']) kind: privacyTopics.keys,
     'months': ['one', 'two', 'few', 'many'],
     'homes': ['one', 'two', 'few', 'many'],
   };

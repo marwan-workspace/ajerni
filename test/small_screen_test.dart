@@ -18,7 +18,7 @@ const _signedOut = ['/welcome', '/login', '/admin-login'];
 const _tenant = [
   '/home', '/notifications', '/rentals', '/valuation', '/profile', '/details/l1',
   '/make-offer/l1', '/search-filters', '/verify-contract', '/edit-profile',
-  '/settings', '/copilot', '/inbox', '/saved-searches', '/saved-listings',
+  '/settings', '/help', '/privacy', '/copilot', '/inbox', '/saved-searches', '/saved-listings',
   '/compare', '/reports', '/identity', '/not-a-page',
 ];
 const _owner = ['/home', '/my-listings', '/create-listing', '/edit-listing/l1', '/create-contract/l1', '/ownership', '/profile'];
