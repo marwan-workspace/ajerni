@@ -1,4 +1,4 @@
-import { matchTopic } from './rental-scope';
+import { matchTopic, needsRentalContext } from './rental-scope';
 
 describe('General rental topics in Jordan', () => {
   test.each([
@@ -76,4 +76,54 @@ const cases = [
 
 it.each(cases)('routes only supported rental language: %s', (question, topic) => {
   expect(matchTopic(question)?.topic).toBe(topic);
+});
+
+describe('asking for rental context', () => {
+  it.each([
+    'شو المطلوب مني عشان أحافظ على الشقة وأنا ساكن فيها؟',
+    'مين عليه تصليح السخان إذا خرب من حاله؟',
+    'هل لازم أرجع الشقة للمالك؟',
+    'Who handles routine repairs in the apartment?',
+  ])('recognizes a supported topic with no rental wording: %s', (question) => {
+    expect(matchTopic(question)).toBeUndefined();
+    expect(needsRentalContext(question)).toBe(true);
+  });
+
+  // The app prompt suggests these words, so adding any of them must work.
+  it.each(['المستأجر', 'المؤجر', 'في عقد الإيجار', 'في عقد إيجار'])(
+    'answers the Arabic repair question once it says %s',
+    (detail) => {
+      expect(
+        matchTopic(`مين عليه تصليح السخان إذا خرب من حاله ${detail}؟`),
+      ).toBeDefined();
+    },
+  );
+
+  it.each(['for the tenant', 'for the landlord', 'under a lease'])(
+    'answers the English repair question once it says %s',
+    (detail) => {
+      expect(
+        matchTopic(`Who handles routine repairs in the apartment ${detail}?`),
+      ).toBeDefined();
+    },
+  );
+
+  it.each([
+    // Already answered.
+    'Who handles routine rental repairs?',
+    // A rental word is present, so context is not what is missing.
+    'Can I rent out my spare room?',
+    'How soon must my landlord refund my security deposit?',
+    // Outside the indexed topics or vocabulary.
+    'What is the weather?',
+    'Who repairs my car?',
+    'حسب القانون المصري، قديش بقدر المالك يرفع الإيجار؟',
+    'Do I need consent to sublet and fix a leaking pipe?',
+    // Adding a tenant would still leave these unsupported.
+    'When must repairs be done?',
+    'Who handles repairs at the end?',
+    'How do I register an addendum in Zarqa?',
+  ])('does not prompt for %s', (question) => {
+    expect(needsRentalContext(question)).toBe(false);
+  });
 });

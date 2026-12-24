@@ -19,3 +19,21 @@ Before the change, 2/4 development and 5/12 transfer queries matched exactly. Th
 The six earlier next-holdout cases now run with bilingual_listing_evaluation_test.dart and should be treated as regressions in future rounds.
 
 After normalization, 4/4 development queries, 12/12 transfer queries and the manual-filter check passed.
+
+## Everyday Jordanian phrasing · 24 December 2026 (AI-05)
+
+`listing_search_jordanian_phrasing_test.dart` holds 16 queries (11 Arabic, 5 English) written by the developer before the first run. On `a2a0e04`, 6 of 16 matched every expected field.
+
+Four expectations were then corrected, because they contradicted recorded behavior. A price without a stated bound, and an amount in thousands such as `90k` or ٩٠ ألف, prompt the user to review the budget. The parser was changed for the other six misses:
+
+- نوم counts as a bedroom unit, and a joined و may precede a digit, as in و٢ حمام.
+- اسانسير means elevator, and الزرقا means Zarqa.
+- ليرة is read as JOD. Syrian, Lebanese and Turkish lira prompt a budget review.
+- ل can join a range. A dash can too when the currency is stated, there are no spaces around it and the lower bound is at least 100.
+- In مش مفروشة للايجار the negation applies to the furniture alone. It no longer removes the purpose, place or room count. A following conjunction keeps the earlier cautious reading, except for a room count joined to و.
+
+A separate review of the first version found that a leftover room, area, street or floor number could join the next price and become a budget without a prompt. Examples are `flat for rent 2-3 bedrooms 400 jod` and شقة للايجار طابق 3 - 400 دينار. It also found that lease lengths such as من ٦ الى ١٢ شهر were read as budgets, and that ليرة سوري was read as JOD. These now leave the budget empty, with a prompt when a price is present. The review queries are kept as 16 regression cases.
+
+A second review showed that the first fix for lease lengths could cut digits off a stated price, so لحد ٤٠٠ ل ١٢ شهر became a budget of 4. That is fixed, with 10 more regression cases. A limit below 100, such as من ٢ ل ٣ اشخاص or `floors above 3`, now asks for a budget review. So does an area or room range that starts with ابتداء من. A third review supplied seven more regression queries for these cases. A real price below 100 JOD also asks for a review. A new test joins eight price phrases to 13 other numbered facts in 1,872 combinations. It requires the stated price, or an empty budget with a prompt. It also exposed an older fault in which a comma after a price dropped the budget.
+
+All 16 original queries now match, together with seven boundary cases and the 26 review cases. The earlier search sets are unchanged and still pass. This is a tuned regression score by the same author. It does not estimate accuracy on real user phrasing.

@@ -41,6 +41,7 @@ const Map<String, String> arStrings = {
   'rentalLawAsk': 'اسأل عن الإيجار في الأردن',
   'rentalLawSearch': 'البحث في المصادر',
   'rentalLawRefuse': 'أستطيع شرح موضوعات الإيجار الأردنية التي تغطيها المصادر فقط. للتسجيل، اذكر عقد الإيجار وعمّان. تجنب البيانات الخاصة واستشر محامياً أردنياً لحالتك.',
+  'rentalLawContext': 'هل يتعلق سؤالك بعقد إيجار؟ اذكر المستأجر أو المؤجر أو عقد الإيجار ثم أعد السؤال.',
   'rentalLawLocal': 'مصادر إيجار أردنية مطابقة',
   'rentalLawRanked': 'مصادر مرتبة بمساعدة الذكاء الاصطناعي',
   'rentalLawError': 'تعذّر جلب المصادر. حاول مرة أخرى.',
@@ -1272,6 +1273,7 @@ const Map<String, String> arStrings = {
   'mapDistrictDabouq': 'دابوق',
   // AI experience refinements
   'copilotFollowUpLabel': 'أسئلة متابعة مقترحة',
+  'copilotContextTitle': 'نحتاج إلى تفاصيل إضافية',
   'copilotRefusalTitle': 'خارج نطاق معلومات الإيجار المدعوم',
   'copilotOfficialSourceBadge': 'مرجع أردني رسمي',
   'copilotCopyLink': 'نسخ رابط المصدر',

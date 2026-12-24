@@ -42,6 +42,7 @@ const Map<String, String> enStrings = {
   'rentalLawAsk': 'Ask about renting in Jordan',
   'rentalLawSearch': 'Find sources',
   'rentalLawRefuse': 'I can only explain supported Jordanian rental topics. For registration, specify a rental lease and Amman. Leave out personal details. Consult a Jordanian lawyer for a personal decision.',
+  'rentalLawContext': 'Is this about a rented home? Mention the tenant, landlord or lease and ask again.',
   'rentalLawLocal': 'Matched Jordanian rental sources',
   'rentalLawRanked': 'Sources ranked with AI',
   'rentalLawError': 'Could not retrieve the sources. Try again.',
@@ -1276,6 +1277,7 @@ const Map<String, String> enStrings = {
   'mapDistrictDabouq': 'Dabouq',
   // AI experience refinements
   'copilotFollowUpLabel': 'Suggested follow-up questions',
+  'copilotContextTitle': 'More detail needed',
   'copilotRefusalTitle': 'Outside supported rental scope',
   'copilotOfficialSourceBadge': 'Official Jordanian reference',
   'copilotCopyLink': 'Copy source link',
