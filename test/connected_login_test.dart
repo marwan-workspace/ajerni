@@ -105,11 +105,18 @@ void main() {
     expect(s.calls, contains('POST /auth/v1/logout'));
   });
 
-  test('a staff account is refused on the tenant sign-in', () async {
+  test('a staff account opens the staff area from the ordinary sign-in', () async {
     final s = _setUp(role: 'admin');
     final auth = s.container.read(authControllerProvider.notifier);
+    await auth.signIn('s@example.test', 'pw', role: UserRole.tenant);
+    expect(s.container.read(authControllerProvider).role, UserRole.admin);
+  });
+
+  test('an ordinary account is refused on the staff sign-in', () async {
+    final s = _setUp(role: 'tenant');
+    final auth = s.container.read(authControllerProvider.notifier);
     await expectLater(
-      auth.signIn('s@example.test', 'pw', role: UserRole.tenant),
+      auth.signIn('t@example.test', 'pw', role: UserRole.admin),
       throwsA(isA<WrongAccountType>()),
     );
     expect(s.container.read(authControllerProvider).role, UserRole.guest);

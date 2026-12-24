@@ -57,6 +57,9 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     _radiusCenter = current.radiusCenter;
   }
 
+  static RangeValues _within(RangeValues range, double min, double max) =>
+      RangeValues(range.start.clamp(min, max), range.end.clamp(min, max));
+
   Future<void> _enableRadius(double km) async {
     final center = _radiusCenter ?? await currentOrFallbackLocation();
     if (!mounted) return;
@@ -93,8 +96,9 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
       data: (listings) => _draft.apply(listings).length,
       orElse: () => null,
     );
-    final priceRange = _price ?? _defaultPrice;
-    final sizeRange = _size ?? _defaultSize;
+    // A typed search can ask for more than the sliders show.
+    final priceRange = _within(_price ?? _defaultPrice, 100, 1500);
+    final sizeRange = _within(_size ?? _defaultSize, 30, 400);
 
     return Scaffold(
       backgroundColor: AppColors.sand,

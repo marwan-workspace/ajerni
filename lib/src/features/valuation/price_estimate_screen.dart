@@ -121,6 +121,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
         key: ValueKey((title, _mode, _district, selected)),
         initialValue: selected,
         isExpanded: true,
+        // Keeps long lists clear of the floating navigation bar.
+        menuMaxHeight: 320,
         decoration: InputDecoration(labelText: context.t(title)),
         items: [for (final item in items) DropdownMenuItem<T>(value: item, child: Text(label(item)))],
         onChanged: _busy

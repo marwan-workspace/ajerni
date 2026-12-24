@@ -11,9 +11,8 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 
 /// No design PNG exists for this screen (handoff section 18, Q4); built in
-/// the Ajerni visual language. Mock-only: writes straight to
-/// [authControllerProvider], the same in-memory user state used everywhere
-/// else — no backend to persist to yet (handoff section 2).
+/// the Ajerni visual language. A real account saves its private contact details
+/// to the backend; mock mode only updates [authControllerProvider].
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -24,7 +23,10 @@ class EditProfileScreen extends ConsumerStatefulWidget {
 class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
-  bool _saving = false;
+  late final TextEditingController _cityController;
+  late final bool _connected;
+  bool _busy = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -32,12 +34,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final user = ref.read(authControllerProvider);
     _nameController = TextEditingController(text: user.name);
     _phoneController = TextEditingController(text: user.phone);
+    _cityController = TextEditingController();
+    _connected = ref.read(authControllerProvider.notifier).isConnected;
+    if (_connected) Future.microtask(_load);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
@@ -56,19 +62,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return RegExp(r'^07[789]\d{7}$').hasMatch(digits);
   }
 
-  bool get _phoneValid => _isValidJordanianPhone(_phoneController.text.trim());
+  /// With a real account the number is optional.
+  bool get _phoneValid {
+    final phone = _phoneController.text.trim();
+    return (_connected && phone.isEmpty) || _isValidJordanianPhone(phone);
+  }
+
+  /// `+9627XXXXXXXX`, the form the backend stores.
+  static String _international(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^(?:00962|962|0)'), '');
+    return digits.isEmpty ? '' : '+962$digits';
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _loadFailed = false;
+    });
+    try {
+      final details = await ref.read(authControllerProvider.notifier).authenticated((account) => account.details());
+      if (!mounted) return;
+      _nameController.text = details.fullName;
+      _phoneController.text = details.mobile;
+      _cityController.text = details.city;
+    } catch (_) {
+      if (mounted) _loadFailed = true;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _save() async {
     final auth = ref.read(authControllerProvider.notifier);
     final name = _nameController.text.trim();
-    final phone = _phoneController.text.trim();
-    if (auth.isConnected && name != ref.read(authControllerProvider).name) {
-      setState(() => _saving = true);
+    var phone = _phoneController.text.trim();
+    if (auth.isConnected) {
+      phone = _international(phone);
+      setState(() => _busy = true);
       try {
-        await auth.renameProfile(name);
+        await auth.authenticated(
+          (account) => account.details((fullName: name, mobile: phone, city: _cityController.text.trim())),
+        );
       } catch (_) {
         if (!mounted) return;
-        setState(() => _saving = false);
+        setState(() => _busy = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('connectedAccountError'))));
         return;
       }
@@ -114,10 +151,23 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 errorText: _phoneController.text.trim().isEmpty || _phoneValid ? null : context.t('phoneInvalid'),
               ),
             ),
+            if (_connected) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: _cityController,
+                maxLength: 80,
+                decoration: InputDecoration(
+                  labelText: context.t('cityLabel'),
+                  prefixIcon: const Icon(Icons.location_city_outlined),
+                ),
+              ),
+              Text(context.t('profileDetailsPrivate'), style: context.type.small),
+            ],
+            if (_loadFailed) ErrorState(message: context.t('connectedAccountError'), onRetry: _load),
             const SizedBox(height: 24),
             PrimaryButton(
               label: context.t('save'),
-              onPressed: _saving || _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
+              onPressed: _busy || _loadFailed || _nameController.text.trim().isEmpty || !_phoneValid ? null : _save,
             ),
           ],
         ),

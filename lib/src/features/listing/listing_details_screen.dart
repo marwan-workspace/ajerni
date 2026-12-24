@@ -120,8 +120,8 @@ class ListingDetailsScreen extends ConsumerWidget {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                                 children: [
-                                  if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
-                                  if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                                  if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t(listing.beds == 1 ? 'bedOne' : 'bedsCount', {'n': listing.beds})),
+                                  if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t(listing.baths == 1 ? 'bathOne' : 'bathsCount', {'n': listing.baths})),
                                   if (listing.areaSqm > 0) SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
                                 ],
                               ),

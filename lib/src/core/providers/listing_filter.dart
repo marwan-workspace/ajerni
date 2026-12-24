@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/listing.dart';
 import '../geo/listing_geo.dart';
+import '../geo/place_names.dart';
 import 'repository_providers.dart';
 
 /// What the tenant narrowed Home down to. Every field is optional: a filter
@@ -78,10 +79,9 @@ class ListingFilter {
   );
 
   bool matches(Listing l) {
-    final q = query.trim().toLowerCase();
-    if (q.isNotEmpty) {
+    if (query.trim().isNotEmpty) {
       final haystack = [l.titleEn, l.titleAr, l.areaEn, l.areaAr, l.cityEn, l.cityAr].join(' ').toLowerCase();
-      if (!haystack.contains(q)) return false;
+      if (!placeSpellings(query).any(haystack.contains)) return false;
     }
     final p = price;
     if (p != null && (l.priceJod < p.start || l.priceJod > p.end)) return false;

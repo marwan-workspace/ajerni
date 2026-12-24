@@ -88,7 +88,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (outcome == SignInOutcome.needsProfile && !await _createProfile()) {
         await auth.cancelSignIn();
       } else if (mounted) {
-        context.go('/entering');
+        final staff = ref.read(authControllerProvider).role == UserRole.admin;
+        context.go(staff ? '/admin' : '/entering');
         return;
       }
     } on WrongAccountType {

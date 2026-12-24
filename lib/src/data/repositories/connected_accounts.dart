@@ -97,6 +97,9 @@ class _Session {
 /// Supabase email/password session plus the Ajerni profile. Only the refresh
 /// token is persisted (secure storage); a generation counter discards late
 /// responses that belong to a previous session.
+/// Contact details only their owner can read.
+typedef PrivateDetails = ({String fullName, String mobile, String city});
+
 class ConnectedAccountRepository {
   ConnectedAccountRepository(
     this._api,
@@ -215,6 +218,23 @@ class ConnectedAccountRepository {
       body: {'fullName': fullName.trim()},
     );
     return ConnectedProfile.fromJson(readApiObject(response));
+  }
+
+  /// Reads the person's own contact details, or saves [changes].
+  Future<PrivateDetails> details([PrivateDetails? changes]) async {
+    final response = await sendAuthenticated(
+      changes == null ? 'GET' : 'PUT',
+      ['profiles', 'me', 'details'],
+      body: changes == null
+          ? null
+          : {'fullName': changes.fullName, 'mobile': changes.mobile, 'city': changes.city},
+    );
+    final data = readApiObject(response);
+    return (
+      fullName: data['fullName'] as String,
+      mobile: data['mobile'] as String,
+      city: data['city'] as String,
+    );
   }
 
   Future<ConnectedProfile> rename(String fullName) async {

@@ -49,6 +49,7 @@ import '../../features/profile/settings_screen.dart';
 import '../../features/valuation/price_estimate_screen.dart';
 import '../../features/admin/admin_home_screen.dart';
 import '../../features/admin/connected_admin_tabs.dart' show ConversationReportQueueScreen;
+import '../../features/listing/compare_homes_screen.dart';
 import '../../features/moderation/my_reports_screen.dart';
 import '../../features/verify/ownership_checks_screen.dart';
 
@@ -262,6 +263,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/ownership/:id',
         builder: (c, s) => IdentityDemoScreen.ownership(listingId: s.pathParameters['id']!),
       ),
+      GoRoute(path: '/compare', builder: (c, s) => const CompareHomesScreen()),
       GoRoute(path: '/reports', builder: (c, s) => const MyReportsScreen()),
       GoRoute(path: '/admin', builder: (c, s) => const AdminHomeScreen()),
       GoRoute(path: '/admin/identity', builder: (c, s) => const IdentityDemoScreen(reviewOnly: true)),

@@ -32,6 +32,7 @@ class ConnectedEmailCodesScreen extends ConsumerStatefulWidget {
 class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   late final TextEditingController _email;
   final _password = TextEditingController();
+  final _repeat = TextEditingController();
   final _otp = TextEditingController();
   bool _obscurePassword = true;
   bool _verification = false;
@@ -51,6 +52,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _repeat.dispose();
     _otp.dispose();
     super.dispose();
   }
@@ -66,6 +68,10 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         (needsPassword && password.isEmpty) ||
         (_verification && !resend && !RegExp(r'^\d{6,10}$').hasMatch(code))) {
       setState(() => _message = 'emailCodesInvalid');
+      return;
+    }
+    if (needsPassword && password != _repeat.text) {
+      setState(() => _message = 'passwordsDiffer');
       return;
     }
     setState(() {
@@ -84,6 +90,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
         }
         if (mounted) {
           _password.clear();
+    _repeat.clear();
           _otp.clear();
           setState(() {
             _verification = true;
@@ -102,6 +109,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
       if (mounted) {
         _otp.clear();
         _password.clear();
+    _repeat.clear();
         _verification = false;
         _message = error.passwordRejected
             ? 'emailCodesPasswordRejected'
@@ -123,6 +131,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
   void _changeEmail() {
     _otp.clear();
     _password.clear();
+    _repeat.clear();
     setState(() {
       _verification = false;
       _demoAcknowledged = false;
@@ -212,6 +221,20 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         ),
                       ),
                     ],
+                    if (_verification == widget.recovery) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _repeat,
+                        enabled: !_busy,
+                        obscureText: _obscurePassword,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        decoration: InputDecoration(
+                          labelText: context.t('passwordRepeat'),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                        ),
+                      ),
+                    ],
                     if (!widget.recovery && !_verification) ...[
                       const SizedBox(height: 4),
                       CheckboxListTile(
@@ -287,6 +310,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                                         ? null
                                         : 'emailCodesInvalid';
                                     if (_verification) _password.clear();
+    _repeat.clear();
                                   });
                                 },
                         ),

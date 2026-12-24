@@ -28,6 +28,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_listing_repository.dart' show fallbackListingPhotoAsset;
 import '../../data/repositories/owner_listing_repository.dart';
 import '../listing/connected_my_listings_screen.dart';
+import '../listing/smart_search_sheet.dart';
 import 'listings_map_view.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -738,6 +739,7 @@ class _HeaderState extends ConsumerState<_Header> {
                             ),
                             onChanged: (value) => ref.read(listingFilterProvider.notifier).state =
                                 ref.read(listingFilterProvider).copyWith(query: value),
+                            onSubmitted: (value) => runSmartSearch(context, ref, value),
                           ),
                         ),
                       ],
@@ -992,8 +994,8 @@ class ListingCard extends StatelessWidget {
                     spacing: 16,
                     runSpacing: 6,
                     children: [
-                      if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
-                      if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                      if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t(listing.beds == 1 ? 'bedOne' : 'bedsCount', {'n': listing.beds})),
+                      if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t(listing.baths == 1 ? 'bathOne' : 'bathsCount', {'n': listing.baths})),
                       if (listing.areaSqm > 0) SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
                     ],
                   ),

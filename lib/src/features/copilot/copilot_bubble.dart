@@ -305,7 +305,7 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
         );
         if (!mounted) return;
         if (data['status'] == 'unsupported') {
-          reply = _Msg.bot(context.t('rentalLawRefuse'));
+          reply = _Msg.bot(context.t(data['needsContext'] == true ? 'rentalLawContext' : 'rentalLawRefuse'));
         } else {
           final refs = (data['sources'] as List).map(_source).toList();
           final notice = (data['notice'] as String).trim();

@@ -43,8 +43,8 @@ class AuthController extends StateNotifier<AppUser> {
 
   /// Signs in with the backend. One account serves both sides, so [role] only
   /// picks the interface (tenant or owner); it can be switched from Profile.
-  /// Staff accounts must use the admin sign-in: a mismatch signs out and
-  /// throws [WrongAccountType]. Bad credentials or network errors throw
+  /// Staff accounts open the staff area from either sign-in. An ordinary
+  /// account on the admin sign-in is signed out with [WrongAccountType]. Bad credentials or network errors throw
   /// ConnectedApiException.
   Future<SignInOutcome> signIn(
     String email,
@@ -59,13 +59,13 @@ class AuthController extends StateNotifier<AppUser> {
     final actual = profile == null
         ? UserRole.tenant
         : roleFromBackend(profile.role);
-    if ((actual == UserRole.admin) != (role == UserRole.admin)) {
+    if (role == UserRole.admin && actual != UserRole.admin) {
       await _account.signOut();
       throw WrongAccountType(actual);
     }
     _chosenRole = role;
     if (profile == null) return SignInOutcome.needsProfile;
-    state = _userFrom(profile, role);
+    state = _userFrom(profile, actual == UserRole.admin ? actual : role);
     return SignInOutcome.signedIn;
   }
 

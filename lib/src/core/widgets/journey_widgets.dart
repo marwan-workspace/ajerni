@@ -415,3 +415,49 @@ class StatTile extends StatelessWidget {
     ),
   );
 }
+
+/// Selectable pill, the same shape as the filter chips.
+class PillChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final IconData? icon;
+  const PillChip({super.key, required this.label, this.selected = false, this.onTap, this.onLongPress, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? Colors.white : (onTap == null ? AppColors.textMuted : AppColors.textMain);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.green : AppColors.card,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: selected ? AppColors.green : AppColors.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 6)],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.type.chip.copyWith(fontSize: 13, color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../data/models/app_user.dart';
 
 /// No design PNG exists for this screen (handoff section 18, Q4); built in
@@ -113,7 +114,14 @@ class ProfileScreen extends ConsumerWidget {
                   icon: Icons.logout,
                   label: context.t('logOut'),
                   color: AppColors.error,
-                  onTap: () {
+                  onTap: () async {
+                    final leave = await confirmAction(
+                      context,
+                      title: context.t('logOut'),
+                      body: context.t('logOutConfirm'),
+                      destructive: true,
+                    );
+                    if (!leave || !context.mounted) return;
                     ScaffoldMessenger.of(context).clearSnackBars();
                     ref.read(authControllerProvider.notifier).logOut();
                     context.go(ref.read(authControllerProvider.notifier).isConnected ? '/welcome' : '/login');
