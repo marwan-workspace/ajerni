@@ -27,6 +27,21 @@ function answer(text: string, finishReason = 'STOP') {
   });
 }
 describe('Jordanian rental copilot', () => {
+  it('asks for rental context without citing a source or calling the provider', async () => {
+    const vague = await ask('Who handles routine repairs in the apartment?');
+    expect(vague).toMatchObject({
+      status: 'unsupported',
+      mode: 'local',
+      sources: [],
+      needsContext: true,
+    });
+    expect(await ask('What is the weather?')).not.toHaveProperty(
+      'needsContext',
+    );
+    expect(rpc).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     rpc.mockReset().mockResolvedValue({ data: true, error: null });
     jest

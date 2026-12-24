@@ -12,6 +12,7 @@ import {
   ApiBearerAuth,
   ApiOkResponse,
   ApiProperty,
+  ApiPropertyOptional,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -23,7 +24,7 @@ import {
 import { ApiErrorResponse } from '../http/api-error.filter';
 import { requireLocalSimulation } from '../supabase/local-simulated';
 import { SupabaseService } from '../supabase/supabase.service';
-import { matchTopic } from './rental-scope';
+import { matchTopic, needsRentalContext } from './rental-scope';
 import { citation, passages, type Language } from './rental-sources';
 import { rank } from './source-ranking';
 
@@ -50,6 +51,11 @@ class RentalAnswer {
   @ApiProperty({ type: [RentalCitation] })
   sources!: RentalCitation[];
   @ApiProperty() notice!: string;
+  @ApiPropertyOptional({
+    description:
+      'Present on an unsupported answer when the topic is covered but the question does not mention a rental.',
+  })
+  needsContext?: boolean;
 }
 @ApiTags('Jordan rental information pilot')
 @ApiBearerAuth()
@@ -82,7 +88,10 @@ export class RentalCopilotController {
       notice,
     } satisfies RentalAnswer;
     const match = matchTopic(input.question);
-    if (!match) return unsupported;
+    if (!match)
+      return needsRentalContext(input.question)
+        ? { ...unsupported, needsContext: true }
+        : unsupported;
     const selected = passages(match.topic);
     const key = this.config.get<string>('GEMINI_API_KEY')?.trim();
     let first: string | undefined;

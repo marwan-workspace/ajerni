@@ -966,6 +966,14 @@ final _confirmedFavorites = NotifierProvider<_ConfirmedFavorites, Set<String>>(
   _ConfirmedFavorites.new,
 );
 
+/// Whether this session has confirmed that the listing is saved. False means
+/// unknown, because older saves appear only after the saved list loads.
+final listingConfirmedSavedProvider = Provider.autoDispose.family<bool, String>(
+  (ref, listingId) => ref.watch(
+    _confirmedFavorites.select((ids) => ids.contains(listingId)),
+  ),
+);
+
 class _ConfirmedFavorites extends Notifier<Set<String>> {
   @override
   Set<String> build() {

@@ -13680,6 +13680,10 @@
           },
           "notice": {
             "type": "string"
+          },
+          "needsContext": {
+            "type": "boolean",
+            "description": "Present on an unsupported answer when the topic is covered but the question does not mention a rental."
           }
         },
         "required": [

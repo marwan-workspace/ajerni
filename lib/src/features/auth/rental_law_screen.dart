@@ -117,7 +117,9 @@ class _SessionState extends ConsumerState<_Session> {
         return;
       }
       if (data['status'] == 'unsupported') {
-        _message = 'rentalLawRefuse';
+        _message = data['needsContext'] == true
+            ? 'rentalLawContext'
+            : 'rentalLawRefuse';
         return;
       }
       final refs = (data['sources'] as List).map(_source).toList();

@@ -277,6 +277,7 @@ class _Msg {
       sources = const [],
       error = false,
       refusal = false,
+      needsContext = false,
       direction = null;
   _Msg.bot(
     this.text, {
@@ -284,6 +285,7 @@ class _Msg {
     this.sources = const [],
     this.error = false,
     this.refusal = false,
+    this.needsContext = false,
     this.direction,
   }) : fromUser = false;
   final bool fromUser;
@@ -292,6 +294,7 @@ class _Msg {
   final List<_Source> sources;
   final bool error;
   final bool refusal;
+  final bool needsContext;
   final TextDirection? direction;
 }
 
@@ -473,7 +476,12 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
             });
         if (!mounted || !_sameActor) return;
         if (data['status'] == 'unsupported') {
-          reply = _Msg.bot(context.t('rentalLawRefuse'), refusal: true);
+          final needsContext = data['needsContext'] == true;
+          reply = _Msg.bot(
+            context.t(needsContext ? 'rentalLawContext' : 'rentalLawRefuse'),
+            refusal: true,
+            needsContext: needsContext,
+          );
         } else {
           final refs = (data['sources'] as List).map(_source).toList();
           final notice = (data['notice'] as String).trim();
@@ -543,7 +551,11 @@ class _CopilotChatState extends ConsumerState<CopilotChat> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      context.t('copilotRefusalTitle'),
+                      context.t(
+                        m.needsContext
+                            ? 'copilotContextTitle'
+                            : 'copilotRefusalTitle',
+                      ),
                       style: context.type.chip.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
