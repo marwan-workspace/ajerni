@@ -176,6 +176,7 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
                   ],
                 ),
               ),
+              const StatusBarCover(),
               PositionedDirectional(
                 start: 0,
                 end: 0,

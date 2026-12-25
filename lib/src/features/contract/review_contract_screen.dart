@@ -201,6 +201,7 @@ class _ReviewContractScreenState extends ConsumerState<ReviewContractScreen> {
               ],
             ),
           ),
+          const StatusBarCover(),
           PositionedDirectional(
             start: 0,
             end: 0,

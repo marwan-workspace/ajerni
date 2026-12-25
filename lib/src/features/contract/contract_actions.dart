@@ -9,7 +9,7 @@ import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 
 /// Signing in this project is simulated and only available in demo builds.
-const simulatedSigningEnabled = kDebugMode && bool.fromEnvironment('AJERNI_DEMO_SIGNING');
+const simulatedSigningEnabled = localDemoBuild && bool.fromEnvironment('AJERNI_DEMO_SIGNING');
 
 bool get canSaveFiles =>
     !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);

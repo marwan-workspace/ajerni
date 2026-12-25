@@ -105,7 +105,7 @@ function simulatedAndroid() {
   flutter(
     'build',
     'apk',
-    '--debug',
+    '--profile',
     '--no-pub',
     '--dart-define-from-file=.ajerni-local-supabase/android-demo.json',
   );

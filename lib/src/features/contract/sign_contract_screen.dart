@@ -206,6 +206,7 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
               ],
             ),
           ),
+          const StatusBarCover(),
           PositionedDirectional(
             start: 0,
             end: 0,

@@ -25,8 +25,12 @@ Uri firstPartyUri(String value, {required bool allowDebugHttp}) {
   return uri;
 }
 
+/// Local HTTP and simulated signing work in debug and profile builds, never in
+/// a release. Profile is the full-speed build used for demonstrations.
+const localDemoBuild = !kReleaseMode;
+
 class ConnectedApi {
-  ConnectedApi(String baseUrl, this._client, {bool allowDebugHttp = kDebugMode})
+  ConnectedApi(String baseUrl, this._client, {bool allowDebugHttp = localDemoBuild})
     : _base = firstPartyUri(baseUrl, allowDebugHttp: allowDebugHttp);
 
   final Uri _base;
