@@ -19,6 +19,7 @@ export const extraValues = {
   bathrooms: ['1', '2', '3', '4', '5'],
   furnished: ['yes', 'semi', 'no'],
   facing: ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest'],
+  outdoor: ['yes', 'no'],
 };
 export const extraKeys = Object.keys(extraValues) as (keyof typeof extraValues)[];
 
@@ -61,6 +62,10 @@ export class MarketInput {
   @IsOptional()
   @IsIn(extraValues.facing)
   facing?: string;
+  @ApiPropertyOptional({ enum: extraValues.outdoor })
+  @IsOptional()
+  @IsIn(extraValues.outdoor)
+  outdoor?: string;
 }
 
 export class MarketArea {
@@ -212,6 +217,8 @@ function eligible(model: unknown, mode: string): model is Model {
   const w = model.weights;
   const conditions = mode === 'rent' ? furnishings : ages;
   if (!Number.isFinite(w.bias) || !Number.isFinite(w.area)) return false;
+  if (w.outdoorSize !== undefined && !Number.isFinite(w.outdoorSize))
+    return false;
   const extras: unknown = model.extras;
   if (
     extras !== undefined &&
@@ -381,6 +388,9 @@ export function predict(s: unknown, input: MarketInput): Estimate {
     if (!m.extras?.[key]?.includes(value)) return empty;
     detail += w[key + ':' + value];
   }
+  // A listed size that includes a terrace or garden is worth less per extra metre.
+  if (input.outdoor === 'yes')
+    detail += (w.outdoorSize ?? 0) * Math.log(areaSqm / 150);
   const price =
     areaSqm *
     Math.exp(

@@ -13810,6 +13810,13 @@
               "southeast",
               "southwest"
             ]
+          },
+          "outdoor": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no"
+            ]
           }
         },
         "required": [

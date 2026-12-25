@@ -27,7 +27,7 @@ FURNISHED = {'furnished': 'yes', 'semi furnished': 'semi', 'unfurnished': 'no'}
 FACING = {'northern': 'north', 'southern': 'south', 'eastern': 'east', 'western': 'west',
           'northeast': 'northeast', 'northwest': 'northwest', 'southeast': 'southeast',
           'southwest': 'southwest'}
-EXTRAS = ('floor', 'bathrooms', 'furnished', 'facing')
+EXTRAS = ('floor', 'bathrooms', 'furnished', 'facing', 'outdoor')
 
 
 def sale_extras(r):
@@ -37,7 +37,8 @@ def sale_extras(r):
     number = re.match(r'(?:more than )?([1-9])', baths)
     values = dict(floor=FLOORS.get(text('floor')),
                   bathrooms='1' if baths == 'one bathroom' else str(min(int(number[1]), 5)) if number else None,
-                  furnished=FURNISHED.get(text('furnished')), facing=FACING.get(text('facade')))
+                  furnished=FURNISHED.get(text('furnished')), facing=FACING.get(text('facade')),
+                  outdoor=text('outdoor') if text('outdoor') in ('yes', 'no') else None)
     return {k: v for k, v in values.items() if v}
 
 
@@ -115,8 +116,11 @@ def read_rows(path, kind):
 def features(row):
     name, area, beds, feature = row[:4]
     extras = row[7] if len(row) > 7 else {}
-    return {'bias': 1, 'area': math.log(area / 150), 'district:' + name: 1,
+    size = math.log(area / 150)
+    return {'bias': 1, 'area': size, 'district:' + name: 1,
             'rooms:' + str(beds): 1, 'condition:' + feature: 1,
+            # A listed size that includes a terrace or garden is worth less per extra metre.
+            **({'outdoorSize': size} if extras.get('outdoor') == 'yes' else {}),
             **{k + ':' + v: 1 for k, v in extras.items()}}
 
 
@@ -211,7 +215,7 @@ def unsupported_reason(row, segments):
 
 
 def estimate_jod(row, weights):
-    return row[1] * math.exp(sum(weights.get(k, 0) * v if k.split(':')[0] in EXTRAS else weights[k] * v
+    return row[1] * math.exp(sum(weights.get(k, 0) * v if k == 'outdoorSize' or k.split(':')[0] in EXTRAS else weights[k] * v
                                 for k, v in features(row).items()))
 
 

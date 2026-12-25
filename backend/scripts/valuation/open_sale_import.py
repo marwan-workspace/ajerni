@@ -16,7 +16,9 @@ SOURCE_SHA256 = 'dbeaebcf29b10cd565ba82753ff9598b63be6156a1ecedf0f26cba374d66918
 SOURCE_DATE = '2026-07-26'
 FIELDS = ['property_type', 'city', 'price', 'neighborhood', 'surface_area',
           'bedrooms', 'building_age', 'scraped_at',
-          'floor', 'bathrooms', 'furnished', 'facade']
+          'floor', 'bathrooms', 'furnished', 'facade', 'outdoor']
+# The ads have no field for this, so it is read from the title and summary.
+OUTDOOR = re.compile(r'ترس|تراس|روف|حديقة|\broof|terrace|garden', re.I)
 
 
 def convert(text):
@@ -44,7 +46,9 @@ def convert(text):
                          neighborhood=' '.join(r['neighborhood'].split()),
                          surface_area=f'{area[1]} m2', bedrooms=beds[1],
                          building_age=r['building_age'].strip(), scraped_at=SOURCE_DATE,
-                         **{k: (r.get(k) or '').strip() for k in ('floor', 'bathrooms', 'furnished', 'facade')}))
+                         **{k: (r.get(k) or '').strip() for k in ('floor', 'bathrooms', 'furnished', 'facade')},
+                         outdoor='yes' if OUTDOOR.search((r.get('title_list') or '') + ' '
+                                                         + (r.get('summary_list') or '')) else 'no'))
     return rows, counts
 
 

@@ -190,6 +190,25 @@ test('corrupt snapshot payloads cannot issue a price or trigger an exception', (
   }
 });
 
+test('outdoor space changes what each listed metre is worth', () => {
+  const garden = structuredClone(s);
+  const sale = garden.models.sale!;
+  sale.extras = { outdoor: ['no', 'yes'] };
+  Object.assign(sale.weights, {
+    'outdoor:no': 0,
+    'outdoor:yes': 0,
+    outdoorSize: -0.5,
+  });
+  const size = sale.segments.Test.maxArea;
+  const big = { ...input, areaSqm: size };
+  const plain = predict(garden, { ...big, outdoor: 'no' }).jod!;
+  expect(
+    predict(garden, { ...big, outdoor: 'yes' }).jod! / plain,
+  ).toBeCloseTo(Math.exp(-0.5 * Math.log(size / 150)), 3);
+  sale.weights.outdoorSize = Number.NaN;
+  expect(predict(garden, big).status).toBe('insufficient_data');
+});
+
 test('the likely range needs its own measured coverage', () => {
   const tight = structuredClone(s);
   tight.models.sale!.typicalRadius = 0.1;

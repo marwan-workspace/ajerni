@@ -261,7 +261,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     (v) => _condition = v,
                   ),
                   // Fixed order: the server does not keep the model's key order.
-                  for (final key in const ['floor', 'bathrooms', 'furnished', 'facing'])
+                  for (final key in const ['floor', 'bathrooms', 'furnished', 'outdoor', 'facing'])
                     if (extras[key] != null)
                     _choice<String>(
                       'marketX_$key',
