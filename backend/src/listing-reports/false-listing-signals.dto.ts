@@ -20,8 +20,8 @@ class ListingReferenceDto {
 }
 
 class FalseListingSignalDto {
-  @ApiProperty({ enum: ['same_photo_different_city', 'shared_gallery'] })
-  reason!: 'same_photo_different_city' | 'shared_gallery';
+  @ApiProperty({ enum: ['same_photo_different_city', 'shared_gallery', 'similar_photos'] })
+  reason!: 'same_photo_different_city' | 'shared_gallery' | 'similar_photos';
 
   @ApiProperty({ type: ListingReferenceDto })
   first!: ListingReferenceDto;

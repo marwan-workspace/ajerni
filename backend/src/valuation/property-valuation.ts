@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Length,
   Max,
@@ -12,6 +13,14 @@ import {
 export const modes = ['sale', 'rent', 'reference'] as const;
 export const ages = ['new', '1-5', '6-9', '10-19', '20+'];
 export const furnishings = ['furnished', 'unfurnished'];
+// Optional sale details. A model offers only the values it learned.
+export const extraValues = {
+  floor: ['basement', 'semi-ground', 'ground', '1', '2', '3', '4+', 'roof'],
+  bathrooms: ['1', '2', '3', '4', '5'],
+  furnished: ['yes', 'semi', 'no'],
+  facing: ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest'],
+};
+export const extraKeys = Object.keys(extraValues) as (keyof typeof extraValues)[];
 
 export class MarketInput {
   @ApiProperty({ enum: modes })
@@ -36,6 +45,22 @@ export class MarketInput {
   )
   @IsIn([...ages, ...furnishings])
   condition?: string;
+  @ApiPropertyOptional({ enum: extraValues.floor })
+  @IsOptional()
+  @IsIn(extraValues.floor)
+  floor?: string;
+  @ApiPropertyOptional({ enum: extraValues.bathrooms })
+  @IsOptional()
+  @IsIn(extraValues.bathrooms)
+  bathrooms?: string;
+  @ApiPropertyOptional({ enum: extraValues.furnished })
+  @IsOptional()
+  @IsIn(extraValues.furnished)
+  furnished?: string;
+  @ApiPropertyOptional({ enum: extraValues.facing })
+  @IsOptional()
+  @IsIn(extraValues.facing)
+  facing?: string;
 }
 
 export class MarketArea {
@@ -46,6 +71,8 @@ export class MarketArea {
   @ApiProperty({ type: [String] }) conditions!: string[];
   @ApiPropertyOptional() minArea?: number;
   @ApiPropertyOptional() maxArea?: number;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: { type: 'array', items: { type: 'string' } } })
+  extras?: Record<string, string[]>;
 }
 
 export class ComparableRent {
@@ -88,6 +115,7 @@ interface Model {
   laterHoldout?: Evaluation;
   radius: number;
   weights: Record<string, number>;
+  extras?: Record<string, string[]>;
   segments: Record<
     string,
     {
@@ -179,6 +207,22 @@ function eligible(model: unknown, mode: string): model is Model {
   const w = model.weights;
   const conditions = mode === 'rent' ? furnishings : ages;
   if (!Number.isFinite(w.bias) || !Number.isFinite(w.area)) return false;
+  const extras: unknown = model.extras;
+  if (
+    extras !== undefined &&
+    (mode !== 'sale' ||
+      !record(extras) ||
+      !Object.entries(extras).every(
+        ([key, values]) =>
+          extraKeys.includes(key as (typeof extraKeys)[number]) &&
+          Array.isArray(values) &&
+          values.every(
+            (v: unknown) =>
+              typeof v === 'string' && Number.isFinite(w[key + ':' + v]),
+          ),
+      ))
+  )
+    return false;
   return Object.entries(model.segments).every(
     ([name, g]) =>
       record(g) &&
@@ -243,6 +287,7 @@ export function availableAreas(s: unknown): MarketArea[] {
           conditions: g.conditions,
           minArea: g.minArea,
           maxArea: g.maxArea,
+          ...(m.extras ? { extras: m.extras } : {}),
         });
     }
   }
@@ -306,6 +351,13 @@ export function predict(s: unknown, input: MarketInput): Estimate {
   )
     return empty;
   const w = m.weights;
+  let detail = 0;
+  for (const key of extraKeys) {
+    const value = input[key];
+    if (value === undefined || value === null) continue;
+    if (!m.extras?.[key]?.includes(value)) return empty;
+    detail += w[key + ':' + value];
+  }
   const price =
     areaSqm *
     Math.exp(
@@ -313,7 +365,8 @@ export function predict(s: unknown, input: MarketInput): Estimate {
         w.area * Math.log(areaSqm / 150) +
         w['district:' + neighborhood] +
         w['rooms:' + bedrooms] +
-        w['condition:' + condition],
+        w['condition:' + condition] +
+        detail,
     );
   const factor = Math.exp(m.radius);
   if (!Number.isFinite(price * factor) || price < 1) return empty;

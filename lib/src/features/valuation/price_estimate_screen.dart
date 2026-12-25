@@ -26,6 +26,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
   List<Map<String, dynamic>> _areas = [];
   String? _mode, _district, _condition;
   int? _beds;
+  // Floor, bathrooms and the other optional sale details, as offered by the model.
+  final Map<String, String> _extras = {};
   bool _busy = false, _error = false;
   Map<String, dynamic>? _result;
 
@@ -90,6 +92,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
               'neighborhood': _district,
               'bedrooms': _beds,
               if (_mode != 'reference') ...{'condition': _condition, 'areaSqm': _sqm},
+              if (_mode == 'sale') ..._extras,
             },
           ),
         ),
@@ -113,6 +116,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final area = _areas.where((a) => a['mode'] == mode && a['name'] == _district).firstOrNull;
     _mode = mode;
     _condition = null;
+    _extras.clear();
     _size.clear();
     if (area == null) _district = null;
     if (!((area?['bedrooms'] as List?)?.contains(_beds) ?? false)) _beds = null;
@@ -187,8 +191,11 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final districts = _areas.where((a) => a['mode'] == _mode);
     final area = districts.where((v) => v['name'] == _district).firstOrNull;
     final benchmark = _mode == 'reference';
+    final extras = _mode == 'sale' ? (area?['extras'] as Map?) ?? const {} : const {};
     final valid = area != null &&
         _beds != null &&
+        // Facing is often unknown, so it may stay empty.
+        extras.keys.every((k) => k == 'facing' || _extras.containsKey(k)) &&
         (benchmark ||
             (_condition != null &&
                 _sqm != null &&
@@ -237,6 +244,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   _district = v;
                   _beds = null;
                   _condition = null;
+                  _extras.clear();
                   _size.clear();
                 },
               ),
@@ -252,6 +260,14 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     (v) => context.t('market$v'),
                     (v) => _condition = v,
                   ),
+                  for (final entry in extras.entries)
+                    _choice<String>(
+                      'marketX_${entry.key}',
+                      _extras[entry.key],
+                      (entry.value as List).cast<String>(),
+                      (v) => context.t('marketX_${entry.key}_$v'),
+                      (v) => _extras[entry.key as String] = v,
+                    ),
                   const SizedBox(height: 14),
                   TextField(
                     enabled: !_busy,

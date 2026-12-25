@@ -139,7 +139,11 @@ class FalseListingsTab extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.t(signal.sharedGallery ? 'falseListingsSharedGallery' : 'falseListingsSamePhoto'),
+              context.t(signal.similarPhotos
+                  ? 'falseListingsSimilarPhotos'
+                  : signal.sharedGallery
+                  ? 'falseListingsSharedGallery'
+                  : 'falseListingsSamePhoto'),
               style: context.type.cardTitleMedium,
             ),
             const SizedBox(height: 8),

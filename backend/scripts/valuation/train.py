@@ -18,6 +18,27 @@ from rental_import import clean, collect
 
 AGES = {'0 - 11 months': 'new', '1 - 5 years': '1-5', '6 - 9 years': '6-9',
         '10 - 19 years': '10-19', '20+ years': '20+'}
+# Optional sale details. A missing or unknown value adds nothing to the estimate.
+FLOORS = {'basement floor': 'basement', 'semi ground floor': 'semi-ground', 'ground floor': 'ground',
+          'first floor': '1', 'second floor': '2', 'third floor': '3', 'fourth floor': '4+',
+          'fifth floor': '4+', 'sixth floor': '4+', 'seventh floor': '4+', 'eighth floor': '4+',
+          'ninth floor': '4+', 'more than 10 floors': '4+', 'last floor with roof': 'roof'}
+FURNISHED = {'furnished': 'yes', 'semi furnished': 'semi', 'unfurnished': 'no'}
+FACING = {'northern': 'north', 'southern': 'south', 'eastern': 'east', 'western': 'west',
+          'northeast': 'northeast', 'northwest': 'northwest', 'southeast': 'southeast',
+          'southwest': 'southwest'}
+EXTRAS = ('floor', 'bathrooms', 'furnished', 'facing')
+
+
+def sale_extras(r):
+    def text(key):
+        return ' '.join((r.get(key) or '').split()).casefold()
+    baths = text('bathrooms')
+    number = re.match(r'(?:more than )?([1-9])', baths)
+    values = dict(floor=FLOORS.get(text('floor')),
+                  bathrooms='1' if baths == 'one bathroom' else str(min(int(number[1]), 5)) if number else None,
+                  furnished=FURNISHED.get(text('furnished')), facing=FACING.get(text('facade')))
+    return {k: v for k, v in values.items() if v}
 
 
 def read_rows(path, kind):
@@ -78,7 +99,8 @@ def read_rows(path, kind):
                 counts['missing_or_outside_scope'] += 1
                 continue
             name = names.setdefault(name.casefold(), name)
-            key = (name, beds, area, feature, price)
+            extras = sale_extras(r)
+            key = (name, beds, area, feature, price, extras.get('floor'))
             if key in seen:
                 counts['duplicate'] += 1
                 continue
@@ -86,14 +108,16 @@ def read_rows(path, kind):
             # Keep similar listings together across holdouts. Dates here are observation dates.
             group = (name, area, beds, feature)
             slot = int(sha256(repr(group).encode()).hexdigest(), 16) % 100
-            rows.append((name, area, beds, feature, price, day.isoformat(), slot))
+            rows.append((name, area, beds, feature, price, day.isoformat(), slot, extras))
     return rows, counts
 
 
 def features(row):
     name, area, beds, feature = row[:4]
+    extras = row[7] if len(row) > 7 else {}
     return {'bias': 1, 'area': math.log(area / 150), 'district:' + name: 1,
-            'rooms:' + str(beds): 1, 'condition:' + feature: 1}
+            'rooms:' + str(beds): 1, 'condition:' + feature: 1,
+            **{k + ':' + v: 1 for k, v in extras.items()}}
 
 
 def fit(rows, *, robust=True, shrinkage=1.5, cutoff=0.18, area_weight=False):
@@ -108,7 +132,15 @@ def fit(rows, *, robust=True, shrinkage=1.5, cutoff=0.18, area_weight=False):
         xtw = x.T * weights
         coef = np.linalg.solve(xtw @ x + penalty, xtw @ y)
         weights = base * cutoff / np.maximum(cutoff, np.abs(x @ coef - y))
-    return dict(zip(labels, coef.tolist()))
+    weights = dict(zip(labels, coef.tolist()))
+    # Centre each optional detail, so leaving it out means "average", not "unrecorded".
+    for key in EXTRAS:
+        values = [key + ':' + r[7][key] for r in rows if len(r) > 7 and key in r[7]]
+        if values:
+            mean = sum(weights[v] for v in values) / len(values)
+            weights.update({v: weights[v] - mean for v in set(values)})
+            weights['bias'] += mean
+    return weights
 
 
 def split_rentals(rows):
@@ -179,7 +211,8 @@ def unsupported_reason(row, segments):
 
 
 def estimate_jod(row, weights):
-    return row[1] * math.exp(sum(weights[k] * v for k, v in features(row).items()))
+    return row[1] * math.exp(sum(weights.get(k, 0) * v if k.split(':')[0] in EXTRAS else weights[k] * v
+                                for k, v in features(row).items()))
 
 
 def select_sale_fit(training):
@@ -276,6 +309,11 @@ def train(path, kind, *, later_path=None):
                  observationDates=len({r[5] for r in rows}),
                  training=len(training), calibration=len(calibration), counts=dict(counts),
                  metrics=metrics, radius=radius, weights=weights, segments=segments)
+    if kind == 'sale':
+        # Offer only values seen often enough in training.
+        seen = Counter((k, v) for r in training for k, v in r[7].items())
+        offered = {k: sorted(v for (key, v), n in seen.items() if key == k and n >= 8) for k in EXTRAS}
+        model['extras'] = {k: v for k, v in offered.items() if v}
     if later_path is not None:
         if kind != 'rent':
             raise ValueError('Only a rental model accepts a later rental holdout')

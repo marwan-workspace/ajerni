@@ -15,7 +15,8 @@ SOURCE_SHA256 = 'dbeaebcf29b10cd565ba82753ff9598b63be6156a1ecedf0f26cba374d66918
 # The publisher gives no date per ad. This is when the file was uploaded.
 SOURCE_DATE = '2026-07-26'
 FIELDS = ['property_type', 'city', 'price', 'neighborhood', 'surface_area',
-          'bedrooms', 'building_age', 'scraped_at']
+          'bedrooms', 'building_age', 'scraped_at',
+          'floor', 'bathrooms', 'furnished', 'facade']
 
 
 def convert(text):
@@ -42,7 +43,8 @@ def convert(text):
         rows.append(dict(property_type=r['subcategory'], city=r['city'], price=str(amount),
                          neighborhood=' '.join(r['neighborhood'].split()),
                          surface_area=f'{area[1]} m2', bedrooms=beds[1],
-                         building_age=r['building_age'].strip(), scraped_at=SOURCE_DATE))
+                         building_age=r['building_age'].strip(), scraped_at=SOURCE_DATE,
+                         **{k: (r.get(k) or '').strip() for k in ('floor', 'bathrooms', 'furnished', 'facade')}))
     return rows, counts
 
 

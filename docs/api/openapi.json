@@ -13715,6 +13715,15 @@
           },
           "maxArea": {
             "type": "number"
+          },
+          "extras": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [
@@ -13756,6 +13765,50 @@
               "20+",
               "furnished",
               "unfurnished"
+            ]
+          },
+          "floor": {
+            "type": "string",
+            "enum": [
+              "basement",
+              "semi-ground",
+              "ground",
+              "1",
+              "2",
+              "3",
+              "4+",
+              "roof"
+            ]
+          },
+          "bathrooms": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5"
+            ]
+          },
+          "furnished": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "semi",
+              "no"
+            ]
+          },
+          "facing": {
+            "type": "string",
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west",
+              "northeast",
+              "northwest",
+              "southeast",
+              "southwest"
             ]
           }
         },
@@ -17070,7 +17123,8 @@
             "type": "string",
             "enum": [
               "same_photo_different_city",
-              "shared_gallery"
+              "shared_gallery",
+              "similar_photos"
             ]
           },
           "first": {

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
 import 'package:ajerni_app/src/core/providers/auth_controller.dart';
 import 'package:ajerni_app/src/core/theme/app_theme.dart';
+import 'package:ajerni_app/src/core/widgets/buttons.dart';
 import 'package:ajerni_app/src/data/models/app_user.dart';
 import 'package:ajerni_app/src/data/repositories/connected_accounts.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
@@ -174,6 +175,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('5'), findsNothing);
     expect(find.text('Khalda'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sale details offered by the model are asked for in Arabic', (tester) async {
+    await _open(
+      tester,
+      const Locale('ar'),
+      [{'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300,
+        'extras': {'floor': ['ground'], 'facing': ['west']}}],
+      {},
+    );
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'خلدا');
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), '١٠–١٩ سنة');
+    await tester.enterText(find.byType(TextField), '170');
+    await tester.pumpAndSettle();
+    expect(find.text('اتجاه الواجهة (اختياري)'), findsOneWidget);
+    bool ready() => tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed != null;
+    expect(ready(), isFalse, reason: 'the floor is still missing');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(2), 'أرضي');
+    expect(ready(), isTrue, reason: 'facing may stay empty');
     expect(tester.takeException(), isNull);
   });
 }

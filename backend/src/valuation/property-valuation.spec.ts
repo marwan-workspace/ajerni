@@ -189,3 +189,21 @@ test('corrupt snapshot payloads cannot issue a price or trigger an exception', (
     ).toBe('insufficient_data');
   }
 });
+
+test('optional sale details move the price only when the model learned them', () => {
+  const rich = structuredClone(s);
+  const sale = rich.models.sale!;
+  sale.extras = { floor: ['ground'] };
+  sale.weights['floor:ground'] = Math.log(1.1);
+  expect(predict(rich, input).jod).toBe(50000);
+  expect(predict(rich, { ...input, floor: 'ground' }).jod).toBe(55000);
+  expect(predict(rich, { ...input, floor: 'roof' }).status).toBe(
+    'insufficient_data',
+  );
+  expect(predict(s, { ...input, floor: 'ground' }).status).toBe(
+    'insufficient_data',
+  );
+  expect(availableAreas(rich).find((a) => a.mode === 'sale')?.extras).toEqual({
+    floor: ['ground'],
+  });
+});
