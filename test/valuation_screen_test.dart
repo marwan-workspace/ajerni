@@ -1,5 +1,5 @@
 // The price screen against a fake backend: the rent reference shows the
-// published median with its credit, and the sale estimate shows the dataset credit in Arabic.
+// area comparables, and the sale estimate shows the dataset credit in Arabic.
 import 'dart:convert';
 
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
@@ -92,7 +92,7 @@ Future<void> _pick<T>(WidgetTester tester, Finder dropdown, String option) async
 }
 
 void main() {
-  testWidgets('rent reference shows the published median and its credit', (tester) async {
+  testWidgets('rent reference shows the area comparables', (tester) async {
     await _open(
       tester,
       const Locale('en'),
@@ -103,6 +103,9 @@ void main() {
         'jod': 375,
         'count': 12,
         'asOf': '2026-10-10',
+        'comparables': [
+          {'billing': 'yearly', 'asOf': '2026-12-24', 'count': 20, 'lowerJod': 420.833, 'medianJod': 541.667, 'upperJod': 650},
+        ],
       },
     );
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
@@ -110,7 +113,8 @@ void main() {
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('375'), findsOneWidget);
+    expect(find.text('OpenSooq asking rents'), findsOneWidget);
+    expect(find.textContaining('541.667'), findsOneWidget);
     expect(find.textContaining('Dawarna'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

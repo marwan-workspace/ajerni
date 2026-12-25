@@ -94,7 +94,18 @@ export class MarketArea {
   extras?: Record<string, string[]>;
 }
 
+export class ComparableRent {
+  @ApiProperty() asOf!: string;
+  @ApiProperty({ enum: ['yearly', 'monthly'] }) billing!: 'yearly' | 'monthly';
+  @ApiProperty() count!: number;
+  @ApiProperty() lowerJod!: number;
+  @ApiProperty() medianJod!: number;
+  @ApiProperty() upperJod!: number;
+}
+
 export class Estimate {
+  @ApiPropertyOptional({ type: [ComparableRent] })
+  comparables?: ComparableRent[];
   @ApiProperty({ enum: ['estimate', 'benchmark', 'insufficient_data'] })
   status!: 'estimate' | 'benchmark' | 'insufficient_data';
   @ApiProperty({ enum: modes }) mode!: (typeof modes)[number];

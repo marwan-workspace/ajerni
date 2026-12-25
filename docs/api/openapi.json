@@ -13825,9 +13825,50 @@
           "bedrooms"
         ]
       },
+      "ComparableRent": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string"
+          },
+          "billing": {
+            "type": "string",
+            "enum": [
+              "yearly",
+              "monthly"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "lowerJod": {
+            "type": "number"
+          },
+          "medianJod": {
+            "type": "number"
+          },
+          "upperJod": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "asOf",
+          "billing",
+          "count",
+          "lowerJod",
+          "medianJod",
+          "upperJod"
+        ]
+      },
       "Estimate": {
         "type": "object",
         "properties": {
+          "comparables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComparableRent"
+            }
+          },
           "status": {
             "type": "string",
             "enum": [
