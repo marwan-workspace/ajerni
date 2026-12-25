@@ -110,7 +110,7 @@ class _ContractCard extends ConsumerWidget {
                   ListingImagePlaceholder(
                     variant: home?.archVariant ?? 0,
                     height: 140,
-                    photoAsset: home?.photoAsset,
+                    // No stock photo here: it would show a different home on a contract.
                     photoUrl: home?.photoUrl,
                   ),
                   PositionedDirectional(

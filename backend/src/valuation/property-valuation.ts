@@ -287,6 +287,19 @@ function referenceIndex(
     )
   );
 }
+// The model stores its values alphabetically. People expect 1-5, 6-9, 10-19.
+function inNaturalOrder(
+  extras: Record<string, string[]>,
+): Record<string, string[]> {
+  return Object.fromEntries(
+    extraKeys
+      .filter((key) => extras[key])
+      .map((key) => [
+        key,
+        extraValues[key].filter((v) => extras[key].includes(v)),
+      ]),
+  );
+}
 export function availableAreas(s: unknown): MarketArea[] {
   const list: MarketArea[] = [];
   if (!snapshot(s)) return list;
@@ -300,10 +313,12 @@ export function availableAreas(s: unknown): MarketArea[] {
         mode,
         asOf: m.asOf,
         bedrooms: g.rooms,
-        conditions: g.conditions,
+        conditions: [...ages, ...furnishings].filter((c) =>
+          g.conditions.includes(c),
+        ),
         minArea: g.minArea,
         maxArea: g.maxArea,
-        ...(m.extras ? { extras: m.extras } : {}),
+        ...(m.extras ? { extras: inNaturalOrder(m.extras) } : {}),
       });
     }
   }

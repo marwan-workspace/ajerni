@@ -251,3 +251,16 @@ test('optional sale details move the price only when the model learned them', ()
     floor: ['ground'],
   });
 });
+
+test('choices are listed in their natural order', () => {
+  const rich = structuredClone(s);
+  const sale = rich.models.sale!;
+  sale.extras = { floor: ['1', '4+', 'basement', 'ground'] };
+  sale.segments.Test.conditions = ['1-5', '10-19', '6-9', 'new'];
+  for (const c of ['1-5', '10-19', '6-9']) sale.weights['condition:' + c] = 0;
+  for (const f of sale.extras.floor) sale.weights['floor:' + f] = 0;
+  expect(availableAreas(rich).find((a) => a.mode === 'sale')).toMatchObject({
+    conditions: ['new', '1-5', '6-9', '10-19'],
+    extras: { floor: ['basement', 'ground', '1', '4+'] },
+  });
+});

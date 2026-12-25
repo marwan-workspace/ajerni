@@ -177,8 +177,8 @@ const Map<String, String> enStrings = {
   'identityCheckNote':
       'Identity is checked only after you both agree on terms.',
   'theOffer': 'The offer',
-  'belowListedRent': '{n} JOD below your listed rent',
-  'aboveListedRent': '{n} JOD above your listed rent',
+  'belowListedRent': '{n} JOD below the listed rent',
+  'aboveListedRent': '{n} JOD above the listed rent',
   'messageFrom': 'Message from {name}',
   'offersBelowFloorNote':
       'Offers below the price you set never reach you. Accepting locks these terms, and both of you then verify identity before signing.',

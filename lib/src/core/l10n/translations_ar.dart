@@ -171,8 +171,8 @@ const Map<String, String> arStrings = {
   'prospectiveTenant': 'مستأجر محتمل',
   'identityCheckNote': 'يتم التحقق من الهوية فقط بعد اتفاقكما على الشروط.',
   'theOffer': 'العرض',
-  'belowListedRent': 'أقل من إيجارك المعلن بـ {n} دينار',
-  'aboveListedRent': 'أعلى من إيجارك المعلن بـ {n} دينار',
+  'belowListedRent': 'أقل من الإيجار المعلن بـ {n} دينار',
+  'aboveListedRent': 'أعلى من الإيجار المعلن بـ {n} دينار',
   'messageFrom': 'رسالة من {name}',
   'offersBelowFloorNote':
       'العروض الأقل من السعر الذي حددته لا تصلك أبداً. القبول يثبّت هذه الشروط، ثم يتحقق كلاكما من الهوية قبل التوقيع.',
