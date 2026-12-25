@@ -288,7 +288,6 @@ void main() {
         searchId,
         name,
         city: 'Amman',
-        purpose: SearchPurpose.rent,
         minPriceJod: '350.000',
         maxPriceJod: '350.000',
       );
@@ -298,7 +297,6 @@ void main() {
       expect(saved.name, 'Renamed mobile search');
       expect(saved.alertsEnabled, isFalse);
       expect(saved.city, 'Amman');
-      expect(saved.purpose, SearchPurpose.rent);
       expect([saved.minPriceJod, saved.maxPriceJod], ['350.000', '350.000']);
       expect((await otherSearches.list()).items, isEmpty);
       await searches.setAlerts(searchId, enabled: true);
@@ -425,7 +423,6 @@ void main() {
           searchId,
           'Synthetic alert $max',
           city: 'Amman',
-          purpose: SearchPurpose.rent,
           maxPriceJod: max,
         );
         addTearDown(() => savedSearches.remove(searchId));

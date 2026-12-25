@@ -49,11 +49,11 @@ void main() {
     final home = mockListings.first;
     final homes = [home, home, home];
     await _open(tester, homes, (_) {}, language: 'ar');
-    expect(find.textContaining('JOD'), findsNothing);
+    expect(find.textContaining('دينار'), findsNothing);
     await tester.tap(find.textContaining('3'));
     await tester.pumpAndSettle();
-    expect(find.text('${home.priceJod} JOD'), findsNWidgets(3));
-    await tester.tap(find.text('${home.priceJod} JOD').first);
+    expect(find.text('${home.priceJod} دينار'), findsNWidgets(3));
+    await tester.tap(find.text('${home.priceJod} دينار').first);
     await tester.pumpAndSettle();
     expect(find.text('details ${home.id}'), findsOneWidget);
     expect(tester.takeException(), isNull);

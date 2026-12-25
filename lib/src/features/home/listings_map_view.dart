@@ -100,6 +100,10 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     return groups;
   }
 
+  bool get _isAr => Localizations.localeOf(context).languageCode == 'ar';
+
+  String _price(Listing home) => '${home.priceJod} ${_isAr ? 'دينار' : 'JOD'}';
+
   Marker _marker(List<Listing> group) {
     final isGroup = group.length > 1;
     return Marker(
@@ -108,7 +112,7 @@ class _ListingsMapViewState extends State<ListingsMapView> {
       height: _markerSize.height,
       alignment: Alignment.topCenter,
       child: _Pill(
-        text: isGroup ? context.count('homes', group.length) : '${group.first.priceJod} JOD',
+        text: isGroup ? context.count('homes', group.length) : _price(group.first),
         isGroup: isGroup,
         onTap: () {
           if (!isGroup) {
@@ -124,7 +128,6 @@ class _ListingsMapViewState extends State<ListingsMapView> {
   }
 
   void _showHomes(List<Listing> homes) {
-    final isAr = Localizations.localeOf(context).languageCode == 'ar';
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -136,9 +139,9 @@ class _ListingsMapViewState extends State<ListingsMapView> {
           children: [
             for (final home in homes)
               ListTile(
-                title: Text(isAr ? home.titleAr : home.titleEn, style: context.type.body),
-                subtitle: Text(isAr ? home.areaAr : home.areaEn),
-                trailing: Text('${home.priceJod} JOD', style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
+                title: Text(home.title(_isAr), style: context.type.body),
+                subtitle: Text(_isAr ? home.areaAr : home.areaEn),
+                trailing: Text(_price(home), style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
                 onTap: () {
                   Navigator.pop(sheet);
                   context.push('/details/${home.id}');

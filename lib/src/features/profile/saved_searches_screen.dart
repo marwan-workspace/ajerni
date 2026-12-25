@@ -106,15 +106,11 @@ class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
   }
 
   String _summary(SavedSearch s) {
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
     final parts = <String>[
-      switch (s.purpose) {
-        SearchPurpose.rent => context.t('ssRent'),
-        SearchPurpose.sale => context.t('ssSale'),
-        SearchPurpose.all => context.t('ssAllListings'),
-      },
       if (s.city.isNotEmpty) s.city,
       if (s.minPriceJod.isNotEmpty || s.maxPriceJod.isNotEmpty)
-        '${s.minPriceJod.isEmpty ? '0' : s.minPriceJod} – ${s.maxPriceJod.isEmpty ? '∞' : s.maxPriceJod} JOD',
+        '${ltr('${s.minPriceJod.isEmpty ? '0' : s.minPriceJod} – ${s.maxPriceJod.isEmpty ? '∞' : s.maxPriceJod}')} ${isAr ? 'دينار' : 'JOD'}',
     ];
     return parts.join('  ·  ');
   }
@@ -134,7 +130,7 @@ class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
                 children: [
                   Text(s.name, style: context.type.cardTitle),
                   const SizedBox(height: 3),
-                  Text(_summary(s), style: context.type.small),
+                  if (_summary(s).isNotEmpty) Text(_summary(s), style: context.type.small),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -224,7 +220,6 @@ class _SavedSearchDialogState extends State<_SavedSearchDialog> {
   late final _city = TextEditingController(text: widget.existing?.city);
   late final _min = TextEditingController(text: widget.existing?.minPriceJod);
   late final _max = TextEditingController(text: widget.existing?.maxPriceJod);
-  late SearchPurpose _purpose = widget.existing?.purpose ?? SearchPurpose.all;
   String? _error;
   bool _busy = false;
 
@@ -253,7 +248,6 @@ class _SavedSearchDialogState extends State<_SavedSearchDialog> {
         (repo) => repo.save(
           widget.existing?.id ?? newConnectedCommandKey(),
           name,
-          purpose: _purpose,
           city: _city.text.trim(),
           minPriceJod: min,
           maxPriceJod: max,
@@ -284,14 +278,6 @@ class _SavedSearchDialogState extends State<_SavedSearchDialog> {
               enabled: !_busy,
               maxLength: 70,
               decoration: InputDecoration(labelText: context.t('savedSearchName'), counterText: ''),
-            ),
-            const SizedBox(height: 12),
-            Text(context.t('ssPurpose'), style: context.type.small),
-            const SizedBox(height: 6),
-            SegmentedToggle(
-              labels: [context.t('ssAny'), context.t('ssRent'), context.t('ssSale')],
-              selectedIndex: _purpose.index,
-              onChanged: (i) => setState(() => _purpose = SearchPurpose.values[i]),
             ),
             const SizedBox(height: 12),
             TextField(

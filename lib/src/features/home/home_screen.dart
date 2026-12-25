@@ -492,7 +492,7 @@ class _OwnerListingRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(listing.title(isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(listing.title(isAr), style: context.type.cardTitleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 4),
                       Text('${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ${context.t('perMonth')}', style: context.type.small.copyWith(color: AppColors.rustText)),
                     ],
@@ -570,7 +570,7 @@ class _OwnedListingPreviewRow extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(bilingualTitle(listing.title, arabic: isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(bilingualTitle(listing.title, arabic: isAr), style: context.type.cardTitleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(
                     listing.priceJod == null ? listing.city : '${listing.priceJod} $currency ${context.t('perMonth')}',

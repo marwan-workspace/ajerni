@@ -403,7 +403,7 @@ class _OwnedListingCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(bilingualTitle(listing.title, arabic: context.isAr), style: context.type.sectionHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(bilingualTitle(listing.title, arabic: context.isAr), style: context.type.sectionHeading, maxLines: 2, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 6),
                       Text(listing.city, style: context.type.body),
                       if (listing.priceJod != null) ...[

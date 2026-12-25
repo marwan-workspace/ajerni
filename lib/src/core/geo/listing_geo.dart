@@ -34,6 +34,11 @@ Future<(double, double)> currentOrFallbackLocation() async {
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
       return ammanFallback;
     }
+    // A recent position is enough for a neighborhood map and needs no wait for GPS.
+    final last = await Geolocator.getLastKnownPosition(forceAndroidLocationManager: true);
+    if (last != null && DateTime.now().difference(last.timestamp) < const Duration(minutes: 10)) {
+      return (last.latitude, last.longitude);
+    }
     final position = await Geolocator.getCurrentPosition(
       // Read from Android directly, so Google's "Location Accuracy" prompt never appears.
       locationSettings: defaultTargetPlatform == TargetPlatform.android
