@@ -67,6 +67,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     }
   }
 
+  Map<String, dynamic>? get _areaNow => _areas.where((a) => a['mode'] == _mode && a['name'] == _district).firstOrNull;
+
   int? get _sqm {
     final digits = _size.text.trim().replaceAllMapped(
       RegExp('[٠-٩]'),
@@ -93,7 +95,9 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
               'neighborhood': _district,
               'bedrooms': _beds,
               if (_mode != 'reference') ...{'condition': _condition, 'areaSqm': _sqm},
-              if (_mode == 'sale') ..._extras,
+              if (_mode != 'reference')
+                for (final entry in _extras.entries)
+                  if (((_areaNow?['extras'] as Map?)?[entry.key] as List?)?.contains(entry.value) ?? false) entry.key: entry.value,
             },
           ),
         ),
@@ -114,6 +118,15 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     }
   }
 
+  /// The likely range when the server gives one, rounded so it does not read as
+  /// exact. A published median has no range and stays one figure.
+  String _headline(Map<String, dynamic> estimate) {
+    final low = estimate['typicalLowerJod'] as num?, high = estimate['typicalUpperJod'] as num?;
+    if (low == null || high == null) return '${estimate['jod']}';
+    final step = high >= 5000 ? 1000 : 10;
+    return '${(low / step).round() * step} – ${(high / step).round() * step}';
+  }
+
   Future<Map<String, dynamic>?> _rentFor() async {
     final area = _areas.where((a) => a['mode'] == 'rent' && a['name'] == _district).firstOrNull;
     final condition = _extras['furnished'] == 'yes' ? 'furnished' : 'unfurnished';
@@ -132,7 +145,14 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
           await account.sendAuthenticated(
             'POST',
             ['valuation', 'estimate'],
-            body: {'mode': 'rent', 'neighborhood': _district, 'bedrooms': _beds, 'condition': condition, 'areaSqm': size},
+            body: {
+              'mode': 'rent',
+              'neighborhood': _district,
+              'bedrooms': _beds,
+              'condition': condition,
+              'areaSqm': size,
+              if (((area['extras'] as Map?)?['floor'] as List?)?.contains(_extras['floor']) ?? false) 'floor': _extras['floor'],
+            },
           ),
         ),
       );
@@ -223,7 +243,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final districts = _areas.where((a) => a['mode'] == _mode);
     final area = districts.where((v) => v['name'] == _district).firstOrNull;
     final benchmark = _mode == 'reference';
-    final extras = _mode == 'sale' ? (area?['extras'] as Map?) ?? const {} : const {};
+    final extras = benchmark ? const {} : (area?['extras'] as Map?) ?? const {};
     final valid = area != null &&
         _beds != null &&
         // Facing is often unknown, so it may stay empty.
@@ -340,13 +360,12 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "${ltr('${result['jod']}')} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
+                        "${ltr(_headline(result))} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
                         style: context.type.priceMedium.copyWith(color: AppColors.green),
                       ),
                       if (!benchmark) ...[
                         const SizedBox(height: 6),
                         if (result['typicalLowerJod'] != null) ...[
-                          Text("${context.t('marketLikely')}: ${ltr("${result['typicalLowerJod']} – ${result['typicalUpperJod']}")} ${context.t('unitJod')}", style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
                           Text("${context.t('marketLikelyNote')}: ${ltr("${result['typicalCoveragePercent']}%")}", style: context.type.small),
                           const SizedBox(height: 6),
                         ],
@@ -359,9 +378,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                       if (result['rent'] case final Map<String, dynamic> rent) ...[
                         const Divider(height: 22),
                         Text(context.t('marketRentToo_${rent['condition']}'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
-                        Text("${ltr('${rent['jod']}')} ${context.t('marketMonthly')}", style: context.type.priceMedium.copyWith(color: AppColors.green)),
-                        if (rent['typicalLowerJod'] != null)
-                          Text("${context.t('marketLikely')}: ${ltr("${rent['typicalLowerJod']} – ${rent['typicalUpperJod']}")} ${context.t('unitJod')}", style: context.type.body),
+                        Text("${ltr(_headline(rent))} ${context.t('marketMonthly')}", style: context.type.priceMedium.copyWith(color: AppColors.green)),
                         Text(context.t('marketGuideRent'), style: context.type.body),
                         if (rent['early'] == true) _note(Icons.info_outline, context.t('marketEarly')),
                         const Divider(height: 22),
@@ -369,7 +386,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                         _note(Icons.info_outline, context.t('marketRentNone')),
                       const SizedBox(height: 10),
                       Text("${context.t('marketDate')}: ${ltr('${result['asOf']}')}", style: context.type.body),
-                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
+                      Text("${context.t(benchmark ? 'marketObservations' : result['early'] == true ? 'marketTrainAll' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
                       if (!benchmark) ...[
                         Text("${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}", style: context.type.body),
                         Text("${context.t('marketValidation')}: ${ltr("${result['tested']}/${result['totalTestRows']}")}", style: context.type.small),

@@ -97,6 +97,7 @@ Listing? listingFromBackend(
     descriptionEn: description.en,
     descriptionAr: description.ar.isEmpty ? description.en : description.ar,
     amenityKeys: (json['amenities'] as List<dynamic>?)?.cast<String>() ?? const [],
+    statesLeaseTerms: false,
     leaseDurationMonths: 12,
     paymentScheduleKey: 'monthly',
     utilitiesKey: 'tenant',

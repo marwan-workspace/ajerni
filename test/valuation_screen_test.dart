@@ -145,7 +145,7 @@ void main() {
     await tester.tap(find.text('عرض السعر المطلوب'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('92593'), findsOneWidget);
+    expect(find.textContaining('92593'), findsNothing, reason: 'the answer is a range, not one exact figure');
     expect(find.textContaining('81000 – 106000'), findsOneWidget);
     expect(find.textContaining('بيانات البيع'), findsOneWidget);
     expect(find.text('https://doi.org/10.17632/jc37zs34f5.2'), findsOneWidget);

@@ -174,3 +174,15 @@ Verify with Python unittest discovery under backend/scripts/valuation, node tool
 `early_rent.py` adds a rent model from a small private sample of monthly asking rents (117 usable ads, 23 and 24 December). It does not meet the dated rental gates above, so the snapshot marks it `early` and the app says so. Neighborhood rents lean on the sale model's neighborhood price level. Cross-checked on the same ads: mean absolute error 130 JOD against 206 JOD for the neighborhood median. This is not a later holdout. Keep the input files and the snapshot outside Git.
 
     python backend/scripts/valuation/early_rent.py --input DAY1.csv DAY2.csv --snapshot market.json --out market-rent.json
+
+## Ranges and a larger rent sample · 25 December 2026
+
+This replaces the numbers in the early rent section above.
+
+- The app shows the likely range (about half of comparable ads) as the answer, rounded. It no longer shows one exact figure.
+- Sale: merged and cleaned asking prices (`clean_sales.py`, fixed rules), 80% training and 20% held back. Median error 12.7%, mean absolute error 21,905 JOD against 27,030 for the district price per square metre; 41% within 10%, 71% within 20%. Not comparable with the earlier 11.5%, which used other data and another split.
+- Rent: about 2,400 usable public OpenSooq asking rents read on 25 December, plus the earlier private sample. Settings and ranges come from the 80%; the 20% was scored once: median error 21.2%, 48% within 20%, mean absolute error 185 JOD against 271 for the neighborhood median. The likely range holds 48% of held-back ads, the wide range 76% (target 80%).
+- Floor is learned from the rent ads. Yearly prices are divided by 12; ads outside 1–20 JOD per square metre a month are dropped as mixed-up periods.
+- Every listed neighborhood answers for 60–250 m² and 1–4 bedrooms. Sizes not advertised in an area are extrapolated and were not tested.
+- Asking prices from a few days, not agreed contracts. Raw rows are not committed.
+- The sample homes in the local demo database are priced from these estimates, so their agreement says nothing about accuracy.

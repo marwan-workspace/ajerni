@@ -27,6 +27,7 @@ FURNISHED = {'furnished': 'yes', 'semi furnished': 'semi', 'unfurnished': 'no'}
 FACING = {'northern': 'north', 'southern': 'south', 'eastern': 'east', 'western': 'west',
           'northeast': 'northeast', 'northwest': 'northwest', 'southeast': 'southeast',
           'southwest': 'southwest'}
+TEST_FROM = 80  # sale group slots from here up are the unseen 20%
 EXTRAS = ('floor', 'bathrooms', 'furnished', 'facing', 'outdoor')
 
 
@@ -108,7 +109,7 @@ def read_rows(path, kind):
             seen.add(key)
             # Keep similar listings together across holdouts. Dates here are observation dates.
             group = (name, area, beds, feature)
-            slot = int(sha256(repr(group).encode()).hexdigest(), 16) % 100
+            slot = int(sha256(('gp1-8020:' + repr(group)).encode()).hexdigest(), 16) % 100
             rows.append((name, area, beds, feature, price, day.isoformat(), slot, extras))
     return rows, counts
 
@@ -220,9 +221,9 @@ def estimate_jod(row, weights):
 
 
 def select_sale_fit(training):
-    # Group slots 0-64 are exclusively training. Duplicate feature groups
+    # Group slots 0-79 are exclusively training. Duplicate feature groups
     # therefore cannot cross a fold boundary, even at different asking prices.
-    if any(not 0 <= r[6] < 65 for r in training):
+    if any(not 0 <= r[6] < TEST_FROM for r in training):
         raise ValueError('Sale selection requires training slots only')
     candidates = [(penalty, delta, weighted)
                   for penalty in (1.5, 0.25, 6.0)
@@ -258,7 +259,9 @@ def train(path, kind, *, later_path=None):
     if kind == 'rent':
         splits = split_rentals(rows)
     else:
-        splits = [[r for r in rows if lo <= r[6] < hi] for lo, hi in ((0, 65), (65, 82), (82, 100))]
+        # 80% to learn from, 20% kept back and scored once. Sale ranges are
+        # calibrated by cross-checking inside the 80%.
+        splits = [[r for r in rows if r[6] < TEST_FROM], [], [r for r in rows if r[6] >= TEST_FROM]]
     training, calibration, test = splits
     if len(training) < 100:
         raise ValueError('Insufficient training examples or distinct dates')
@@ -270,7 +273,7 @@ def train(path, kind, *, later_path=None):
     median_sqm = {name: stats.median(v[4] / v[1] for v in neighborhoods[name])
                   for name in segments}
 
-    def evaluate(sample):
+    def evaluate(sample, weights=weights, segments=segments, ridge=ridge, medians=median_sqm, need=20):
         results = []
         abstentions = Counter()
         for r in sample:
@@ -281,14 +284,27 @@ def train(path, kind, *, later_path=None):
                 continue
             estimate = estimate_jod(r, weights)
             comparator = estimate_jod(r, ridge)
-            baseline = area * median_sqm[name]
+            baseline = area * medians[name]
             results.append((abs(estimate - price), abs(baseline - price),
                             abs(math.log(price / estimate)), abs(estimate - price) / price, name,
                             abs(comparator - price)))
-        if len(results) < 20:
+        if len(results) < need:
             raise ValueError('Insufficient supported holdout examples')
         return results, dict(abstentions)
-    cal, _ = evaluate(calibration)
+    if kind == 'rent':
+        cal, _ = evaluate(calibration)
+    else:
+        # Every training ad is scored by a model that did not see it.
+        cal = []
+        for fold in range(5):
+            learn = [r for r in training if r[6] % 5 != fold]
+            groups, offered_here = support(learn)
+            cal.extend(evaluate([r for r in training if r[6] % 5 == fold],
+                                fit(learn, **params), offered_here, fit(learn, robust=False),
+                                {n: stats.median(v[4] / v[1] for v in groups[n]) for n in offered_here},
+                                need=0)[0])
+        if len(cal) < 20:
+            raise ValueError('Insufficient supported calibration examples')
     radius = sorted(r[2] for r in cal)[math.ceil(0.8 * (len(cal) + 1)) - 1]
     # A tighter "likely" range that about half of comparable ads fall inside.
     typical = sorted(r[2] for r in cal)[math.ceil(0.5 * (len(cal) + 1)) - 1]

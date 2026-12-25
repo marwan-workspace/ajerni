@@ -38,14 +38,14 @@ class TrainingTests(unittest.TestCase):
         self.assertLessEqual(audit['selectedMaeJod'], audit['defaultMaeJod'])
         self.assertEqual(audit['params'], params)
         self.assertEqual(audit['candidates'], 12)
-        for slot in (65, 81, 82, 99):
+        for slot in (80, 99):
             with self.assertRaisesRegex(ValueError, 'training slots'):
                 select_sale_fit(training + [training[0][:6] + (slot,)])
         sparse_params, sparse = select_sale_fit(training[:17])
         self.assertIsNone(sparse['selectedMaeJod'])
         self.assertEqual(sparse_params, dict(shrinkage=1.5, cutoff=0.18, area_weight=False))
 
-    def test_sale_calibration_and_test_prices_do_not_select_model(self):
+    def test_unseen_test_prices_do_not_touch_the_model_or_its_ranges(self):
         rows = [dict(property_type='Apartments for Sale', price=str(500 * size),
                      neighborhood='Sample', surface_area=f'{size} m2', bedrooms='3',
                      building_age='1 - 5 years', scraped_at='2026-10-01T12:00')
@@ -54,13 +54,14 @@ class TrainingTests(unittest.TestCase):
         source, _ = read_rows(self.path, 'sale')
         first = train(self.path, 'sale')
         for record, data in zip(rows, source):
-            if data[6] >= 65:
+            if data[6] >= 80:
                 record['price'] = str(data[4] * 2)
         self.write(rows)
         second = train(self.path, 'sale')
         self.assertEqual(first['weights'], second['weights'])
         self.assertEqual(first['metrics']['trainingValidation'], second['metrics']['trainingValidation'])
-        self.assertGreater(second['radius'], first['radius'])
+        self.assertEqual(second['radius'], first['radius'])
+        self.assertEqual(second['typicalRadius'], first['typicalRadius'])
         self.assertGreater(second['metrics']['maeJod'], first['metrics']['maeJod'])
 
     def test_sale_is_not_rent(self):

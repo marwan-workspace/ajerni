@@ -176,7 +176,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                             const SizedBox(height: 22),
                           ],
                           // Lease terms and rent offers apply to rentals only.
-                          if (!listing.forSale) ...[
+                          if (!listing.forSale && listing.statesLeaseTerms) ...[
                             Text(context.t('leaseTerms'), style: context.type.sectionHeading),
                             const SizedBox(height: 10),
                             InfoCard(

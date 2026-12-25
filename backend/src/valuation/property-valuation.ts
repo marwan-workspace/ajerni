@@ -242,7 +242,7 @@ function eligible(model: unknown, mode: string): model is Model {
   const extras: unknown = model.extras;
   if (
     extras !== undefined &&
-    (mode !== 'sale' ||
+    ((mode !== 'sale' && model.early !== true) ||
       !record(extras) ||
       !Object.entries(extras).every(
         ([key, values]) =>

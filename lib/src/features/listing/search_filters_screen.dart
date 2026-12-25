@@ -162,7 +162,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                   Text(context.t('sizeFilter'), style: context.type.cardTitleMedium),
                   const SizedBox(height: 10),
                   _minMax(_sizeMin, _sizeMax, 'm²'),
-                  if (!_forSale) ...[
+                  if (!_forSale && (listingsAsync.valueOrNull?.any((l) => l.statesLeaseTerms) ?? false)) ...[
                     const SizedBox(height: 20),
                     Text(context.t('leaseTermFilter'), style: context.type.cardTitleMedium),
                     const SizedBox(height: 10),

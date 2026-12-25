@@ -12,6 +12,10 @@ class Listing {
   final String areaAr;
   final String cityEn;
   final String cityAr;
+  /// False when the source holds no lease terms; the values below are then only
+  /// starting points for a contract and must not be shown as the owner's terms.
+  final bool statesLeaseTerms;
+
   /// A home for sale: [priceJod] is the full price, not a monthly rent.
   final bool forSale;
   final num priceJod;
@@ -87,6 +91,7 @@ class Listing {
     this.longitude,
     this.propertyType,
     this.forSale = false,
+    this.statesLeaseTerms = true,
   });
 
   Listing copyWith({
@@ -132,6 +137,7 @@ class Listing {
         reviewCount: reviewCount,
         featured: featured,
         forSale: forSale ?? this.forSale,
+        statesLeaseTerms: statesLeaseTerms,
         isNew: isNew,
         photoAsset: photoAsset,
         photoUrl: photoUrl,
