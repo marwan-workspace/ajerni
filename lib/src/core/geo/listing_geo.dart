@@ -42,7 +42,7 @@ Future<(double, double)> currentOrFallbackLocation() async {
     final position = await Geolocator.getCurrentPosition(
       // Read from Android directly, so Google's "Location Accuracy" prompt never appears.
       locationSettings: defaultTargetPlatform == TargetPlatform.android
-          ? AndroidSettings(accuracy: LocationAccuracy.medium, forceLocationManager: true)
+          ? AndroidSettings(accuracy: LocationAccuracy.high, forceLocationManager: true)
           : const LocationSettings(accuracy: LocationAccuracy.medium),
     ).timeout(const Duration(seconds: 8));
     return (position.latitude, position.longitude);
