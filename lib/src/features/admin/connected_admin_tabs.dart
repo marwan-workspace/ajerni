@@ -149,7 +149,7 @@ class FalseListingsTab extends ConsumerWidget {
             const SizedBox(height: 8),
             StatusBadge(context.t('falseListingsEvidenceBadge')),
             const SizedBox(height: 8),
-            Text(context.t('falseListingsReasonDetail'), style: context.type.small),
+            Text(context.t(signal.similarPhotos ? 'falseListingsSimilarDetail' : 'falseListingsReasonDetail'), style: context.type.small),
             const SizedBox(height: 12),
             for (final listing in [signal.first, signal.second])
               LinkCard(

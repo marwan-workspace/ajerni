@@ -1105,6 +1105,8 @@ const Map<String, String> arStrings = {
   'appealStatus_dismissal_confirmed': 'تم تأكيد الرفض بعد الاعتراض',
   'appealStatus_escalated': 'تم تصعيد الاعتراض',
   'falseListingsEvidenceBadge': 'مؤشر للمراجعة البشرية · ليس مخالفة مؤكدة',
+  'falseListingsSimilarDetail':
+      'تبدو الصور متشابهة لكن الملفات مختلفة. قد يكون حجم إحداها أو إضاءتها أو أطرافها أو اتجاهها قد تغيّر.',
   'falseListingsReasonDetail': 'تم رصد تطابق تام في بصمة صورة معالجة بين إعلانين منفصلين.',
   'bedOne': 'غرفة نوم',
   'bathOne': 'حمام واحد',

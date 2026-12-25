@@ -1115,6 +1115,8 @@ const Map<String, String> enStrings = {
   'appealStatus_dismissal_confirmed': 'Dismissal confirmed on appeal',
   'appealStatus_escalated': 'Appeal escalated',
   'falseListingsEvidenceBadge': 'Signal for human review · Not a confirmed violation',
+  'falseListingsSimilarDetail':
+      'The photos look the same but the files differ. One may be resized, brightened, trimmed or mirrored.',
   'falseListingsReasonDetail': 'Identical processed image fingerprint detected across two separate listings.',
   'bedOne': '1 bed',
   'bathOne': '1 bath',
