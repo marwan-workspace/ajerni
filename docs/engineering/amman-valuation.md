@@ -202,4 +202,4 @@ area figures and, when a bedroom count is missing, the closest one. Test statist
 - The private advertised-rent summary is removed. Only the two CC BY 4.0 sources remain.
 - The sale figure is the model price with its typical range (about half of held-back ads fall inside). Blending it with similar homes made bigger homes cheaper in some cases and did not lower the error.
 - Similar homes are shown as the advertised range they are. A home with no similar ads gets no price.
-- Rent is the published area median for that exact number of bedrooms, or no answer. No permitted property-level rental records exist, so floor, size and furnishing cannot change a rent figure.
+- Rent is the published area median for that exact number of bedrooms, or no answer. Optional details multiply it by their effect in the sale model, relative to the usual home with those bedrooms. This assumes rent and sale prices react alike. No permitted property-level rental records exist to test it, so the app labels it rough and gives nothing outside half to double the area rent.
