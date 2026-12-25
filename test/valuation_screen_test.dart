@@ -261,6 +261,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('rent offers the detail boxes and labels the result as rough', (tester) async {
+    await _open(
+      tester,
+      const Locale('en'),
+      [
+        {
+          'name': 'Khalda',
+          'mode': 'reference',
+          'bedrooms': [3],
+          'conditions': ['1-5', '10-19'],
+          'minArea': 40,
+          'maxArea': 500,
+          'extras': {
+            'floor': ['1', '2'],
+            'furnished': ['yes', 'no'],
+          },
+        },
+      ],
+      {'status': 'benchmark', 'mode': 'reference', 'jod': 1390, 'areaJod': 1050, 'count': 11},
+    );
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
+    expect(find.text('Floor'), findsOneWidget);
+    expect(find.text('Furnishing'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '200');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show asking price'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rough rent for this home'), findsOneWidget);
+    expect(find.textContaining('1,390'), findsOneWidget);
+    expect(find.textContaining('Area rent is'), findsOneWidget);
+    expect(find.textContaining('Not tested on real rents'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('switching from rent to sale adds size and more bedrooms', (tester) async {
     await _open(tester, const Locale('en'), [
       {

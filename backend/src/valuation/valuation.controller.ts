@@ -46,7 +46,7 @@ export class ValuationController {
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: MarketArea, isArray: true })
   async areas() {
-    return availableAreas(await this.load());
+    return availableAreas(await this.load(), this.sales);
   }
   @Post('estimate')
   @HttpCode(200)

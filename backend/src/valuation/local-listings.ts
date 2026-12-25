@@ -10,7 +10,12 @@ export function localListings(env: NodeJS.ProcessEnv): unknown {
     env.SUPABASE_URL !== LOCAL_SUPABASE_ORIGIN
   )
     return;
-  const file = join(process.cwd(), '..', '.ajerni-local-supabase', 'sales.json');
+  const file = join(
+    process.cwd(),
+    '..',
+    '.ajerni-local-supabase',
+    'sales.json',
+  );
   if (!existsSync(file)) return;
   try {
     return JSON.parse(readFileSync(file, 'utf8')) as unknown;

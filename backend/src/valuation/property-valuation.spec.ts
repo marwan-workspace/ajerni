@@ -264,3 +264,38 @@ test('choices are listed in their natural order', () => {
     extras: { floor: ['basement', 'ground', '1', '4+'] },
   });
 });
+
+describe('rent adjusted for details', () => {
+  const sales = [80, 90, 100, 110, 120].map((size) => [
+    'Test',
+    size,
+    2,
+    'new',
+    50000,
+    {},
+  ]);
+  const rent = (more: Partial<MarketInput>, rows: unknown = sales) =>
+    predict(
+      s,
+      { mode: 'reference', neighborhood: 'Test', bedrooms: 2, ...more },
+      rows,
+    );
+  it('keeps the usual home at the area rent and moves with size', () => {
+    expect(rent({})).toMatchObject({ jod: 300 });
+    expect(rent({}).areaJod).toBeUndefined();
+    expect(rent({ areaSqm: 100 })).toMatchObject({ jod: 300, areaJod: 300 });
+    expect(rent({ areaSqm: 120 }).jod).toBeGreaterThan(300);
+    expect(rent({ areaSqm: 80 }).jod).toBeLessThan(300);
+  });
+  it('gives no figure outside the listings or without them', () => {
+    expect(rent({ areaSqm: 400 }).status).toBe('insufficient_data');
+    expect(rent({ areaSqm: 100 }, null).status).toBe('insufficient_data');
+    expect(rent({ condition: 'furnished' }).status).toBe('insufficient_data');
+  });
+  it('offers the details only with listings', () => {
+    const area = (rows?: unknown) =>
+      availableAreas(s, rows).find((a) => a.mode === 'reference');
+    expect(area()?.conditions).toEqual([]);
+    expect(area(sales)?.conditions).toEqual(['new']);
+  });
+});

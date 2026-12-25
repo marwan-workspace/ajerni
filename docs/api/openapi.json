@@ -13958,6 +13958,10 @@
           "jod": {
             "type": "number"
           },
+          "areaJod": {
+            "type": "number",
+            "description": "Published area rent behind a rent adjusted for details"
+          },
           "lowerJod": {
             "type": "number"
           },

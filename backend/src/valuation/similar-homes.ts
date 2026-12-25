@@ -28,7 +28,7 @@ const steps: [string[], number, number, number][] = [
   [[], 4, 0.3, 1],
 ];
 
-function isHome(row: unknown): row is Home {
+export function isHome(row: unknown): row is Home {
   return (
     Array.isArray(row) &&
     typeof row[0] === 'string' &&
@@ -43,7 +43,7 @@ function isHome(row: unknown): row is Home {
   );
 }
 
-function median(values: number[]): number {
+export function median(values: number[]): number {
   const v = [...values].sort((a, b) => a - b);
   const mid = v.length >> 1;
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;

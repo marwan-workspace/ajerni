@@ -100,11 +100,11 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   'mode': _mode,
                   'neighborhood': _district,
                   'bedrooms': _beds,
-                  if (_mode != 'reference') ...{'condition': _condition, 'areaSqm': _sqm},
-                  if (_mode != 'reference')
-                    for (final entry in _extras.entries)
-                      if (((_areaNow?['extras'] as Map?)?[entry.key] as List?)?.contains(entry.value) ?? false)
-                        entry.key: entry.value,
+                  'condition': ?_condition,
+                  'areaSqm': ?_sqm,
+                  for (final entry in _extras.entries)
+                    if (((_areaNow?['extras'] as Map?)?[entry.key] as List?)?.contains(entry.value) ?? false)
+                      entry.key: entry.value,
                 },
               ),
             ),
@@ -141,7 +141,11 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final ads = result['count'] as int?;
     String money(String key) => ltr(_money(result[key] as num));
     return [
-      Text(context.t(sale ? 'marketEstimatedPrice' : 'marketTypicalRent'), style: context.type.small),
+      Text(context.t(sale
+            ? 'marketEstimatedPrice'
+            : result['areaJod'] == null
+            ? 'marketTypicalRent'
+            : 'marketRoughRent'), style: context.type.small),
       Text('${money('jod')} $unit', style: big),
       if (result['typicalLowerJod'] != null && result['typicalUpperJod'] != null) ...[
         const SizedBox(height: 10),
@@ -179,7 +183,12 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
           Text(context.t('marketDisagrees'), style: context.type.body),
       ],
       if (benchmark) ...[
-        Text(context.t('marketAreaNote'), style: context.type.body),
+        Text(
+          result['areaJod'] == null
+              ? context.t('marketAreaNote')
+              : context.t('marketRoughNote').replaceFirst('{rent}', money('areaJod')),
+          style: context.type.body,
+        ),
         Text("${context.t('marketObservations')}: ${ltr('$ads')}", style: context.type.small),
       ],
       if (ads != null && ads < 30) Text(context.t('marketFewAds'), style: context.type.body),
@@ -193,7 +202,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       ],
       const Divider(height: 22),
       // Both data licences require the credit.
-      if (sale) ...[
+      if (sale || result['areaJod'] != null) ...[
         Text(context.t('marketSaleCredit'), style: context.type.small),
         SelectableText(saleDataUrl, style: context.type.small, textDirection: TextDirection.ltr),
       ],
@@ -312,15 +321,18 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final districts = _areas.where((a) => a['mode'] == _mode);
     final area = districts.where((v) => v['name'] == _district).firstOrNull;
     final benchmark = _mode == 'reference';
-    final extras = benchmark ? const {} : (area?['extras'] as Map?) ?? const {};
+    final extras = (area?['extras'] as Map?) ?? const {};
+    // Rent works from the bedrooms alone; its other details are optional.
+    final detailed = !benchmark || area?['minArea'] != null;
+    final sizeFits =
+        area?['minArea'] != null &&
+        _sqm != null &&
+        _sqm! >= (area!['minArea'] as int) &&
+        _sqm! <= (area['maxArea'] as int);
     final valid =
         area != null &&
         _beds != null &&
-        (benchmark ||
-            (_condition != null &&
-                _sqm != null &&
-                _sqm! >= (area['minArea'] as int) &&
-                _sqm! <= (area['maxArea'] as int)));
+        (benchmark ? _size.text.trim().isEmpty || sizeFits : _condition != null && sizeFits);
     final result = _result;
 
     return Scaffold(
@@ -383,15 +395,19 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   (v) => v.toString(),
                   (v) => _beds = v,
                 ),
-                if (!benchmark) ...[
+                if (detailed) ...[
+                  if (benchmark) ...[
+                    const SizedBox(height: 14),
+                    Text(context.t('marketOptional'), style: context.type.small),
+                  ],
                   _choice<String>(
-                    _mode == 'sale' ? 'marketAge' : 'marketFurniture',
+                    _mode == 'rent' ? 'marketFurniture' : 'marketAge',
                     _condition,
                     (area['conditions'] as List).cast<String>(),
                     (v) => context.t('market$v'),
                     (v) => _condition = v,
                   ),
-                  if (extras.isNotEmpty) ...[
+                  if (!benchmark && extras.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Text(context.t('marketOptional'), style: context.type.small),
                   ],
