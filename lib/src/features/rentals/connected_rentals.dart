@@ -142,7 +142,9 @@ class _ContractCard extends ConsumerWidget {
                         style: context.type.small,
                       ),
                     const SizedBox(height: 12),
-                    Row(
+                    // Both boxes take the height of the taller one.
+                    IntrinsicHeight(child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
                           child: StatTile(
@@ -158,7 +160,7 @@ class _ContractCard extends ConsumerWidget {
                           ),
                         ),
                       ],
-                    ),
+                    )),
                     const SizedBox(height: 12),
                     if (active)
                       Row(

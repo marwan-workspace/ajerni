@@ -49,6 +49,8 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
     return Scaffold(
       backgroundColor: AppColors.sand,
       body: Column(
+        // Without this the header shrinks to its text and sits in the middle.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             color: AppColors.card,
