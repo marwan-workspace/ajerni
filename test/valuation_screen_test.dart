@@ -113,7 +113,7 @@ void main() {
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
 
-    expect(find.text('OpenSooq asking rents'), findsOneWidget);
+    expect(find.text('Advertised asking rents'), findsOneWidget);
     expect(find.textContaining('541.667'), findsOneWidget);
     expect(find.textContaining('Dawarna'), findsOneWidget);
     expect(tester.takeException(), isNull);

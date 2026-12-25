@@ -548,7 +548,7 @@ const Map<String, String> arStrings = {
   'marketNone': 'لا تتوفر بيانات محلية كافية.',
   'marketRetry': 'إعادة المحاولة',
   'marketError': 'الأسعار غير متاحة. حاول مجدداً.',
-  'marketComparableTitle': 'الإيجارات المطلوبة على السوق المفتوح',
+  'marketComparableTitle': 'الإيجارات المطلوبة في الإعلانات',
   'marketComparableNote':
       'هذه عيّنة من إعلانات في الحي نفسه وبعدد غرف النوم نفسه، وليست تقييماً لشقة بعينها.',
   'marketYearlyAds': 'إعلانات الإيجار السنوي · ما يعادله شهرياً',

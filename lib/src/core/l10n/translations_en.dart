@@ -558,7 +558,7 @@ const Map<String, String> enStrings = {
   'marketNone': 'Insufficient local evidence.',
   'marketRetry': 'Retry',
   'marketError': 'Prices are unavailable. Try again.',
-  'marketComparableTitle': 'OpenSooq asking rents',
+  'marketComparableTitle': 'Advertised asking rents',
   'marketComparableNote':
       'These ads match the neighborhood and bedroom count. The sample does not appraise an individual apartment.',
   'marketYearlyAds': 'Yearly listings · monthly equivalent',
