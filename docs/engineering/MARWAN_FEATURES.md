@@ -1,10 +1,10 @@
 # Marwan's connected features — porting reference
 
-**Historical port inventory at #121.** The status table below describes the original standalone port. For the combined connected design, see [PR #122 integration evidence](docs/engineering/pr121-ci-recovery.md).
+**Historical port inventory at #121.** The status table below describes the original standalone port. For the combined connected design, see [PR #122 integration evidence](pr121-ci-recovery.md).
 
 Reference for re-adding the backend-backed ("connected") features that Marwan built into Awni's **original frontend** (the fixture/mock screens: `features/auth/welcome_screen.dart`, `auth/login_screen.dart`, `home/home_screen.dart`, `profile/profile_screen.dart`, `rentals/rentals_screen.dart`, `contract/*`, `offer/*`, `core/widgets/app_shell.dart`, `core/router/fixture_router.dart`).
 
-Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 2026. Sources: [endpoint inventory](docs/api/endpoint-inventory.md) (133 operations, 24 groups), [permission matrix](docs/api/endpoint-permission-matrix.md), [migration index](docs/database/migration-index.md), [feature status](docs/engineering/feature-status-matrix.md), plus the code paths cited below. Line numbers are hints and drift.
+Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 2026. Sources: [endpoint inventory](../api/endpoint-inventory.md) (133 operations, 24 groups), [permission matrix](../api/endpoint-permission-matrix.md), [migration index](../database/migration-index.md), [feature status](feature-status-matrix.md), plus the code paths cited below. Line numbers are hints and drift.
 
 ---
 
@@ -742,7 +742,7 @@ All four are keyed by `contractId`. Shared screen: `features/rentals/connected_t
 * `GET /valuation/areas` returns `[{mode, neighborhood, bedrooms…}]`.
 * `POST /valuation/estimate {mode, neighborhood, bedrooms, [condition, areaSqm]}`. Arabic digits are accepted.
 
-**Backend:** `valuation/valuation.controller.ts`, `property-valuation.ts`. RPC `ajerni_market_snapshot` (054, a private versioned JSONB snapshot). Training and import scripts are in `backend/scripts/valuation/*` (Python, offline). The service never infers rent from a sale. Missing evidence returns `insufficient_data`. See [amman-valuation.md](docs/engineering/amman-valuation.md).
+**Backend:** `valuation/valuation.controller.ts`, `property-valuation.ts`. RPC `ajerni_market_snapshot` (054, a private versioned JSONB snapshot). Training and import scripts are in `backend/scripts/valuation/*` (Python, offline). The service never infers rent from a sale. Missing evidence returns `insufficient_data`. See [amman-valuation.md](amman-valuation.md).
 
 **Port:** add a "Price estimate" entry to your profile or owner home, or a card on listing details.
 
@@ -763,7 +763,7 @@ All four are keyed by `contractId`. Shared screen: `features/rentals/connected_t
 * Budget RPC `ajerni_reserve_copilot_call` (055): 12 calls per account per day and 100 overall.
 * `legal-copilot/simulated-copilot.controller.ts` is stateless and fictional.
 
-See [jordan-copilot.md](docs/engineering/jordan-copilot.md).
+See [jordan-copilot.md](jordan-copilot.md).
 
 **Port:** add an "Ask about renting law" entry to your profile.
 

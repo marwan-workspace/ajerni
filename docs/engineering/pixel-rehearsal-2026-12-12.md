@@ -30,8 +30,8 @@ The rental starts on 22 December 2026. This run stopped before simulated activat
 
 The application and staff screens displayed a contract-specific refresh action. A widget regression also showed an old approval beside an unavailable result after a denied read. The follow-up clears the old status and queue on refresh. The applicant can retry without submitting another case. Tests cover a 404 followed by recovery, assignment loss, decline-only incomplete evidence and Arabic right-to-left controls.
 
-- [Application and staff tests](../../test/simulated_verification_test.dart)
-- [Listing moderation tests](../../test/listing_moderation_test.dart)
+- [Application and staff tests](https://github.com/marwan-workspace/ajerni/blob/44083915529d/test/simulated_verification_test.dart)
+- [Listing moderation tests](https://github.com/marwan-workspace/ajerni/blob/f0081ccd8213/test/listing_moderation_test.dart)
 - [Identity permissions](../../supabase/tests/g3-simulated-identity-review.sql) and [ownership permissions](../../supabase/tests/g3-simulated-ownership-review.sql)
 - [Demo setup](gp1-rehearsal.md) and [staging requirements](../deployment/README.md)
 
