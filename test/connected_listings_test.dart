@@ -57,17 +57,18 @@ void main() {
     expect(listing.locationLineFor(true), 'عمّان');
   });
 
-  test('a sale-only listing is shown as a home for sale', () {
-    final listing = listingFromBackend({
+  test('a sale-only listing is skipped', () {
+    expect(
+      listingFromBackend({
         'id': 'x',
         'title': 'For sale',
         'city': 'Amman',
         'listingPurpose': 'sale',
         'monthlyRent': null,
         'salePrice': {'amount': '90000.000', 'currency': 'JOD'},
-    })!;
-    expect(listing.forSale, isTrue);
-    expect(listing.priceJod, 90000);
+      }),
+      isNull,
+    );
   });
 
   test('ConnectedListingRepository maps coverPhotoId and orders gallery URLs', () async {

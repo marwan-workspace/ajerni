@@ -165,7 +165,7 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     final icons = await Future.wait([
       for (final group in groups)
         _icon(
-          group.length == 1 ? '${group.single.priceText} JOD' : context.count('homes', group.length),
+          group.length == 1 ? '${group.single.priceJod} JOD' : context.count('homes', group.length),
           pixelRatio,
           isGroup: group.length > 1,
         ),

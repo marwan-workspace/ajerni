@@ -30,7 +30,6 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
   late final TextEditingController _query;
   final _priceMin = TextEditingController(), _priceMax = TextEditingController();
   final _sizeMin = TextEditingController(), _sizeMax = TextEditingController();
-  late final bool _forSale;
   int? _duration;
   String? _propertyType;
   int? _minBedrooms;
@@ -45,7 +44,6 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     super.initState();
     final current = ref.read(listingFilterProvider);
     _query = TextEditingController(text: current.query);
-    _forSale = current.forSale;
     _fill(current.price, _priceMin, _priceMax);
     _fill(current.size, _sizeMin, _sizeMax);
     _duration = current.leaseMonths;
@@ -113,7 +111,6 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
 
   ListingFilter get _draft => ListingFilter(
     query: _query.text,
-    forSale: _forSale,
     price: _range(_priceMin, _priceMax),
     size: _range(_sizeMin, _sizeMax),
     leaseMonths: _duration,
@@ -162,7 +159,7 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                   Text(context.t('sizeFilter'), style: context.type.cardTitleMedium),
                   const SizedBox(height: 10),
                   _minMax(_sizeMin, _sizeMax, 'm²'),
-                  if (!_forSale && (listingsAsync.valueOrNull?.any((l) => l.statesLeaseTerms) ?? false)) ...[
+                  if ((listingsAsync.valueOrNull?.any((l) => l.statesLeaseTerms) ?? false)) ...[
                     const SizedBox(height: 20),
                     Text(context.t('leaseTermFilter'), style: context.type.cardTitleMedium),
                     const SizedBox(height: 10),

@@ -20,8 +20,7 @@ ListingFilter filterFromSearch(ListingSearchSuggestion found) {
       min == null && max == null ? null : RangeValues((min ?? 0).toDouble(), (max?.toDouble() ?? double.infinity));
   return ListingFilter(
     query: found.neighborhood ?? found.city ?? '',
-    forSale: found.purpose == DiscoveryPurpose.sale,
-    price: range(num.tryParse(found.min), num.tryParse(found.max)),
+    price: found.purpose == DiscoveryPurpose.sale ? null : range(num.tryParse(found.min), num.tryParse(found.max)),
     size: range(found.minAreaSqm, found.maxAreaSqm),
     propertyType: found.propertyType,
     minBedrooms: found.minBedrooms,

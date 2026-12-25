@@ -39,16 +39,15 @@ String fallbackListingPhotoAsset(String id) {
 
 /// Turns a backend listing into the app's [Listing]. Values the backend does
 /// not hold (owner, ratings) are left empty rather than invented, and the cards
-/// hide them. A home offered for rent and sale is shown as a rental.
+/// hide them. Returns null for sale-only listings, which this rental app does
+/// not show.
 Listing? listingFromBackend(
   Map<String, dynamic> json, {
   String Function(String propertyId, String photoId)? photoUrlBuilder,
 }) {
   final rent = json['monthlyRent'];
-  final forSale = rent is! Map<String, dynamic>;
-  final money = forSale ? json['salePrice'] : rent;
-  if (money is! Map<String, dynamic> || money['currency'] != 'JOD') return null;
-  final price = parseJod(money['amount'] as String? ?? '');
+  if (rent is! Map<String, dynamic> || rent['currency'] != 'JOD') return null;
+  final price = parseJod(rent['amount'] as String? ?? '');
   if (price == null) return null;
 
   final id = json['id'] as String;
@@ -87,7 +86,6 @@ Listing? listingFromBackend(
     areaAr: placeName(neighborhood, arabic: true),
     cityEn: city,
     cityAr: _cityAr[city] ?? city,
-    forSale: forSale,
     priceJod: price,
     minPriceJod: price,
     beds: beds,

@@ -104,9 +104,6 @@ const Map<String, String> enStrings = {
   // Details
   'detailsTitle': 'Property details',
   'forRent': 'APARTMENT FOR RENT',
-  'forSaleHeading': 'HOME FOR SALE',
-  'browseRent': 'Rent',
-  'browseBuy': 'Buy',
   'minLabel': 'Min',
   'maxLabel': 'Max',
   'minAboveMax': 'Min is higher than max.',

@@ -23,11 +23,7 @@ class ListingFilter {
     this.radiusCenter,
     this.radiusKm,
     this.mapArea,
-    this.forSale = false,
   });
-
-  /// Which market is browsed: homes for sale or for rent, never mixed.
-  final bool forSale;
 
   final String query;
   final RangeValues? price;
@@ -70,7 +66,6 @@ class ListingFilter {
     (double, double)? radiusCenter,
     double? radiusKm,
     MapArea? mapArea,
-    bool? forSale,
     bool clearPrice = false,
     bool clearSize = false,
     bool clearLease = false,
@@ -92,11 +87,9 @@ class ListingFilter {
     radiusCenter: clearRadius ? null : radiusCenter ?? this.radiusCenter,
     radiusKm: clearRadius ? null : radiusKm ?? this.radiusKm,
     mapArea: clearMapArea ? null : mapArea ?? this.mapArea,
-    forSale: forSale ?? this.forSale,
   );
 
   bool matches(Listing l) {
-    if (l.forSale != forSale) return false;
     if (query.trim().isNotEmpty) {
       final haystack = [l.titleEn, l.titleAr, l.areaEn, l.areaAr, l.cityEn, l.cityAr].join(' ').toLowerCase();
       if (!placeSpellings(query).any(haystack.contains)) return false;

@@ -99,7 +99,7 @@ class _Comparison extends StatelessWidget {
     final cheapest = homes.map((home) => home.priceJod).reduce((a, b) => a < b ? a : b);
     String count(int value) => value > 0 ? '$value' : '—';
     final rows = <(String, String Function(Listing))>[
-      (homes.every((home) => home.forSale) ? 'marketsale' : 'monthlyRent', (home) => formatJod(context, home.priceText)),
+      ('monthlyRent', (home) => formatJod(context, '${home.priceJod}')),
       ('areaFilter', (home) => home.locationLineFor(isAr)),
       ('compareBedrooms', (home) => count(home.beds)),
       ('compareBathrooms', (home) => count(home.baths)),

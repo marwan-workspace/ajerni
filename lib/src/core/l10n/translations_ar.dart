@@ -102,9 +102,6 @@ const Map<String, String> arStrings = {
 
   // Details
   'detailsTitle': 'تفاصيل العقار',
-  'forSaleHeading': 'عقار للبيع',
-  'browseRent': 'إيجار',
-  'browseBuy': 'شراء',
   'minLabel': 'من',
   'maxLabel': 'إلى',
   'minAboveMax': 'الحد الأدنى أكبر من الأعلى.',

@@ -89,7 +89,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(context.t(listing.forSale ? 'forSaleHeading' : 'forRent'), style: context.type.chip.copyWith(color: AppColors.rustText)),
+                          Text(context.t('forRent'), style: context.type.chip.copyWith(color: AppColors.rustText)),
                           const SizedBox(height: 6),
                           Text(listing.title(isAr), style: context.type.hero.copyWith(color: AppColors.textMain)),
                           const SizedBox(height: 4),
@@ -114,8 +114,8 @@ class ListingDetailsScreen extends ConsumerWidget {
                             textScaler: MediaQuery.textScalerOf(context),
                             text: TextSpan(
                               children: [
-                                TextSpan(text: '${listing.priceText} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),
-                                TextSpan(text: listing.forSale ? '' : context.t('perMonth'), style: context.type.small),
+                                TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),
+                                TextSpan(text: context.t('perMonth'), style: context.type.small),
                               ],
                             ),
                           ),
@@ -125,7 +125,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                             runSpacing: 8,
                             children: [
                               AppBadge.ownerNoCommission(context.t('ownerNoCommission')),
-                              if (!listing.forSale) AppBadge.digitalContract(context.t('digitalContract')),
+                              AppBadge.digitalContract(context.t('digitalContract')),
                             ],
                           ),
                           const SizedBox(height: 18),
@@ -175,8 +175,8 @@ class ListingDetailsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 22),
                           ],
-                          // Lease terms and rent offers apply to rentals only.
-                          if (!listing.forSale && listing.statesLeaseTerms) ...[
+                          // Shown only when the listing states them.
+                          if (listing.statesLeaseTerms) ...[
                             Text(context.t('leaseTerms'), style: context.type.sectionHeading),
                             const SizedBox(height: 10),
                             InfoCard(
@@ -252,15 +252,13 @@ class ListingDetailsScreen extends ConsumerWidget {
                           onPressed: () => _messageOwner(context, ref, listing.id),
                         ),
                       ),
-                      if (!listing.forSale) ...[
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: PrimaryButton(
-                            label: context.t('makeOfferButton'),
-                            onPressed: () => context.push('/make-offer/${listing.id}'),
-                          ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: PrimaryButton(
+                          label: context.t('makeOfferButton'),
+                          onPressed: () => context.push('/make-offer/${listing.id}'),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),

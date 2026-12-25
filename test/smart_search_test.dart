@@ -14,10 +14,9 @@ void main() {
     expect(filter.price?.end, 450);
   });
 
-  test('a sale price filters homes for sale, never rentals', () {
+  test('a sale price is never applied as rent', () {
     final filter = filterFromSearch(interpretListingSearch('شقة للبيع في عبدون أقل من ٩٠٠٠٠ دينار'));
-    expect(filter.forSale, isTrue);
-    expect(filter.price?.end, 90000);
+    expect(filter.price, isNull);
     expect(filter.query, 'Abdoun');
   });
 
