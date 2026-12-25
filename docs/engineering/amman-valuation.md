@@ -153,7 +153,7 @@ Limits:
 - The file has no date per advertisement. The displayed date, 26 July 2026, is when the publisher uploaded it. No later sample has been scored with this model.
 - The experiment also tried floor, furnishing, bathrooms, amenities and boosted trees. None was clearly better. Its test advertisements overlap this test set, so these figures are not from an untouched sample.
 - Prices are asking prices from online advertisements. They do not establish market value or accuracy across Amman.
-- Individual rent prediction stays disabled. The dataset has no rents.
+- This dataset has no rents. Individual rent comes only from the early estimate below.
 
 ## GP1 rental comparison supplement · 24 December 2026
 
@@ -168,3 +168,9 @@ Local research setup, from the repository root with an authorized private valuat
 Run after preparing the disposable stack. Use the exact header constants SAMPLE and DATED in the importer. The output contains only approved aggregates in integer fils. It uses exclusive creation. Preserve previous outputs privately when refreshing. Start the compiled API through backend/scripts/local.mjs. The file is read at startup only in local development with the loopback Supabase origin. Without it, reference prices still work and the panel stays hidden. To roll back, move the private JSON outside that directory and restart the local API. Never commit the captures, snapshot or research file. A fresh checkout requires locally authorized data to reproduce this optional panel.
 
 Verify with Python unittest discovery under backend/scripts/valuation, node tool/verify.mjs backend ai mobile, and an authenticated check of reference prices. Example on this local snapshot: Khalda, three bedrooms, 20 yearly ads, monthly equivalent median 541.667 JOD and middle half 479.167 to 781.250 JOD. Keep individual rent disabled until verified group identities, usage rights, durations, date splits, support and later performance satisfy the existing criteria.
+
+## Early rent estimate · 25 December 2026
+
+`early_rent.py` adds a rent model from a small private sample of monthly asking rents (117 usable ads, 23 and 24 December). It does not meet the dated rental gates above, so the snapshot marks it `early` and the app says so. Neighborhood rents lean on the sale model's neighborhood price level. Cross-checked on the same ads: mean absolute error 130 JOD against 206 JOD for the neighborhood median. This is not a later holdout. Keep the input files and the snapshot outside Git.
+
+    python backend/scripts/valuation/early_rent.py --input DAY1.csv DAY2.csv --snapshot market.json --out market-rent.json

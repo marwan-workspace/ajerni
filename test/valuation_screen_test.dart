@@ -163,6 +163,8 @@ void main() {
       {},
     );
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
+    await tester.tap(find.text('Area rents'));
+    await tester.pumpAndSettle();
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
     expect(find.byType(TextField), findsNothing);
 
@@ -175,7 +177,7 @@ void main() {
     expect(find.text('5'), findsOneWidget);
 
     // Rent has no figure for five bedrooms, so that choice is cleared.
-    await tester.tap(find.text('Monthly rent'));
+    await tester.tap(find.text('Area rents'));
     await tester.pumpAndSettle();
     expect(find.text('5'), findsNothing);
     expect(find.text('Khalda'), findsOneWidget);

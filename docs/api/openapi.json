@@ -13923,6 +13923,9 @@
           },
           "coveragePercent": {
             "type": "number"
+          },
+          "early": {
+            "type": "boolean"
           }
         },
         "required": [

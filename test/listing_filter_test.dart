@@ -70,6 +70,14 @@ void main() {
     expect(const ListingFilter(price: RangeValues(0, 350)).apply(homes).single.id, 'x');
   });
 
+  test('rentals and homes for sale are never mixed, and one price side may be open', () {
+    final homes = [_listing('rent', price: 400), _listing('sale', price: 90000).copyWith(forSale: true)];
+    expect(const ListingFilter().apply(homes).single.id, 'rent');
+    const buying = ListingFilter(forSale: true, price: RangeValues(50000, double.infinity));
+    expect(buying.apply(homes).single.id, 'sale');
+    expect(buying.copyWith(query: 'sale').forSale, isTrue);
+  });
+
   test('a map area keeps only the homes inside it and can be cleared', () {
     final home = _listing('x');
     final (lat, lng) = listingCoordinates(home);

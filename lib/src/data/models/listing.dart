@@ -12,7 +12,12 @@ class Listing {
   final String areaAr;
   final String cityEn;
   final String cityAr;
+  /// A home for sale: [priceJod] is the full price, not a monthly rent.
+  final bool forSale;
   final num priceJod;
+
+  /// [priceJod] for display: sale prices are large enough to need separators.
+  String get priceText => forSale ? '$priceJod'.replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), ',') : '$priceJod';
   final num minPriceJod;
   final int beds;
   final int baths;
@@ -81,6 +86,7 @@ class Listing {
     this.latitude,
     this.longitude,
     this.propertyType,
+    this.forSale = false,
   });
 
   Listing copyWith({
@@ -95,6 +101,7 @@ class Listing {
     int? areaSqm,
     String? descriptionEn,
     String? descriptionAr,
+    bool? forSale,
   }) =>
       Listing(
         id: id,
@@ -124,6 +131,7 @@ class Listing {
         rating: rating,
         reviewCount: reviewCount,
         featured: featured,
+        forSale: forSale ?? this.forSale,
         isNew: isNew,
         photoAsset: photoAsset,
         photoUrl: photoUrl,

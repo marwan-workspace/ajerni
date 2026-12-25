@@ -145,12 +145,24 @@ test('rental evidence must include a strictly later, supported evaluation', () =
   });
   const later = {
     ...rent.laterHoldout,
-    supported: 21, testRows: 27, coveragePercent: 76.2, maeJod: 42,
+    supported: 21,
+    testRows: 27,
+    coveragePercent: 76.2,
+    maeJod: 42,
   };
-  expect(predict({ ...snapshot, models: { rent: { ...rent, laterHoldout: later } } },
-    rentalInput)).toMatchObject({
-    status: 'estimate', jod: 400, maeJod: 42, tested: 21,
-    totalTestRows: 27, coveragePercent: 76.2, asOf: rent.asOf,
+  expect(
+    predict(
+      { ...snapshot, models: { rent: { ...rent, laterHoldout: later } } },
+      rentalInput,
+    ),
+  ).toMatchObject({
+    status: 'estimate',
+    jod: 400,
+    maeJod: 42,
+    tested: 21,
+    totalTestRows: 27,
+    coveragePercent: 76.2,
+    asOf: rent.asOf,
   });
   for (const override of [
     { training: 99 },
@@ -202,9 +214,10 @@ test('outdoor space changes what each listed metre is worth', () => {
   const size = sale.segments.Test.maxArea;
   const big = { ...input, areaSqm: size };
   const plain = predict(garden, { ...big, outdoor: 'no' }).jod!;
-  expect(
-    predict(garden, { ...big, outdoor: 'yes' }).jod! / plain,
-  ).toBeCloseTo(Math.exp(-0.5 * Math.log(size / 150)), 3);
+  expect(predict(garden, { ...big, outdoor: 'yes' }).jod! / plain).toBeCloseTo(
+    Math.exp(-0.5 * Math.log(size / 150)),
+    3,
+  );
   sale.weights.outdoorSize = Number.NaN;
   expect(predict(garden, big).status).toBe('insufficient_data');
 });
@@ -237,4 +250,35 @@ test('optional sale details move the price only when the model learned them', ()
   expect(availableAreas(rich).find((a) => a.mode === 'sale')?.extras).toEqual({
     floor: ['ground'],
   });
+});
+test('an early rent estimate needs its label and at least 100 ads', () => {
+  const early = structuredClone(s);
+  early.models.rent = {
+    ...structuredClone(s.models.sale!),
+    kind: 'rent',
+    early: true,
+    weights: {
+      bias: Math.log(4),
+      area: 0,
+      'district:Test': 0,
+      'condition:furnished': 0,
+      'rooms:2': 0,
+    },
+    segments: {
+      Test: {
+        count: 120,
+        minArea: 70,
+        maxArea: 120,
+        rooms: [2],
+        conditions: ['furnished'],
+      },
+    },
+  };
+  Object.assign(early.models.rent, { training: 120 });
+  const rent = { ...input, mode: 'rent', condition: 'furnished' } as const;
+  expect(predict(early, rent)).toMatchObject({ jod: 400, early: true });
+  Object.assign(early.models.rent, { training: 99 });
+  expect(predict(early, rent).status).toBe('insufficient_data');
+  Object.assign(early.models.rent, { training: 120, early: false });
+  expect(predict(early, rent).status).toBe('insufficient_data');
 });

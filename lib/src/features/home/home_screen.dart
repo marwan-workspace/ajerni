@@ -110,6 +110,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SliverToBoxAdapter(child: _Header(isAr: isAr)),
                 SliverToBoxAdapter(
                   child: Padding(
+                    padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 12, AppDimens.screenPadding, 0),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SegmentedToggle(
+                        labels: [context.t('browseRent'), context.t('browseBuy')],
+                        selectedIndex: filter.forSale ? 1 : 0,
+                        // Rents and sale prices differ in scale, so a price limit does not carry over.
+                        onChanged: (i) => ref.read(listingFilterProvider.notifier).state =
+                            filter.copyWith(forSale: i == 1, clearPrice: true, clearLease: true),
+                      ),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppDimens.screenPadding,
                       16,
@@ -178,7 +193,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ? SecondaryButton(
                                       label: context.t('resetFilters'),
                                       expand: false,
-                                      onPressed: () => ref.read(listingFilterProvider.notifier).state = const ListingFilter(),
+                                      onPressed: () => ref.read(listingFilterProvider.notifier).state = ListingFilter(forSale: filter.forSale),
                                     )
                                   : null,
                             ),
@@ -498,7 +513,7 @@ class _OwnerListingRow extends StatelessWidget {
                     children: [
                       Text(listing.title(isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 4),
-                      Text('${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ${context.t('perMonth')}', style: context.type.small.copyWith(color: AppColors.rustText)),
+                      Text('${listing.priceText} ${isAr ? 'دينار' : 'JOD'} ${listing.forSale ? '' : context.t('perMonth')}', style: context.type.small.copyWith(color: AppColors.rustText)),
                     ],
                   ),
                 ),
@@ -819,8 +834,8 @@ class _FeaturedCard extends StatelessWidget {
                       textScaler: MediaQuery.textScalerOf(context),
                       text: TextSpan(
                         children: [
-                          TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.cardTitleMedium),
-                          TextSpan(text: context.t('perMonth'), style: context.type.small),
+                          TextSpan(text: '${listing.priceText} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.cardTitleMedium),
+                          TextSpan(text: listing.forSale ? '' : context.t('perMonth'), style: context.type.small),
                         ],
                       ),
                     ),
@@ -922,8 +937,8 @@ class ListingCard extends StatelessWidget {
                           textScaler: MediaQuery.textScalerOf(context),
                           text: TextSpan(
                             children: [
-                              TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
-                              TextSpan(text: context.t('perMonth'), style: context.type.small),
+                              TextSpan(text: '${listing.priceText} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
+                              TextSpan(text: listing.forSale ? '' : context.t('perMonth'), style: context.type.small),
                             ],
                           ),
                         ),
@@ -940,7 +955,7 @@ class ListingCard extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       AppBadge.ownerNoCommission(context.t('ownerNoCommission')),
-                      AppBadge.digitalContract(context.t('digitalContract')),
+                      if (!listing.forSale) AppBadge.digitalContract(context.t('digitalContract')),
                     ],
                   ),
                   const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1)),

@@ -58,7 +58,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       });
       if (!mounted) return;
       _areas = items;
-      _mode = items.any((v) => v['mode'] == 'reference') ? 'reference' : items.firstOrNull?['mode'] as String?;
+      _mode = ['sale', 'reference'].where((mode) => items.any((v) => v['mode'] == mode)).firstOrNull ??
+          items.firstOrNull?['mode'] as String?;
     } catch (_) {
       if (mounted) _error = true;
     } finally {
@@ -102,11 +103,42 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       if (result['mode'] != _mode || !okStatus.contains(result['status'])) {
         throw const FormatException();
       }
-      _result = result;
+      // One sale estimate also answers "what would it rent for?".
+      final rent = _mode == 'sale' ? await _rentFor() : null;
+      if (!mounted) return;
+      _result = {...result, 'rent': ?rent};
     } catch (_) {
       if (mounted) _error = true;
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _rentFor() async {
+    final area = _areas.where((a) => a['mode'] == 'rent' && a['name'] == _district).firstOrNull;
+    final condition = _extras['furnished'] == 'yes' ? 'furnished' : 'unfurnished';
+    final size = _sqm!;
+    if (area == null ||
+        !(area['bedrooms'] as List).contains(_beds) ||
+        !(area['conditions'] as List).contains(condition) ||
+        size < (area['minArea'] as num) ||
+        size > (area['maxArea'] as num)) {
+      return null;
+    }
+    // The sale estimate still stands when the rent request fails.
+    try {
+      final rent = await ref.read(authControllerProvider.notifier).authenticated(
+        (account) async => readApiObject(
+          await account.sendAuthenticated(
+            'POST',
+            ['valuation', 'estimate'],
+            body: {'mode': 'rent', 'neighborhood': _district, 'bedrooms': _beds, 'condition': condition, 'areaSqm': size},
+          ),
+        ),
+      );
+      return rent['status'] == 'estimate' ? {...rent, 'condition': condition} : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -187,7 +219,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     }
 
     // Rent first, whatever order the areas arrive in.
-    final modes = ['reference', 'rent', 'sale'].where((mode) => _areas.any((a) => a['mode'] == mode)).toList();
+    final modes = ['sale', 'rent', 'reference'].where((mode) => _areas.any((a) => a['mode'] == mode)).toList();
     final districts = _areas.where((a) => a['mode'] == _mode);
     final area = districts.where((v) => v['name'] == _district).firstOrNull;
     final benchmark = _mode == 'reference';
@@ -311,9 +343,6 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                         "${ltr('${result['jod']}')} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
                         style: context.type.priceMedium.copyWith(color: AppColors.green),
                       ),
-                      const SizedBox(height: 10),
-                      Text("${context.t('marketDate')}: ${ltr('${result['asOf']}')}", style: context.type.body),
-                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
                       if (!benchmark) ...[
                         const SizedBox(height: 6),
                         if (result['typicalLowerJod'] != null) ...[
@@ -321,6 +350,27 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                           Text("${context.t('marketLikelyNote')}: ${ltr("${result['typicalCoveragePercent']}%")}", style: context.type.small),
                           const SizedBox(height: 6),
                         ],
+                      ],
+                      if (!benchmark) ...[
+                        const SizedBox(height: 8),
+                        Text(context.t(_mode == 'sale' ? 'marketGuideSale' : 'marketGuideRent'), style: context.type.body),
+                      ],
+                      if (result['early'] == true) _note(Icons.info_outline, context.t('marketEarly')),
+                      if (result['rent'] case final Map<String, dynamic> rent) ...[
+                        const Divider(height: 22),
+                        Text(context.t('marketRentToo_${rent['condition']}'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
+                        Text("${ltr('${rent['jod']}')} ${context.t('marketMonthly')}", style: context.type.priceMedium.copyWith(color: AppColors.green)),
+                        if (rent['typicalLowerJod'] != null)
+                          Text("${context.t('marketLikely')}: ${ltr("${rent['typicalLowerJod']} – ${rent['typicalUpperJod']}")} ${context.t('unitJod')}", style: context.type.body),
+                        Text(context.t('marketGuideRent'), style: context.type.body),
+                        if (rent['early'] == true) _note(Icons.info_outline, context.t('marketEarly')),
+                        const Divider(height: 22),
+                      ] else if (_mode == 'sale')
+                        _note(Icons.info_outline, context.t('marketRentNone')),
+                      const SizedBox(height: 10),
+                      Text("${context.t('marketDate')}: ${ltr('${result['asOf']}')}", style: context.type.body),
+                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
+                      if (!benchmark) ...[
                         Text("${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}", style: context.type.body),
                         Text("${context.t('marketValidation')}: ${ltr("${result['tested']}/${result['totalTestRows']}")}", style: context.type.small),
                         Text("${context.t('marketMae')}: ${ltr("${result['maeJod']}")} ${context.t('unitJod')}", style: context.type.small),
