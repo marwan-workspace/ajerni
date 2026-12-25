@@ -24,6 +24,8 @@ class AppShell extends ConsumerWidget {
         children: [
           navigationShell,
           if (!ref.watch(isGuestProvider)) const Positioned.fill(child: CopilotBubbleLayer()),
+          // Above an open keyboard the menu would cover the field being typed in.
+          if (MediaQuery.viewInsetsOf(context).bottom == 0)
           Positioned(
             left: 0,
             right: 0,

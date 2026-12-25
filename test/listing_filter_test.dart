@@ -70,6 +70,11 @@ void main() {
     expect(const ListingFilter(price: RangeValues(0, 350)).apply(homes).single.id, 'x');
   });
 
+  test('one price side may be left open', () {
+    final homes = [_listing('low', price: 300), _listing('high', price: 900)];
+    expect(const ListingFilter(price: RangeValues(500, double.infinity)).apply(homes).single.id, 'high');
+  });
+
   test('a map area keeps only the homes inside it and can be cleared', () {
     final home = _listing('x');
     final (lat, lng) = listingCoordinates(home);

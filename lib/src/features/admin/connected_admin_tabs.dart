@@ -139,13 +139,17 @@ class FalseListingsTab extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.t(signal.sharedGallery ? 'falseListingsSharedGallery' : 'falseListingsSamePhoto'),
+              context.t(signal.similarPhotos
+                  ? 'falseListingsSimilarPhotos'
+                  : signal.sharedGallery
+                  ? 'falseListingsSharedGallery'
+                  : 'falseListingsSamePhoto'),
               style: context.type.cardTitleMedium,
             ),
             const SizedBox(height: 8),
             StatusBadge(context.t('falseListingsEvidenceBadge')),
             const SizedBox(height: 8),
-            Text(context.t('falseListingsReasonDetail'), style: context.type.small),
+            Text(context.t(signal.similarPhotos ? 'falseListingsSimilarDetail' : 'falseListingsReasonDetail'), style: context.type.small),
             const SizedBox(height: 12),
             for (final listing in [signal.first, signal.second])
               LinkCard(

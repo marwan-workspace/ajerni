@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/l10n/localized_numbers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -10,7 +11,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
-import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/amenities.dart';
 
@@ -25,14 +25,11 @@ class SearchFiltersScreen extends ConsumerStatefulWidget {
 }
 
 class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
-  static const _defaultPrice = RangeValues(200, 800);
-  static const _defaultSize = RangeValues(50, 200);
-
   // A draft of the filter: nothing is hidden until a control is touched, and
   // nothing reaches Home until Apply.
   late final TextEditingController _query;
-  RangeValues? _price;
-  RangeValues? _size;
+  final _priceMin = TextEditingController(), _priceMax = TextEditingController();
+  final _sizeMin = TextEditingController(), _sizeMax = TextEditingController();
   int? _duration;
   String? _propertyType;
   int? _minBedrooms;
@@ -47,8 +44,8 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     super.initState();
     final current = ref.read(listingFilterProvider);
     _query = TextEditingController(text: current.query);
-    _price = current.price;
-    _size = current.size;
+    _fill(current.price, _priceMin, _priceMax);
+    _fill(current.size, _sizeMin, _sizeMax);
     _duration = current.leaseMonths;
     _propertyType = current.propertyType;
     _minBedrooms = current.minBedrooms;
@@ -59,8 +56,40 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
     _mapArea = current.mapArea;
   }
 
-  static RangeValues _within(RangeValues range, double min, double max) =>
-      RangeValues(range.start.clamp(min, max), range.end.clamp(min, max));
+  static void _fill(RangeValues? range, TextEditingController min, TextEditingController max) {
+    if (range == null) return;
+    if (range.start > 0) min.text = '${range.start.round()}';
+    if (range.end.isFinite) max.text = '${range.end.round()}';
+  }
+
+  static double? _number(TextEditingController field) => double.tryParse(normalizeDecimalInput(field.text));
+
+  /// Null when both boxes are empty; one empty box leaves that side open.
+  static RangeValues? _range(TextEditingController min, TextEditingController max) {
+    final low = _number(min), high = _number(max);
+    return low == null && high == null ? null : RangeValues(low ?? 0, high ?? double.infinity);
+  }
+
+  Widget _minMax(TextEditingController min, TextEditingController max, String unit) {
+    final low = _number(min), high = _number(max);
+    Widget box(TextEditingController field, String key) => Expanded(
+      child: TextField(
+        key: Key('$unit-$key'),
+        controller: field,
+        keyboardType: TextInputType.number,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: context.t(key), suffixText: unit),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [box(min, 'minLabel'), const SizedBox(width: 12), box(max, 'maxLabel')]),
+        if (low != null && high != null && low > high)
+          Text(context.t('minAboveMax'), style: context.type.small.copyWith(color: AppColors.error)),
+      ],
+    );
+  }
 
   Future<void> _enableRadius(double km) async {
     final center = _radiusCenter ?? await currentOrFallbackLocation();
@@ -74,14 +103,16 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
 
   @override
   void dispose() {
-    _query.dispose();
+    for (final field in [_query, _priceMin, _priceMax, _sizeMin, _sizeMax]) {
+      field.dispose();
+    }
     super.dispose();
   }
 
   ListingFilter get _draft => ListingFilter(
     query: _query.text,
-    price: _price,
-    size: _size,
+    price: _range(_priceMin, _priceMax),
+    size: _range(_sizeMin, _sizeMax),
     leaseMonths: _duration,
     propertyType: _propertyType,
     minBedrooms: _minBedrooms,
@@ -100,10 +131,6 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
       data: (listings) => _draft.apply(listings).length,
       orElse: () => null,
     );
-    // A typed search can ask for more than the sliders show.
-    final priceRange = _within(_price ?? _defaultPrice, 100, 1500);
-    final sizeRange = _within(_size ?? _defaultSize, 30, 400);
-
     return Scaffold(
       backgroundColor: AppColors.sand,
       appBar: GlassAppBar(title: context.t('filtersTitle')),
@@ -125,54 +152,30 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  SpacedLine(
-                    children: [
-                      Text(context.t('priceRangeFilter'), style: context.type.cardTitleMedium),
-                      LtrText(
-                        '${priceRange.start.round()} – ${priceRange.end.round()} JOD',
-                        style: context.type.cardTitleMedium.copyWith(color: AppColors.rustText),
-                      ),
-                    ],
-                  ),
-                  _AppRangeSlider(
-                    values: priceRange,
-                    min: 100,
-                    max: 1500,
-                    divisions: 28,
-                    onChanged: (v) => setState(() => _price = v),
-                  ),
-                  const SizedBox(height: 18),
-                  SpacedLine(
-                    children: [
-                      Text(context.t('sizeFilter'), style: context.type.cardTitleMedium),
-                      LtrText(
-                        '${sizeRange.start.round()} – ${sizeRange.end.round()} m²',
-                        style: context.type.cardTitleMedium.copyWith(color: AppColors.rustText),
-                      ),
-                    ],
-                  ),
-                  _AppRangeSlider(
-                    values: sizeRange,
-                    min: 30,
-                    max: 400,
-                    divisions: 37,
-                    onChanged: (v) => setState(() => _size = v),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(context.t('leaseTermFilter'), style: context.type.cardTitleMedium),
+                  Text(context.t('priceRangeFilter'), style: context.type.cardTitleMedium),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [6, 12, 24].map((m) {
-                      final selected = _duration == m;
-                      return _AppChoiceChip(
-                        label: context.count('months', m),
-                        selected: selected,
-                        onTap: () => setState(() => _duration = selected ? null : m),
-                      );
-                    }).toList(),
-                  ),
+                  _minMax(_priceMin, _priceMax, 'JOD'),
+                  const SizedBox(height: 18),
+                  Text(context.t('sizeFilter'), style: context.type.cardTitleMedium),
+                  const SizedBox(height: 10),
+                  _minMax(_sizeMin, _sizeMax, 'm²'),
+                  if ((listingsAsync.valueOrNull?.any((l) => l.statesLeaseTerms) ?? false)) ...[
+                    const SizedBox(height: 20),
+                    Text(context.t('leaseTermFilter'), style: context.type.cardTitleMedium),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [6, 12, 24].map((m) {
+                        final selected = _duration == m;
+                        return _AppChoiceChip(
+                          label: context.count('months', m),
+                          selected: selected,
+                          onTap: () => setState(() => _duration = selected ? null : m),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   Text(context.t('propertyTypeFilter'), style: context.type.cardTitleMedium),
                   const SizedBox(height: 10),
@@ -299,8 +302,9 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
                           label: context.t('resetFilters'),
                           onPressed: () => setState(() {
                             _query.clear();
-                            _price = null;
-                            _size = null;
+                            for (final field in [_priceMin, _priceMax, _sizeMin, _sizeMax]) {
+                              field.clear();
+                            }
                             _duration = null;
                             _propertyType = null;
                             _minBedrooms = null;
@@ -329,50 +333,6 @@ class _SearchFiltersScreenState extends ConsumerState<SearchFiltersScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// A restyled [RangeSlider]: thicker track, larger thumbs, no tick dots —
-/// the default Material look is explicitly called out as unfinished by the
-/// Ajerni UI quality rules.
-class _AppRangeSlider extends StatelessWidget {
-  final RangeValues values;
-  final double min;
-  final double max;
-  final int divisions;
-  final ValueChanged<RangeValues> onChanged;
-
-  const _AppRangeSlider({
-    required this.values,
-    required this.min,
-    required this.max,
-    required this.divisions,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SliderTheme(
-      data: SliderThemeData(
-        trackHeight: 6,
-        activeTrackColor: AppColors.rust,
-        inactiveTrackColor: AppColors.segmentBg,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12, elevation: 2),
-        thumbColor: Colors.white,
-        overlayColor: AppColors.rust.withValues(alpha: 0.15),
-        rangeTickMarkShape: const RoundRangeSliderTickMarkShape(tickMarkRadius: 0),
-        valueIndicatorColor: AppColors.green,
-        valueIndicatorTextStyle: context.type.chip.copyWith(color: Colors.white),
-        rangeThumbShape: const RoundRangeSliderThumbShape(enabledThumbRadius: 12, elevation: 2),
-      ),
-      child: RangeSlider(
-        values: values,
-        min: min,
-        max: max,
-        divisions: divisions,
-        onChanged: onChanged,
       ),
     );
   }

@@ -237,6 +237,7 @@ class SignedContractScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const StatusBarCover(),
           PositionedDirectional(
             start: 0,
             end: 0,

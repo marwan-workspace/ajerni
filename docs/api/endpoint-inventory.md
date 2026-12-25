@@ -4,9 +4,9 @@ Rebuild from the repository root with `node docs/api/inventory.mjs`. Run with `-
 
 ## Scope and checks
 
-- 142 operations across 112 paths and 24 groups.
-- 135 operations declare bearer authentication and have a matching direct Supabase guard. 135 document a 401 response. The remaining 7 routes require no bearer token in the contract.
-- 59 of 59 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
+- 143 operations across 113 paths and 24 groups.
+- 136 operations declare bearer authentication and have a matching direct Supabase guard. 136 document a 401 response. The remaining 7 routes require no bearer token in the contract.
+- 60 of 60 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
 - 21 operations declare a required Idempotency-Key header. Actual replay behavior requires separate database or integration tests.
 - 0 operations have a success status without a declared payload schema, excluding 204 responses.
 
@@ -237,6 +237,7 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/api/v1/properties`<br>[PropertiesController_list](../../backend/src/properties/properties.controller.ts) | Public | `limit`, `cursor`, `city`, `purpose`, `minPriceJod`, `maxPriceJod`, `minBedrooms`, `minBathrooms`, `minAreaSqm`, `maxAreaSqm`, `propertyType`, `neighborhood`, `amenities`, `centerLatitudeE2`, `centerLongitudeE2`, `radiusKm` | — | 200 `PropertyPage` | 400, 404, 500, 503 | no-store |
 | POST | `/api/v1/properties`<br>[PropertiesController_createDraft](../../backend/src/properties/properties.controller.ts) | Bearer | `SavePropertyDraft` | — | 201 `PropertyDraft` | 400, 401, 403, 404, 500, 503 | — |
+| GET | `/api/v1/properties/deals/{id}`<br>[PropertiesController_dealHome](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 200 `DealHome` | 400, 401, 404, 500, 503 | no-store |
 | GET | `/api/v1/properties/drafts/{id}`<br>[PropertiesController_findDraft](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 200 `PropertyDraft` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/properties/drafts/{id}`<br>[PropertiesController_replaceDraft](../../backend/src/properties/properties.controller.ts) | Bearer | `SavePropertyDraft` | — | 200 `PropertyDraft` | 400, 401, 403, 404, 500, 503 | — |
 | POST | `/api/v1/properties/drafts/{id}/publish`<br>[PropertiesController_publish](../../backend/src/properties/properties.controller.ts) | Bearer | — | — | 204 no body | 400, 401, 403, 404, 500, 503 | — |

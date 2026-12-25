@@ -1,14 +1,10 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
-import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/geo/listing_geo.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -16,36 +12,15 @@ import '../../core/providers/listing_filter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../data/models/listing.dart';
 
-/// Loads the Android map engine ahead of time, so the first tap on Map doesn't
-/// wait for it.
-Future<void> warmUpMap() async {
-  final maps = GoogleMapsFlutterPlatform.instance;
-  if (maps is! GoogleMapsFlutterAndroid) return;
-  try {
-    await maps.warmup();
-  } catch (_) {
-    // Only a head start: the map still loads by itself when it is opened.
-  }
-}
-
 /// The Map tab: listings as green "price box" markers (Airbnb-style), framed
-/// so every home is in view. Prices never wait for the phone's location.
+/// so every home is in view. OpenStreetMap needs no key.
 class ListingsMapView extends StatefulWidget {
-  const ListingsMapView({
-    super.key,
-    required this.listings,
-    required this.onAreaChanged,
-    this.area,
-    this.visible = true,
-  });
+  const ListingsMapView({super.key, required this.listings, required this.onAreaChanged, this.area});
 
   final List<Listing> listings;
-
-  /// False while the map is kept ready behind the list, so that it stops
-  /// following the phone's location.
-  final bool visible;
 
   /// The part of the map being searched, if one was chosen.
   final MapArea? area;
@@ -58,92 +33,60 @@ class ListingsMapView extends StatefulWidget {
 }
 
 class _ListingsMapViewState extends State<ListingsMapView> {
-  static final Map<(String, double, bool), Future<BitmapDescriptor>> _icons = {};
-
   /// From this zoom on, neighbouring public pins no longer overlap.
   static const _separateZoom = 12.9;
+  static const _markerSize = Size(108, 34);
 
-  static const _bottomInset = AppDimens.navHeight + AppDimens.navBottomOffset;
-
-  GoogleMapController? _controller;
-  bool _locationAllowed = false;
-  Set<Marker> _markers = {};
-  bool _started = false;
-  double _zoom = 0;
-  double _groupedZoom = 0;
+  final _map = MapController();
+  double _groupedZoom = 12;
 
   /// Tells a move made by hand from the map framing the homes by itself.
-  bool _touched = false;
   bool _movedByHand = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) {
-      _buildMarkers(); // the language of the group labels may have changed
-      return;
-    }
-    _started = true;
-    _zoom = _frame().zoom;
-    _buildMarkers();
-    _askForLocation();
-  }
+  LatLng? _me;
 
   @override
   void didUpdateWidget(covariant ListingsMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (listEquals(oldWidget.listings, widget.listings)) return;
-    _buildMarkers();
     // The person chose this part of the map, so it stays where it is.
-    if (widget.area != null) return;
-    _touched = _movedByHand = false;
-    _controller?.animateCamera(CameraUpdate.newCameraPosition(_frame()));
+    if (widget.area != null || listEquals(oldWidget.listings, widget.listings)) return;
+    _movedByHand = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.listings.isNotEmpty) _map.fitCamera(_frame());
+    });
   }
 
-  /// Only for the blue dot and the "my location" button.
-  Future<void> _askForLocation() async {
-    try {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-      final allowed = permission == LocationPermission.always || permission == LocationPermission.whileInUse;
-      if (mounted && allowed) setState(() => _locationAllowed = true);
-    } catch (_) {
-      // The map is fully usable without the phone's location.
-    }
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
   }
 
-  /// The camera that fits every home, worked out up front so the map loads one
-  /// set of tiles instead of loading Amman and then moving.
-  CameraPosition _frame() {
-    if (widget.listings.isEmpty) {
-      return CameraPosition(target: LatLng(ammanFallback.$1, ammanFallback.$2), zoom: 12);
-    }
-    final points = widget.listings.map(listingCoordinates);
-    final south = points.map((p) => p.$1).reduce(math.min);
-    final north = points.map((p) => p.$1).reduce(math.max);
-    final west = points.map((p) => p.$2).reduce(math.min);
-    final east = points.map((p) => p.$2).reduce(math.max);
-    final latitude = (south + north) / 2;
+  double get _bottomInset => AppDimens.navHeight + AppDimens.navBottomOffset + MediaQuery.paddingOf(context).bottom;
 
-    // At zoom z the world is 256 * 2^z points wide.
-    final screen = MediaQuery.sizeOf(context);
-    double zoomFor(double points, double degrees) =>
-        degrees <= 0 ? 14 : math.log(points * 360 / (256 * degrees)) / math.ln2;
-    final zoom = math.min(
-      zoomFor(screen.width * 0.75, east - west),
-      zoomFor(screen.height * 0.4, (north - south) / math.cos(latitude * math.pi / 180)),
-    );
-    return CameraPosition(target: LatLng(latitude, (west + east) / 2), zoom: zoom.clamp(6, 14).toDouble());
+  static LatLng _point(Listing listing) {
+    final (lat, lng) = listingCoordinates(listing);
+    return LatLng(lat, lng);
   }
 
-  /// Homes whose prices would cover each other at the current zoom.
-  List<List<Listing>> _groups() {
-    if (_zoom >= _separateZoom) {
-      return [
-        for (final listing in widget.listings) [listing],
-      ];
+  /// Fits every home, clear of the nav bar.
+  CameraFit _frame() => CameraFit.coordinates(
+    coordinates: [for (final listing in widget.listings) _point(listing)],
+    padding: EdgeInsets.fromLTRB(56, 64, 56, _bottomInset + 24),
+    minZoom: 6,
+    maxZoom: 14,
+  );
+
+  /// Homes whose prices would cover each other at the current zoom. Public pins
+  /// are rounded, so close up a group is the homes that share one pin.
+  Iterable<List<Listing>> _groups() {
+    if (_groupedZoom >= _separateZoom) {
+      final pins = <LatLng, List<Listing>>{};
+      for (final listing in widget.listings) {
+        pins.putIfAbsent(_point(listing), () => []).add(listing);
+      }
+      return pins.values;
     }
-    final scale = 256 * math.pow(2, _zoom) / 360; // points per degree
+    final scale = 256 * math.pow(2, _groupedZoom) / 360; // points per degree
     final groups = <List<Listing>>[];
     for (final listing in widget.listings) {
       final (lat, lng) = listingCoordinates(listing);
@@ -157,146 +100,146 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     return groups;
   }
 
-  Future<void> _buildMarkers() async {
-    final listings = widget.listings;
-    final zoom = _groupedZoom = _zoom;
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final groups = _groups();
-    final icons = await Future.wait([
-      for (final group in groups)
-        _icon(
-          group.length == 1 ? '${group.single.priceJod} JOD' : context.count('homes', group.length),
-          pixelRatio,
-          isGroup: group.length > 1,
-        ),
-    ]);
-    if (!mounted || listings != widget.listings || zoom != _groupedZoom) return;
+  bool get _isAr => Localizations.localeOf(context).languageCode == 'ar';
 
-    // Public pins are rounded, so homes can share one: stack those prices.
-    final sharing = <(double, double), int>{};
-    final markers = <Marker>{};
-    for (final (i, group) in groups.indexed) {
-      final listing = group.first;
-      final point = listingCoordinates(listing);
-      final position = LatLng(point.$1, point.$2);
-      final above = sharing.update(point, (n) => n + 1, ifAbsent: () => 0);
-      markers.add(
-        Marker(
-          markerId: MarkerId(group.length == 1 ? listing.id : 'group-${listing.id}'),
-          position: position,
-          icon: icons[i],
-          anchor: Offset(0.5, 1.0 + above),
-          onTap: () => group.length == 1
-              ? context.push('/details/${listing.id}')
-              : _controller?.animateCamera(
-                  CameraUpdate.newLatLngZoom(position, math.min(_zoom + 2, _separateZoom + 0.1)),
-                ),
-        ),
-      );
-    }
-    setState(() => _markers = markers);
-  }
+  String _price(Listing home) => '${home.priceJod} ${_isAr ? 'دينار' : 'JOD'}';
 
-  void _cameraStopped() {
-    if (_touched && !_movedByHand) setState(() => _movedByHand = true);
-    _regroup();
-  }
-
-  Future<void> _searchHere() async {
-    final bounds = await _controller?.getVisibleRegion();
-    if (bounds == null || !mounted) return;
-    setState(() => _touched = _movedByHand = false);
-    widget.onAreaChanged((
-      south: bounds.southwest.latitude,
-      west: bounds.southwest.longitude,
-      north: bounds.northeast.latitude,
-      east: bounds.northeast.longitude,
-    ));
-  }
-
-  void _regroup() {
-    final wasSeparate = _groupedZoom >= _separateZoom;
-    final isSeparate = _zoom >= _separateZoom;
-    if (wasSeparate && isSeparate) return;
-    if ((_zoom - _groupedZoom).abs() >= 0.25) _buildMarkers();
-  }
-
-  static Future<BitmapDescriptor> _icon(String text, double pixelRatio, {required bool isGroup}) => _icons.putIfAbsent(
-    (text, pixelRatio, isGroup),
-    () => _pill(
-      text,
-      pixelRatio,
-      fill: isGroup ? Colors.white : AppColors.green,
-      ink: isGroup ? AppColors.green : Colors.white,
-    ),
-  );
-
-  /// Draws a rounded pill (green for a price, white for a group) and rasterizes it to a
-  /// [BitmapDescriptor], giving an Airbnb-style price marker instead of the
-  /// default map pin.
-  static Future<BitmapDescriptor> _pill(
-    String text,
-    double pixelRatio, {
-    required Color fill,
-    required Color ink,
-  }) async {
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700),
+  Marker _marker(List<Listing> group) {
+    final isGroup = group.length > 1;
+    return Marker(
+      point: _point(group.first),
+      width: _markerSize.width,
+      height: _markerSize.height,
+      alignment: Alignment.topCenter,
+      child: _Pill(
+        text: isGroup ? context.count('homes', group.length) : _price(group.first),
+        isGroup: isGroup,
+        onTap: () {
+          if (!isGroup) {
+            context.push('/details/${group.first.id}');
+          } else if (_groupedZoom >= _separateZoom) {
+            _showHomes(group);
+          } else {
+            _map.move(_point(group.first), math.min(_map.camera.zoom + 2, _separateZoom + 0.1));
+          }
+        },
       ),
-      textDirection: RegExp(r'[\u0600-\u06FF]').hasMatch(text) ? TextDirection.rtl : TextDirection.ltr,
-    )..layout();
+    );
+  }
 
-    const paddingH = 10.0;
-    const paddingV = 7.0;
-    const margin = 2.0; // room for the outline and shadow
-    final pill = Rect.fromLTWH(margin, margin, textPainter.width + paddingH * 2, textPainter.height + paddingV * 2);
-    final size = Size(pill.width + margin * 2, pill.height + margin * 2);
+  void _showHomes(List<Listing> homes) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.card,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final home in homes)
+              ListTile(
+                title: Text(home.title(_isAr), style: context.type.body),
+                subtitle: Text(_isAr ? home.areaAr : home.areaEn),
+                trailing: Text(_price(home), style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  context.push('/details/${home.id}');
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..scale(pixelRatio);
-    final shape = RRect.fromRectAndRadius(pill, Radius.circular(pill.height / 2));
-    canvas
-      ..drawRRect(shape.shift(const Offset(0, 1)), Paint()..color = Colors.black.withValues(alpha: 0.25))
-      ..drawRRect(shape, Paint()..color = fill)
-      ..drawRRect(
-        shape,
-        Paint()
-          ..color = ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2,
-      );
-    textPainter.paint(canvas, pill.topLeft + const Offset(paddingH, paddingV));
+  void _cameraMoved(MapCamera camera, bool byHand) {
+    final wasSeparate = _groupedZoom >= _separateZoom;
+    final isSeparate = camera.zoom >= _separateZoom;
+    final regroup = wasSeparate != isSeparate || (!isSeparate && (camera.zoom - _groupedZoom).abs() >= 0.25);
+    if (!regroup && (!byHand || _movedByHand)) return;
+    setState(() {
+      if (regroup) _groupedZoom = camera.zoom;
+      if (byHand) _movedByHand = true;
+    });
+  }
 
-    final picture = recorder.endRecording();
-    final image = await picture.toImage((size.width * pixelRatio).ceil(), (size.height * pixelRatio).ceil());
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    picture.dispose();
-    image.dispose();
-    textPainter.dispose();
-    return BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), imagePixelRatio: pixelRatio);
+  void _searchHere() {
+    final bounds = _map.camera.visibleBounds;
+    setState(() => _movedByHand = false);
+    widget.onAreaChanged((south: bounds.south, west: bounds.west, north: bounds.north, east: bounds.east));
+  }
+
+  /// Location is only asked for when the person taps the button.
+  Future<void> _goToMe() async {
+    final here = await currentOrFallbackLocation();
+    if (!mounted) return;
+    final point = LatLng(here.$1, here.$2);
+    setState(() => _me = here == ammanFallback ? null : point);
+    _map.move(point, 13);
+    if (_me == null) showNotice(context, 'locationUnavailable');
   }
 
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      Listener(
-        onPointerDown: (_) => _touched = true,
-        child: GoogleMap(
-          initialCameraPosition: _frame(),
-          markers: _markers,
-          // Keeps the Google logo and the camera's centre clear of the nav bar.
-          padding: EdgeInsets.only(bottom: _bottomInset + MediaQuery.paddingOf(context).bottom),
-          myLocationEnabled: _locationAllowed && widget.visible,
-          myLocationButtonEnabled: _locationAllowed,
-          zoomControlsEnabled: false,
-          mapToolbarEnabled: false,
-          // The map, not the page behind it, follows the finger.
-          gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
-          onCameraMove: (camera) => _zoom = camera.zoom,
-          onCameraIdle: _cameraStopped,
-          onMapCreated: (controller) => _controller = controller,
+      FlutterMap(
+        mapController: _map,
+        options: MapOptions(
+          initialCenter: LatLng(ammanFallback.$1, ammanFallback.$2),
+          initialZoom: 12,
+          initialCameraFit: widget.listings.isEmpty ? null : _frame(),
+          minZoom: 6,
+          maxZoom: 18,
+          backgroundColor: AppColors.sand,
+          interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+          onMapReady: () => setState(() => _groupedZoom = _map.camera.zoom),
+          onPositionChanged: _cameraMoved,
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.ajerni.ajerni_app',
+            maxNativeZoom: 19,
+          ),
+          if (_me != null)
+            CircleLayer(
+              circles: [
+                CircleMarker(
+                  point: _me!,
+                  radius: 8,
+                  color: Colors.blue,
+                  borderColor: Colors.white,
+                  borderStrokeWidth: 3,
+                ),
+              ],
+            ),
+          MarkerLayer(markers: [for (final group in _groups()) _marker(group)]),
+        ],
+      ),
+      PositionedDirectional(
+        bottom: _bottomInset + 6,
+        end: 8,
+        child: const ColoredBox(
+          color: Color(0xCCFFFFFF),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Text(
+              '© OpenStreetMap contributors',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 10, color: Colors.black87),
+            ),
+          ),
+        ),
+      ),
+      PositionedDirectional(
+        top: 8,
+        start: 8,
+        child: IconButton.filled(
+          tooltip: context.t('myLocation'),
+          style: IconButton.styleFrom(backgroundColor: AppColors.card, foregroundColor: AppColors.green, elevation: 3),
+          onPressed: _goToMe,
+          icon: const Icon(Icons.my_location),
         ),
       ),
       if (_movedByHand || widget.area != null)
@@ -316,6 +259,45 @@ class _ListingsMapViewState extends State<ListingsMapView> {
         ),
     ],
   );
+}
+
+/// Green for one price, white for a group of homes.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.text, required this.isGroup, required this.onTap});
+
+  final String text;
+  final bool isGroup;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = isGroup ? AppColors.green : Colors.white;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: isGroup ? Colors.white : AppColors.green,
+              shape: StadiumBorder(side: BorderSide(color: ink, width: 1.2)),
+              shadows: const [BoxShadow(color: Color(0x40000000), offset: Offset(0, 1))],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Text(
+                text,
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                style: context.type.body.copyWith(color: ink, fontSize: 13, height: 1.2, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AreaButton extends StatelessWidget {

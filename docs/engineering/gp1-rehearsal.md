@@ -23,7 +23,7 @@ Invoke-RestMethod http://127.0.0.1:3000/api/v1/health
 Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/ready
 node tool/verify.mjs demo-android
 adb devices
-adb -s emulator-5560 install -r build/app/outputs/flutter-apk/app-debug.apk
+adb -s emulator-5560 install -r build/app/outputs/flutter-apk/app-profile.apk
 adb -s emulator-5560 shell am start -W -n com.ajerni.ajerni_app/.MainActivity
 ```
 

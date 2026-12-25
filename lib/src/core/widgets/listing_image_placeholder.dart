@@ -35,10 +35,26 @@ class ListingImagePlaceholder extends StatelessWidget {
   // earlier warm tan/rust illustration palette (owner feedback: "brownish
   // orange and cheap colors") with something that reads as premium/modern.
   static const List<_Palette> _palettes = [
-    _Palette(sky: [Color(0xFFF6F5F0), Color(0xFFEAE8E0)], glow: Color(0xFFDCE6D9), arches: [AppColors.green, AppColors.greenDeep, Color(0xFF3A3A36)]),
-    _Palette(sky: [Color(0xFFF3F4F0), Color(0xFFE6E8E0)], glow: Color(0xFFD3E0DB), arches: [AppColors.greenDeep, AppColors.greenSoft, AppColors.green]),
-    _Palette(sky: [Color(0xFFF5F3EC), Color(0xFFE8E5DB)], glow: Color(0xFFDBE2D7), arches: [Color(0xFF3A3A36), AppColors.green, AppColors.greenDeep]),
-    _Palette(sky: [Color(0xFFF2F4EE), Color(0xFFE4E7DE)], glow: Color(0xFFD5E2D9), arches: [AppColors.greenSoft, AppColors.greenDeep, Color(0xFF3A3A36)]),
+    _Palette(
+      sky: [Color(0xFFF6F5F0), Color(0xFFEAE8E0)],
+      glow: Color(0xFFDCE6D9),
+      arches: [AppColors.green, AppColors.greenDeep, Color(0xFF3A3A36)],
+    ),
+    _Palette(
+      sky: [Color(0xFFF3F4F0), Color(0xFFE6E8E0)],
+      glow: Color(0xFFD3E0DB),
+      arches: [AppColors.greenDeep, AppColors.greenSoft, AppColors.green],
+    ),
+    _Palette(
+      sky: [Color(0xFFF5F3EC), Color(0xFFE8E5DB)],
+      glow: Color(0xFFDBE2D7),
+      arches: [Color(0xFF3A3A36), AppColors.green, AppColors.greenDeep],
+    ),
+    _Palette(
+      sky: [Color(0xFFF2F4EE), Color(0xFFE4E7DE)],
+      glow: Color(0xFFD5E2D9),
+      arches: [AppColors.greenSoft, AppColors.greenDeep, Color(0xFF3A3A36)],
+    ),
   ];
 
   @override
@@ -64,13 +80,21 @@ class ListingImagePlaceholder extends StatelessWidget {
       width: double.infinity,
       child: ClipRRect(
         borderRadius: borderRadius ?? BorderRadius.zero,
-        child: hasNetwork
+        child: hasNetwork && photoUrl!.startsWith('data:')
+            // A private cover arrives with the API answer, not as a public address.
+            ? Image.memory(
+                UriData.parse(photoUrl!).contentAsBytes(),
+                fit: BoxFit.cover,
+                cacheWidth: cacheWidth,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stackTrace) => assetOrIllustration(),
+              )
+            : hasNetwork
             ? Image.network(
                 photoUrl!,
                 fit: BoxFit.cover,
                 cacheWidth: cacheWidth,
-                loadingBuilder: (context, child, loadingProgress) =>
-                    loadingProgress == null ? child : illustration,
+                loadingBuilder: (context, child, loadingProgress) => loadingProgress == null ? child : illustration,
                 errorBuilder: (context, error, stackTrace) => assetOrIllustration(),
               )
             : assetOrIllustration(),
@@ -85,10 +109,7 @@ class ListingImagePlaceholder extends StatelessWidget {
       width: double.infinity,
       child: ClipRRect(
         borderRadius: borderRadius ?? BorderRadius.zero,
-        child: CustomPaint(
-          painter: _SkylinePainter(palette, variant),
-          child: const SizedBox.expand(),
-        ),
+        child: CustomPaint(painter: _SkylinePainter(palette, variant), child: const SizedBox.expand()),
       ),
     );
   }
@@ -197,4 +218,3 @@ class _SkylinePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SkylinePainter oldDelegate) => oldDelegate.palette != palette;
 }
-

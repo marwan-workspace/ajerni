@@ -2,16 +2,38 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Length,
   Max,
   Min,
   ValidateIf,
 } from 'class-validator';
+import { isHome, median, similarHomes } from './similar-homes';
 
 export const modes = ['sale', 'rent', 'reference'] as const;
 export const ages = ['new', '1-5', '6-9', '10-19', '20+'];
 export const furnishings = ['furnished', 'unfurnished'];
+// Optional sale details. A model offers only the values it learned.
+export const extraValues = {
+  floor: ['basement', 'semi-ground', 'ground', '1', '2', '3', '4+', 'roof'],
+  bathrooms: ['1', '2', '3', '4', '5'],
+  furnished: ['yes', 'semi', 'no'],
+  facing: [
+    'north',
+    'south',
+    'east',
+    'west',
+    'northeast',
+    'northwest',
+    'southeast',
+    'southwest',
+  ],
+  outdoor: ['yes', 'no'],
+};
+export const extraKeys = Object.keys(
+  extraValues,
+) as (keyof typeof extraValues)[];
 
 export class MarketInput {
   @ApiProperty({ enum: modes })
@@ -36,6 +58,26 @@ export class MarketInput {
   )
   @IsIn([...ages, ...furnishings])
   condition?: string;
+  @ApiPropertyOptional({ enum: extraValues.floor })
+  @IsOptional()
+  @IsIn(extraValues.floor)
+  floor?: string;
+  @ApiPropertyOptional({ enum: extraValues.bathrooms })
+  @IsOptional()
+  @IsIn(extraValues.bathrooms)
+  bathrooms?: string;
+  @ApiPropertyOptional({ enum: extraValues.furnished })
+  @IsOptional()
+  @IsIn(extraValues.furnished)
+  furnished?: string;
+  @ApiPropertyOptional({ enum: extraValues.facing })
+  @IsOptional()
+  @IsIn(extraValues.facing)
+  facing?: string;
+  @ApiPropertyOptional({ enum: extraValues.outdoor })
+  @IsOptional()
+  @IsIn(extraValues.outdoor)
+  outdoor?: string;
 }
 
 export class MarketArea {
@@ -46,28 +88,35 @@ export class MarketArea {
   @ApiProperty({ type: [String] }) conditions!: string[];
   @ApiPropertyOptional() minArea?: number;
   @ApiPropertyOptional() maxArea?: number;
-}
-
-export class ComparableRent {
-  @ApiProperty() asOf!: string;
-  @ApiProperty({ enum: ['yearly', 'monthly'] }) billing!: 'yearly' | 'monthly';
-  @ApiProperty() count!: number;
-  @ApiProperty() lowerJod!: number;
-  @ApiProperty() medianJod!: number;
-  @ApiProperty() upperJod!: number;
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'array', items: { type: 'string' } },
+  })
+  extras?: Record<string, string[]>;
 }
 
 export class Estimate {
-  @ApiPropertyOptional({ type: [ComparableRent] }) comparables?: ComparableRent[];
   @ApiProperty({ enum: ['estimate', 'benchmark', 'insufficient_data'] })
   status!: 'estimate' | 'benchmark' | 'insufficient_data';
   @ApiProperty({ enum: modes }) mode!: (typeof modes)[number];
   @ApiPropertyOptional() asOf?: string;
   @ApiPropertyOptional() revision?: string;
   @ApiPropertyOptional() count?: number;
+  @ApiPropertyOptional() similarCount?: number;
+  @ApiPropertyOptional() similarLowerJod?: number;
+  @ApiPropertyOptional() similarUpperJod?: number;
+  @ApiPropertyOptional({ enum: ['matching', 'close', 'similar_areas'] })
+  similarScope?: 'matching' | 'close' | 'similar_areas';
   @ApiPropertyOptional() jod?: number;
+  @ApiPropertyOptional({
+    description: 'Published area rent behind a rent adjusted for details',
+  })
+  areaJod?: number;
   @ApiPropertyOptional() lowerJod?: number;
   @ApiPropertyOptional() upperJod?: number;
+  @ApiPropertyOptional() typicalLowerJod?: number;
+  @ApiPropertyOptional() typicalUpperJod?: number;
+  @ApiPropertyOptional() typicalCoveragePercent?: number;
   @ApiPropertyOptional() maeJod?: number;
   @ApiPropertyOptional() tested?: number;
   @ApiPropertyOptional() totalTestRows?: number;
@@ -80,6 +129,7 @@ interface Evaluation {
   supported: number;
   testRows: number;
   coveragePercent: number;
+  typicalCoveragePercent?: number;
 }
 interface Model {
   kind: 'sale' | 'rent';
@@ -87,7 +137,9 @@ interface Model {
   metrics: Evaluation;
   laterHoldout?: Evaluation;
   radius: number;
+  typicalRadius?: number;
   weights: Record<string, number>;
+  extras?: Record<string, string[]>;
   segments: Record<
     string,
     {
@@ -179,6 +231,24 @@ function eligible(model: unknown, mode: string): model is Model {
   const w = model.weights;
   const conditions = mode === 'rent' ? furnishings : ages;
   if (!Number.isFinite(w.bias) || !Number.isFinite(w.area)) return false;
+  if (w.outdoorSize !== undefined && !Number.isFinite(w.outdoorSize))
+    return false;
+  const extras: unknown = model.extras;
+  if (
+    extras !== undefined &&
+    (mode !== 'sale' ||
+      !record(extras) ||
+      !Object.entries(extras).every(
+        ([key, values]) =>
+          extraKeys.includes(key as (typeof extraKeys)[number]) &&
+          Array.isArray(values) &&
+          values.every(
+            (v: unknown) =>
+              typeof v === 'string' && Number.isFinite(w[key + ':' + v]),
+          ),
+      ))
+  )
+    return false;
   return Object.entries(model.segments).every(
     ([name, g]) =>
       record(g) &&
@@ -227,23 +297,39 @@ function referenceIndex(
     )
   );
 }
-export function availableAreas(s: unknown): MarketArea[] {
+// The model stores its values alphabetically. People expect 1-5, 6-9, 10-19.
+function inNaturalOrder(
+  extras: Record<string, string[]>,
+): Record<string, string[]> {
+  return Object.fromEntries(
+    extraKeys
+      .filter((key) => extras[key])
+      .map((key) => [
+        key,
+        extraValues[key].filter((v) => extras[key].includes(v)),
+      ]),
+  );
+}
+export function availableAreas(s: unknown, sales?: unknown): MarketArea[] {
   const list: MarketArea[] = [];
   if (!snapshot(s)) return list;
   for (const mode of ['sale', 'rent'] as const) {
     const m = s.models[mode];
     if (!eligible(m, mode)) continue;
+    // eligible() has already checked every segment's minimum count.
     for (const [name, g] of Object.entries(m.segments)) {
-      if (g.count >= 8)
-        list.push({
-          name,
-          mode,
-          asOf: m.asOf,
-          bedrooms: g.rooms,
-          conditions: g.conditions,
-          minArea: g.minArea,
-          maxArea: g.maxArea,
-        });
+      list.push({
+        name,
+        mode,
+        asOf: m.asOf,
+        bedrooms: g.rooms,
+        conditions: [...ages, ...furnishings].filter((c) =>
+          g.conditions.includes(c),
+        ),
+        minArea: g.minArea,
+        maxArea: g.maxArea,
+        ...(m.extras ? { extras: inNaturalOrder(m.extras) } : {}),
+      });
     }
   }
   const index = s.index;
@@ -253,41 +339,148 @@ export function availableAreas(s: unknown): MarketArea[] {
       if (item.count < 8 || !(item.median > 0)) continue;
       byName.set(item.area, [...(byName.get(item.area) ?? []), item.bedrooms]);
     }
+    // Rent details are weighed with the sale model, so both must be present.
+    const m = s.models.sale;
+    const details =
+      Array.isArray(sales) && eligible(m, 'sale')
+        ? {
+            conditions: ages.filter((c) =>
+              Number.isFinite(m.weights['condition:' + c]),
+            ),
+            minArea: 40,
+            maxArea: 500,
+            extras: inNaturalOrder(m.extras ?? {}),
+          }
+        : { conditions: [] };
     for (const [name, bedrooms] of byName)
       list.push({
         name,
         mode: 'reference',
         asOf: index.asOf,
         bedrooms,
-        conditions: [],
+        ...details,
       });
   }
   return list.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function predict(s: unknown, input: MarketInput): Estimate {
+// Only for snapshots that measured the tighter range on their test ads.
+function likelyRange(m: Model, price: number) {
+  const radius = m.typicalRadius;
+  const percent = m.metrics.typicalCoveragePercent;
+  if (
+    typeof radius !== 'number' ||
+    !(radius > 0 && radius < m.radius) ||
+    typeof percent !== 'number' ||
+    !(percent >= 0 && percent <= 100)
+  )
+    return {};
+  return {
+    typicalLowerJod: Math.floor(price / Math.exp(radius)),
+    typicalUpperJod: Math.ceil(price * Math.exp(radius)),
+    typicalCoveragePercent: percent,
+  };
+}
+
+type Details = Pick<
+  MarketInput,
+  'areaSqm' | 'condition' | (typeof extraKeys)[number]
+>;
+
+// How size, age and details move a price. Area and bedrooms are left out.
+function detailFactor(w: Record<string, number>, home: Details): number {
+  const size = home.areaSqm!;
+  let detail = w['condition:' + home.condition] ?? 0;
+  for (const key of extraKeys) {
+    const value = home[key];
+    if (value) detail += w[key + ':' + value] ?? 0;
+  }
+  // A listed size that includes a terrace or garden is worth less per extra metre.
+  if (home.outdoor === 'yes')
+    detail += (w.outdoorSize ?? 0) * Math.log(size / 150);
+  return size * Math.exp(w.area * Math.log(size / 150) + detail);
+}
+
+function knownExtras(m: Model, input: MarketInput): boolean {
+  return extraKeys.every((key) => {
+    const value = input[key];
+    return value == null || !!m.extras?.[key]?.includes(value);
+  });
+}
+
+// shortcut: assumes details move rent as they move sale prices; replace with
+// a rent model once permitted rents for individual homes exist.
+function rentForDetails(
+  m: unknown,
+  sales: unknown,
+  input: MarketInput,
+  areaRent: number,
+): number | undefined {
+  if (!eligible(m, 'sale') || !Array.isArray(sales)) return;
+  const { areaSqm, condition, neighborhood, bedrooms } = input;
+  const w = m.weights;
+  if (!knownExtras(m, input)) return;
+  if (condition && !Number.isFinite(w['condition:' + condition])) return;
+  const sameSize = (sales as unknown[])
+    .filter(isHome)
+    .filter((h) => h[2] === bedrooms);
+  const local = sameSize.filter((h) => h[0] === neighborhood);
+  const homes = local.length >= 5 ? local : sameSize;
+  if (homes.length < 5) return;
+  const sizes = homes.map((h) => h[1]);
+  if (areaSqm && (areaSqm < Math.min(...sizes) || areaSqm > Math.max(...sizes)))
+    return;
+  const asked: Details = {
+    ...(areaSqm ? { areaSqm } : {}),
+    ...(condition ? { condition } : {}),
+  };
+  for (const key of extraKeys) if (input[key]) asked[key] = input[key];
+  // The usual home here, against the same homes with the asked details.
+  const usual = homes.map((h) => ({ areaSqm: h[1], condition: h[3], ...h[5] }));
+  const ratio =
+    median(usual.map((h) => detailFactor(w, { ...h, ...asked }))) /
+    median(usual.map((h) => detailFactor(w, h)));
+  // Past half or double the area rent the home is too unusual to guess.
+  if (!(ratio >= 0.5 && ratio <= 2)) return;
+  return Math.round((areaRent * ratio) / 10) * 10;
+}
+
+export function predict(
+  s: unknown,
+  input: MarketInput,
+  sales?: unknown,
+): Estimate {
   const { neighborhood, bedrooms, areaSqm, mode, condition } = input;
   const empty: Estimate = { status: 'insufficient_data', mode };
   if (!snapshot(s)) return empty;
   const revision = s.revision;
   if (mode === 'reference') {
-    if (
-      !referenceIndex(s.index) ||
-      condition !== undefined ||
-      areaSqm !== undefined
-    )
-      return empty;
+    if (!referenceIndex(s.index)) return empty;
+    // No figure for these bedrooms means no answer, not the nearest size.
     const row = s.index.entries.find(
-      (x) => x.area === neighborhood && x.bedrooms === bedrooms,
+      (x) =>
+        x.area === neighborhood &&
+        x.bedrooms === bedrooms &&
+        x.count >= 8 &&
+        x.median > 0,
     );
-    if (!row || row.count < 8 || !(row.median > 0)) return empty;
+    if (!row) return empty;
+    const detailed =
+      areaSqm !== undefined ||
+      condition !== undefined ||
+      extraKeys.some((key) => input[key] != null);
+    const jod = detailed
+      ? rentForDetails(s.models.sale, sales, input, row.median)
+      : row.median;
+    if (jod === undefined) return empty;
     return {
       status: 'benchmark',
       mode,
       revision,
       asOf: s.index.asOf,
       count: row.count,
-      jod: row.median,
+      jod,
+      ...(detailed ? { areaJod: row.median } : {}),
     };
   }
   const m = s.models[mode];
@@ -298,7 +491,6 @@ export function predict(s: unknown, input: MarketInput): Estimate {
     !areaSqm ||
     areaSqm < g.minArea ||
     areaSqm > g.maxArea ||
-    g.count < 8 ||
     !g.rooms.includes(bedrooms) ||
     !condition ||
     !g.conditions.includes(condition) ||
@@ -306,15 +498,13 @@ export function predict(s: unknown, input: MarketInput): Estimate {
   )
     return empty;
   const w = m.weights;
+  if (!knownExtras(m, input)) return empty;
   const price =
-    areaSqm *
-    Math.exp(
-      w.bias +
-        w.area * Math.log(areaSqm / 150) +
-        w['district:' + neighborhood] +
-        w['rooms:' + bedrooms] +
-        w['condition:' + condition],
-    );
+    detailFactor(w, input) *
+    Math.exp(w.bias + w['district:' + neighborhood] + w['rooms:' + bedrooms]);
+  // With listings at hand, a home unlike any of them gets no price.
+  const similar = mode === 'sale' ? similarHomes(sales, input) : undefined;
+  if (mode === 'sale' && Array.isArray(sales) && !similar) return empty;
   const factor = Math.exp(m.radius);
   if (!Number.isFinite(price * factor) || price < 1) return empty;
   // Rent has a mandatory later, disjoint evaluation. Keep asOf tied
@@ -322,6 +512,7 @@ export function predict(s: unknown, input: MarketInput): Estimate {
   const evidence = mode === 'rent' ? m.laterHoldout : m.metrics;
   if (!evidence) return empty;
   const { maeJod, supported, testRows, coveragePercent } = evidence;
+  const likely = likelyRange(m, price);
   return {
     status: 'estimate',
     mode,
@@ -335,5 +526,7 @@ export function predict(s: unknown, input: MarketInput): Estimate {
     tested: supported,
     totalTestRows: testRows,
     coveragePercent,
+    ...likely,
+    ...similar,
   };
 }

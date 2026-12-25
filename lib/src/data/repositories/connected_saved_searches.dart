@@ -1,14 +1,11 @@
 import 'connected_accounts.dart';
 import 'connected_api.dart';
 
-enum SearchPurpose { all, rent, sale }
-
 class SavedSearch {
   SavedSearch.fromJson(Map<String, dynamic> data)
     : id = data['id'] as String,
       name = data['name'] as String,
       alertsEnabled = data['alertsEnabled'] == true,
-      purpose = SearchPurpose.values.byName(data['purpose'] as String? ?? 'all'),
       city = data['city'] as String? ?? '',
       minPriceJod = data['minPriceJod'] as String? ?? '',
       maxPriceJod = data['maxPriceJod'] as String? ?? '';
@@ -16,7 +13,6 @@ class SavedSearch {
   final String id;
   final String name;
   final bool alertsEnabled;
-  final SearchPurpose purpose;
   final String city;
   final String minPriceJod;
   final String maxPriceJod;
@@ -42,7 +38,6 @@ class SavedSearchesRepository {
   Future<void> save(
     String id,
     String name, {
-    SearchPurpose purpose = SearchPurpose.all,
     String city = '',
     String minPriceJod = '',
     String maxPriceJod = '',
@@ -53,7 +48,7 @@ class SavedSearchesRepository {
       body: {
         'name': name,
         if (city.isNotEmpty) 'city': city,
-        if (purpose != SearchPurpose.all) 'purpose': purpose.name,
+        'purpose': 'rent',
         if (minPriceJod.isNotEmpty) 'minPriceJod': minPriceJod,
         if (maxPriceJod.isNotEmpty) 'maxPriceJod': maxPriceJod,
       },

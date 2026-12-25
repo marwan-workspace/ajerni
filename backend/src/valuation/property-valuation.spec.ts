@@ -145,12 +145,24 @@ test('rental evidence must include a strictly later, supported evaluation', () =
   });
   const later = {
     ...rent.laterHoldout,
-    supported: 21, testRows: 27, coveragePercent: 76.2, maeJod: 42,
+    supported: 21,
+    testRows: 27,
+    coveragePercent: 76.2,
+    maeJod: 42,
   };
-  expect(predict({ ...snapshot, models: { rent: { ...rent, laterHoldout: later } } },
-    rentalInput)).toMatchObject({
-    status: 'estimate', jod: 400, maeJod: 42, tested: 21,
-    totalTestRows: 27, coveragePercent: 76.2, asOf: rent.asOf,
+  expect(
+    predict(
+      { ...snapshot, models: { rent: { ...rent, laterHoldout: later } } },
+      rentalInput,
+    ),
+  ).toMatchObject({
+    status: 'estimate',
+    jod: 400,
+    maeJod: 42,
+    tested: 21,
+    totalTestRows: 27,
+    coveragePercent: 76.2,
+    asOf: rent.asOf,
   });
   for (const override of [
     { training: 99 },
@@ -188,4 +200,102 @@ test('corrupt snapshot payloads cannot issue a price or trigger an exception', (
       }).status,
     ).toBe('insufficient_data');
   }
+});
+
+test('outdoor space changes what each listed metre is worth', () => {
+  const garden = structuredClone(s);
+  const sale = garden.models.sale!;
+  sale.extras = { outdoor: ['no', 'yes'] };
+  Object.assign(sale.weights, {
+    'outdoor:no': 0,
+    'outdoor:yes': 0,
+    outdoorSize: -0.5,
+  });
+  const size = sale.segments.Test.maxArea;
+  const big = { ...input, areaSqm: size };
+  const plain = predict(garden, { ...big, outdoor: 'no' }).jod!;
+  expect(predict(garden, { ...big, outdoor: 'yes' }).jod! / plain).toBeCloseTo(
+    Math.exp(-0.5 * Math.log(size / 150)),
+    3,
+  );
+  sale.weights.outdoorSize = Number.NaN;
+  expect(predict(garden, big).status).toBe('insufficient_data');
+});
+
+test('the likely range needs its own measured coverage', () => {
+  const tight = structuredClone(s);
+  tight.models.sale!.typicalRadius = 0.1;
+  expect(predict(tight, input).typicalLowerJod).toBeUndefined();
+  tight.models.sale!.metrics.typicalCoveragePercent = 52;
+  expect(predict(tight, input)).toMatchObject({
+    typicalLowerJod: 45241,
+    typicalUpperJod: 55259,
+    typicalCoveragePercent: 52,
+  });
+});
+
+test('optional sale details move the price only when the model learned them', () => {
+  const rich = structuredClone(s);
+  const sale = rich.models.sale!;
+  sale.extras = { floor: ['ground'] };
+  sale.weights['floor:ground'] = Math.log(1.1);
+  expect(predict(rich, input).jod).toBe(50000);
+  expect(predict(rich, { ...input, floor: 'ground' }).jod).toBe(55000);
+  expect(predict(rich, { ...input, floor: 'roof' }).status).toBe(
+    'insufficient_data',
+  );
+  expect(predict(s, { ...input, floor: 'ground' }).status).toBe(
+    'insufficient_data',
+  );
+  expect(availableAreas(rich).find((a) => a.mode === 'sale')?.extras).toEqual({
+    floor: ['ground'],
+  });
+});
+
+test('choices are listed in their natural order', () => {
+  const rich = structuredClone(s);
+  const sale = rich.models.sale!;
+  sale.extras = { floor: ['1', '4+', 'basement', 'ground'] };
+  sale.segments.Test.conditions = ['1-5', '10-19', '6-9', 'new'];
+  for (const c of ['1-5', '10-19', '6-9']) sale.weights['condition:' + c] = 0;
+  for (const f of sale.extras.floor) sale.weights['floor:' + f] = 0;
+  expect(availableAreas(rich).find((a) => a.mode === 'sale')).toMatchObject({
+    conditions: ['new', '1-5', '6-9', '10-19'],
+    extras: { floor: ['basement', 'ground', '1', '4+'] },
+  });
+});
+
+describe('rent adjusted for details', () => {
+  const sales = [80, 90, 100, 110, 120].map((size) => [
+    'Test',
+    size,
+    2,
+    'new',
+    50000,
+    {},
+  ]);
+  const rent = (more: Partial<MarketInput>, rows: unknown = sales) =>
+    predict(
+      s,
+      { mode: 'reference', neighborhood: 'Test', bedrooms: 2, ...more },
+      rows,
+    );
+  it('keeps the usual home at the area rent and moves with size', () => {
+    expect(rent({})).toMatchObject({ jod: 300 });
+    expect(rent({}).areaJod).toBeUndefined();
+    expect(rent({ areaSqm: 100 })).toMatchObject({ jod: 300, areaJod: 300 });
+    expect(rent({ areaSqm: 120 }).jod).toBeGreaterThan(300);
+    expect(rent({ areaSqm: 80 }).jod).toBeLessThan(300);
+  });
+  it('gives no figure outside the listings or without them', () => {
+    expect(rent({ areaSqm: 400 }).status).toBe('insufficient_data');
+    expect(rent({ areaSqm: 100 }, null).status).toBe('insufficient_data');
+    expect(rent({ condition: 'furnished' }).status).toBe('insufficient_data');
+  });
+  it('offers the details only with listings', () => {
+    const area = (rows?: unknown) =>
+      availableAreas(s, rows).find((a) => a.mode === 'reference');
+    expect(area()?.conditions).toEqual([]);
+    expect(area(sales)?.conditions).toEqual(['new']);
+  });
 });

@@ -221,7 +221,7 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
       onRefresh: _refresh,
       header: JourneyHeader(
         title: context.t(isDraft ? 'reviewContractTitle' : 'contractRecord'),
-        eyebrow: context.t('contractStatus_${contract.status.wireName}'),
+        eyebrow: context.t(bothSigned && isDraft ? 'contractPersonSigned' : 'contractStatus_${contract.status.wireName}'),
         heroTitle: context.t(hero),
         subtitle: context.t(
           bothSigned && isDraft && version.startsOn.isAfter(DateTime.now()) ? 'contractHintStartsLater' : hint,

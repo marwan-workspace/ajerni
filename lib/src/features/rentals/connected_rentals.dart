@@ -110,8 +110,9 @@ class _ContractCard extends ConsumerWidget {
                   ListingImagePlaceholder(
                     variant: home?.archVariant ?? 0,
                     height: 140,
-                    photoAsset: home?.photoAsset,
+                    // The same pictures the listing itself shows.
                     photoUrl: home?.photoUrl,
+                    photoAsset: home?.photoAsset,
                   ),
                   PositionedDirectional(
                     top: 12,
@@ -130,12 +131,20 @@ class _ContractCard extends ConsumerWidget {
                   children: [
                     Text(home?.title(isAr) ?? context.t('journeyHomeFallback'), style: context.type.cardTitle),
                     if (home != null)
+                      Text(home.locationLineFor(isAr), style: context.type.small.copyWith(color: AppColors.rustText)),
+                    if (home != null && home.beds > 0)
                       Text(
-                        home.locationLineFor(isAr),
-                        style: context.type.small.copyWith(color: AppColors.rustText),
+                        [
+                          "${context.t('homeBeds')}: ${ltr('${home.beds}')}",
+                          if (home.baths > 0) "${context.t('homeBaths')}: ${ltr('${home.baths}')}",
+                          if (home.areaSqm > 0) "${ltr('${home.areaSqm}')} ${context.t('unitSqm')}",
+                        ].join(' · '),
+                        style: context.type.small,
                       ),
                     const SizedBox(height: 12),
-                    Row(
+                    // Both boxes take the height of the taller one.
+                    IntrinsicHeight(child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
                           child: StatTile(
@@ -151,12 +160,14 @@ class _ContractCard extends ConsumerWidget {
                           ),
                         ),
                       ],
-                    ),
+                    )),
                     const SizedBox(height: 12),
                     if (active)
                       Row(
                         children: [
-                          Expanded(child: SecondaryButton(label: context.t('viewContract'), onPressed: open)),
+                          Expanded(
+                            child: SecondaryButton(label: context.t('viewContract'), onPressed: open),
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: PrimaryButton(

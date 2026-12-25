@@ -2348,6 +2348,91 @@
         ]
       }
     },
+    "/api/v1/properties/deals/{id}": {
+      "get": {
+        "operationId": "PropertiesController_dealHome",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealHome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
     "/api/v1/properties/mine": {
       "get": {
         "operationId": "PropertiesController_ownedList",
@@ -13715,6 +13800,15 @@
           },
           "maxArea": {
             "type": "number"
+          },
+          "extras": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [
@@ -13757,6 +13851,57 @@
               "furnished",
               "unfurnished"
             ]
+          },
+          "floor": {
+            "type": "string",
+            "enum": [
+              "basement",
+              "semi-ground",
+              "ground",
+              "1",
+              "2",
+              "3",
+              "4+",
+              "roof"
+            ]
+          },
+          "bathrooms": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5"
+            ]
+          },
+          "furnished": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "semi",
+              "no"
+            ]
+          },
+          "facing": {
+            "type": "string",
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west",
+              "northeast",
+              "northwest",
+              "southeast",
+              "southwest"
+            ]
+          },
+          "outdoor": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no"
+            ]
           }
         },
         "required": [
@@ -13765,50 +13910,9 @@
           "bedrooms"
         ]
       },
-      "ComparableRent": {
-        "type": "object",
-        "properties": {
-          "asOf": {
-            "type": "string"
-          },
-          "billing": {
-            "type": "string",
-            "enum": [
-              "yearly",
-              "monthly"
-            ]
-          },
-          "count": {
-            "type": "number"
-          },
-          "lowerJod": {
-            "type": "number"
-          },
-          "medianJod": {
-            "type": "number"
-          },
-          "upperJod": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "asOf",
-          "billing",
-          "count",
-          "lowerJod",
-          "medianJod",
-          "upperJod"
-        ]
-      },
       "Estimate": {
         "type": "object",
         "properties": {
-          "comparables": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComparableRent"
-            }
-          },
           "status": {
             "type": "string",
             "enum": [
@@ -13834,13 +13938,43 @@
           "count": {
             "type": "number"
           },
+          "similarCount": {
+            "type": "number"
+          },
+          "similarLowerJod": {
+            "type": "number"
+          },
+          "similarUpperJod": {
+            "type": "number"
+          },
+          "similarScope": {
+            "type": "string",
+            "enum": [
+              "matching",
+              "close",
+              "similar_areas"
+            ]
+          },
           "jod": {
             "type": "number"
+          },
+          "areaJod": {
+            "type": "number",
+            "description": "Published area rent behind a rent adjusted for details"
           },
           "lowerJod": {
             "type": "number"
           },
           "upperJod": {
+            "type": "number"
+          },
+          "typicalLowerJod": {
+            "type": "number"
+          },
+          "typicalUpperJod": {
+            "type": "number"
+          },
+          "typicalCoveragePercent": {
             "type": "number"
           },
           "maeJod": {
@@ -14502,6 +14636,44 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "DealHome": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "neighborhood": {
+            "type": "string"
+          },
+          "bedrooms": {
+            "type": "number"
+          },
+          "bathrooms": {
+            "type": "number"
+          },
+          "areaSqm": {
+            "type": "number"
+          },
+          "monthlyRent": {
+            "$ref": "#/components/schemas/JodPrice"
+          },
+          "cover": {
+            "type": "string",
+            "description": "Cover photo, base64 WebP"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city"
         ]
       },
       "OwnedProperty": {
@@ -17070,7 +17242,8 @@
             "type": "string",
             "enum": [
               "same_photo_different_city",
-              "shared_gallery"
+              "shared_gallery",
+              "similar_photos"
             ]
           },
           "first": {

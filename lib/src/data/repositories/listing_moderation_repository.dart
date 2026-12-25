@@ -63,8 +63,12 @@ class ModeratedListingReference {
 class FalseListingSignal {
   final bool sharedGallery;
 
+  /// Photos that look alike after resizing, trimming or mirroring.
+  final bool similarPhotos;
+
   FalseListingSignal.fromJson(Map<String, dynamic> data)
     : sharedGallery = data['reason'] == 'shared_gallery',
+      similarPhotos = data['reason'] == 'similar_photos',
       first = ModeratedListingReference.fromJson(
         data['first'] as Map<String, dynamic>,
       ),

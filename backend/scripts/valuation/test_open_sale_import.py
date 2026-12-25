@@ -13,7 +13,7 @@ class OpenSaleImportTests(unittest.TestCase):
         good = dict(price_text='92,000 JOD', area_m2='235', city='Amman', neighborhood=' Khalda ',
                     bedrooms='3 Bedrooms', surface_area='165 meter square',
                     building_age='1 - 5 years', subcategory='Apartments for Sale',
-                    title_list='Private title')
+                    title_list='Private title with a terrace')
         rows = [good, dict(good, city='Irbid'), dict(good, subcategory='Villas for Sale'),
                 dict(good, bedrooms='More Than 6 Bedrooms'), dict(good, price_text=''),
                 dict(good, surface_area='0 meter square'), dict(good, price_text='12,000 JOD'),
@@ -26,6 +26,7 @@ class OpenSaleImportTests(unittest.TestCase):
         self.assertEqual(counts, dict(rows=8, other_type_or_city=2, missing=3,
                                       implausible_price=2, kept=1))
         self.assertEqual(list(kept[0]), FIELDS)
+        self.assertEqual(kept[0]['outdoor'], 'yes')
         self.assertNotIn('Private title', str(kept))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'sale.csv'

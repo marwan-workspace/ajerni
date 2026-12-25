@@ -256,6 +256,7 @@ class _MakeOfferScreenState extends ConsumerState<MakeOfferScreen> {
                     ],
                   ),
                 ),
+                const StatusBarCover(),
                 PositionedDirectional(
                   start: 0,
                   end: 0,

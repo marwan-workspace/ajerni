@@ -17,7 +17,7 @@ import 'listing_search_interpreter.dart';
 /// applied.
 ListingFilter filterFromSearch(ListingSearchSuggestion found) {
   RangeValues? range(num? min, num? max) =>
-      min == null && max == null ? null : RangeValues((min ?? 0).toDouble(), (max ?? 1000000).toDouble());
+      min == null && max == null ? null : RangeValues((min ?? 0).toDouble(), (max?.toDouble() ?? double.infinity));
   return ListingFilter(
     query: found.neighborhood ?? found.city ?? '',
     price: found.purpose == DiscoveryPurpose.sale ? null : range(num.tryParse(found.min), num.tryParse(found.max)),

@@ -8,7 +8,7 @@ The development team can merge a current PR into `dev` once all five required ch
 
 ## Prototype decisions and limitations
 
-The simulation uses test email accounts. Signup and code resumption require acknowledgment of the synthetic data boundary in English or Arabic. The app clears that acknowledgment on an email change. It does not record legal consent. If the password update fails after successful code verification, the app discards the spent code and password. A lost response prompts a sign-in check before another reset. See the [account regressions](../../test/connected_signup_recovery_test.dart).
+The simulation uses test email accounts. Signup and code resumption require acknowledgment of the synthetic data boundary in English or Arabic. The app clears that acknowledgment on an email change. It does not record legal consent. If the password update fails after successful code verification, the app discards the spent code and password. A lost response prompts a sign-in check before another reset. See the [account regressions](https://github.com/marwan-workspace/ajerni/blob/149b65b0eb01/test/connected_signup_recovery_test.dart).
 
 Use rental offers, private text conversations and in-app alerts for GP1. Sale price research does not enable sale offers. Keep SMS, native push, attachments and automatic contact sharing out of the rehearsal. Marwan coordinates test incidents. Keep private evidence in the disposable environment and defer any production deletion schedule until retention is approved.
 

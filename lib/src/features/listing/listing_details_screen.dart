@@ -175,23 +175,26 @@ class ListingDetailsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 22),
                           ],
-                          Text(context.t('leaseTerms'), style: context.type.sectionHeading),
-                          const SizedBox(height: 10),
-                          InfoCard(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Column(
-                              children: [
-                                KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', listing.leaseDurationMonths)),
-                                KeyValueRow(label: context.t('paymentSchedule'), value: context.t(listing.paymentScheduleKey)),
-                                KeyValueRow(
-                                  label: context.t('utilities'),
-                                  value: listing.utilitiesKey == 'tenant' ? context.t('paidByTenant') : context.t('propertyOwner'),
-                                  showDivider: false,
-                                ),
-                              ],
+                          // Shown only when the listing states them.
+                          if (listing.statesLeaseTerms) ...[
+                            Text(context.t('leaseTerms'), style: context.type.sectionHeading),
+                            const SizedBox(height: 10),
+                            InfoCard(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Column(
+                                children: [
+                                  KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', listing.leaseDurationMonths)),
+                                  KeyValueRow(label: context.t('paymentSchedule'), value: context.t(listing.paymentScheduleKey)),
+                                  KeyValueRow(
+                                    label: context.t('utilities'),
+                                    value: listing.utilitiesKey == 'tenant' ? context.t('paidByTenant') : context.t('propertyOwner'),
+                                    showDivider: false,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 22),
+                            const SizedBox(height: 22),
+                          ],
                           Text(context.t('meetOwner'), style: context.type.sectionHeading),
                           const SizedBox(height: 10),
                           InfoCard(
@@ -236,6 +239,7 @@ class ListingDetailsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+              const StatusBarCover(),
               PositionedDirectional(
                 start: 0,
                 end: 0,

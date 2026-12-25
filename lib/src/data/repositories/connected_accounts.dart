@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -34,7 +33,7 @@ class ConnectedAuthConfig {
     try {
       return firstPartyUri(
         origin,
-        allowDebugHttp: kDebugMode,
+        allowDebugHttp: localDemoBuild,
       ).pathSegments.every((segment) => segment.isEmpty);
     } on FormatException {
       return false;

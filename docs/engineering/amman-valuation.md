@@ -153,18 +153,53 @@ Limits:
 - The file has no date per advertisement. The displayed date, 26 July 2026, is when the publisher uploaded it. No later sample has been scored with this model.
 - The experiment also tried floor, furnishing, bathrooms, amenities and boosted trees. None was clearly better. Its test advertisements overlap this test set, so these figures are not from an untouched sample.
 - Prices are asking prices from online advertisements. They do not establish market value or accuracy across Amman.
-- Individual rent prediction stays disabled. The dataset has no rents.
+- This dataset has no rents, so the app gives no rent estimate for an individual home.
 
-## GP1 rental comparison supplement · 24 December 2026
+## Public data only · 25 December 2026
 
-The authenticated POST /api/v1/valuation/estimate can return an optional comparables array alongside an existing neighborhood reference. Both Flutter price screens distinguish the Dawarna benchmark from OpenSooq asking rents. Each supplemental group gives capture date, billing period, ad count and monthly JOD equivalents of the first quartile, median and third quartile. Yearly prices are divided by twelve. They do not establish a minimum contract term. A group matches the area and bedroom count only. Size, furnishing and lease terms can vary.
+The current model. It replaces the figures in the open sale dataset section above.
 
-The private captures contained 920 records across two capture dates and 747 distinct advertisement identifiers. After keeping the most recent row per ad, excluding same-day conflicts and applying the active neighborhood and bedroom list, price and size bounds and a minimum of eight records per date and billing period, 193 ads contributed to 11 groups. No property-level labels or price history were inferred. Ad IDs are not apartment IDs. These descriptive ranges are neither prediction intervals nor individual rent predictions.
+- Sale prices are trained from JResi-Jordan alone. Of 2,977 converted rows, `clean_sales.py` kept 2,803 by fixed rules: 49 had too many bedrooms for the size, 110 were repeats, 10 were outside the price or size limits and 5 had no building age. It also gives each area one spelling, shared with the rent index.
+- 80% of the ads train the model and its ranges, by cross-checking inside that 80%. The other 20% was held back. Similar homes always stay on the same side.
+- The app shows the likely range, about half of comparable ads, and not one exact figure.
+- There is no rent estimate for an individual home. An experiment with advertised rents from a classifieds site was removed, because its terms require express permission for automated collection. The app shows the published Dawarna median by neighborhood and bedrooms, with its source.
+- The GP1 demonstration shows the optional advertised-rent comparison above beside the Dawarna median, from a private file outside Git. The source site's terms require express permission for automated collection, so confirm that permission before any wider use.
 
-Local research setup, from the repository root with an authorized private valuation snapshot and captures outside Git:
+| Metric on held-back advertisements | Result |
+| --- | ---: |
+| Advertisements priced | 505/600 |
+| Neighborhoods | 49 |
+| Mean absolute error (JOD) | 21,750.57 |
+| Neighborhood baseline error (JOD) | 27,350.70 |
+| Reduction | 20.5% |
+| Mean absolute percentage error | 15.7% |
+| Median absolute percentage error | 12.3% |
+| Prices inside the likely range | 47.9% |
+| Prices inside the nominal 80% range | 81.8% |
 
-    python -B backend/scripts/valuation/comparables.py --snapshot PRIVATE_SNAPSHOT.json --input FIRST.csv SECOND.csv DATED.csv --out .ajerni-local-supabase/comparables.json
+The model had a higher error than the baseline in 3 of the 24 neighborhoods with at least eight priced test advertisements: 4th Circle, Al Jandaweel and Tabarboor. Earlier experiments saw ads from this same dataset, so the held-back ads are not a fully independent sample. The split, the cleaning rules and the added home details changed together, so do not compare these figures directly with the earlier table.
 
-Run after preparing the disposable stack. Use the exact header constants SAMPLE and DATED in the importer. The output contains only approved aggregates in integer fils. It uses exclusive creation. Preserve previous outputs privately when refreshing. Start the compiled API through backend/scripts/local.mjs. The file is read at startup only in local development with the loopback Supabase origin. Without it, reference prices still work and the panel stays hidden. To roll back, move the private JSON outside that directory and restart the local API. Never commit the captures, snapshot or research file. A fresh checkout requires locally authorized data to reproduce this optional panel.
+```powershell
+python backend/scripts/valuation/open_sale_import.py residential_for_sale_jordan.csv --out .ajerni-tools/open-sale.csv
+python backend/scripts/valuation/clean_sales.py --input .ajerni-tools/open-sale.csv --out .ajerni-tools/open-sale-clean.csv
+python backend/scripts/valuation/train.py --sale .ajerni-tools/open-sale-clean.csv --index "$indexJson" --out .ajerni-tools/market.json
+```
 
-Verify with Python unittest discovery under backend/scripts/valuation, node tool/verify.mjs backend ai mobile, and an authenticated check of reference prices. Example on this local snapshot: Khalda, three bedrooms, 20 yearly ads, monthly equivalent median 541.667 JOD and middle half 479.167 to 781.250 JOD. Keep individual rent disabled until verified group identities, usage rights, durations, date splits, support and later performance satisfy the existing criteria.
+## Similar homes (25 December 2026)
+
+Sale estimates also look up what similar homes were advertised for. `train.py --rows` writes the public
+listings to the ignored `.ajerni-local-supabase/sales.json`. Homes are matched on neighborhood, bedrooms,
+size, age and the optional details, which are relaxed in a fixed order until five match; with too few,
+areas with a similar price per square metre are used. The app shows the lowest and highest matching asking
+prices. The headline is half the median of those prices, each moved to the asked size and details by the
+model, and half the model. Chosen on training folds, then scored once on the 505 priced holdout ads:
+median error 12.3%, mean error 21,833 JOD (model alone 12.3% and 21,751). A plain average of matching ads
+was worse (15.9% and 26,560 JOD), so it is not used. Rent has no individual listings here, so the app shows
+area figures and, when a bedroom count is missing, the closest one. Test statistics are no longer shown in the app.
+
+## Price tool pass (25 December 2026)
+
+- The private advertised-rent summary is removed. Only the two CC BY 4.0 sources remain.
+- The sale figure is the model price with its typical range (about half of held-back ads fall inside). Blending it with similar homes made bigger homes cheaper in some cases and did not lower the error.
+- Similar homes are shown as the advertised range they are. A home with no similar ads gets no price.
+- Rent is the published area median for that exact number of bedrooms, or no answer. Optional details multiply it by their effect in the sale model, relative to the usual home with those bedrooms. This assumes rent and sale prices react alike. No permitted property-level rental records exist to test it, so the app labels it rough and gives nothing outside half to double the area rent.

@@ -12,6 +12,10 @@ class Listing {
   final String areaAr;
   final String cityEn;
   final String cityAr;
+  /// False when the source holds no lease terms; the values below are then only
+  /// starting points for a contract and must not be shown as the owner's terms.
+  final bool statesLeaseTerms;
+
   final num priceJod;
   final num minPriceJod;
   final int beds;
@@ -81,6 +85,7 @@ class Listing {
     this.latitude,
     this.longitude,
     this.propertyType,
+    this.statesLeaseTerms = true,
   });
 
   Listing copyWith({
@@ -124,6 +129,7 @@ class Listing {
         rating: rating,
         reviewCount: reviewCount,
         featured: featured,
+        statesLeaseTerms: statesLeaseTerms,
         isNew: isNew,
         photoAsset: photoAsset,
         photoUrl: photoUrl,

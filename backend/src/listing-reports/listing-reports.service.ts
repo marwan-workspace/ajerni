@@ -4,6 +4,7 @@ import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type { FalseListingSignalsDto } from './false-listing-signals.dto';
+import { similarPhotoSignals } from './photo-similarity';
 import type {
   ListingReportDto,
   ListingReportPageDto,
@@ -107,7 +108,15 @@ export class ListingReportsService {
       .rpc(includeGallery ? 'list_listing_photo_reuse' : 'list_false_listing_signals')
       .overrideTypes<unknown, { merge: false }>();
     if (error || !data) throwDataApiError(error);
-    return data as FalseListingSignalsDto;
+    const signals = data as FalseListingSignalsDto;
+    if (includeGallery && signals.items.length < 20)
+      signals.items.push(
+        ...(await similarPhotoSignals(
+          this.supabase.getUserClient(user.accessToken),
+          signals.items,
+        )).slice(0, 20 - signals.items.length),
+      );
+    return signals;
   }
 
   async queue(

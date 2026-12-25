@@ -9,8 +9,14 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../data/repositories/connected_api.dart';
-import 'rent_comparables.dart';
+
+/// Credit link required by the licence of the sale data; the wording around it is `marketSaleCredit`.
+const saleDataUrl = 'https://doi.org/10.17632/jc37zs34f5.2';
+
+/// Credit for the published area rents, also required by their licence.
+const rentIndexCredit = 'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/';
 
 /// Amman apartment price estimates from the backend's `/valuation` endpoints.
 /// Needs a real signed-in account, so mock mode shows an explanation instead.
@@ -26,6 +32,8 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
   List<Map<String, dynamic>> _areas = [];
   String? _mode, _district, _condition;
   int? _beds;
+  // Floor, bathrooms and the other optional sale details, as offered by the model.
+  final Map<String, String> _extras = {};
   bool _busy = false, _error = false;
   Map<String, dynamic>? _result;
 
@@ -56,7 +64,9 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       });
       if (!mounted) return;
       _areas = items;
-      _mode = items.any((v) => v['mode'] == 'reference') ? 'reference' : items.firstOrNull?['mode'] as String?;
+      _mode =
+          ['reference', 'sale'].where((mode) => items.any((v) => v['mode'] == mode)).firstOrNull ??
+          items.firstOrNull?['mode'] as String?;
     } catch (_) {
       if (mounted) _error = true;
     } finally {
@@ -64,11 +74,10 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     }
   }
 
+  Map<String, dynamic>? get _areaNow => _areas.where((a) => a['mode'] == _mode && a['name'] == _district).firstOrNull;
+
   int? get _sqm {
-    final digits = _size.text.trim().replaceAllMapped(
-      RegExp('[٠-٩]'),
-      (m) => (m[0]!.codeUnitAt(0) - 0x660).toString(),
-    );
+    final digits = _size.text.trim().replaceAllMapped(RegExp('[٠-٩]'), (m) => (m[0]!.codeUnitAt(0) - 0x660).toString());
     return int.tryParse(digits);
   }
 
@@ -80,30 +89,150 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       _busy = true;
     });
     try {
-      final result = await ref.read(authControllerProvider.notifier).authenticated(
-        (account) async => readApiObject(
-          await account.sendAuthenticated(
-            'POST',
-            ['valuation', 'estimate'],
-            body: {
-              'mode': _mode,
-              'neighborhood': _district,
-              'bedrooms': _beds,
-              if (_mode != 'reference') ...{'condition': _condition, 'areaSqm': _sqm},
-            },
-          ),
-        ),
-      );
+      final result = await ref
+          .read(authControllerProvider.notifier)
+          .authenticated(
+            (account) async => readApiObject(
+              await account.sendAuthenticated(
+                'POST',
+                ['valuation', 'estimate'],
+                body: {
+                  'mode': _mode,
+                  'neighborhood': _district,
+                  'bedrooms': _beds,
+                  'condition': ?_condition,
+                  'areaSqm': ?_sqm,
+                  for (final entry in _extras.entries)
+                    if (((_areaNow?['extras'] as Map?)?[entry.key] as List?)?.contains(entry.value) ?? false)
+                      entry.key: entry.value,
+                },
+              ),
+            ),
+          );
       if (!mounted) return;
       final okStatus = ['insufficient_data', _mode == 'reference' ? 'benchmark' : 'estimate'];
       if (result['mode'] != _mode || !okStatus.contains(result['status'])) {
         throw const FormatException();
       }
-      _result = result;
+      // A sale estimate also shows the usual rent in the same area.
+      final rent = _mode == 'sale' ? await _rentFor() : null;
+      if (!mounted) return;
+      _result = {...result, 'rent': ?rent};
     } catch (_) {
       if (mounted) _error = true;
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Sale prices to the nearest thousand, rents to the dinar, with commas.
+  String _money(num jod) {
+    final step = jod >= 5000 ? 1000 : 1;
+    return groupDigits('${(jod / step).round() * step}');
+  }
+
+  List<Widget> _answer(Map<String, dynamic> result, bool benchmark) {
+    final similar = result['similarCount'] as int?;
+    final sale = _mode == 'sale';
+    final big = context.type.priceMedium.copyWith(color: AppColors.green, fontSize: 30);
+    final unit = context.t(sale ? 'unitJod' : 'marketMonthly');
+    final place = placeName(_district ?? '', arabic: Localizations.localeOf(context).languageCode == 'ar');
+    // Ads behind the figure for this neighborhood; under 30 is thin.
+    final ads = result['count'] as int?;
+    String money(String key) => ltr(_money(result[key] as num));
+    return [
+      Text(context.t(sale
+            ? 'marketEstimatedPrice'
+            : result['areaJod'] == null
+            ? 'marketTypicalRent'
+            : 'marketRoughRent'), style: context.type.small),
+      Text('${money('jod')} $unit', style: big),
+      if (result['typicalLowerJod'] != null && result['typicalUpperJod'] != null) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (final (label, key) in const [
+              ('marketLowest', 'typicalLowerJod'),
+              ('marketHighest', 'typicalUpperJod'),
+            ])
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: StatTile(label: context.t(label), value: '${money(key)} ${context.t('unitJod')}'),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(context.t('marketRangeNote'), style: context.type.small),
+      ],
+      if (similar != null) ...[
+        const SizedBox(height: 10),
+        Text(
+          context
+              .t('marketSimilar_${result['similarScope']}')
+              .replaceFirst('{count}', ltr('$similar'))
+              .replaceFirst('{area}', place)
+              .replaceFirst('{low}', money('similarLowerJod'))
+              .replaceFirst('{high}', money('similarUpperJod')),
+          style: context.type.body,
+        ),
+        // Better said out loud than left for the reader to spot.
+        if ((result['jod'] as num) < (result['similarLowerJod'] as num) ||
+            (result['jod'] as num) > (result['similarUpperJod'] as num))
+          Text(context.t('marketDisagrees'), style: context.type.body),
+      ],
+      if (benchmark) ...[
+        Text(
+          result['areaJod'] == null
+              ? context.t('marketAreaNote')
+              : context.t('marketRoughNote').replaceFirst('{rent}', money('areaJod')),
+          style: context.type.body,
+        ),
+        Text("${context.t('marketObservations')}: ${ltr('$ads')}", style: context.type.small),
+      ],
+      if (ads != null && ads < 30) Text(context.t('marketFewAds'), style: context.type.body),
+      if (result['rent'] case final Map<String, dynamic> rent) ...[
+        const Divider(height: 22),
+        Text(context.t('marketAreaRent'), style: context.type.small),
+        Text(
+          "${ltr(_money(rent['jod'] as num))} ${context.t('marketMonthly')}",
+          style: context.type.priceMedium.copyWith(color: AppColors.green),
+        ),
+      ],
+      const Divider(height: 22),
+      // Both data licences require the credit.
+      if (sale || result['areaJod'] != null) ...[
+        Text(context.t('marketSaleCredit'), style: context.type.small),
+        SelectableText(saleDataUrl, style: context.type.small, textDirection: TextDirection.ltr),
+      ],
+      if (benchmark || result['rent'] != null)
+        SelectableText(rentIndexCredit, style: context.type.small, textDirection: TextDirection.ltr),
+    ];
+  }
+
+  /// The published area median, not an estimate for this particular home.
+  Future<Map<String, dynamic>?> _rentFor() async {
+    final covered = _areas.any(
+      (a) => a['mode'] == 'reference' && a['name'] == _district && (a['bedrooms'] as List).contains(_beds),
+    );
+    if (!covered) return null;
+    // The sale estimate still stands when the rent request fails.
+    try {
+      final rent = await ref
+          .read(authControllerProvider.notifier)
+          .authenticated(
+            (account) async => readApiObject(
+              await account.sendAuthenticated(
+                'POST',
+                ['valuation', 'estimate'],
+                body: {'mode': 'reference', 'neighborhood': _district, 'bedrooms': _beds},
+              ),
+            ),
+          );
+      return rent['status'] == 'benchmark' ? rent : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -113,6 +242,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final area = _areas.where((a) => a['mode'] == mode && a['name'] == _district).firstOrNull;
     _mode = mode;
     _condition = null;
+    _extras.clear();
     _size.clear();
     if (area == null) _district = null;
     if (!((area?['bedrooms'] as List?)?.contains(_beds) ?? false)) _beds = null;
@@ -175,25 +305,34 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
             children: [
               header,
               const SizedBox(height: 28),
-              EmptyState(icon: Icons.insights_outlined, title: context.t('marketTitle'), body: context.t('needsConnection')),
+              EmptyState(
+                icon: Icons.insights_outlined,
+                title: context.t('marketTitle'),
+                body: context.t('needsConnection'),
+              ),
             ],
           ),
         ),
       );
     }
 
-    // Rent first, whatever order the areas arrive in.
+    // Monthly rent first, whatever order the areas arrive in.
     final modes = ['reference', 'rent', 'sale'].where((mode) => _areas.any((a) => a['mode'] == mode)).toList();
     final districts = _areas.where((a) => a['mode'] == _mode);
     final area = districts.where((v) => v['name'] == _district).firstOrNull;
     final benchmark = _mode == 'reference';
-    final valid = area != null &&
+    final extras = (area?['extras'] as Map?) ?? const {};
+    // Rent works from the bedrooms alone; its other details are optional.
+    final detailed = !benchmark || area?['minArea'] != null;
+    final sizeFits =
+        area?['minArea'] != null &&
+        _sqm != null &&
+        _sqm! >= (area!['minArea'] as int) &&
+        _sqm! <= (area['maxArea'] as int);
+    final valid =
+        area != null &&
         _beds != null &&
-        (benchmark ||
-            (_condition != null &&
-                _sqm != null &&
-                _sqm! >= (area['minArea'] as int) &&
-                _sqm! <= (area['maxArea'] as int)));
+        (benchmark ? _size.text.trim().isEmpty || sizeFits : _condition != null && sizeFits);
     final result = _result;
 
     return Scaffold(
@@ -206,8 +345,6 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
             header,
             const SizedBox(height: 6),
             Text(context.t('marketIntro'), style: context.type.small),
-            if (!_busy && !_error && _areas.isNotEmpty && !_areas.any((i) => i['mode'] == 'rent'))
-              _note(Icons.info_outline, context.t('marketRentUnavailable')),
             if (_areas.isNotEmpty) ...[
               if (modes.length > 1)
                 Padding(
@@ -225,7 +362,13 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                 ),
               const SizedBox(height: 12),
               Text(
-                context.t(benchmark ? 'marketBenchmark' : _mode == 'sale' ? 'marketSaleNote' : 'marketRentNote'),
+                context.t(
+                  benchmark
+                      ? 'marketBenchmark'
+                      : _mode == 'sale'
+                      ? 'marketSaleNote'
+                      : 'marketRentNote',
+                ),
                 style: context.type.small,
               ),
               _choice<String>(
@@ -237,21 +380,47 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   _district = v;
                   _beds = null;
                   _condition = null;
+                  _extras.clear();
                   _size.clear();
                 },
               ),
               const SizedBox(height: 6),
               Text(context.t('marketUnsupportedAreaHint'), style: context.type.small),
               if (area != null) ...[
-                _choice<int>('marketBeds', _beds, (area['bedrooms'] as List).cast<int>(), (v) => v.toString(), (v) => _beds = v),
-                if (!benchmark) ...[
+                // Every common size is offered; rent says so when it has no figure.
+                _choice<int>(
+                  'marketBeds',
+                  _beds,
+                  benchmark ? const [1, 2, 3, 4] : (area['bedrooms'] as List).cast<int>(),
+                  (v) => v.toString(),
+                  (v) => _beds = v,
+                ),
+                if (detailed) ...[
+                  if (benchmark) ...[
+                    const SizedBox(height: 14),
+                    Text(context.t('marketOptional'), style: context.type.small),
+                  ],
                   _choice<String>(
-                    _mode == 'sale' ? 'marketAge' : 'marketFurniture',
+                    _mode == 'rent' ? 'marketFurniture' : 'marketAge',
                     _condition,
                     (area['conditions'] as List).cast<String>(),
                     (v) => context.t('market$v'),
                     (v) => _condition = v,
                   ),
+                  if (!benchmark && extras.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(context.t('marketOptional'), style: context.type.small),
+                  ],
+                  // Fixed order: the server does not keep the model's key order.
+                  for (final key in const ['floor', 'bathrooms', 'furnished', 'outdoor', 'facing'])
+                    if (extras[key] != null)
+                      _choice<String>(
+                        'marketX_$key',
+                        _extras[key],
+                        (extras[key] as List).cast<String>(),
+                        (v) => context.t('marketX_${key}_$v'),
+                        (v) => _extras[key] = v,
+                      ),
                   const SizedBox(height: 14),
                   TextField(
                     enabled: !_busy,
@@ -277,7 +446,10 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
               _note(Icons.error_outline, context.t('marketError'), color: AppColors.error),
               if (_areas.isEmpty || valid) ...[
                 const SizedBox(height: 10),
-                SecondaryButton(label: context.t('marketRetry'), onPressed: _busy ? null : (_areas.isEmpty ? _load : _estimate)),
+                SecondaryButton(
+                  label: context.t('marketRetry'),
+                  onPressed: _busy ? null : (_areas.isEmpty ? _load : _estimate),
+                ),
               ],
             ],
             if (!_busy && !_error && (_areas.isEmpty || result?['status'] == 'insufficient_data'))
@@ -286,41 +458,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: InfoCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "${ltr('${result['jod']}')} ${context.t(_mode == 'sale' ? 'marketOneOff' : 'marketMonthly')}",
-                        style: context.type.priceMedium.copyWith(color: AppColors.green),
-                      ),
-                      const SizedBox(height: 10),
-                      Text("${context.t('marketDate')}: ${ltr('${result['asOf']}')}", style: context.type.body),
-                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
-                      if (!benchmark) ...[
-                        const SizedBox(height: 6),
-                        Text("${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}", style: context.type.body),
-                        Text("${context.t('marketValidation')}: ${ltr("${result['tested']}/${result['totalTestRows']}")}", style: context.type.small),
-                        Text("${context.t('marketMae')}: ${ltr("${result['maeJod']}")} ${context.t('unitJod')}", style: context.type.small),
-                        Text("${context.t('marketCoverage')}: ${ltr("${result['coveragePercent']}%")}", style: context.type.small),
-                        if (_mode == 'sale') ...[
-                          const SizedBox(height: 8),
-                          Text(context.t('marketSaleCredit'), style: context.type.small),
-                          const SelectableText(saleDataUrl, textDirection: TextDirection.ltr),
-                        ],
-                      ] else ...[
-                        const SizedBox(height: 8),
-                        const SelectableText(
-                          'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/',
-                          textDirection: TextDirection.ltr,
-                        ),
-                        RentComparables(rows: result['comparables']),
-                      ],
-                      const Divider(height: 22),
-                      Text(context.t('marketUncertaintyTitle'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(context.t('marketUncertaintyNote'), style: context.type.small),
-                    ],
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _answer(result, benchmark)),
                 ),
               ),
           ],

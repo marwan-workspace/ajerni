@@ -18,6 +18,29 @@ from rental_import import clean, collect
 
 AGES = {'0 - 11 months': 'new', '1 - 5 years': '1-5', '6 - 9 years': '6-9',
         '10 - 19 years': '10-19', '20+ years': '20+'}
+# Optional sale details. A missing or unknown value adds nothing to the estimate.
+FLOORS = {'basement floor': 'basement', 'semi ground floor': 'semi-ground', 'ground floor': 'ground',
+          'first floor': '1', 'second floor': '2', 'third floor': '3', 'fourth floor': '4+',
+          'fifth floor': '4+', 'sixth floor': '4+', 'seventh floor': '4+', 'eighth floor': '4+',
+          'ninth floor': '4+', 'more than 10 floors': '4+', 'last floor with roof': 'roof'}
+FURNISHED = {'furnished': 'yes', 'semi furnished': 'semi', 'unfurnished': 'no'}
+FACING = {'northern': 'north', 'southern': 'south', 'eastern': 'east', 'western': 'west',
+          'northeast': 'northeast', 'northwest': 'northwest', 'southeast': 'southeast',
+          'southwest': 'southwest'}
+TEST_FROM = 80  # sale group slots from here up are the unseen 20%
+EXTRAS = ('floor', 'bathrooms', 'furnished', 'facing', 'outdoor')
+
+
+def sale_extras(r):
+    def text(key):
+        return ' '.join((r.get(key) or '').split()).casefold()
+    baths = text('bathrooms')
+    number = re.match(r'(?:more than )?([1-9])', baths)
+    values = dict(floor=FLOORS.get(text('floor')),
+                  bathrooms='1' if baths == 'one bathroom' else str(min(int(number[1]), 5)) if number else None,
+                  furnished=FURNISHED.get(text('furnished')), facing=FACING.get(text('facade')),
+                  outdoor=text('outdoor') if text('outdoor') in ('yes', 'no') else None)
+    return {k: v for k, v in values.items() if v}
 
 
 def read_rows(path, kind):
@@ -78,22 +101,28 @@ def read_rows(path, kind):
                 counts['missing_or_outside_scope'] += 1
                 continue
             name = names.setdefault(name.casefold(), name)
-            key = (name, beds, area, feature, price)
+            extras = sale_extras(r)
+            key = (name, beds, area, feature, price, extras.get('floor'))
             if key in seen:
                 counts['duplicate'] += 1
                 continue
             seen.add(key)
             # Keep similar listings together across holdouts. Dates here are observation dates.
             group = (name, area, beds, feature)
-            slot = int(sha256(repr(group).encode()).hexdigest(), 16) % 100
-            rows.append((name, area, beds, feature, price, day.isoformat(), slot))
+            slot = int(sha256(('gp1-8020:' + repr(group)).encode()).hexdigest(), 16) % 100
+            rows.append((name, area, beds, feature, price, day.isoformat(), slot, extras))
     return rows, counts
 
 
 def features(row):
     name, area, beds, feature = row[:4]
-    return {'bias': 1, 'area': math.log(area / 150), 'district:' + name: 1,
-            'rooms:' + str(beds): 1, 'condition:' + feature: 1}
+    extras = row[7] if len(row) > 7 else {}
+    size = math.log(area / 150)
+    return {'bias': 1, 'area': size, 'district:' + name: 1,
+            'rooms:' + str(beds): 1, 'condition:' + feature: 1,
+            # A listed size that includes a terrace or garden is worth less per extra metre.
+            **({'outdoorSize': size} if extras.get('outdoor') == 'yes' else {}),
+            **{k + ':' + v: 1 for k, v in extras.items()}}
 
 
 def fit(rows, *, robust=True, shrinkage=1.5, cutoff=0.18, area_weight=False):
@@ -108,7 +137,15 @@ def fit(rows, *, robust=True, shrinkage=1.5, cutoff=0.18, area_weight=False):
         xtw = x.T * weights
         coef = np.linalg.solve(xtw @ x + penalty, xtw @ y)
         weights = base * cutoff / np.maximum(cutoff, np.abs(x @ coef - y))
-    return dict(zip(labels, coef.tolist()))
+    weights = dict(zip(labels, coef.tolist()))
+    # Centre each optional detail, so leaving it out means "average", not "unrecorded".
+    for key in EXTRAS:
+        values = [key + ':' + r[7][key] for r in rows if len(r) > 7 and key in r[7]]
+        if values:
+            mean = sum(weights[v] for v in values) / len(values)
+            weights.update({v: weights[v] - mean for v in set(values)})
+            weights['bias'] += mean
+    return weights
 
 
 def split_rentals(rows):
@@ -179,13 +216,14 @@ def unsupported_reason(row, segments):
 
 
 def estimate_jod(row, weights):
-    return row[1] * math.exp(sum(weights[k] * v for k, v in features(row).items()))
+    return row[1] * math.exp(sum(weights.get(k, 0) * v if k == 'outdoorSize' or k.split(':')[0] in EXTRAS else weights[k] * v
+                                for k, v in features(row).items()))
 
 
 def select_sale_fit(training):
-    # Group slots 0-64 are exclusively training. Duplicate feature groups
+    # Group slots 0-79 are exclusively training. Duplicate feature groups
     # therefore cannot cross a fold boundary, even at different asking prices.
-    if any(not 0 <= r[6] < 65 for r in training):
+    if any(not 0 <= r[6] < TEST_FROM for r in training):
         raise ValueError('Sale selection requires training slots only')
     candidates = [(penalty, delta, weighted)
                   for penalty in (1.5, 0.25, 6.0)
@@ -221,7 +259,9 @@ def train(path, kind, *, later_path=None):
     if kind == 'rent':
         splits = split_rentals(rows)
     else:
-        splits = [[r for r in rows if lo <= r[6] < hi] for lo, hi in ((0, 65), (65, 82), (82, 100))]
+        # 80% to learn from, 20% kept back and scored once. Sale ranges are
+        # calibrated by cross-checking inside the 80%.
+        splits = [[r for r in rows if r[6] < TEST_FROM], [], [r for r in rows if r[6] >= TEST_FROM]]
     training, calibration, test = splits
     if len(training) < 100:
         raise ValueError('Insufficient training examples or distinct dates')
@@ -233,7 +273,7 @@ def train(path, kind, *, later_path=None):
     median_sqm = {name: stats.median(v[4] / v[1] for v in neighborhoods[name])
                   for name in segments}
 
-    def evaluate(sample):
+    def evaluate(sample, weights=weights, segments=segments, ridge=ridge, medians=median_sqm, need=20):
         results = []
         abstentions = Counter()
         for r in sample:
@@ -244,18 +284,34 @@ def train(path, kind, *, later_path=None):
                 continue
             estimate = estimate_jod(r, weights)
             comparator = estimate_jod(r, ridge)
-            baseline = area * median_sqm[name]
+            baseline = area * medians[name]
             results.append((abs(estimate - price), abs(baseline - price),
                             abs(math.log(price / estimate)), abs(estimate - price) / price, name,
                             abs(comparator - price)))
-        if len(results) < 20:
+        if len(results) < need:
             raise ValueError('Insufficient supported holdout examples')
         return results, dict(abstentions)
-    cal, _ = evaluate(calibration)
+    if kind == 'rent':
+        cal, _ = evaluate(calibration)
+    else:
+        # Every training ad is scored by a model that did not see it.
+        cal = []
+        for fold in range(5):
+            learn = [r for r in training if r[6] % 5 != fold]
+            groups, offered_here = support(learn)
+            cal.extend(evaluate([r for r in training if r[6] % 5 == fold],
+                                fit(learn, **params), offered_here, fit(learn, robust=False),
+                                {n: stats.median(v[4] / v[1] for v in groups[n]) for n in offered_here},
+                                need=0)[0])
+        if len(cal) < 20:
+            raise ValueError('Insufficient supported calibration examples')
     radius = sorted(r[2] for r in cal)[math.ceil(0.8 * (len(cal) + 1)) - 1]
+    # A tighter "likely" range that about half of comparable ads fall inside.
+    typical = sorted(r[2] for r in cal)[math.ceil(0.5 * (len(cal) + 1)) - 1]
     def report(sample):
         errors, reasons = evaluate(sample)
         metrics = summarize(errors, len(sample), radius)
+        metrics['typicalCoveragePercent'] = summarize(errors, len(sample), typical)['coveragePercent']
         metrics['abstentionReasons'] = reasons
         totals = Counter(row[0] for row in sample)
         grouped = defaultdict(list)
@@ -276,6 +332,12 @@ def train(path, kind, *, later_path=None):
                  observationDates=len({r[5] for r in rows}),
                  training=len(training), calibration=len(calibration), counts=dict(counts),
                  metrics=metrics, radius=radius, weights=weights, segments=segments)
+    if kind == 'sale':
+        # Offer only values seen often enough in training.
+        seen = Counter((k, v) for r in training for k, v in r[7].items())
+        offered = {k: sorted(v for (key, v), n in seen.items() if key == k and n >= 8) for k in EXTRAS}
+        model['extras'] = {k: v for k, v in offered.items() if v}
+        model['typicalRadius'] = typical
     if later_path is not None:
         if kind != 'rent':
             raise ValueError('Only a rental model accepts a later rental holdout')
@@ -309,7 +371,11 @@ if __name__ == '__main__':
     parser.add_argument('--rent-holdout', type=Path, help='Separate later rental CSV for acceptance')
     parser.add_argument('--index', type=Path, help='Dawarna attributed aggregate JSON')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--rows', type=Path, help='Also write the sale listings for similar-home matching')
     args = parser.parse_args()
+    if args.rows:
+        args.rows.write_text(json.dumps([[*r[:5], r[7]] for r in read_rows(args.sale, 'sale')[0]],
+                                        allow_nan=False, separators=(',', ':')), encoding='utf-8')
     if bool(args.rent) != bool(args.rent_holdout):
         parser.error('Supply --rent and --rent-holdout together for export')
     result = dict(schema=1, models={})

@@ -12,6 +12,6 @@
 | `docs/api/` and `docs/engineering/` | Versioned OpenAPI and developer runbooks. Start with the [local checks](local-ci.md) and the [feature version catalog](feature-versions.md). |
 | `ajerni documents/` | Private graduation material, review PDFs, engineering handoffs, and repository snapshots in the Desktop checkout. |
 
-Android and iOS are the shipping targets. The other Flutter platform directories are development scaffolding. The original design references are in `design/` and the [Phase A handoff](../../Ajerni_Handoff.md).
+Android and iOS are the shipping targets. The unused desktop and web directories were removed on 25 December 2026; `flutter create .` recreates them. The original design references are in `design/` and the [Phase A handoff](../../Ajerni_Handoff.md).
 
 The original Phase A ZIP is a historical snapshot. Its tracked contents can be recovered from the initial Git revision at `1924f92:lib/ajerni_start/Ajerni_Start.zip`. The Desktop checkout also has a private copy under `ajerni documents/repository snapshots/`.
