@@ -155,20 +155,6 @@ Limits:
 - Prices are asking prices from online advertisements. They do not establish market value or accuracy across Amman.
 - This dataset has no rents, so the app gives no rent estimate for an individual home.
 
-## GP1 rental comparison supplement · 24 December 2026
-
-The authenticated POST /api/v1/valuation/estimate can return an optional comparables array alongside an existing neighborhood reference. Both Flutter price screens distinguish the Dawarna benchmark from OpenSooq asking rents. Each supplemental group gives capture date, billing period, ad count and monthly JOD equivalents of the first quartile, median and third quartile. Yearly prices are divided by twelve. They do not establish a minimum contract term. A group matches the area and bedroom count only. Size, furnishing and lease terms can vary.
-
-The private captures contained 920 records across two capture dates and 747 distinct advertisement identifiers. After keeping the most recent row per ad, excluding same-day conflicts and applying the active neighborhood and bedroom list, price and size bounds and a minimum of eight records per date and billing period, 193 ads contributed to 11 groups. No property-level labels or price history were inferred. Ad IDs are not apartment IDs. These descriptive ranges are neither prediction intervals nor individual rent predictions.
-
-Local research setup, from the repository root with an authorized private valuation snapshot and captures outside Git:
-
-    python -B backend/scripts/valuation/comparables.py --snapshot PRIVATE_SNAPSHOT.json --input FIRST.csv SECOND.csv DATED.csv --out .ajerni-local-supabase/comparables.json
-
-Run after preparing the disposable stack. Use the exact header constants SAMPLE and DATED in the importer. The output contains only approved aggregates in integer fils. It uses exclusive creation. Preserve previous outputs privately when refreshing. Start the compiled API through backend/scripts/local.mjs. The file is read at startup only in local development with the loopback Supabase origin. Without it, reference prices still work and the panel stays hidden. To roll back, move the private JSON outside that directory and restart the local API. Never commit the captures, snapshot or research file. A fresh checkout requires locally authorized data to reproduce this optional panel.
-
-Verify with Python unittest discovery under backend/scripts/valuation, node tool/verify.mjs backend ai mobile, and an authenticated check of reference prices. Example on this local snapshot: Khalda, three bedrooms, 20 yearly ads, monthly equivalent median 541.667 JOD and middle half 479.167 to 781.250 JOD. Keep individual rent disabled until verified group identities, usage rights, durations, date splits, support and later performance satisfy the existing criteria.
-
 ## Public data only · 25 December 2026
 
 The current model. It replaces the figures in the open sale dataset section above.
@@ -177,7 +163,7 @@ The current model. It replaces the figures in the open sale dataset section abov
 - 80% of the ads train the model and its ranges, by cross-checking inside that 80%. The other 20% was held back. Similar homes always stay on the same side.
 - The app shows the likely range, about half of comparable ads, and not one exact figure.
 - There is no rent estimate for an individual home. An experiment with advertised rents from a classifieds site was removed, because its terms require express permission for automated collection. The app shows the published Dawarna median by neighborhood and bedrooms, with its source.
-- The optional advertised-rent comparison above needs a private file and stays hidden without it. The GP1 demonstration does not use it.
+- The advertised-rent comparison panel, its server code and its summary script were removed for the same reason.
 
 | Metric on held-back advertisements | Result |
 | --- | ---: |

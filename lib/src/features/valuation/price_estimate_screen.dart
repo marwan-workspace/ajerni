@@ -10,7 +10,13 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../data/repositories/connected_api.dart';
-import 'rent_comparables.dart';
+
+/// Credit link required by the licence of the sale training data. The wording
+/// around it is translated as `marketSaleCredit`.
+const saleDataUrl = 'https://doi.org/10.17632/jc37zs34f5.2';
+
+/// Credit for the published area rents, also required by their licence.
+const rentIndexCredit = 'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/';
 
 /// Amman apartment price estimates from the backend's `/valuation` endpoints.
 /// Needs a real signed-in account, so mock mode shows an explanation instead.
@@ -388,7 +394,6 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                       ] else ...[
                         const SizedBox(height: 8),
                         const SelectableText(rentIndexCredit, textDirection: TextDirection.ltr),
-                        RentComparables(rows: result['comparables']),
                       ],
                       const Divider(height: 22),
                       Text(context.t('marketUncertaintyTitle'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
