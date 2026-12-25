@@ -19,6 +19,7 @@ import type {
   OwnedListingDiscovery,
   OwnedListingSpecs,
 } from './dto/listing-discovery.dto';
+import { DealHome } from './dto/deal-home.dto';
 import {
   JodPrice,
   ListPropertiesQuery,
@@ -228,6 +229,24 @@ export class PropertiesService {
       addressLine: row.address_line,
       status: row.status,
     }));
+  }
+
+  async dealHome(user: AuthenticatedUser, id: string): Promise<DealHome> {
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('read_deal_home', { p_property_id: id });
+    if (error) throwDataApiError(error);
+    if (!data) throw new NotFoundException('Home not found');
+    const { monthlyRent, ...home } = data as Omit<DealHome, 'monthlyRent'> & {
+      monthlyRent: number | null;
+    };
+    const rent = jod(monthlyRent);
+    return {
+      ...(Object.fromEntries(
+        Object.entries(home).filter(([, value]) => value !== null),
+      ) as typeof home),
+      ...(rent ? { monthlyRent: rent } : {}),
+    };
   }
 
   async ownedList(

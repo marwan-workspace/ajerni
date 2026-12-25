@@ -4,25 +4,23 @@ import { LOCAL_SUPABASE_ORIGIN } from '../supabase/supabase-origin';
 import type { ComparableRent, MarketInput } from './property-valuation';
 
 // Only the local developer stack may load this optional research artifact.
-export function localComparables(env: NodeJS.ProcessEnv): unknown {
+export function localComparables(
+  env: NodeJS.ProcessEnv,
+  name = 'comparables.json',
+): unknown {
   if (
     env.NODE_ENV !== 'development' ||
     env.AJERNI_LOCAL_SUPABASE !== 'true' ||
     env.SUPABASE_URL !== LOCAL_SUPABASE_ORIGIN
   )
     return;
-  const file = join(
-    process.cwd(),
-    '..',
-    '.ajerni-local-supabase',
-    'comparables.json',
-  );
+  const file = join(process.cwd(), '..', '.ajerni-local-supabase', name);
   if (!existsSync(file)) return;
   try {
     return JSON.parse(readFileSync(file, 'utf8')) as unknown;
   } catch {
     // The primary benchmark must remain available without the supplement.
-    console.warn('Local rent comparison file unavailable or malformed');
+    console.warn(`Local ${name} unavailable or malformed`);
     return;
   }
 }

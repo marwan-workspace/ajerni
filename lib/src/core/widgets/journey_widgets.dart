@@ -33,10 +33,16 @@ String formatMoment(BuildContext context, DateTime moment) {
   return '${formatDay(context, local)} · $clock';
 }
 
+/// `123456.5` as `123,456.5`.
+String groupDigits(String number) {
+  final parts = number.split('.');
+  return [parts.first.replaceAll(RegExp(r'\B(?=(\d{3})+$)'), ','), ...parts.skip(1)].join('.');
+}
+
 /// Backend money is a decimal string in fils. Whole dinars drop the ".000".
 String formatJod(BuildContext context, String amount) {
   final short = amount.contains('.') ? amount.replaceFirst(RegExp(r'\.?0+$'), '') : amount;
-  return '${ltr(short)} ${context.t('unitJod')}';
+  return '${ltr(groupDigits(short))} ${context.t('unitJod')}';
 }
 
 /// Opens a public listing, from any screen.

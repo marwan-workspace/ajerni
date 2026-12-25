@@ -371,7 +371,11 @@ if __name__ == '__main__':
     parser.add_argument('--rent-holdout', type=Path, help='Separate later rental CSV for acceptance')
     parser.add_argument('--index', type=Path, help='Dawarna attributed aggregate JSON')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--rows', type=Path, help='Also write the sale listings for similar-home matching')
     args = parser.parse_args()
+    if args.rows:
+        args.rows.write_text(json.dumps([[*r[:5], r[7]] for r in read_rows(args.sale, 'sale')[0]],
+                                        allow_nan=False, separators=(',', ':')), encoding='utf-8')
     if bool(args.rent) != bool(args.rent_holdout):
         parser.error('Supply --rent and --rent-holdout together for export')
     result = dict(schema=1, models={})

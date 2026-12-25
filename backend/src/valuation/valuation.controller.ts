@@ -33,6 +33,7 @@ import {
 @Controller('valuation')
 export class ValuationController {
   private readonly comparisons = localComparables(process.env);
+  private readonly sales = localComparables(process.env, 'sales.json');
   constructor(private readonly supabase: SupabaseService) {}
   private async load(): Promise<unknown> {
     // Only the server may read coefficients. No client-supplied filters reach this RPC.
@@ -53,7 +54,7 @@ export class ValuationController {
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({ type: Estimate })
   async estimate(@Body() input: MarketInput) {
-    const estimate = predict(await this.load(), input);
+    const estimate = predict(await this.load(), input, this.sales);
     if (estimate.status === 'benchmark') {
       const rows = rangesFor(this.comparisons, input);
       if (rows.length) estimate.comparables = rows;

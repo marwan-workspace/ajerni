@@ -2348,6 +2348,91 @@
         ]
       }
     },
+    "/api/v1/properties/deals/{id}": {
+      "get": {
+        "operationId": "PropertiesController_dealHome",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DealHome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Properties"
+        ]
+      }
+    },
     "/api/v1/properties/mine": {
       "get": {
         "operationId": "PropertiesController_ownedList",
@@ -13894,6 +13979,26 @@
           "count": {
             "type": "number"
           },
+          "bedrooms": {
+            "type": "number"
+          },
+          "similarCount": {
+            "type": "number"
+          },
+          "similarLowerJod": {
+            "type": "number"
+          },
+          "similarUpperJod": {
+            "type": "number"
+          },
+          "similarScope": {
+            "type": "string",
+            "enum": [
+              "matching",
+              "close",
+              "similar_areas"
+            ]
+          },
           "jod": {
             "type": "number"
           },
@@ -14571,6 +14676,44 @@
         "required": [
           "items",
           "nextCursor"
+        ]
+      },
+      "DealHome": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "neighborhood": {
+            "type": "string"
+          },
+          "bedrooms": {
+            "type": "number"
+          },
+          "bathrooms": {
+            "type": "number"
+          },
+          "areaSqm": {
+            "type": "number"
+          },
+          "monthlyRent": {
+            "$ref": "#/components/schemas/JodPrice"
+          },
+          "cover": {
+            "type": "string",
+            "description": "Cover photo, base64 WebP"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city"
         ]
       },
       "OwnedProperty": {

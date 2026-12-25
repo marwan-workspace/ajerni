@@ -17,11 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-http.Response _json(Object data) => http.Response(
-  jsonEncode(data),
-  200,
-  headers: {'content-type': 'application/json'},
-);
+http.Response _json(Object data) => http.Response(jsonEncode(data), 200, headers: {'content-type': 'application/json'});
 
 Future<void> _open(
   WidgetTester tester,
@@ -62,9 +58,7 @@ Future<void> _open(
     ],
   );
   addTearDown(container.dispose);
-  await container
-      .read(authControllerProvider.notifier)
-      .signIn('tenant@example.test', 'pw', role: UserRole.tenant);
+  await container.read(authControllerProvider.notifier).signIn('tenant@example.test', 'pw', role: UserRole.tenant);
 
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -73,10 +67,7 @@ Future<void> _open(
         theme: AppTheme.build(locale),
         locale: locale,
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
+        localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
         home: const ValuationScreen(),
       ),
     ),
@@ -96,7 +87,14 @@ void main() {
     await _open(
       tester,
       const Locale('en'),
-      [{'name': 'Khalda', 'mode': 'reference', 'bedrooms': [2], 'conditions': <String>[]}],
+      [
+        {
+          'name': 'Khalda',
+          'mode': 'reference',
+          'bedrooms': [2],
+          'conditions': <String>[],
+        },
+      ],
       {
         'status': 'benchmark',
         'mode': 'reference',
@@ -104,7 +102,14 @@ void main() {
         'count': 12,
         'asOf': '2026-10-10',
         'comparables': [
-          {'billing': 'yearly', 'asOf': '2026-12-24', 'count': 20, 'lowerJod': 420.833, 'medianJod': 541.667, 'upperJod': 650},
+          {
+            'billing': 'yearly',
+            'asOf': '2026-12-24',
+            'count': 20,
+            'lowerJod': 420.833,
+            'medianJod': 541.667,
+            'upperJod': 650,
+          },
         ],
       },
     );
@@ -114,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Advertised asking rents'), findsOneWidget);
-    expect(find.textContaining('541.667'), findsOneWidget);
+    expect(find.textContaining('542'), findsOneWidget);
     expect(find.textContaining('Dawarna'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -123,7 +128,16 @@ void main() {
     await _open(
       tester,
       const Locale('ar'),
-      [{'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300}],
+      [
+        {
+          'name': 'Khalda',
+          'mode': 'sale',
+          'bedrooms': [3],
+          'conditions': ['10-19'],
+          'minArea': 80,
+          'maxArea': 300,
+        },
+      ],
       {
         'status': 'estimate',
         'mode': 'sale',
@@ -150,20 +164,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('92593'), findsNothing, reason: 'the answer is a range, not one exact figure');
-    expect(find.textContaining('81000 – 106000'), findsOneWidget);
+    expect(find.textContaining('81,000 – 106,000'), findsOneWidget);
     expect(find.textContaining('بيانات البيع'), findsOneWidget);
     expect(find.text('https://doi.org/10.17632/jc37zs34f5.2'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a sale estimate shows the published area rent, not a rent estimate', (tester) async {
-    const sale = {'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3, 5], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300};
+    const sale = {
+      'name': 'Khalda',
+      'mode': 'sale',
+      'bedrooms': [3, 5],
+      'conditions': ['10-19'],
+      'minArea': 80,
+      'maxArea': 300,
+    };
     await _open(
       tester,
       const Locale('en'),
       [
         sale,
-        {'name': 'Khalda', 'mode': 'reference', 'bedrooms': [3], 'conditions': <String>[]},
+        {
+          'name': 'Khalda',
+          'mode': 'reference',
+          'bedrooms': [3],
+          'conditions': <String>[],
+        },
       ],
       {
         'status': 'estimate',
@@ -177,6 +203,8 @@ void main() {
       },
       areaRent: {'status': 'benchmark', 'mode': 'reference', 'jod': 655, 'count': 41, 'asOf': '2026-10-10'},
     );
+    await tester.tap(find.text('Sale price'));
+    await tester.pumpAndSettle();
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), '10–19 years');
@@ -192,23 +220,71 @@ void main() {
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '5');
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('81000 – 106000'), findsOneWidget);
-    expect(find.textContaining('No rent median'), findsOneWidget);
+    expect(find.textContaining('81,000 – 106,000'), findsOneWidget);
+    expect(find.text('Typical monthly rent in this area'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('switching from rent to sale adds size and more bedrooms', (tester) async {
+  testWidgets('similar homes show a readable price, lowest and highest', (tester) async {
     await _open(
       tester,
       const Locale('en'),
       [
-        {'name': 'Khalda', 'mode': 'sale', 'bedrooms': [2, 3, 4, 5], 'conditions': ['new'], 'minArea': 95, 'maxArea': 500},
-        {'name': 'Khalda', 'mode': 'reference', 'bedrooms': [1, 2, 3], 'conditions': <String>[]},
+        {
+          'name': 'Khalda',
+          'mode': 'sale',
+          'bedrooms': [3],
+          'conditions': ['10-19'],
+          'minArea': 80,
+          'maxArea': 300,
+        },
       ],
-      {},
+      {
+        'status': 'estimate',
+        'mode': 'sale',
+        'jod': 112400,
+        'similarCount': 9,
+        'similarLowerJod': 85000,
+        'similarUpperJod': 150000,
+        'similarScope': 'matching',
+        'maeJod': 20559,
+      },
     );
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
-    await tester.tap(find.text('Area rents'));
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), '10–19 years');
+    await tester.enterText(find.byType(TextField), '170');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show asking price'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('112,000'), findsOneWidget);
+    expect(find.textContaining('85,000'), findsOneWidget);
+    expect(find.textContaining('150,000'), findsOneWidget);
+    expect(find.textContaining('matching homes in Khalda'), findsOneWidget);
+    expect(find.textContaining('20559'), findsNothing, reason: 'test statistics stay out of the app');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('switching from rent to sale adds size and more bedrooms', (tester) async {
+    await _open(tester, const Locale('en'), [
+      {
+        'name': 'Khalda',
+        'mode': 'sale',
+        'bedrooms': [2, 3, 4, 5],
+        'conditions': ['new'],
+        'minArea': 95,
+        'maxArea': 500,
+      },
+      {
+        'name': 'Khalda',
+        'mode': 'reference',
+        'bedrooms': [1, 2, 3],
+        'conditions': <String>[],
+      },
+    ], {});
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
+    await tester.tap(find.text('Monthly rent'));
     await tester.pumpAndSettle();
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
     expect(find.byType(TextField), findsNothing);
@@ -222,7 +298,7 @@ void main() {
     expect(find.text('5'), findsOneWidget);
 
     // Rent has no figure for five bedrooms, so that choice is cleared.
-    await tester.tap(find.text('Area rents'));
+    await tester.tap(find.text('Monthly rent'));
     await tester.pumpAndSettle();
     expect(find.text('5'), findsNothing);
     expect(find.text('Khalda'), findsOneWidget);
@@ -230,23 +306,28 @@ void main() {
   });
 
   testWidgets('sale details offered by the model are asked for in Arabic', (tester) async {
-    await _open(
-      tester,
-      const Locale('ar'),
-      [{'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300,
-        'extras': {'floor': ['ground'], 'facing': ['west']}}],
-      {},
-    );
+    await _open(tester, const Locale('ar'), [
+      {
+        'name': 'Khalda',
+        'mode': 'sale',
+        'bedrooms': [3],
+        'conditions': ['10-19'],
+        'minArea': 80,
+        'maxArea': 300,
+        'extras': {
+          'floor': ['ground'],
+          'facing': ['west'],
+        },
+      },
+    ], {});
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'خلدا');
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), '١٠–١٩ سنة');
     await tester.enterText(find.byType(TextField), '170');
     await tester.pumpAndSettle();
-    expect(find.text('اتجاه الواجهة (اختياري)'), findsOneWidget);
+    expect(find.text('تفاصيل اختيارية'), findsOneWidget);
     bool ready() => tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed != null;
-    expect(ready(), isFalse, reason: 'the floor is still missing');
-    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(2), 'أرضي');
-    expect(ready(), isTrue, reason: 'facing may stay empty');
+    expect(ready(), isTrue, reason: 'floor and facing may stay empty');
     expect(tester.takeException(), isNull);
   });
 }

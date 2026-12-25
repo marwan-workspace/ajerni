@@ -4,6 +4,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
+import '../../core/widgets/journey_widgets.dart';
 
 /// Credit link required by the licence of the sale training data. The wording
 /// around it is translated as `marketSaleCredit`.
@@ -40,30 +41,24 @@ class RentComparables extends StatelessWidget {
               median <= upper &&
               upper.isFinite) {
         final parsed = DateTime.tryParse(date);
-        if (parsed == null ||
-            parsed.toIso8601String().split('T').first != date) {
+        if (parsed == null || parsed.toIso8601String().split('T').first != date) {
           continue;
         }
         groups.addAll([
           const SizedBox(height: 12),
           Text(
-            context.t(
-              billing == 'yearly' ? 'marketYearlyAds' : 'marketMonthlyAds',
-            ),
+            context.t(billing == 'yearly' ? 'marketYearlyAds' : 'marketMonthlyAds'),
             style: context.type.chip.copyWith(fontWeight: FontWeight.w700),
           ),
           Text(
-            "${context.t('marketMedianRent')}: ${ltr('$median')} ${context.t('marketMonthly')}",
+            "${context.t('marketMedianRent')}: ${ltr(groupDigits('${median.round()}'))} ${context.t('marketMonthly')}",
             style: context.type.body,
           ),
           Text(
-            "${context.t('marketMiddleHalf')}: ${ltr('$lower – $upper')} ${context.t('unitJod')}",
+            "${context.t('marketMiddleHalf')}: ${ltr("${groupDigits('${lower.round()}')} – ${groupDigits('${upper.round()}')}")} ${context.t('unitJod')}",
             style: context.type.body,
           ),
-          Text(
-            "${context.t('marketObservations')}: ${ltr('$count')} · ${ltr(date)}",
-            style: context.type.small,
-          ),
+          Text("${context.t('marketObservations')}: ${ltr('$count')}", style: context.type.small),
         ]);
       }
     }
@@ -71,24 +66,13 @@ class RentComparables extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(12)),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                context.t('marketComparableTitle'),
-                style: context.type.body.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.t('marketComparableNote'),
-                style: context.type.small,
-              ),
+              Text(context.t('marketComparableTitle'), style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
               ...groups,
             ],
           ),

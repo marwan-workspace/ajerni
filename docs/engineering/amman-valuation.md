@@ -198,3 +198,15 @@ python backend/scripts/valuation/open_sale_import.py residential_for_sale_jordan
 python backend/scripts/valuation/clean_sales.py --input .ajerni-tools/open-sale.csv --out .ajerni-tools/open-sale-clean.csv
 python backend/scripts/valuation/train.py --sale .ajerni-tools/open-sale-clean.csv --index "$indexJson" --out .ajerni-tools/market.json
 ```
+
+## Similar homes (25 December 2026)
+
+Sale estimates also look up what similar homes were advertised for. `train.py --rows` writes the public
+listings to the ignored `.ajerni-local-supabase/sales.json`. Homes are matched on neighborhood, bedrooms,
+size, age and the optional details, which are relaxed in a fixed order until five match; with too few,
+areas with a similar price per square metre are used. The app shows the lowest and highest matching asking
+prices. The headline is half the median of those prices, each moved to the asked size and details by the
+model, and half the model. Chosen on training folds, then scored once on the 505 priced holdout ads:
+median error 12.3%, mean error 21,833 JOD (model alone 12.3% and 21,751). A plain average of matching ads
+was worse (15.9% and 26,560 JOD), so it is not used. Rent has no individual listings here, so the app shows
+area figures and, when a bedroom count is missing, the closest one. Test statistics are no longer shown in the app.

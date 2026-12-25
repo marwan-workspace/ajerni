@@ -42,6 +42,7 @@ import {
   PropertyPage,
   PublicProperty,
 } from './dto/public-property.dto';
+import { DealHome } from './dto/deal-home.dto';
 import { PropertiesService } from './properties.service';
 
 @ApiTags('Properties')
@@ -61,6 +62,19 @@ export class PropertiesController {
   @ApiOkResponse({ type: PublicProperty })
   find(@Param('id', new ParseUUIDPipe()) id: string): Promise<PublicProperty> {
     return this.properties.find(id);
+  }
+
+  @Get('deals/:id')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(SupabaseAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: DealHome })
+  @ApiUnauthorizedResponse({ type: ApiErrorResponse })
+  dealHome(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DealHome> {
+    return this.properties.dealHome(req.user, id);
   }
 
   @Get('mine')
@@ -181,7 +195,8 @@ export class PropertiesController {
   @UseGuards(SupabaseAuthGuard)
   @ApiBearerAuth()
   @ApiNoContentResponse({
-    description: 'Moved an available listing back to draft or acknowledged an exact retry',
+    description:
+      'Moved an available listing back to draft or acknowledged an exact retry',
   })
   @ApiUnauthorizedResponse({ type: ApiErrorResponse })
   @ApiConflictResponse({ type: ApiErrorResponse })
@@ -199,7 +214,8 @@ export class PropertiesController {
   @UseGuards(SupabaseAuthGuard)
   @ApiBearerAuth()
   @ApiNoContentResponse({
-    description: 'Restored an archived listing to draft or acknowledged an exact retry',
+    description:
+      'Restored an archived listing to draft or acknowledged an exact retry',
   })
   @ApiUnauthorizedResponse({ type: ApiErrorResponse })
   @ApiConflictResponse({ type: ApiErrorResponse })

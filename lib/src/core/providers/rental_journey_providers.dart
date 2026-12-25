@@ -34,9 +34,7 @@ final rentalOffersProvider = FutureProvider<List<RentalOffer>>((ref) async {
 /// One offer with its full history of terms.
 final rentalOfferProvider = FutureProvider.autoDispose.family<RentalOffer, String>((ref, id) {
   ref.watch(authControllerProvider.select((user) => user.id));
-  return ref
-      .read(authControllerProvider.notifier)
-      .authenticated((account) => RentalOffersRepository(account).get(id));
+  return ref.read(authControllerProvider.notifier).authenticated((account) => RentalOffersRepository(account).get(id));
 });
 
 final rentalContractsProvider = FutureProvider<List<RentalContract>>((ref) async {
@@ -79,6 +77,20 @@ final journeyHomeProvider = FutureProvider.family<Listing?, String>((ref, id) as
     // Fall through to the private and remembered copies.
   }
   if (!auth.isConnected) return null;
+  // The two sides of an offer or contract still get the name and cover photo.
+  try {
+    final row = await auth.authenticated(
+      (account) async => readApiObject(await account.sendAuthenticated('GET', ['properties', 'deals', id])),
+    );
+    final cover = row['cover'] as String?;
+    final home = listingFromBackend({
+      ...row,
+      if (cover != null) 'coverPhotoId': 'data:image/webp;base64,$cover',
+    }, photoUrlBuilder: (_, photo) => photo);
+    if (home != null) return home;
+  } on Exception {
+    // Not part of a deal about this home.
+  }
   try {
     final row = await auth.authenticated(
       (account) async => readApiObject(await account.sendAuthenticated('GET', ['properties', 'mine', id])),
