@@ -319,6 +319,8 @@ const Map<String, String> enStrings = {
   'addPhoto': 'Add photo',
   'titleLabel': 'Listing title',
   'locationFieldLabel': 'Location',
+  'myLocation': 'My location',
+  'locationUnavailable': 'Your location is not available. The map shows central Amman.',
   'priceLabelField': 'Monthly rent (JOD)',
   'hiddenMinPrice': 'Hidden minimum price (JOD)',
   'hiddenMinPriceHint': 'Only you see this. Offers below it never reach you.',
@@ -733,7 +735,7 @@ const Map<String, String> enStrings = {
   'privacy_location':
       'Location',
   'privacyBody_location':
-      'Used only if you allow it, to show homes near you. Ajerni does not send your location to its server. The map itself is provided by Google.',
+      'Used only if you allow it, to show homes near you. Ajerni does not send your location to its server. The map comes from OpenStreetMap, which sees the area you view.',
   'privacy_camera':
       'Camera and photos',
   'privacyBody_camera':

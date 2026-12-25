@@ -309,6 +309,8 @@ const Map<String, String> arStrings = {
   'addPhoto': 'إضافة صورة',
   'titleLabel': 'عنوان الإعلان',
   'locationFieldLabel': 'الموقع',
+  'myLocation': 'موقعي',
+  'locationUnavailable': 'تعذّر تحديد موقعك. تعرض الخريطة وسط عمّان.',
   'priceLabelField': 'الإيجار الشهري (دينار)',
   'hiddenMinPrice': 'الحد الأدنى للسعر (مخفي، دينار)',
   'hiddenMinPriceHint': 'أنت فقط من يرى هذا. العروض الأقل منه لا تصلك أبداً.',
@@ -723,7 +725,7 @@ const Map<String, String> arStrings = {
   'privacy_location':
       'الموقع',
   'privacyBody_location':
-      'يُستخدم فقط إذا سمحت بذلك، لعرض البيوت القريبة منك. لا يرسل أجرني موقعك إلى خادمه. الخريطة نفسها مقدَّمة من Google.',
+      'يُستخدم فقط إذا سمحت بذلك، لعرض البيوت القريبة منك. لا يرسل أجرني موقعك إلى خادمه. الخريطة من OpenStreetMap، ويصل إليها موقع المنطقة التي تتصفحها.',
   'privacy_camera':
       'الكاميرا والصور',
   'privacyBody_camera':

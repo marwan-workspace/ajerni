@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../data/models/listing.dart';
@@ -19,7 +20,6 @@ const Map<String, (double, double)> _ammanNeighborhoodCentroids = {
 /// neighborhood are available, and as the default map/radius center when
 /// the device location cannot be read.
 const (double, double) ammanFallback = (31.9539, 35.9106);
-const (double, double) _ammanFallback = ammanFallback;
 
 /// Resolves the device's current position, falling back to Amman's city
 /// center if location services/permissions are unavailable.
@@ -35,7 +35,10 @@ Future<(double, double)> currentOrFallbackLocation() async {
       return ammanFallback;
     }
     final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
+      // Read from Android directly, so Google's "Location Accuracy" prompt never appears.
+      locationSettings: defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(accuracy: LocationAccuracy.medium, forceLocationManager: true)
+          : const LocationSettings(accuracy: LocationAccuracy.medium),
     ).timeout(const Duration(seconds: 8));
     return (position.latitude, position.longitude);
   } catch (_) {
@@ -52,7 +55,7 @@ Future<(double, double)> currentOrFallbackLocation() async {
   }
   final byArea = _ammanNeighborhoodCentroids[listing.areaEn];
   if (byArea != null) return byArea;
-  return _ammanFallback;
+  return ammanFallback;
 }
 
 /// Distance between a listing and a point, in kilometers.
