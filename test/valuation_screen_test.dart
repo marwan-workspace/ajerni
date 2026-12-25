@@ -1,5 +1,5 @@
 // The price screen against a fake backend: the rent reference shows the
-// area comparables, and the sale estimate shows the dataset credit in Arabic.
+// area rent figure, and the sale estimate shows the dataset credit in Arabic.
 import 'dart:convert';
 
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
@@ -83,7 +83,7 @@ Future<void> _pick<T>(WidgetTester tester, Finder dropdown, String option) async
 }
 
 void main() {
-  testWidgets('rent reference shows the area comparables', (tester) async {
+  testWidgets('rent shows the area figure and says it is not an estimate', (tester) async {
     await _open(
       tester,
       const Locale('en'),
@@ -101,16 +101,6 @@ void main() {
         'jod': 375,
         'count': 12,
         'asOf': '2026-10-10',
-        'comparables': [
-          {
-            'billing': 'yearly',
-            'asOf': '2026-12-24',
-            'count': 20,
-            'lowerJod': 420.833,
-            'medianJod': 541.667,
-            'upperJod': 650,
-          },
-        ],
       },
     );
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
@@ -118,8 +108,8 @@ void main() {
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Advertised asking rents'), findsOneWidget);
-    expect(find.textContaining('542'), findsOneWidget);
+    expect(find.textContaining('not an estimate for your home'), findsOneWidget);
+    expect(find.textContaining('Few ads here'), findsOneWidget);
     expect(find.textContaining('Dawarna'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -164,7 +154,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('92593'), findsNothing, reason: 'the answer is a range, not one exact figure');
-    expect(find.textContaining('81,000 – 106,000'), findsOneWidget);
+    expect(find.textContaining('81,000'), findsOneWidget);
+    expect(find.textContaining('106,000'), findsOneWidget);
     expect(find.textContaining('بيانات البيع'), findsOneWidget);
     expect(find.text('https://doi.org/10.17632/jc37zs34f5.2'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -220,7 +211,8 @@ void main() {
     await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '5');
     await tester.tap(find.text('Show asking price'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('81,000 – 106,000'), findsOneWidget);
+    expect(find.textContaining('81,000'), findsOneWidget);
+    expect(find.textContaining('106,000'), findsOneWidget);
     expect(find.text('Typical monthly rent in this area'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -243,6 +235,8 @@ void main() {
         'status': 'estimate',
         'mode': 'sale',
         'jod': 112400,
+        'typicalLowerJod': 99000,
+        'typicalUpperJod': 127000,
         'similarCount': 9,
         'similarLowerJod': 85000,
         'similarUpperJod': 150000,
@@ -262,6 +256,7 @@ void main() {
     expect(find.textContaining('85,000'), findsOneWidget);
     expect(find.textContaining('150,000'), findsOneWidget);
     expect(find.textContaining('matching homes in Khalda'), findsOneWidget);
+    expect(find.textContaining('About half of similar ads'), findsOneWidget);
     expect(find.textContaining('20559'), findsNothing, reason: 'test statistics stay out of the app');
     expect(tester.takeException(), isNull);
   });

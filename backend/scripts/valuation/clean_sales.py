@@ -10,7 +10,10 @@ import csv
 import re
 from collections import Counter
 
-from comparables import ALIASES  # one spelling per area, shared with the rent index
+# One spelling per area, shared with the rent index.
+ALIASES = {'Al Rabiah': 'Al Rabieh', 'Shmaisani': 'Shmeisani', 'Swefieh': 'Sweifieh',
+           'Um Uthaiena': 'Um Uthaina', 'Um El Summaq': 'Um As-Summaq',
+           'Jabal Al-Lweibdeh': 'Jabal Al-Weibdeh'}
 
 FIELDS = ['property_type', 'city', 'price', 'neighborhood', 'surface_area',
           'bedrooms', 'building_age', 'scraped_at',

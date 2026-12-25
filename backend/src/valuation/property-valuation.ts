@@ -95,25 +95,13 @@ export class MarketArea {
   extras?: Record<string, string[]>;
 }
 
-export class ComparableRent {
-  @ApiProperty() asOf!: string;
-  @ApiProperty({ enum: ['yearly', 'monthly'] }) billing!: 'yearly' | 'monthly';
-  @ApiProperty() count!: number;
-  @ApiProperty() lowerJod!: number;
-  @ApiProperty() medianJod!: number;
-  @ApiProperty() upperJod!: number;
-}
-
 export class Estimate {
-  @ApiPropertyOptional({ type: [ComparableRent] })
-  comparables?: ComparableRent[];
   @ApiProperty({ enum: ['estimate', 'benchmark', 'insufficient_data'] })
   status!: 'estimate' | 'benchmark' | 'insufficient_data';
   @ApiProperty({ enum: modes }) mode!: (typeof modes)[number];
   @ApiPropertyOptional() asOf?: string;
   @ApiPropertyOptional() revision?: string;
   @ApiPropertyOptional() count?: number;
-  @ApiPropertyOptional() bedrooms?: number;
   @ApiPropertyOptional() similarCount?: number;
   @ApiPropertyOptional() similarLowerJod?: number;
   @ApiPropertyOptional() similarUpperJod?: number;
@@ -377,36 +365,6 @@ function likelyRange(m: Model, price: number) {
   };
 }
 
-// Undefined when the model never learned the area, rooms or age asked about.
-function modelPrice(
-  w: Record<string, number>,
-  name: string,
-  areaSqm: number,
-  bedrooms: number,
-  condition: string,
-  extras: Partial<Record<string, string>>,
-): number | undefined {
-  let detail = 0;
-  for (const key of extraKeys) {
-    const value = extras[key];
-    if (value) detail += w[key + ':' + value] ?? 0;
-  }
-  // A listed size that includes a terrace or garden is worth less per extra metre.
-  if (extras.outdoor === 'yes')
-    detail += (w.outdoorSize ?? 0) * Math.log(areaSqm / 150);
-  const price =
-    areaSqm *
-    Math.exp(
-      w.bias +
-        w.area * Math.log(areaSqm / 150) +
-        w['district:' + name] +
-        w['rooms:' + bedrooms] +
-        w['condition:' + condition] +
-        detail,
-    );
-  return Number.isFinite(price) ? price : undefined;
-}
-
 export function predict(
   s: unknown,
   input: MarketInput,
@@ -423,13 +381,14 @@ export function predict(
       areaSqm !== undefined
     )
       return empty;
-    // Without a figure for these bedrooms, the closest size in the same area.
-    const row = s.index.entries
-      .filter((x) => x.area === neighborhood && x.count >= 8 && x.median > 0)
-      .sort(
-        (a, b) =>
-          Math.abs(a.bedrooms - bedrooms) - Math.abs(b.bedrooms - bedrooms),
-      )[0];
+    // No figure for these bedrooms means no answer, not the nearest size.
+    const row = s.index.entries.find(
+      (x) =>
+        x.area === neighborhood &&
+        x.bedrooms === bedrooms &&
+        x.count >= 8 &&
+        x.median > 0,
+    );
     if (!row) return empty;
     return {
       status: 'benchmark',
@@ -437,7 +396,6 @@ export function predict(
       revision,
       asOf: s.index.asOf,
       count: row.count,
-      bedrooms: row.bedrooms,
       jod: row.median,
     };
   }
@@ -461,15 +419,28 @@ export function predict(
     if (value === undefined || value === null) continue;
     if (!m.extras?.[key]?.includes(value)) return empty;
   }
-  const price = modelPrice(
-    w,
-    neighborhood,
-    areaSqm,
-    bedrooms,
-    condition,
-    input as unknown as Partial<Record<string, string>>,
-  );
-  if (price === undefined) return empty;
+  let detail = 0;
+  for (const key of extraKeys) {
+    const value = input[key];
+    if (value) detail += w[key + ':' + value] ?? 0;
+  }
+  // A listed size that includes a terrace or garden is worth less per extra metre.
+  if (input.outdoor === 'yes')
+    detail += (w.outdoorSize ?? 0) * Math.log(areaSqm / 150);
+  const price =
+    areaSqm *
+    Math.exp(
+      w.bias +
+        w.area * Math.log(areaSqm / 150) +
+        w['district:' + neighborhood] +
+        w['rooms:' + bedrooms] +
+        w['condition:' + condition] +
+        detail,
+    );
+  // With listings at hand, a home unlike any of them gets no price.
+  const similar =
+    mode === 'sale' ? similarHomes(sales, input) : undefined;
+  if (mode === 'sale' && Array.isArray(sales) && !similar) return empty;
   const factor = Math.exp(m.radius);
   if (!Number.isFinite(price * factor) || price < 1) return empty;
   // Rent has a mandatory later, disjoint evaluation. Keep asOf tied
@@ -492,8 +463,6 @@ export function predict(
     totalTestRows: testRows,
     coveragePercent,
     ...likely,
-    ...(mode === 'sale'
-      ? similarHomes(sales, input, price, (...home) => modelPrice(w, ...home))
-      : undefined),
+    ...similar,
   };
 }

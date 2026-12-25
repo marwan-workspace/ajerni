@@ -11,7 +11,12 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../data/repositories/connected_api.dart';
-import 'rent_comparables.dart';
+
+/// Credit link required by the licence of the sale data; the wording around it is `marketSaleCredit`.
+const saleDataUrl = 'https://doi.org/10.17632/jc37zs34f5.2';
+
+/// Credit for the published area rents, also required by their licence.
+const rentIndexCredit = 'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/';
 
 /// Amman apartment price estimates from the backend's `/valuation` endpoints.
 /// Needs a real signed-in account, so mock mode shows an explanation instead.
@@ -120,14 +125,6 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     }
   }
 
-  /// The likely range when the server gives one, rounded so it does not read as
-  /// exact. A published median has no range and stays one figure.
-  String _headline(Map<String, dynamic> estimate) {
-    final low = estimate['typicalLowerJod'] as num?, high = estimate['typicalUpperJod'] as num?;
-    if (low == null || high == null) return _money(estimate['jod'] as num);
-    return '${_money(low)} – ${_money(high)}';
-  }
-
   /// Sale prices to the nearest thousand, rents to the dinar, with commas.
   String _money(num jod) {
     final step = jod >= 5000 ? 1000 : 1;
@@ -140,48 +137,53 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     final big = context.type.priceMedium.copyWith(color: AppColors.green, fontSize: 30);
     final unit = context.t(sale ? 'unitJod' : 'marketMonthly');
     final place = placeName(_district ?? '', arabic: Localizations.localeOf(context).languageCode == 'ar');
+    // Ads behind the figure for this neighborhood; under 30 is thin.
+    final ads = result['count'] as int?;
+    String money(String key) => ltr(_money(result[key] as num));
     return [
       Text(context.t(sale ? 'marketEstimatedPrice' : 'marketTypicalRent'), style: context.type.small),
-      Text('${ltr(similar == null ? _headline(result) : _money(result['jod'] as num))} $unit', style: big),
-      if (similar != null) ...[
+      Text('${money('jod')} $unit', style: big),
+      if (result['typicalLowerJod'] != null && result['typicalUpperJod'] != null) ...[
         const SizedBox(height: 10),
         Row(
           children: [
             for (final (label, key) in const [
-              ('marketLowest', 'similarLowerJod'),
-              ('marketHighest', 'similarUpperJod'),
+              ('marketLowest', 'typicalLowerJod'),
+              ('marketHighest', 'typicalUpperJod'),
             ])
               Expanded(
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: StatTile(
-                    label: context.t(label),
-                    value: '${ltr(_money(result[key] as num))} ${context.t('unitJod')}',
-                  ),
+                  child: StatTile(label: context.t(label), value: '${money(key)} ${context.t('unitJod')}'),
                 ),
               ),
           ],
         ),
         const SizedBox(height: 6),
+        Text(context.t('marketRangeNote'), style: context.type.small),
+      ],
+      if (similar != null) ...[
+        const SizedBox(height: 10),
         Text(
           context
               .t('marketSimilar_${result['similarScope']}')
               .replaceFirst('{count}', ltr('$similar'))
-              .replaceFirst('{area}', place),
-          style: context.type.small,
+              .replaceFirst('{area}', place)
+              .replaceFirst('{low}', money('similarLowerJod'))
+              .replaceFirst('{high}', money('similarUpperJod')),
+          style: context.type.body,
         ),
+        // Better said out loud than left for the reader to spot.
+        if ((result['jod'] as num) < (result['similarLowerJod'] as num) ||
+            (result['jod'] as num) > (result['similarUpperJod'] as num))
+          Text(context.t('marketDisagrees'), style: context.type.body),
       ],
       if (benchmark) ...[
-        Text("${context.t('marketObservations')}: ${ltr('${result['count']}')}", style: context.type.small),
-        if (result['bedrooms'] != null && result['bedrooms'] != _beds)
-          Text(
-            context.t('marketClosestBeds').replaceFirst('{count}', ltr('${result['bedrooms']}')),
-            style: context.type.body,
-          ),
-        RentComparables(rows: result['comparables']),
+        Text(context.t('marketAreaNote'), style: context.type.body),
+        Text("${context.t('marketObservations')}: ${ltr('$ads')}", style: context.type.small),
       ],
-      if (result['rent'] case final Map<String, dynamic> rent
-          when rent['bedrooms'] == null || rent['bedrooms'] == _beds) ...[
+      if (ads != null && ads < 30) Text(context.t('marketFewAds'), style: context.type.body),
+      if (result['rent'] case final Map<String, dynamic> rent) ...[
         const Divider(height: 22),
         Text(context.t('marketAreaRent'), style: context.type.small),
         Text(
@@ -373,7 +375,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
               const SizedBox(height: 6),
               Text(context.t('marketUnsupportedAreaHint'), style: context.type.small),
               if (area != null) ...[
-                // Rent answers with the closest size it has, so every common size is offered.
+                // Every common size is offered; rent says so when it has no figure.
                 _choice<int>(
                   'marketBeds',
                   _beds,

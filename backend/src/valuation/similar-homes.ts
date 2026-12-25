@@ -5,7 +5,6 @@ import type { MarketInput } from './property-valuation';
 type Extras = Record<string, string>;
 type Home = [string, number, number, string, number, Extras];
 export interface Similar {
-  jod: number;
   similarCount: number;
   similarLowerJod: number;
   similarUpperJod: number;
@@ -53,14 +52,6 @@ function median(values: number[]): number {
 export function similarHomes(
   data: unknown,
   input: MarketInput,
-  target: number,
-  estimate: (
-    name: string,
-    area: number,
-    bedrooms: number,
-    age: string,
-    extras: Extras,
-  ) => number | undefined,
 ): Similar | undefined {
   if (!Array.isArray(data)) return;
   const homes = (data as unknown[]).filter(isHome);
@@ -103,15 +94,7 @@ export function similarHomes(
     scope = 'similar_areas';
     if (found.length < enough) return;
   }
-  // Each home's price is moved to the asked size and details with the model.
-  const adjusted = found.flatMap((h) => {
-    const own = estimate(h[0], h[1], h[2], h[3], h[5]);
-    return own ? [(h[4] * target) / own] : [];
-  });
-  if (!adjusted.length) return;
   return {
-    // Half similar homes, half model: the best mix on the training ads.
-    jod: Math.round((median(adjusted) + target) / 2),
     similarCount: found.length,
     similarLowerJod: Math.min(...found.map((h) => h[4])),
     similarUpperJod: Math.max(...found.map((h) => h[4])),
