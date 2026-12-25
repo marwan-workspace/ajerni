@@ -122,7 +122,6 @@ export class Estimate {
   @ApiPropertyOptional() tested?: number;
   @ApiPropertyOptional() totalTestRows?: number;
   @ApiPropertyOptional() coveragePercent?: number;
-  @ApiPropertyOptional() early?: boolean;
 }
 
 interface Evaluation {
@@ -135,8 +134,6 @@ interface Evaluation {
 }
 interface Model {
   kind: 'sale' | 'rent';
-  // A small one-off rent sample: cross-checked only, and labelled as early.
-  early?: boolean;
   asOf: string;
   metrics: Evaluation;
   laterHoldout?: Evaluation;
@@ -214,9 +211,7 @@ function eligible(model: unknown, mode: string): model is Model {
     !record(model.segments)
   )
     return false;
-  if (mode === 'rent' && model.early === true) {
-    if (!count(model.training, 100)) return false;
-  } else if (mode === 'rent') {
+  if (mode === 'rent') {
     const later = model.laterHoldout;
     if (
       !count(model.training, 100) ||
@@ -242,7 +237,7 @@ function eligible(model: unknown, mode: string): model is Model {
   const extras: unknown = model.extras;
   if (
     extras !== undefined &&
-    ((mode !== 'sale' && model.early !== true) ||
+    (mode !== 'sale' ||
       !record(extras) ||
       !Object.entries(extras).every(
         ([key, values]) =>
@@ -255,12 +250,10 @@ function eligible(model: unknown, mode: string): model is Model {
       ))
   )
     return false;
-  // An early rent segment counts the whole rental sample, not one neighborhood.
-  const segmentMin = mode === 'rent' && model.early === true ? 100 : 8;
   return Object.entries(model.segments).every(
     ([name, g]) =>
       record(g) &&
-      count(g.count, segmentMin) &&
+      count(g.count, 8) &&
       count(g.minArea, 40) &&
       count(g.maxArea, g.minArea) &&
       g.maxArea <= 500 &&
@@ -426,8 +419,7 @@ export function predict(s: unknown, input: MarketInput): Estimate {
   if (!Number.isFinite(price * factor) || price < 1) return empty;
   // Rent has a mandatory later, disjoint evaluation. Keep asOf tied
   // to the development snapshot, which supplied the actual coefficients.
-  const early = mode === 'rent' && m.early === true;
-  const evidence = mode === 'rent' && !early ? m.laterHoldout : m.metrics;
+  const evidence = mode === 'rent' ? m.laterHoldout : m.metrics;
   if (!evidence) return empty;
   const { maeJod, supported, testRows, coveragePercent } = evidence;
   const likely = likelyRange(m, price);
@@ -445,6 +437,5 @@ export function predict(s: unknown, input: MarketInput): Estimate {
     totalTestRows: testRows,
     coveragePercent,
     ...likely,
-    ...(early ? { early } : {}),
   };
 }

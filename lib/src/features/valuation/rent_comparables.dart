@@ -9,6 +9,9 @@ import '../../core/widgets/common_widgets.dart';
 /// around it is translated as `marketSaleCredit`.
 const saleDataUrl = 'https://doi.org/10.17632/jc37zs34f5.2';
 
+/// Credit for the published area rents, also required by their licence.
+const rentIndexCredit = 'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/';
+
 /// The API groups matching ads by billing period. All amounts are monthly.
 class RentComparables extends StatelessWidget {
   const RentComparables({super.key, required this.rows});

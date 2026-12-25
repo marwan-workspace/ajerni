@@ -16,6 +16,10 @@ class CleanSalesTest(unittest.TestCase):
         self.assertEqual(counts['repeat'], 1)
         self.assertEqual(counts['too_many_bedrooms_for_size'], 1)
 
+    def test_uses_the_rent_index_spelling_of_an_area(self):
+        kept, _ = clean([ad(neighborhood='Swefieh')])
+        self.assertEqual(kept[0]['neighborhood'], 'Sweifieh')
+
 
 if __name__ == '__main__':
     unittest.main()

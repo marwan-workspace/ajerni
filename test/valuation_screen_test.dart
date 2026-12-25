@@ -27,8 +27,9 @@ Future<void> _open(
   WidgetTester tester,
   Locale locale,
   List<Map<String, Object>> areas,
-  Map<String, Object> estimate,
-) async {
+  Map<String, Object> estimate, {
+  Map<String, Object>? areaRent,
+}) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -42,7 +43,10 @@ Future<void> _open(
       return _json({'id': 'u1', 'full_name': 'Fixture Person', 'role': 'tenant', 'is_verified': false});
     }
     if (path.endsWith('/valuation/areas')) return _json(areas);
-    if (path.endsWith('/valuation/estimate')) return _json(estimate);
+    if (path.endsWith('/valuation/estimate')) {
+      final mode = (jsonDecode(request.body) as Map)['mode'];
+      return _json(mode == 'reference' && areaRent != null ? areaRent : estimate);
+    }
     return http.Response('', 204);
   });
   final container = ProviderContainer(
@@ -149,6 +153,47 @@ void main() {
     expect(find.textContaining('81000 – 106000'), findsOneWidget);
     expect(find.textContaining('بيانات البيع'), findsOneWidget);
     expect(find.text('https://doi.org/10.17632/jc37zs34f5.2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a sale estimate shows the published area rent, not a rent estimate', (tester) async {
+    const sale = {'name': 'Khalda', 'mode': 'sale', 'bedrooms': [3, 5], 'conditions': ['10-19'], 'minArea': 80, 'maxArea': 300};
+    await _open(
+      tester,
+      const Locale('en'),
+      [
+        sale,
+        {'name': 'Khalda', 'mode': 'reference', 'bedrooms': [3], 'conditions': <String>[]},
+      ],
+      {
+        'status': 'estimate',
+        'mode': 'sale',
+        'jod': 92593,
+        'lowerJod': 70000,
+        'upperJod': 115000,
+        'typicalLowerJod': 81000,
+        'typicalUpperJod': 106000,
+        'typicalCoveragePercent': 50.0,
+      },
+      areaRent: {'status': 'benchmark', 'mode': 'reference', 'jod': 655, 'count': 41, 'asOf': '2026-10-10'},
+    );
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'Khalda');
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(1), '10–19 years');
+    await tester.enterText(find.byType(TextField), '170');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show asking price'));
+    await tester.pumpAndSettle();
+    expect(find.text('Typical monthly rent in this area'), findsOneWidget);
+    expect(find.textContaining('655'), findsOneWidget);
+    expect(find.textContaining('Dawarna'), findsOneWidget);
+
+    // No median is published for five bedrooms, so the sale stands alone.
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '5');
+    await tester.tap(find.text('Show asking price'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('81000 – 106000'), findsOneWidget);
+    expect(find.textContaining('No rent median'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -107,7 +107,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       if (result['mode'] != _mode || !okStatus.contains(result['status'])) {
         throw const FormatException();
       }
-      // One sale estimate also answers "what would it rent for?".
+      // A sale estimate also shows the usual rent in the same area.
       final rent = _mode == 'sale' ? await _rentFor() : null;
       if (!mounted) return;
       _result = {...result, 'rent': ?rent};
@@ -127,17 +127,12 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     return '${(low / step).round() * step} – ${(high / step).round() * step}';
   }
 
+  /// The published area median, not an estimate for this particular home.
   Future<Map<String, dynamic>?> _rentFor() async {
-    final area = _areas.where((a) => a['mode'] == 'rent' && a['name'] == _district).firstOrNull;
-    final condition = _extras['furnished'] == 'yes' ? 'furnished' : 'unfurnished';
-    final size = _sqm!;
-    if (area == null ||
-        !(area['bedrooms'] as List).contains(_beds) ||
-        !(area['conditions'] as List).contains(condition) ||
-        size < (area['minArea'] as num) ||
-        size > (area['maxArea'] as num)) {
-      return null;
-    }
+    final covered = _areas.any(
+      (a) => a['mode'] == 'reference' && a['name'] == _district && (a['bedrooms'] as List).contains(_beds),
+    );
+    if (!covered) return null;
     // The sale estimate still stands when the rent request fails.
     try {
       final rent = await ref.read(authControllerProvider.notifier).authenticated(
@@ -145,18 +140,11 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
           await account.sendAuthenticated(
             'POST',
             ['valuation', 'estimate'],
-            body: {
-              'mode': 'rent',
-              'neighborhood': _district,
-              'bedrooms': _beds,
-              'condition': condition,
-              'areaSqm': size,
-              if (((area['extras'] as Map?)?['floor'] as List?)?.contains(_extras['floor']) ?? false) 'floor': _extras['floor'],
-            },
+            body: {'mode': 'reference', 'neighborhood': _district, 'bedrooms': _beds},
           ),
         ),
       );
-      return rent['status'] == 'estimate' ? {...rent, 'condition': condition} : null;
+      return rent['status'] == 'benchmark' ? rent : null;
     } catch (_) {
       return null;
     }
@@ -374,19 +362,19 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                         const SizedBox(height: 8),
                         Text(context.t(_mode == 'sale' ? 'marketGuideSale' : 'marketGuideRent'), style: context.type.body),
                       ],
-                      if (result['early'] == true) _note(Icons.info_outline, context.t('marketEarly')),
                       if (result['rent'] case final Map<String, dynamic> rent) ...[
                         const Divider(height: 22),
-                        Text(context.t('marketRentToo_${rent['condition']}'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
-                        Text("${ltr(_headline(rent))} ${context.t('marketMonthly')}", style: context.type.priceMedium.copyWith(color: AppColors.green)),
-                        Text(context.t('marketGuideRent'), style: context.type.body),
-                        if (rent['early'] == true) _note(Icons.info_outline, context.t('marketEarly')),
+                        Text(context.t('marketAreaRent'), style: context.type.chip.copyWith(fontWeight: FontWeight.w700)),
+                        Text("${ltr('${rent['jod']}')} ${context.t('marketMonthly')}", style: context.type.priceMedium.copyWith(color: AppColors.green)),
+                        Text(context.t('marketAreaRentNote'), style: context.type.body),
+                        Text("${context.t('marketObservations')}: ${ltr('${rent['count']}')} · ${ltr('${rent['asOf']}')}", style: context.type.small),
+                        const SelectableText(rentIndexCredit, textDirection: TextDirection.ltr),
                         const Divider(height: 22),
                       ] else if (_mode == 'sale')
                         _note(Icons.info_outline, context.t('marketRentNone')),
                       const SizedBox(height: 10),
                       Text("${context.t('marketDate')}: ${ltr('${result['asOf']}')}", style: context.type.body),
-                      Text("${context.t(benchmark ? 'marketObservations' : result['early'] == true ? 'marketTrainAll' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
+                      Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
                       if (!benchmark) ...[
                         Text("${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}", style: context.type.body),
                         Text("${context.t('marketValidation')}: ${ltr("${result['tested']}/${result['totalTestRows']}")}", style: context.type.small),
@@ -399,10 +387,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                         ],
                       ] else ...[
                         const SizedBox(height: 8),
-                        const SelectableText(
-                          'Dawarna Rent Index · CC BY 4.0\nhttps://dawarna.com/market/rent-index/',
-                          textDirection: TextDirection.ltr,
-                        ),
+                        const SelectableText(rentIndexCredit, textDirection: TextDirection.ltr),
                         RentComparables(rows: result['comparables']),
                       ],
                       const Divider(height: 22),

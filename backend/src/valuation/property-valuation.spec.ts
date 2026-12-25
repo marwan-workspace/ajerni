@@ -251,34 +251,3 @@ test('optional sale details move the price only when the model learned them', ()
     floor: ['ground'],
   });
 });
-test('an early rent estimate needs its label and at least 100 ads', () => {
-  const early = structuredClone(s);
-  early.models.rent = {
-    ...structuredClone(s.models.sale!),
-    kind: 'rent',
-    early: true,
-    weights: {
-      bias: Math.log(4),
-      area: 0,
-      'district:Test': 0,
-      'condition:furnished': 0,
-      'rooms:2': 0,
-    },
-    segments: {
-      Test: {
-        count: 120,
-        minArea: 70,
-        maxArea: 120,
-        rooms: [2],
-        conditions: ['furnished'],
-      },
-    },
-  };
-  Object.assign(early.models.rent, { training: 120 });
-  const rent = { ...input, mode: 'rent', condition: 'furnished' } as const;
-  expect(predict(early, rent)).toMatchObject({ jod: 400, early: true });
-  Object.assign(early.models.rent, { training: 99 });
-  expect(predict(early, rent).status).toBe('insufficient_data');
-  Object.assign(early.models.rent, { training: 120, early: false });
-  expect(predict(early, rent).status).toBe('insufficient_data');
-});

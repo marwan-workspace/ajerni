@@ -153,7 +153,7 @@ Limits:
 - The file has no date per advertisement. The displayed date, 26 July 2026, is when the publisher uploaded it. No later sample has been scored with this model.
 - The experiment also tried floor, furnishing, bathrooms, amenities and boosted trees. None was clearly better. Its test advertisements overlap this test set, so these figures are not from an untouched sample.
 - Prices are asking prices from online advertisements. They do not establish market value or accuracy across Amman.
-- This dataset has no rents. Individual rent comes only from the early estimate below.
+- This dataset has no rents, so the app gives no rent estimate for an individual home.
 
 ## GP1 rental comparison supplement · 24 December 2026
 
@@ -169,20 +169,32 @@ Run after preparing the disposable stack. Use the exact header constants SAMPLE 
 
 Verify with Python unittest discovery under backend/scripts/valuation, node tool/verify.mjs backend ai mobile, and an authenticated check of reference prices. Example on this local snapshot: Khalda, three bedrooms, 20 yearly ads, monthly equivalent median 541.667 JOD and middle half 479.167 to 781.250 JOD. Keep individual rent disabled until verified group identities, usage rights, durations, date splits, support and later performance satisfy the existing criteria.
 
-## Early rent estimate · 25 December 2026
+## Public data only · 25 December 2026
 
-`early_rent.py` adds a rent model from a small private sample of monthly asking rents (117 usable ads, 23 and 24 December). It does not meet the dated rental gates above, so the snapshot marks it `early` and the app says so. Neighborhood rents lean on the sale model's neighborhood price level. Cross-checked on the same ads: mean absolute error 130 JOD against 206 JOD for the neighborhood median. This is not a later holdout. Keep the input files and the snapshot outside Git.
+The current model. It replaces the figures in the open sale dataset section above.
 
-    python backend/scripts/valuation/early_rent.py --input DAY1.csv DAY2.csv --snapshot market.json --out market-rent.json
+- Sale prices are trained from JResi-Jordan alone. Of 2,977 converted rows, `clean_sales.py` kept 2,803 by fixed rules: 49 had too many bedrooms for the size, 110 were repeats, 10 were outside the price or size limits and 5 had no building age. It also gives each area one spelling, shared with the rent index.
+- 80% of the ads train the model and its ranges, by cross-checking inside that 80%. The other 20% was held back. Similar homes always stay on the same side.
+- The app shows the likely range, about half of comparable ads, and not one exact figure.
+- There is no rent estimate for an individual home. An experiment with advertised rents from a classifieds site was removed, because its terms require express permission for automated collection. The app shows the published Dawarna median by neighborhood and bedrooms, with its source.
+- The optional advertised-rent comparison above needs a private file and stays hidden without it. The GP1 demonstration does not use it.
 
-## Ranges and a larger rent sample · 25 December 2026
+| Metric on held-back advertisements | Result |
+| --- | ---: |
+| Advertisements priced | 505/600 |
+| Neighborhoods | 49 |
+| Mean absolute error (JOD) | 21,750.57 |
+| Neighborhood baseline error (JOD) | 27,350.70 |
+| Reduction | 20.5% |
+| Mean absolute percentage error | 15.7% |
+| Median absolute percentage error | 12.3% |
+| Prices inside the likely range | 47.9% |
+| Prices inside the nominal 80% range | 81.8% |
 
-This replaces the numbers in the early rent section above.
+The model had a higher error than the baseline in 3 of the 24 neighborhoods with at least eight priced test advertisements: 4th Circle, Al Jandaweel and Tabarboor. Earlier experiments saw ads from this same dataset, so the held-back ads are not a fully independent sample. The split, the cleaning rules and the added home details changed together, so do not compare these figures directly with the earlier table.
 
-- The app shows the likely range (about half of comparable ads) as the answer, rounded. It no longer shows one exact figure.
-- Sale: merged and cleaned asking prices (`clean_sales.py`, fixed rules), 80% training and 20% held back. Median error 12.7%, mean absolute error 21,905 JOD against 27,030 for the district price per square metre; 41% within 10%, 71% within 20%. Not comparable with the earlier 11.5%, which used other data and another split.
-- Rent: about 2,400 usable public OpenSooq asking rents read on 25 December, plus the earlier private sample. Settings and ranges come from the 80%; the 20% was scored once: median error 21.2%, 48% within 20%, mean absolute error 185 JOD against 271 for the neighborhood median. The likely range holds 48% of held-back ads, the wide range 76% (target 80%).
-- Floor is learned from the rent ads. Yearly prices are divided by 12; ads outside 1–20 JOD per square metre a month are dropped as mixed-up periods.
-- Every listed neighborhood answers for 60–250 m² and 1–4 bedrooms. Sizes not advertised in an area are extrapolated and were not tested.
-- Asking prices from a few days, not agreed contracts. Raw rows are not committed.
-- The sample homes in the local demo database are priced from these estimates, so their agreement says nothing about accuracy.
+```powershell
+python backend/scripts/valuation/open_sale_import.py residential_for_sale_jordan.csv --out .ajerni-tools/open-sale.csv
+python backend/scripts/valuation/clean_sales.py --input .ajerni-tools/open-sale.csv --out .ajerni-tools/open-sale-clean.csv
+python backend/scripts/valuation/train.py --sale .ajerni-tools/open-sale-clean.csv --index "$indexJson" --out .ajerni-tools/market.json
+```

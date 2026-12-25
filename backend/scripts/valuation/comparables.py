@@ -14,7 +14,8 @@ from research_rentals import SAMPLE
 DATED = ('captured_on', 'displayed_date', 'billing_period', 'advert_hash',
          'neighborhood', 'area_sqm', 'bedrooms', 'furnished', 'asking_jod_per_period')
 ALIASES = {'Al Rabiah': 'Al Rabieh', 'Shmaisani': 'Shmeisani', 'Swefieh': 'Sweifieh',
-           'Um Uthaiena': 'Um Uthaina', 'Jabal Al-Lweibdeh': 'Jabal Al-Weibdeh'}
+           'Um Uthaiena': 'Um Uthaina', 'Um El Summaq': 'Um As-Summaq',
+           'Jabal Al-Lweibdeh': 'Jabal Al-Weibdeh'}
 
 
 def summarize(paths, approved):

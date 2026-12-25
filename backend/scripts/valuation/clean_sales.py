@@ -3,12 +3,14 @@
 The rules are set without looking at any model error, so the test ads are not
 chosen to flatter the model. Local files only.
 
-    python clean_sales.py --input jresi.csv opensooq.csv --out clean.csv
+    python clean_sales.py --input open-sale.csv --out clean.csv
 """
 import argparse
 import csv
 import re
 from collections import Counter
+
+from comparables import ALIASES  # one spelling per area, shared with the rent index
 
 FIELDS = ['property_type', 'city', 'price', 'neighborhood', 'surface_area',
           'bedrooms', 'building_age', 'scraped_at',
@@ -27,6 +29,7 @@ def clean(rows):
             counts['unreadable'] += 1
             continue
         name = ' '.join(r['neighborhood'].split())
+        name = ALIASES.get(name, name)
         if r['property_type'] != 'Apartments for Sale' or not r['building_age'].strip() or not name:
             counts['not_a_dated_apartment'] += 1
         elif not (10000 <= price <= 1500000 and 40 <= area <= 500 and 1 <= beds <= 5):
