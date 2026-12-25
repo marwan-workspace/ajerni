@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/localized_numbers.dart';
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
 import 'jod.dart';
 
@@ -12,6 +12,7 @@ enum RentalOfferDecision { accept, reject, withdraw }
 class RentalOffer {
   RentalOffer.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
+      propertyId = json['propertyId'] as String? ?? '',
       bidderId = json['bidderId'] as String,
       lessorId = json['lessorId'] as String,
       status = RentalOfferStatus.values.byName(json['status'] as String),
@@ -25,6 +26,7 @@ class RentalOffer {
           .toList(growable: false);
 
   final String id;
+  final String propertyId;
   final String bidderId;
   final String lessorId;
   final RentalOfferStatus status;

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/repositories/push_device_repository.dart';
+import '../l10n/locale_controller.dart';
 import 'push_notification_models.dart';
 
 enum PushAvailability {
@@ -76,7 +77,7 @@ Future<void> ajerniFirebaseBackgroundHandler(RemoteMessage message) async {
     final language = prefs.getString('ajerni_locale') == 'ar' ? 'ar' : 'en';
     final plugin = FlutterLocalNotificationsPlugin();
     const init = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('ic_notification'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -183,7 +184,7 @@ class FirebasePushPlatformBridge implements PushPlatformBridge {
       FirebaseMessaging.onBackgroundMessage(ajerniFirebaseBackgroundHandler);
 
       const initSettings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_notification'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -741,10 +742,8 @@ class PushNotificationController extends StateNotifier<PushNotificationState> {
   }
 
   void _queueTap(MinimalPushPayload payload) {
-    final route = payload.route;
-    if (route == null) return;
     if (!_tapDedup.recordIfNew('tap:${payload.dedupKey}')) return;
-    state = state.copyWith(pendingRoute: () => route);
+    state = state.copyWith(pendingRoute: () => payload.route);
   }
 
   @override
@@ -778,16 +777,7 @@ final pushNotificationControllerProvider =
         config: config,
         bridge: bridge,
         repository: repository,
-        readLanguageCode: () {
-          // Read persisted locale without coupling controller lifecycle to locale rebuilds.
-          return _currentAppLanguageCode;
-        },
+        readLanguageCode: () => ref.read(localeControllerProvider).languageCode,
       );
       return controller;
     });
-
-String _currentAppLanguageCode = 'en';
-
-void updatePushLocaleLanguage(String languageCode) {
-  _currentAppLanguageCode = languageCode == 'ar' ? 'ar' : 'en';
-}

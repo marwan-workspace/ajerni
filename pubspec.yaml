@@ -33,29 +33,28 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
+  # Flutter's own iOS widgets draw their icons from this font.
   cupertino_icons: ^1.0.8
-
   flutter_riverpod: ^2.6.1
   flutter_secure_storage: 11.2.0
   http: ^1.6.0
   go_router: ^14.8.0
   shared_preferences: ^2.3.4
   crypto: ^3.0.6
-  sign_in_button: ^5.0.0
-  font_awesome_flutter: ^11.0.0
   flutter_svg: ^2.0.17
   pdf: ^3.11.3
   printing: ^5.13.4
   google_maps_flutter: ^2.10.0
+  google_maps_flutter_android: ^2.19.10
+  google_maps_flutter_platform_interface: ^2.17.0
   geolocator: ^13.0.2
-  image_picker: 1.2.4
-  flutter_file_dialog: 3.0.3
-  mobile_scanner: ^7.5.1
+  image_picker: ^1.2.4
+  mobile_scanner: 7.5.1
+  # Phone notifications; silent until a Firebase project is configured.
   firebase_core: ^5.1.0
   firebase_messaging: ^17.0.1
   flutter_local_notifications: ^22.3.3
+  flutter_file_dialog: 3.0.3
 
 dev_dependencies:
   flutter_test:
@@ -87,7 +86,9 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/
+    # Only what the app draws; icon and logo sources stay out of the build.
+    - assets/images/ajerni_logo_new.svg
+    - assets/images/welcome_townhouse.jpg
     - assets/images/listings/
 
   fonts:

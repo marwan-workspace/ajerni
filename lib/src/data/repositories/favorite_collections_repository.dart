@@ -1,9 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
-import 'public_listings_repository.dart';
 
 class FavoriteCollection {
   FavoriteCollection.fromJson(Map<String, dynamic> row)
@@ -36,16 +35,26 @@ class FavoriteCollectionsRepository {
         .toList(growable: false);
   }
 
-  Future<PublicListingPage> listings(String id, {String? cursor}) async =>
-      PublicListingPage.fromJson(
-        readApiObject(
-          await _account.sendAuthenticated(
-            'GET',
-            [..._root, id, 'listings'],
-            query: {'cursor': ?cursor},
-          ),
+  /// Ids of the homes in one collection; the caller maps them to its cards.
+  Future<Set<String>> listingIds(String id) async {
+    final ids = <String>{};
+    String? cursor;
+    for (var page = 0; page < 20; page++) {
+      final data = readApiObject(
+        await _account.sendAuthenticated(
+          'GET',
+          [..._root, id, 'listings'],
+          query: {'cursor': ?cursor},
         ),
       );
+      for (final row in data['items'] as List<dynamic>) {
+        ids.add((row as Map<String, dynamic>)['id'] as String);
+      }
+      cursor = data['nextCursor'] as String?;
+      if (cursor == null) break;
+    }
+    return ids;
+  }
 
   Future<void> save(String id, String name) => _complete(
     _account.sendAuthenticated('PUT', [..._root, id], body: {'name': name}),

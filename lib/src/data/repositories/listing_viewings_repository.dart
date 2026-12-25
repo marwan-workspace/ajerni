@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
-import 'listing_messages_repository.dart' show ConversationPage;
+
+typedef ViewingPage = ({List<PrivateViewing> items, String? nextCursor});
 
 enum ViewingStatus { requested, confirmed, declined, cancelled }
 
@@ -66,19 +67,22 @@ class ListingViewingsRepository {
     readApiObject(await _account.sendAuthenticated('GET', ['viewings', id])),
   );
 
-  Future<ConversationPage<PrivateViewing>> list(
-    String conversationId, {
-    String? cursor,
-  }) async => ConversationPage.fromJson(
-    readApiObject(
+  Future<ViewingPage> list(String conversationId, {String? cursor}) async {
+    final data = readApiObject(
       await _account.sendAuthenticated(
         'GET',
         ['viewings', 'conversation', conversationId],
         query: {'limit': '20', 'cursor': ?cursor},
       ),
-    ),
-    PrivateViewing.fromJson,
-  );
+    );
+    return (
+      items: [
+        for (final row in data['items'] as List<dynamic>)
+          PrivateViewing.fromJson(row as Map<String, dynamic>),
+      ],
+      nextCursor: data['nextCursor'] as String?,
+    );
+  }
 
   Future<PrivateViewing> request(ViewingSubmission submission) async =>
       PrivateViewing.fromJson(

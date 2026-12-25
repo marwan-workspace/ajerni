@@ -8,6 +8,7 @@ import type { UuidPageDto } from '../http/paging.dto';
 import { throwDataApiError } from '../supabase/data-api-error';
 import { SupabaseService } from '../supabase/supabase.service';
 import type {
+  ConversationContactDto,
   ConversationDto,
   ConversationPageDto,
   MessageDto,
@@ -25,6 +26,11 @@ type ConversationRow = {
   owner_id: string;
   created_at: string;
 };
+type ContactRow = {
+  conversation_id: string;
+  full_name: string;
+  avatar_url: string | null;
+};
 type MessageRow = {
   id: string;
   sender_id: string;
@@ -33,13 +39,17 @@ type MessageRow = {
   message_cursor: string;
 };
 
-function conversation(row: ConversationRow): ConversationDto {
+function conversation(
+  row: ConversationRow,
+  contact: ConversationContactDto,
+): ConversationDto {
   return {
     id: row.id,
     propertyId: row.property_id,
     inquirerId: row.inquirer_id,
     ownerId: row.owner_id,
     createdAt: row.created_at,
+    contact,
   };
 }
 
@@ -56,6 +66,29 @@ function message(row: MessageRow): MessageDto {
 export class MessagingService {
   constructor(private readonly supabase: SupabaseService) {}
 
+  private async withContacts(
+    user: AuthenticatedUser,
+    rows: ConversationRow[],
+  ): Promise<ConversationDto[]> {
+    if (!rows.length) return [];
+    const { data, error } = await this.supabase
+      .getUserClient(user.accessToken)
+      .rpc('conversation_contacts', { p_ids: rows.map((row) => row.id) })
+      .overrideTypes<unknown, { merge: false }>();
+    if (error || !Array.isArray(data)) throwDataApiError(error);
+    const contacts = new Map(
+      (data as ContactRow[]).map((row) => [row.conversation_id, row]),
+    );
+    return rows.map((row) => {
+      const contact = contacts.get(row.id);
+      if (!contact) throwDataApiError(null);
+      return conversation(row, {
+        name: contact.full_name,
+        avatarUrl: contact.avatar_url,
+      });
+    });
+  }
+
   async list(
     user: AuthenticatedUser,
     input: UuidPageDto,
@@ -71,7 +104,7 @@ export class MessagingService {
     const { data, error } = await rows.returns<ConversationRow[]>();
     if (error || !data) throwDataApiError(error);
     return {
-      items: data.slice(0, limit).map(conversation),
+      items: await this.withContacts(user, data.slice(0, limit)),
       nextCursor: data.length > limit ? data[limit - 1].id : null,
     };
   }
@@ -86,7 +119,7 @@ export class MessagingService {
       .returns<ConversationRow | null>();
     if (error) throwDataApiError(error);
     if (!data) throw new NotFoundException('Conversation not found');
-    return conversation(data);
+    return (await this.withContacts(user, [data]))[0];
   }
 
   async open(

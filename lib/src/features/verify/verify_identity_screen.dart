@@ -61,6 +61,7 @@ class VerifyIdentityScreen extends ConsumerWidget {
                                   Text(context.t('agreedTerms'), style: context.type.cardTitleMedium),
                                   const SizedBox(height: 10),
                                   RichText(
+                                    textScaler: MediaQuery.textScalerOf(context),
                                     text: TextSpan(
                                       children: [
                                         TextSpan(text: '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
@@ -70,7 +71,7 @@ class VerifyIdentityScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '${context.t('monthsUnit', {'n': deal.leaseDurationMonths})} · ${context.t('startsOn', {'date': ltr('${deal.leaseStart.day}/${deal.leaseStart.month}/${deal.leaseStart.year}')})}',
+                                    '${context.count('months', deal.leaseDurationMonths)} · ${context.t('startsOn', {'date': ltr('${deal.leaseStart.day}/${deal.leaseStart.month}/${deal.leaseStart.year}')})}',
                                     style: context.type.small,
                                   ),
                                 ],

@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
 
 enum PushDeviceSyncResult { synced, conflict, endpointUnavailable, failed }

@@ -1,6 +1,8 @@
+import '../../core/geo/place_names.dart';
 import '../models/listing.dart';
 import 'connected_api.dart';
 import 'listing_repository.dart';
+import 'jod.dart';
 
 final _arabic = RegExp(r'[؀-ۿ]');
 const _bedroomWords = {'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5};
@@ -20,6 +22,21 @@ const _cityAr = {'Amman': 'عمّان', 'Irbid': 'إربد', 'Zarqa': 'الزر�
   return (en: latin.join(' · '), ar: arabic.join(' · '));
 }
 
+/// One language of a stored title such as "English title · area · Arabic title".
+String bilingualTitle(String stored, {required bool arabic}) {
+  final title = _bilingual(stored);
+  final wanted = arabic ? title.ar : title.en;
+  final other = arabic ? title.en : title.ar;
+  return (wanted.isEmpty ? other : wanted).split(' · ').first;
+}
+
+/// Bundled stock photo for a listing id, used when the listing has no
+/// uploaded cover. Deterministic so a listing keeps the same image.
+String fallbackListingPhotoAsset(String id) {
+  final index = id.codeUnits.fold<int>(0, (a, b) => a + b) % 8 + 1;
+  return 'assets/images/listings/l$index.jpg';
+}
+
 /// Turns a backend listing into the app's [Listing]. Values the backend does
 /// not hold (owner, ratings) are left empty rather than invented, and the cards
 /// hide them. Returns null for sale-only listings, which this rental app does
@@ -30,15 +47,13 @@ Listing? listingFromBackend(
 }) {
   final rent = json['monthlyRent'];
   if (rent is! Map<String, dynamic> || rent['currency'] != 'JOD') return null;
-  final price = double.tryParse(rent['amount'] as String? ?? '')?.round();
+  final price = parseJod(rent['amount'] as String? ?? '');
   if (price == null) return null;
 
   final id = json['id'] as String;
   final rawTitle = json['title'] as String? ?? '';
-  final title = _bilingual(rawTitle);
-  // The title is "English title · neighborhood · Arabic title": keep only the first English part.
-  final titleEn = title.en.split(' · ').first;
-  final titleAr = title.ar.isEmpty ? titleEn : title.ar.split(' · ').first;
+  final titleEn = bilingualTitle(rawTitle, arabic: false);
+  final titleAr = bilingualTitle(rawTitle, arabic: true);
   final description = _bilingual(json['description'] as String?);
   final neighborhood = (json['neighborhood'] as String?) ?? '';
   final city = (json['city'] as String?) ?? '';
@@ -67,8 +82,8 @@ Listing? listingFromBackend(
     ownerVerified: false,
     titleEn: titleEn,
     titleAr: titleAr,
-    areaEn: neighborhood,
-    areaAr: neighborhood,
+    areaEn: placeName(neighborhood, arabic: false),
+    areaAr: placeName(neighborhood, arabic: true),
     cityEn: city,
     cityAr: _cityAr[city] ?? city,
     priceJod: price,
@@ -86,6 +101,10 @@ Listing? listingFromBackend(
     archVariant: id.codeUnits.fold<int>(0, (a, b) => a + b),
     rating: 0,
     photoUrl: photoUrl,
+    // Listings without an uploaded cover still show a real photo: a stable
+    // pick from the bundled stock set (same listing -> same image on every
+    // screen). An uploaded cover in [photoUrl] always takes precedence.
+    photoAsset: fallbackListingPhotoAsset(id),
     latitude: latitudeE2 == null ? null : latitudeE2 / 100.0,
     longitude: longitudeE2 == null ? null : longitudeE2 / 100.0,
     propertyType: json['propertyType'] as String?,

@@ -1,4 +1,3 @@
-import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/features/listing/listing_search_interpreter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -247,73 +246,11 @@ void main() {
     );
   }
 
-  test('reports separate conflicts and skips a budget with two purposes', () {
-    final result = interpretListingSearch(
-      'rent or buy in Amman or Aqaba, in Abdoun or Sweifieh, under 400 JOD',
-    );
-    expect(result.issues, {
-      ListingSearchIssue.purpose,
-      ListingSearchIssue.city,
-      ListingSearchIssue.neighborhood,
-    });
-    expect(
-      result
-          .fillEmpty(const PublicListingQuery(purpose: DiscoveryPurpose.rent))
-          .max,
-      isEmpty,
-    );
-  });
 
-  test('explains ambiguous limits and geography in Arabic', () {
-    final result = interpretListingSearch('ايجار بعمان او بجرش تحت ٣٥٠ دولار');
-    expect(result.issues, {ListingSearchIssue.city, ListingSearchIssue.budget});
-    expect(
-      result.fillEmpty(const PublicListingQuery()).purpose,
-      DiscoveryPurpose.rent,
-    );
-  });
 
-  test('keeps a neighborhood suggestion with its named city', () {
-    final suggestion = interpretListingSearch('rent in Amman, Abdoun');
-    expect(suggestion.neighborhood, 'Abdoun');
-    final result = suggestion.fillEmpty(
-      const PublicListingQuery(city: 'Irbid'),
-    );
-    expect(result.city, 'Irbid');
-    expect(result.neighborhood, isEmpty);
-  });
 
-  test(
-    'fills blank filters and keeps manual purpose, city, amenities, money, and radius',
-    () {
-      const radius = ListingRadius(ListingMapPoint(3194, 3592), 5);
-      final suggestion = interpretListingSearch(
-        'rent in Amman under 350 JOD with parking',
-      );
-      final merged = suggestion.fillEmpty(
-        const PublicListingQuery(
-          purpose: DiscoveryPurpose.sale,
-          city: 'Irbid',
-          max: '100000',
-          amenities: {'balcony'},
-          radius: radius,
-        ),
-      );
-      expect(merged.parameters(null), {
-        'limit': '20',
-        'city': 'Irbid',
-        'purpose': 'sale',
-        'maxPriceJod': '100000',
-        'amenities': 'balcony',
-        'centerLatitudeE2': '3194',
-        'centerLongitudeE2': '3592',
-        'radiusKm': '5',
-      });
-      final empty = interpretListingSearch(
-        'Amman under 350 JOD',
-      ).fillEmpty(const PublicListingQuery());
-      expect(empty.max, isEmpty);
-      expect(empty.city, 'Amman');
-    },
-  );
+
+
+
+
 }

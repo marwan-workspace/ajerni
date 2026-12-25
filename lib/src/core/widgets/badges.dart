@@ -44,7 +44,7 @@ class AppBadge extends StatelessWidget {
             Icon(icon, size: 14, color: foreground),
             const SizedBox(width: 5),
           ],
-          Text(label, style: context.type.chip.copyWith(color: foreground)),
+          Flexible(child: Text(label, style: context.type.chip.copyWith(color: foreground))),
         ],
       ),
     );

@@ -94,6 +94,7 @@ class CounterOfferScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   RichText(
+                                    textScaler: MediaQuery.textScalerOf(context),
                                     text: TextSpan(
                                       children: [
                                         TextSpan(text: '${deal.counterAmount} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceLarge),
@@ -110,7 +111,7 @@ class CounterOfferScreen extends ConsumerWidget {
                               ),
                             ),
                             const Divider(height: 1),
-                            KeyValueRow(label: context.t('leaseDuration'), value: context.t('monthsUnit', {'n': deal.leaseDurationMonths})),
+                            KeyValueRow(label: context.t('leaseDuration'), value: context.count('months', deal.leaseDurationMonths)),
                             KeyValueRow(
                               label: context.t('moveInDate'),
                               value: '${deal.moveInDate.day}/${deal.moveInDate.month}/${deal.moveInDate.year}',

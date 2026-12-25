@@ -14,15 +14,12 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: double.infinity,
       child: GlassSurface(
         radius: AppDimens.cardRadiusLarge,
-        tint: dark ? context.surfaces.card : AppColors.card,
-        tintOpacity: dark ? 0.94 : 0.62,
-        borderColor: dark ? context.surfaces.borderSubtle : null,
-        blurSigma: 18,
+        tint: AppColors.card,
+        tintOpacity: 0.62,
         padding: padding,
         child: child,
       ),
@@ -50,15 +47,7 @@ class KeyValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final valueStyle = bold
-        ? context.type.body.copyWith(
-            fontWeight: FontWeight.w700,
-            color: dark
-                ? Theme.of(context).colorScheme.onSurface
-                : AppColors.textMain,
-          )
-        : context.type.body;
+    final valueStyle = bold ? context.type.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.textMain) : context.type.body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -67,8 +56,13 @@ class KeyValueRow extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: context.type.bodyMuted),
-              ltrValue ? LtrText(value, style: valueStyle) : Text(value, style: valueStyle),
+              Flexible(child: Text(label, style: context.type.bodyMuted)),
+              const SizedBox(width: 12),
+              Flexible(
+                child: ltrValue
+                    ? LtrText(value, style: valueStyle)
+                    : Text(value, style: valueStyle, textAlign: TextAlign.end),
+              ),
             ],
           ),
         ),
@@ -90,9 +84,9 @@ class DirectionalIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final child = Icon(icon, color: color, size: size);
-    return isRtl && !icon.matchTextDirection
-        ? Transform.flip(flipX: true, child: child)
-        : child;
+    // Many Material icons already mirror themselves; flipping those again
+    // would point them the wrong way.
+    return isRtl && !icon.matchTextDirection ? Transform.flip(flipX: true, child: child) : child;
   }
 }
 
@@ -125,12 +119,16 @@ class AvatarInitials extends StatelessWidget {
   final Color background;
   final Color foreground;
 
+  /// Covers the initials once there is one.
+  final ImageProvider? image;
+
   const AvatarInitials({
     super.key,
     required this.initials,
     this.radius = 22,
     this.background = AppColors.green,
     this.foreground = Colors.white,
+    this.image,
   });
 
   @override
@@ -138,9 +136,17 @@ class AvatarInitials extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: background,
+      foregroundImage: image,
+      // A picture that cannot be read leaves the initials showing.
+      onForegroundImageError: image == null ? null : (_, _) {},
       child: Text(
         initials,
-        style: TextStyle(color: foreground, fontWeight: FontWeight.w700, fontFamily: context.type.body.fontFamily),
+        style: TextStyle(
+          color: foreground,
+          fontWeight: FontWeight.w700,
+          fontFamily: context.type.body.fontFamily,
+          fontSize: radius < 18 ? radius * 0.75 : null,
+        ),
       ),
     );
   }
@@ -158,7 +164,7 @@ class SpecChip extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: AppColors.textMuted),
         const SizedBox(width: 6),
-        Text(label, style: context.type.small.copyWith(color: AppColors.textBody)),
+        Flexible(child: Text(label, style: context.type.small.copyWith(color: AppColors.textBody))),
       ],
     );
   }
@@ -181,52 +187,81 @@ class SegmentedToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final trackColor = dark ? context.surfaces.raised : backgroundOnLight;
-    final activeBg = dark ? colors.primary : AppColors.green;
-    final activeFg = dark ? colors.onPrimary : Colors.white;
-    final inactiveFg = dark ? colors.onSurface : AppColors.textMain;
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: trackColor, borderRadius: BorderRadius.circular(999)),
-      child: Material(
-        color: Colors.transparent,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(labels.length, (i) {
-            final selected = i == selectedIndex;
-            return Semantics(
+      decoration: BoxDecoration(color: backgroundOnLight, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(labels.length, (i) {
+          final selected = i == selectedIndex;
+          return Flexible(
+            child: Semantics(
               button: true,
               selected: selected,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => onChanged(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
+                  constraints: const BoxConstraints(minHeight: 40),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
-                    color: selected ? activeBg : Colors.transparent,
+                    color: selected ? AppColors.green : Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: selected && !dark
+                    boxShadow: selected
                         ? [BoxShadow(color: AppColors.green.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
                         : null,
                   ),
                   child: Text(
                     labels[i],
+                    textAlign: TextAlign.center,
                     style: context.type.chip.copyWith(
-                      color: selected ? activeFg : inactiveFg,
+                      color: selected ? Colors.white : AppColors.textMain,
                       fontSize: 14,
                     ),
                   ),
                 ),
               ),
-            );
-          }),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }
+}
+
+/// A heading with something at the other end of the line. The second part moves
+/// to its own line when large text leaves no room for both.
+class SpacedLine extends StatelessWidget {
+  final List<Widget> children;
+  const SpacedLine({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: children,
+    ),
+  );
+}
+
+/// Keeps the clock and battery readable: content that scrolls under the
+/// status bar disappears behind this strip instead of mixing with it.
+class StatusBarCover extends StatelessWidget {
+  const StatusBarCover({super.key});
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: MediaQuery.paddingOf(context).top,
+    child: const ColoredBox(color: AppColors.card),
+  );
 }
 
 /// The single "nothing here" treatment used across every screen (empty
@@ -241,14 +276,13 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: colors.onSurfaceVariant),
+            Icon(icon, size: 48, color: AppColors.textMuted),
             const SizedBox(height: 14),
             Text(title, style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             if (body != null) ...[
@@ -270,24 +304,24 @@ class EmptyState extends StatelessWidget {
 /// loads data (handoff/quality-rules: "error with retry", never a bare
 /// exception string).
 class ErrorState extends StatelessWidget {
-  final String message;
+  /// Defaults to "we couldn't reach Ajerni"; never pass a raw exception.
+  final String? message;
   final VoidCallback? onRetry;
-  const ErrorState({super.key, required this.message, this.onRetry});
+  const ErrorState({super.key, this.message, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 48, color: colors.error),
+            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
             const SizedBox(height: 14),
             Text(context.t('somethingWentWrong'), style: context.type.cardTitleMedium, textAlign: TextAlign.center),
             const SizedBox(height: 6),
-            Text(message, style: context.type.small, textAlign: TextAlign.center),
+            Text(message ?? context.t('loginConnectionError'), style: context.type.small, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               SecondaryButton(label: context.t('retry'), expand: false, onPressed: onRetry),

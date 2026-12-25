@@ -1,4 +1,3 @@
-import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/features/listing/listing_search_interpreter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -189,16 +188,5 @@ void main() {
     expect(single.minBedrooms, 1);
     expect(single.minBathrooms, 1);
   });
-  test('spoken counts leave manual specifications and limits intact', () {
-    const manual = PublicListingQuery(
-      minBedrooms: 4,
-      minBathrooms: 3,
-      purpose: rent,
-      max: '470',
-    );
-    final result = interpretListingSearch(
-      'two beds and one bathroom under 390',
-    ).fillEmpty(manual);
-    expect(result.filterParameters, manual.filterParameters);
-  });
+
 }

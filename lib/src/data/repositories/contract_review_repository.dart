@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
 import 'rental_offers_repository.dart' show RentalOfferTerms;
 
@@ -41,6 +41,7 @@ enum ContractReviewState {
 class RentalContract {
   RentalContract.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
+      propertyId = json['propertyId'] as String? ?? '',
       tenantId = json['tenantId'] as String,
       lessorId = json['lessorId'] as String,
       agreementType = json['agreementType'] as String,
@@ -55,6 +56,7 @@ class RentalContract {
       endsOn = _date(json['endsOn']);
 
   final String id;
+  final String propertyId;
   final String tenantId;
   final String lessorId;
   final String agreementType;

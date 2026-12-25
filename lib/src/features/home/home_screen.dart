@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,9 @@ import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/providers/deal_controller.dart';
+import '../../core/providers/rental_journey_providers.dart';
+import '../../core/providers/inbox_providers.dart';
+import '../../core/providers/listing_filter.dart';
 import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -12,13 +17,21 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/badges.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/favorite_button.dart';
+import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/listing_skeleton.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/deal.dart';
+import '../rentals/rentals_screen.dart' show rentalsTabProvider;
 import '../../data/models/listing.dart';
+import '../../data/repositories/connected_accounts.dart';
+import '../../data/repositories/connected_api.dart';
+import '../../data/repositories/connected_listing_repository.dart' show bilingualTitle, fallbackListingPhotoAsset;
+import '../../data/repositories/owner_listing_repository.dart';
+import '../listing/connected_my_listings_screen.dart';
+import '../listing/smart_search_sheet.dart';
+import 'listings_map_view.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -29,6 +42,22 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _viewIndex = 0; // 0 = list, 1 = map
+  bool _mapOpened = false; // once opened, the map stays ready behind the list
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first homes are on screen, get the map engine ready.
+    _mapWarmUp = Timer(const Duration(seconds: 1), warmUpMap);
+  }
+
+  late final Timer _mapWarmUp;
+
+  @override
+  void dispose() {
+    _mapWarmUp.cancel();
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
     ref.invalidate(listingsProvider);
@@ -46,12 +75,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         body: Stack(
           children: [
             _OwnerHomeBody(isAr: isAr, user: user),
+            const StatusBarCover(),
             PositionedDirectional(
               bottom: AppDimens.navHeight + AppDimens.navBottomOffset + 16,
               end: 20,
               child: FloatingActionButton(
                 backgroundColor: AppColors.rust,
-                onPressed: () => context.push('/create-listing'),
+                onPressed: () async {
+                  final changed = await context.push<bool>('/create-listing');
+                  if (changed == true) ref.invalidate(ownedListingsProvider);
+                },
                 child: const Icon(Icons.add, color: Colors.white),
               ),
             ),
@@ -60,7 +93,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       );
     }
 
-    final listingsAsync = ref.watch(listingsProvider);
+    final listingsAsync = ref.watch(filteredListingsProvider);
+    final filter = ref.watch(listingFilterProvider);
 
     return Scaffold(
       backgroundColor: AppColors.sand,
@@ -83,34 +117,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       8,
                     ),
                     child: listingsAsync.when(
-                      data: (listings) => Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      data: (listings) => SpacedLine(
                         children: [
-                          Text(context.l10n.homesCount(listings.length), style: context.type.sectionHeading),
+                          Text(context.count('homes', listings.length), style: context.type.sectionHeading),
                           SegmentedToggle(
                             labels: [context.t('listView'), context.t('mapView')],
                             selectedIndex: _viewIndex,
-                            onChanged: (i) => setState(() => _viewIndex = i),
+                            onChanged: (i) => setState(() {
+                              _viewIndex = i;
+                              if (i == 1) _mapOpened = true;
+                            }),
                           ),
                         ],
                       ),
                       loading: () => const SizedBox(height: 32),
-                      error: (e, _) => Text('$e'),
+                      error: (_, _) => const SizedBox.shrink(),
                     ),
                   ),
                 ),
-                listingsAsync.when(
-                  data: (listings) {
-                    final featured = listings.where((l) => l.featured).toList();
-                    if (featured.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
-                    return SliverToBoxAdapter(child: _FeaturedSection(listings: featured, isAr: isAr));
-                  },
-                  loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  error: (e, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
-                ),
-                if (_viewIndex == 1)
-                  SliverFillRemaining(hasScrollBody: false, child: _MapPlaceholder())
-                else
+                if (_viewIndex == 0)
+                  listingsAsync.when(
+                    data: (listings) {
+                      final featured = listings.where((l) => l.featured).toList();
+                      if (featured.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+                      return SliverToBoxAdapter(child: _FeaturedSection(listings: featured, isAr: isAr));
+                    },
+                    loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                    error: (e, _) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                  ),
+                if (_mapOpened)
+                  SliverOffstage(
+                    key: const ValueKey('map'),
+                    offstage: _viewIndex != 1,
+                    sliver: SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: listingsAsync.when(
+                        data: (listings) => ListingsMapView(
+                          listings: listings,
+                          visible: _viewIndex == 1,
+                          area: filter.mapArea,
+                          onAreaChanged: (area) => ref.read(listingFilterProvider.notifier).state = area == null
+                              ? filter.copyWith(clearMapArea: true)
+                              : filter.copyWith(mapArea: area, clearRadius: true),
+                        ),
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
+                      ),
+                    ),
+                  ),
+                if (_viewIndex == 0)
                   listingsAsync.when(
                     data: (listings) => listings.isEmpty
                         ? SliverFillRemaining(
@@ -119,6 +174,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               icon: Icons.home_work_outlined,
                               title: context.t('noResultsTitle'),
                               body: context.t('noResultsBody'),
+                              action: filter.isActive
+                                  ? SecondaryButton(
+                                      label: context.t('resetFilters'),
+                                      expand: false,
+                                      onPressed: () => ref.read(listingFilterProvider.notifier).state = const ListingFilter(),
+                                    )
+                                  : null,
                             ),
                           )
                         : SliverPadding(
@@ -140,12 +202,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     error: (e, _) => SliverFillRemaining(
                       hasScrollBody: false,
-                      child: ErrorState(message: '$e', onRetry: () => ref.invalidate(listingsProvider)),
+                      child: ErrorState(onRetry: () => ref.invalidate(listingsProvider)),
                     ),
                   ),
               ],
             ),
           ),
+          const StatusBarCover(),
         ],
       ),
     );
@@ -163,14 +226,43 @@ class _OwnerHomeBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final listingsAsync = ref.watch(myListingsProvider(user.id));
-    final deal = ref.watch(dealControllerProvider);
-    final hasPendingOffer = deal != null &&
-        deal.listing.ownerId == user.id &&
-        (deal.stage == DealStage.offerSent || deal.stage == DealStage.counterReceived);
+    // Real accounts read the backend; the sample mode reads the mock deal.
+    final AsyncValue<List<Widget>> rows;
+    final int? openOffers;
+    final VoidCallback? showOffers;
+    final VoidCallback reload;
+    if (ref.watch(connectedAccountsEnabledProvider)) {
+      rows = ref.watch(ownedListingsProvider).whenData(
+        (homes) => [for (final home in homes) _OwnedListingPreviewRow(listing: home, isAr: isAr)],
+      );
+      openOffers = ref
+          .watch(rentalOffersProvider)
+          .valueOrNull
+          ?.where((offer) => offer.isOpen && offer.lessorId == user.id)
+          .length;
+      showOffers = () {
+        ref.read(rentalsTabProvider.notifier).state = 1;
+        context.go('/rentals');
+      };
+      reload = () {
+        ref.invalidate(ownedListingsProvider);
+        ref.invalidate(rentalOffersProvider);
+      };
+    } else {
+      rows = ref.watch(myListingsProvider(user.id)).whenData(
+        (homes) => [for (final home in homes) _OwnerListingRow(listing: home, isAr: isAr)],
+      );
+      final deal = ref.watch(dealControllerProvider);
+      final pending = deal != null &&
+          deal.listing.ownerId == user.id &&
+          (deal.stage == DealStage.offerSent || deal.stage == DealStage.counterReceived);
+      openOffers = pending ? 1 : 0;
+      showOffers = pending ? () => context.push('/owner-offer') : null;
+      reload = () => ref.invalidate(myListingsProvider(user.id));
+    }
 
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(myListingsProvider(user.id)),
+      onRefresh: () async => reload(),
       color: AppColors.green,
       backgroundColor: AppColors.card,
       child: CustomScrollView(
@@ -186,7 +278,7 @@ class _OwnerHomeBody extends ConsumerWidget {
                     child: _StatCard(
                       icon: Icons.home_work_outlined,
                       label: context.t('myListings'),
-                      value: listingsAsync.maybeWhen(data: (l) => '${l.length}', orElse: () => '—'),
+                      value: rows.maybeWhen(data: (l) => '${l.length}', orElse: () => '—'),
                       onTap: () => context.push('/my-listings'),
                     ),
                   ),
@@ -195,9 +287,9 @@ class _OwnerHomeBody extends ConsumerWidget {
                     child: _StatCard(
                       icon: Icons.local_offer_outlined,
                       label: context.t('pendingOffersCount'),
-                      value: hasPendingOffer ? '1' : '0',
-                      onTap: hasPendingOffer ? () => context.push('/owner-offer') : null,
-                      highlighted: hasPendingOffer,
+                      value: '${openOffers ?? '—'}',
+                      onTap: showOffers,
+                      highlighted: (openOffers ?? 0) > 0,
                     ),
                   ),
                 ],
@@ -207,11 +299,10 @@ class _OwnerHomeBody extends ConsumerWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: SpacedLine(
                 children: [
                   Text(context.t('yourListingsSection'), style: context.type.sectionHeading),
-                  if (listingsAsync.maybeWhen(data: (l) => l.isNotEmpty, orElse: () => false))
+                  if (rows.maybeWhen(data: (l) => l.isNotEmpty, orElse: () => false))
                     TextButton(
                       onPressed: () => context.push('/my-listings'),
                       child: Text(context.t('viewAll')),
@@ -220,39 +311,37 @@ class _OwnerHomeBody extends ConsumerWidget {
               ),
             ),
           ),
-          listingsAsync.when(
-            data: (listings) {
-              if (listings.isEmpty) {
-                return SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: Icons.home_work_outlined,
-                    title: context.t('addAListingPrompt'),
-                    action: SecondaryButton(
-                      label: context.t('addAListing'),
-                      expand: false,
-                      onPressed: () => context.push('/create-listing'),
+          rows.when(
+            data: (all) => all.isEmpty
+                ? SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.home_work_outlined,
+                      title: context.t('addAListingPrompt'),
+                      action: SecondaryButton(
+                        label: context.t('addAListing'),
+                        expand: false,
+                        onPressed: () async {
+                          if (await context.push<bool>('/create-listing') == true) reload();
+                        },
+                      ),
+                    ),
+                  )
+                : SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
+                    sliver: SliverList.separated(
+                      itemCount: all.length.clamp(0, 3),
+                      separatorBuilder: (context, i) => const SizedBox(height: 12),
+                      itemBuilder: (context, i) => all[i],
                     ),
                   ),
-                );
-              }
-              final shown = listings.take(3).toList();
-              return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
-                sliver: SliverList.separated(
-                  itemCount: shown.length,
-                  separatorBuilder: (context, i) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _OwnerListingRow(listing: shown[i], isAr: isAr),
-                ),
-              );
-            },
-            loading: () => SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
-              sliver: const SliverToBoxAdapter(child: ListingListSkeleton()),
+            loading: () => const SliverPadding(
+              padding: EdgeInsets.fromLTRB(AppDimens.screenPadding, 0, AppDimens.screenPadding, 140),
+              sliver: SliverToBoxAdapter(child: ListingListSkeleton()),
             ),
-            error: (e, _) => SliverFillRemaining(
+            error: (_, _) => SliverFillRemaining(
               hasScrollBody: false,
-              child: ErrorState(message: '$e', onRetry: () => ref.invalidate(myListingsProvider(user.id))),
+              child: ErrorState(onRetry: reload),
             ),
           ),
         ],
@@ -289,26 +378,47 @@ class _OwnerHeader extends StatelessWidget {
                 ],
               ),
             ),
-            Semantics(
-              button: true,
-              label: context.t('navNotifications'),
-              child: GlassCircle(
-                tint: AppColors.surfaceMuted,
-                tintOpacity: 1,
-                onTap: () => context.go('/notifications'),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const Icon(Icons.notifications_none, color: AppColors.textMain),
-                    const Positioned(
-                      right: -4,
-                      top: -4,
-                      child: CircleAvatar(radius: 5, backgroundColor: AppColors.badgeDot),
-                    ),
-                  ],
-                ),
+            const _NotificationBell(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bell in both home headers. With a real account it opens the backend inbox
+/// and only shows the dot while something is unread; in mock mode it keeps the
+/// original behavior.
+class _NotificationBell extends ConsumerWidget {
+  const _NotificationBell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final connected = ref.read(authControllerProvider.notifier).isConnected;
+    final showDot = connected ? (ref.watch(inboxHasUnreadProvider).valueOrNull ?? false) : true;
+    return Semantics(
+      button: true,
+      label: context.t('navNotifications'),
+      child: GlassCircle(
+        tint: AppColors.surfaceMuted,
+        tintOpacity: 1,
+        onTap: () {
+          if (!connected) {
+            context.go('/notifications');
+            return;
+          }
+          context.push('/inbox').then((_) => refreshUnread(ref));
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(Icons.notifications_none, color: AppColors.textMain),
+            if (showDot)
+              const Positioned(
+                right: -4,
+                top: -4,
+                child: CircleAvatar(radius: 5, backgroundColor: AppColors.badgeDot),
               ),
-            ),
           ],
         ),
       ),
@@ -373,7 +483,12 @@ class _OwnerListingRow extends StatelessWidget {
                   child: SizedBox(
                     width: 56,
                     height: 56,
-                    child: ListingImagePlaceholder(variant: listing.archVariant, height: 56),
+                    child: ListingImagePlaceholder(
+                      variant: listing.archVariant,
+                      height: 56,
+                      photoAsset: listing.photoAsset,
+                      photoUrl: listing.photoUrl,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -410,12 +525,107 @@ class _OwnerListingRow extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+class _OwnedListingPreviewRow extends ConsumerWidget {
+  final OwnedListing listing;
+  final bool isAr;
+  const _OwnedListingPreviewRow({required this.listing, required this.isAr});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (bg, fg) = ownerStatusColors(listing.status);
+    final currency = isAr ? 'دينار' : 'JOD';
+    String? photoUrl = ref.watch(connectedAccountsEnabledProvider)
+        ? listing.publicCoverPhotoUrl(ref.watch(connectedApiProvider))
+        : null;
+    if (photoUrl == null && listing.status == OwnerListingStatus.available) {
+      final publicListings = ref.watch(listingsProvider).value;
+      if (publicListings != null) {
+        for (final item in publicListings) {
+          if (item.id == listing.id && item.photoUrl != null) {
+            photoUrl = item.photoUrl;
+            break;
+          }
+        }
+      }
+    }
+    final variant = listing.id.codeUnits.fold<int>(0, (a, b) => a + b);
+    return InkWell(
+      onTap: () => context.push('/my-listings'),
+      borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+      child: InfoCard(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: ListingImagePlaceholder(
+                  variant: variant,
+                  height: 52,
+                  photoUrl: photoUrl,
+                  photoAsset: fallbackListingPhotoAsset(listing.id),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(bilingualTitle(listing.title, arabic: isAr), style: context.type.cardTitleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text(
+                    listing.priceJod == null ? listing.city : '${listing.priceJod} $currency ${context.t('perMonth')}',
+                    style: context.type.small.copyWith(color: AppColors.rustText),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AppBadge(
+              label: ownerStatusLabel(context, listing.status),
+              background: bg,
+              foreground: fg,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends ConsumerStatefulWidget {
   final bool isAr;
   const _Header({required this.isAr});
 
   @override
+  ConsumerState<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends ConsumerState<_Header> {
+  late final TextEditingController _search;
+
+  @override
+  void initState() {
+    super.initState();
+    _search = TextEditingController(text: ref.read(listingFilterProvider).query);
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final filter = ref.watch(listingFilterProvider);
+    // Keep the field in step when the filters screen or "reset" changes the query.
+    ref.listen(listingFilterProvider, (_, next) {
+      if (_search.text != next.query) _search.text = next.query;
+    });
     return Container(
       color: AppColors.card,
       padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top + 12, bottom: 20),
@@ -427,33 +637,16 @@ class _Header extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, color: AppColors.rustText, size: 16),
-                    const SizedBox(width: 4),
-                    Text(context.t('locationLabel'), style: context.type.small.copyWith(color: AppColors.rustText, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-                Semantics(
-                  button: true,
-                  label: context.t('navNotifications'),
-                  child: GlassCircle(
-                    tint: AppColors.surfaceMuted,
-                    tintOpacity: 1,
-                    onTap: () => context.go('/notifications'),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const Icon(Icons.notifications_none, color: AppColors.textMain),
-                        const Positioned(
-                          right: -4,
-                          top: -4,
-                          child: CircleAvatar(radius: 5, backgroundColor: AppColors.badgeDot),
-                        ),
-                      ],
-                    ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, color: AppColors.rustText, size: 16),
+                      const SizedBox(width: 4),
+                      Flexible(child: Text(context.t('locationLabel'), style: context.type.small.copyWith(color: AppColors.rustText, fontWeight: FontWeight.w600))),
+                    ],
                   ),
                 ),
+                const _NotificationBell(),
               ],
             ),
           ),
@@ -465,7 +658,7 @@ class _Header extends StatelessWidget {
                 Expanded(
                   child: Container(
                     height: AppDimens.inputHeight,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(AppDimens.buttonRadiusPill),
@@ -476,8 +669,32 @@ class _Header extends StatelessWidget {
                         const Icon(Icons.search, color: AppColors.textMuted),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(context.t('searchHint'), style: context.type.body.copyWith(color: AppColors.textMuted)),
+                          child: TextField(
+                            controller: _search,
+                            textInputAction: TextInputAction.search,
+                            style: context.type.body,
+                            decoration: InputDecoration(
+                              hintText: context.t('searchHint'),
+                              hintStyle: context.type.body.copyWith(color: AppColors.textMuted),
+                              filled: false,
+                              isDense: true,
+                              contentPadding: EdgeInsets.zero,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
+                            ),
+                            onChanged: (value) => ref.read(listingFilterProvider.notifier).state =
+                                ref.read(listingFilterProvider).copyWith(query: value),
+                            onSubmitted: (value) => runSmartSearch(context, ref, value),
+                          ),
                         ),
+                        if (filter.query.isNotEmpty)
+                          IconButton(
+                            tooltip: context.t('clearSearch'),
+                            onPressed: () => ref.read(listingFilterProvider.notifier).state = filter.copyWith(query: ''),
+                            icon: const Icon(Icons.cancel, size: 20, color: AppColors.textMuted),
+                          ),
                       ],
                     ),
                   ),
@@ -489,11 +706,22 @@ class _Header extends StatelessWidget {
                   child: InkWell(
                     onTap: () => context.push('/search-filters'),
                     borderRadius: BorderRadius.circular(AppDimens.iconButtonSize / 2),
-                    child: Container(
-                      width: AppDimens.iconButtonSize,
-                      height: AppDimens.iconButtonSize,
-                      decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
-                      child: const Icon(Icons.tune, color: Colors.white, size: 18),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: AppDimens.iconButtonSize,
+                          height: AppDimens.iconButtonSize,
+                          decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
+                          child: const Icon(Icons.tune, color: Colors.white, size: 18),
+                        ),
+                        if (filter.isActive)
+                          const Positioned(
+                            right: -1,
+                            top: -1,
+                            child: CircleAvatar(radius: 6, backgroundColor: AppColors.badgeDot),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -526,7 +754,8 @@ class _FeaturedSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 242,
+            // The text under the photo grows with the phone's text size.
+            height: 134 + MediaQuery.textScalerOf(context).scale(108),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
@@ -555,7 +784,6 @@ class _FeaturedCard extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: EdgeInsets.zero,
         child: SizedBox(
           width: 210,
@@ -568,6 +796,8 @@ class _FeaturedCard extends StatelessWidget {
                     variant: listing.archVariant,
                     height: 128,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimens.cardRadiusLarge)),
+                    photoAsset: listing.photoAsset,
+                    photoUrl: listing.photoUrl,
                   ),
                   PositionedDirectional(
                     top: 10,
@@ -586,6 +816,7 @@ class _FeaturedCard extends StatelessWidget {
                     _RatingRow(rating: listing.rating, reviewCount: listing.reviewCount, compact: true),
                     const SizedBox(height: 6),
                     RichText(
+                      textScaler: MediaQuery.textScalerOf(context),
                       text: TextSpan(
                         children: [
                           TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.cardTitleMedium),
@@ -615,6 +846,7 @@ class _RatingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (rating <= 0) return const SizedBox.shrink();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -645,7 +877,6 @@ class ListingCard extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -688,6 +919,7 @@ class ListingCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: RichText(
+                          textScaler: MediaQuery.textScalerOf(context),
                           text: TextSpan(
                             children: [
                               TextSpan(text: '${listing.priceJod} ${isAr ? 'دينار' : 'JOD'} ', style: context.type.priceMedium),
@@ -716,8 +948,8 @@ class ListingCard extends StatelessWidget {
                     spacing: 16,
                     runSpacing: 6,
                     children: [
-                      if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t('bedsCount', {'n': listing.beds})),
-                      if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t('bathsCount', {'n': listing.baths})),
+                      if (listing.beds > 0) SpecChip(icon: Icons.bed_outlined, label: context.t(listing.beds == 1 ? 'bedOne' : 'bedsCount', {'n': listing.beds})),
+                      if (listing.baths > 0) SpecChip(icon: Icons.bathtub_outlined, label: context.t(listing.baths == 1 ? 'bathOne' : 'bathsCount', {'n': listing.baths})),
                       if (listing.areaSqm > 0) SpecChip(icon: Icons.square_foot_outlined, label: context.t('areaUnit', {'n': listing.areaSqm})),
                     ],
                   ),
@@ -725,70 +957,6 @@ class ListingCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FavoriteButton extends StatefulWidget {
-  final String label;
-  const _FavoriteButton({required this.label});
-
-  @override
-  State<_FavoriteButton> createState() => _FavoriteButtonState();
-}
-
-class _FavoriteButtonState extends State<_FavoriteButton> {
-  bool _saved = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: widget.label,
-      child: GlassCircle(
-        size: AppDimens.iconButtonSize,
-        tint: Colors.white,
-        tintOpacity: 0.45,
-        onTap: () => setState(() => _saved = !_saved),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          child: Icon(
-            _saved ? Icons.favorite : Icons.favorite_border,
-            key: ValueKey(_saved),
-            color: _saved ? AppColors.rust : AppColors.green,
-            size: 20,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MapPlaceholder extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 20, AppDimens.screenPadding, 140),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppDimens.cardRadiusLarge),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.map_outlined, size: 48, color: AppColors.textMuted),
-                const SizedBox(height: 12),
-                Text(context.t('mapViewPlaceholder'), textAlign: TextAlign.center, style: context.type.small),
-              ],
-            ),
-          ),
         ),
       ),
     );

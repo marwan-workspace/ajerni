@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,6 +11,7 @@ import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../data/models/app_user.dart';
+import '../../data/repositories/connected_accounts.dart';
 
 /// First screen the app opens on: the owner's welcome-screen concept — the
 /// Amman street photo fills the entire screen, with a scrim fading up from
@@ -17,8 +19,7 @@ import '../../data/models/app_user.dart';
 /// there. Picking a role hands it to the (separately clean) login screen
 /// rather than signing the user in itself.
 class WelcomeScreen extends ConsumerWidget {
-  const WelcomeScreen({super.key, this.connected = false});
-  final bool connected;
+  const WelcomeScreen({super.key});
 
   /// A smooth, many-stop fade from transparent to the page background,
   /// with the alpha eased rather than ramped linearly — the hand-tuned
@@ -44,6 +45,13 @@ class WelcomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Someone already signed in goes straight to Home without seeing this page.
+    if (ref.watch(sessionRestoreProvider).isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.card,
+        body: Center(child: AjerniLogo(width: 96)),
+      );
+    }
     final locale = ref.watch(localeControllerProvider);
     final isAr = locale.languageCode == 'ar';
 
@@ -53,7 +61,7 @@ class WelcomeScreen extends ConsumerWidget {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/images/Sunlit limestone townhouse with balconies.png',
+            'assets/images/welcome_townhouse.jpg',
             fit: BoxFit.cover,
           ),
           // Scrim fading up from the bottom so the branding/buttons panel
@@ -73,9 +81,7 @@ class WelcomeScreen extends ConsumerWidget {
             ),
           ),
           SafeArea(
-            child: LayoutBuilder(builder: (context, bounds) => SingleChildScrollView(
- child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
- child: IntrinsicHeight(child: Column(
+            child: Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -83,11 +89,10 @@ class WelcomeScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       AjerniLogo(width: 86, color: AppColors.green),
-                      Flexible(child: FittedBox(fit: BoxFit.scaleDown,child:GlassSurface(
+                      GlassSurface(
                         radius: 999,
                         tint: Colors.white,
                         tintOpacity: 0.85,
-                        blurSigma: 14,
                         padding: EdgeInsets.zero,
                         child: Material(
                           color: Colors.transparent,
@@ -95,7 +100,7 @@ class WelcomeScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(999),
                             onTap: () => ref.read(localeControllerProvider.notifier).toggle(),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -103,23 +108,23 @@ class WelcomeScreen extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   Text(
                                     isAr ? 'English' : 'العربية',
-                                    style: TextStyle(
-                                      fontFamily: isAr ? 'DM Sans' : 'IBM Plex Sans Arabic',
-                                      color: AppColors.textMain,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    style: const TextStyle(color: AppColors.textMain, fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),
                             ),
                           ),
                         ),
-                      ))),
+                      ),
                     ],
                   ),
                 ),
-                const Spacer(),
-                Padding(
+                // Sits at the bottom; scrolls when large text needs the room.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SingleChildScrollView(
+                      reverse: true,
                   padding: const EdgeInsets.fromLTRB(
                     AppDimens.screenPadding,
                     0,
@@ -150,17 +155,24 @@ class WelcomeScreen extends ConsumerWidget {
                         label: context.t('continueAsOwner'),
                         onPressed: () => context.push('/login', extra: UserRole.owner),
                       ),
-                      if (connected)
-                        Center(child: TextButton(
-                          key: const ValueKey('browse-as-guest'),
-                          onPressed: () => context.go('/browse'),
-                          child: Text(context.t('publicDiscoveryTitle')),
-                        )),
+                      if (ref.watch(connectedAccountsEnabledProvider))
+                        Center(
+                          child: TextLinkButton(
+                            label: context.t('browseAsGuest'),
+                            color: AppColors.green,
+                            onPressed: () {
+                              ref.read(guestBrowsingProvider.notifier).state = true;
+                              context.go('/home');
+                            },
+                          ),
+                        ),
                     ],
+                  ),
+                    ),
                   ),
                 ),
               ],
-            ))))),
+            ),
           ),
         ],
       ),

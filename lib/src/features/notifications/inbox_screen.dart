@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/notifications/push_notification_models.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -8,18 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
-import '../../data/repositories/marketplace_inbox_repository.dart';
-
-const _knownKinds = {
-  'offer_received', 'offer_countered', 'offer_accepted', 'offer_rejected', 'offer_withdrawn',
-  'message_received', 'viewing_requested', 'viewing_confirmed', 'viewing_declined', 'viewing_cancelled',
-  'viewing_reminder', 'contract_version_reviewed', 'maintenance_requested', 'maintenance_acknowledged',
-  'maintenance_scheduled', 'maintenance_completed', 'saved_search_match', 'demo_tenancy_active',
-  'demo_renewal_draft', 'renewal_proposed', 'renewal_responded', 'lease_expiry_reminder',
-  'payment_due_reminder',
-};
-
-String _kindKey(String kind) => _knownKinds.contains(kind) ? 'inbox_$kind' : 'inboxUnknown';
+import '../../data/repositories/connected_inbox.dart';
 
 String _when(DateTime time) {
   final t = time.toLocal();
@@ -202,7 +193,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-        onTap: () => _markRead(n),
+        onTap: () {
+          _markRead(n);
+          final route = noticeRoute(n.kind, n.resourceId);
+          if (route != null) context.push(route);
+        },
         child: InfoCard(
           child: Row(
             children: [
@@ -217,7 +212,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      context.t(_kindKey(n.kind)),
+                      context.t(noticeKindKey(n.kind)),
                       style: unread ? context.type.cardTitle : context.type.cardTitleMedium.copyWith(color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 3),
@@ -247,7 +242,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
               icon: const Icon(Icons.tune),
             ),
           if (connected && _items.any((n) => n.readAt == null))
-            TextButton(onPressed: _markAll, child: Text(context.t('markAllRead'))),
+            IconButton(
+              tooltip: context.t('markAllRead'),
+              onPressed: _markAll,
+              icon: const Icon(Icons.done_all),
+            ),
         ],
       ),
       body: SafeArea(

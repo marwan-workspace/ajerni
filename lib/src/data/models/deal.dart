@@ -13,19 +13,19 @@ enum DealStage {
 
 enum VerificationStatus { notStarted, inProgress, verified }
 
-/// The single mock "rental journey" that walks a sample deal from offer to
+/// The single mock "rental journey" that walks a demo deal from offer to
 /// signed contract, exactly as traced by the 10 designed screens.
 class Deal {
   final Listing listing;
   final String tenantName;
   final String tenantInitials;
 
-  final int offerAmount;
+  final num offerAmount;
   final int leaseDurationMonths;
   final DateTime moveInDate;
   final String message;
 
-  final int? counterAmount;
+  final num? counterAmount;
   final DealStage stage;
 
   final VerificationStatus ownerVerification;
@@ -64,15 +64,15 @@ class Deal {
     required this.leaseEnd,
   });
 
-  int get agreedRent => counterAmount ?? offerAmount;
+  num get agreedRent => counterAmount ?? offerAmount;
   bool get bothSigned => ownerSignedAt != null && tenantSignedAt != null;
 
   Deal copyWith({
-    int? offerAmount,
+    num? offerAmount,
     int? leaseDurationMonths,
     DateTime? moveInDate,
     String? message,
-    int? counterAmount,
+    num? counterAmount,
     bool clearCounter = false,
     DealStage? stage,
     VerificationStatus? ownerVerification,

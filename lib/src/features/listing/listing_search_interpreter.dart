@@ -1,4 +1,9 @@
-import '../../data/repositories/public_listings_repository.dart';
+import '../../data/repositories/jod.dart';
+
+/// Reads a typed sentence into search filters with fixed Arabic and English
+/// rules. It is not a language model: anything unclear is returned as an issue
+/// for the person to choose themselves.
+enum DiscoveryPurpose { all, rent, sale }
 
 enum ListingSearchIssue { purpose, city, neighborhood, budget }
 
@@ -32,49 +37,6 @@ class ListingSearchSuggestion {
   final Set<ListingSearchIssue> issues;
 
   bool get hasBudget => min.isNotEmpty || max.isNotEmpty;
-  bool get hasFilters =>
-      purpose != null ||
-      city != null ||
-      neighborhood != null ||
-      amenities.isNotEmpty ||
-      minBedrooms != null ||
-      minBathrooms != null ||
-      minAreaSqm != null ||
-      maxAreaSqm != null ||
-      propertyType != null;
-
-  PublicListingQuery fillEmpty(PublicListingQuery manual) {
-    final effectivePurpose = manual.purpose == DiscoveryPurpose.all
-        ? purpose ?? DiscoveryPurpose.all
-        : manual.purpose;
-    final applyBudget =
-        effectivePurpose != DiscoveryPurpose.all &&
-        !issues.contains(ListingSearchIssue.purpose) &&
-        (purpose == null || purpose == effectivePurpose) &&
-        manual.min.isEmpty &&
-        manual.max.isEmpty;
-    final neighborhoodMatchesCity =
-        manual.city.isEmpty ||
-        city == null ||
-        manual.city.toLowerCase() == city!.toLowerCase();
-    final applyArea = manual.minAreaSqm == null && manual.maxAreaSqm == null;
-    return PublicListingQuery(
-      purpose: effectivePurpose,
-      city: manual.city.isEmpty ? city ?? '' : manual.city,
-      neighborhood: manual.neighborhood.isEmpty && neighborhoodMatchesCity
-          ? neighborhood ?? ''
-          : manual.neighborhood,
-      min: applyBudget ? min : manual.min,
-      max: applyBudget ? max : manual.max,
-      amenities: manual.amenities.isEmpty ? amenities : manual.amenities,
-      radius: manual.radius,
-      minBedrooms: manual.minBedrooms ?? minBedrooms,
-      minBathrooms: manual.minBathrooms ?? minBathrooms,
-      minAreaSqm: applyArea ? minAreaSqm : manual.minAreaSqm,
-      maxAreaSqm: applyArea ? maxAreaSqm : manual.maxAreaSqm,
-      propertyType: manual.propertyType ?? propertyType,
-    );
-  }
 }
 
 const _cities = {
@@ -582,11 +544,9 @@ int? _extractCount(
   if (limits.any((value) => value.isNotEmpty && double.parse(value) < 100)) {
     return unclear;
   }
-  if (!PublicListingQuery(
-    purpose: DiscoveryPurpose.rent,
-    min: min,
-    max: max,
-  ).isValid) {
+  final lower = min.isEmpty ? 0 : parseJodFils(min, allowSalePrice: true);
+  final upper = max.isEmpty ? null : parseJodFils(max, allowSalePrice: true);
+  if (lower == null || (max.isNotEmpty && (upper == null || lower > upper))) {
     return unclear;
   }
   return (min: min, max: max, uncertain: false);

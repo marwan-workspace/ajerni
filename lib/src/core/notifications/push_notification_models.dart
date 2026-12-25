@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 
 import '../l10n/translations_ar.dart';
 import '../l10n/translations_en.dart';
-import '../../data/repositories/tenancy_repository.dart';
 
 /// Supported Android notification channels mapped by event category.
 enum PushChannel {
@@ -88,73 +87,41 @@ PushChannel pushChannelForKind(String kind) {
   return PushChannel.updates;
 }
 
-String notificationKindL10nKey(String kind) => switch (kind) {
-  'offer_received' ||
-  'offer_countered' ||
-  'offer_accepted' ||
-  'offer_rejected' ||
-  'offer_withdrawn' ||
-  'message_received' ||
-  'viewing_requested' ||
-  'viewing_confirmed' ||
-  'viewing_declined' ||
-  'viewing_cancelled' ||
-  'viewing_reminder' ||
-  'contract_version_reviewed' ||
-  'maintenance_requested' ||
-  'maintenance_acknowledged' ||
-  'maintenance_scheduled' ||
-  'maintenance_completed' ||
-  'saved_search_match' ||
-  'demo_tenancy_active' ||
-  'demo_renewal_draft' ||
-  'renewal_proposed' ||
-  'renewal_responded' ||
-  'payment_due_reminder' ||
-  'lease_expiry_reminder' => 'inbox_$kind',
-  'tenancy_active' => 'inbox_demo_tenancy_active',
-  'renewal_draft' => 'inbox_demo_renewal_draft',
-  _ => 'inboxUnknown',
+const _knownKinds = {
+  'offer_received', 'offer_countered', 'offer_accepted', 'offer_rejected', 'offer_withdrawn',
+  'message_received', 'viewing_requested', 'viewing_confirmed', 'viewing_declined', 'viewing_cancelled',
+  'viewing_reminder', 'contract_version_reviewed', 'maintenance_requested', 'maintenance_acknowledged',
+  'maintenance_scheduled', 'maintenance_completed', 'saved_search_match', 'demo_tenancy_active',
+  'demo_renewal_draft', 'renewal_proposed', 'renewal_responded', 'lease_expiry_reminder',
+  'payment_due_reminder',
 };
 
-final _safeResourceId = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
+/// The text key that names a notification.
+String noticeKindKey(String kind) => _knownKinds.contains(kind) ? 'inbox_$kind' : 'inboxUnknown';
 
-/// Maps an Ajerni notification kind + resource identifier to an internal
-/// GoRouter route. Never accepts raw URLs or unvalidated path segments.
-String? notificationRouteFor(String kind, String resourceId) {
-  final trimmed = resourceId.trim();
-  if (!_safeResourceId.hasMatch(trimmed)) return null;
-  final id = Uri.encodeComponent(trimmed);
-  if (kind.startsWith('viewing_')) {
-    return '/browse/account/notifications/viewings/$id';
-  }
-  if (kind.startsWith('offer_')) {
-    return '/browse/account/offers/$id';
-  }
-  if (kind == 'message_received') {
-    return '/browse/account/messages/$id';
-  }
-  if (kind == 'contract_version_reviewed' ||
-      kind == 'demo_tenancy_active' ||
-      kind == 'demo_renewal_draft' ||
-      kind == 'tenancy_active' ||
-      kind == 'renewal_draft' ||
-      kind == 'renewal_proposed' ||
-      kind == 'renewal_responded' ||
-      kind == 'lease_expiry_reminder') {
-    return '/browse/account/contracts/$id';
-  }
-  if (kind == 'saved_search_match') {
-    return '/browse/$id';
-  }
-  if (kind == 'payment_due_reminder') {
-    return '/browse/account/tenancy/${TenancyArea.rent.name}/$id';
-  }
-  if (kind.startsWith('maintenance_')) {
-    return '/browse/account/tenancy/${TenancyArea.maintenance.name}/$id';
-  }
-  return '/browse/account/notifications';
+/// The page a notification is about, or null when there is nothing to open.
+String? noticeRoute(String kind, String resourceId) {
+  if (!RegExp(r'^[A-Za-z0-9-]{1,64}$').hasMatch(resourceId)) return null;
+  return switch (kind) {
+    'message_received' => '/conversation/$resourceId',
+    'saved_search_match' => '/details/$resourceId',
+    'payment_due_reminder' => '/tenancy/rent/$resourceId',
+    _ when kind.startsWith('viewing_') => '/viewings/$resourceId',
+    _ when kind.startsWith('offer_') => '/offers/$resourceId',
+    _ when kind.startsWith('maintenance_') => '/tenancy/maintenance/$resourceId',
+    'contract_version_reviewed' ||
+    'demo_tenancy_active' ||
+    'tenancy_active' ||
+    'demo_renewal_draft' ||
+    'renewal_draft' ||
+    'renewal_proposed' ||
+    'renewal_responded' ||
+    'lease_expiry_reminder' => '/contracts/$resourceId',
+    _ => null,
+  };
 }
+
+final _safeResourceId = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
 
 /// Minimal privacy-safe push payload.
 ///
@@ -202,7 +169,8 @@ class MinimalPushPayload {
 
   PushChannel get channel => pushChannelForKind(kind);
 
-  String? get route => notificationRouteFor(kind, resourceId);
+  /// The page a tap opens: what the notification is about, else the inbox.
+  String get route => noticeRoute(kind, resourceId) ?? '/inbox';
 
   /// Encodes only minimal non-sensitive fields for local notification tap handoff.
   String encodeTapPayload() =>
@@ -232,7 +200,7 @@ class MinimalPushPayload {
   /// Generates a privacy-safe title/body in English or Arabic strictly from [kind].
   ({String title, String body}) localizedAlert(String languageCode) {
     final map = languageCode == 'ar' ? arStrings : enStrings;
-    final key = notificationKindL10nKey(kind);
+    final key = noticeKindKey(kind);
     return (
       title: map['appName'] ?? 'Ajerni',
       body: map[key] ?? map['inboxUnknown'] ?? 'Account update',

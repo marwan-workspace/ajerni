@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/features/listing/listing_search_interpreter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,18 +35,5 @@ void main() {
     );
   }
 
-  test('uncertain search preserves existing manual location and budget', () {
-    final suggestion = interpretListingSearch(
-      'For rent in Irbid or Jerash for no more than 500 USD with a balcony',
-    );
-    const manual = PublicListingQuery(
-      purpose: DiscoveryPurpose.rent,
-      city: 'Amman',
-      min: '300',
-      max: '375.25',
-      amenities: {'parking'},
-    );
-    final result = suggestion.fillEmpty(manual);
-    expect(result.filterParameters, manual.filterParameters);
-  });
+
 }

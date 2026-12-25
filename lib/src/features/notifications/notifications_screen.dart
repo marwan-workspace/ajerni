@@ -31,8 +31,7 @@ class NotificationsScreen extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: SpacedLine(
                     children: [
                       Text(context.t('notificationsTitle'), style: context.type.hero.copyWith(fontSize: 26)),
                       TextButton(

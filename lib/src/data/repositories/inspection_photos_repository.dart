@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
 
 class InspectionPhoto {
@@ -91,7 +91,13 @@ class InspectionPhotosRepository {
     if (receipt['status'] == 'processed') return;
     if (receipt['status'] == 'reserved') {
       try {
-        await _account.uploadInspectionPhoto(id, photoId, bytes, contentType);
+        await _account.uploadStorageObject(
+          bucket: 'inspection-evidence-quarantine',
+          objectPath:
+              '$id/$photoId.${contentType == 'image/png' ? 'png' : 'jpg'}',
+          bytes: bytes,
+          contentType: contentType,
+        );
       } on ConnectedApiException catch (error) {
         if (error.status == 401) rethrow;
         final latest = readApiObject(

@@ -1,9 +1,10 @@
+import 'package:ajerni_app/src/core/geo/listing_geo.dart';
 import 'package:ajerni_app/src/core/providers/listing_filter.dart';
 import 'package:ajerni_app/src/data/models/listing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Listing _listing(String id, {String area = 'Abdoun', int price = 500, int size = 100, int lease = 12}) => Listing(
+Listing _listing(String id, {String area = 'Abdoun', num price = 500, int size = 100, int lease = 12}) => Listing(
   id: id,
   ownerId: '',
   ownerName: '',
@@ -62,5 +63,23 @@ void main() {
     final filter = const ListingFilter(query: 'x', price: RangeValues(1, 2)).copyWith(clearPrice: true);
     expect(filter.price, isNull);
     expect(filter.query, 'x');
+  });
+
+  test('a rent of 350.001 is over a limit of 350', () {
+    final homes = [_listing('x', price: 350), _listing('y', price: 350.001)];
+    expect(const ListingFilter(price: RangeValues(0, 350)).apply(homes).single.id, 'x');
+  });
+
+  test('a map area keeps only the homes inside it and can be cleared', () {
+    final home = _listing('x');
+    final (lat, lng) = listingCoordinates(home);
+    MapArea around(double shift) =>
+        (south: lat - 0.01 + shift, north: lat + 0.01 + shift, west: lng - 0.01, east: lng + 0.01);
+    final here = ListingFilter(mapArea: around(0));
+    expect(here.isActive, isTrue);
+    expect(here.apply([home]), hasLength(1));
+    expect(ListingFilter(mapArea: around(0.05)).apply([home]), isEmpty);
+    expect(here.copyWith(query: 'Flat').mapArea, isNotNull);
+    expect(here.copyWith(clearMapArea: true).isActive, isFalse);
   });
 }

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 
-/// Credit required by the licence of the sale training data.
-const saleDataCredit =
-    'JResi-Jordan 2025–2026, N. Thalji · CC BY 4.0 · adapted\nhttps://doi.org/10.17632/jc37zs34f5.2';
+/// Credit link required by the licence of the sale training data. The wording
+/// around it is translated as `marketSaleCredit`.
+const saleDataUrl = 'https://doi.org/10.17632/jc37zs34f5.2';
 
 /// The API groups matching ads by billing period. All amounts are monthly.
 class RentComparables extends StatelessWidget {
@@ -17,7 +19,6 @@ class RentComparables extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = rows;
     if (data is! List) return const SizedBox.shrink();
-    final theme = Theme.of(context);
     final groups = <Widget>[];
     for (final row in data) {
       if (row
@@ -46,17 +47,19 @@ class RentComparables extends StatelessWidget {
             context.t(
               billing == 'yearly' ? 'marketYearlyAds' : 'marketMonthlyAds',
             ),
-            style: theme.textTheme.titleSmall,
+            style: context.type.chip.copyWith(fontWeight: FontWeight.w700),
           ),
           Text(
             "${context.t('marketMedianRent')}: ${ltr('$median')} ${context.t('marketMonthly')}",
+            style: context.type.body,
           ),
           Text(
             "${context.t('marketMiddleHalf')}: ${ltr('$lower – $upper')} ${context.t('unitJod')}",
+            style: context.type.body,
           ),
           Text(
             "${context.t('marketObservations')}: ${ltr('$count')} · ${ltr(date)}",
-            style: theme.textTheme.bodySmall,
+            style: context.type.small,
           ),
         ]);
       }
@@ -66,7 +69,7 @@ class RentComparables extends StatelessWidget {
       padding: const EdgeInsets.only(top: 12),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
+          color: AppColors.surfaceMuted,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
@@ -76,12 +79,12 @@ class RentComparables extends StatelessWidget {
             children: [
               Text(
                 context.t('marketComparableTitle'),
-                style: theme.textTheme.titleMedium,
+                style: context.type.body.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               Text(
                 context.t('marketComparableNote'),
-                style: theme.textTheme.bodySmall,
+                style: context.type.small,
               ),
               ...groups,
             ],

@@ -6,7 +6,7 @@ import 'ajerni_logo.dart';
 /// slow-pulsing glow, plus a thin indeterminate progress ring beneath it.
 /// Deliberately restrained — one accent color, one easing curve — rather
 /// than a multi-color spinner, so it reads as considered motion instead of
-/// a generic widget example.
+/// a generic widget demo.
 class LogoLoader extends StatefulWidget {
   final double size;
   const LogoLoader({super.key, this.size = 72});
@@ -35,6 +35,7 @@ class _LogoLoaderState extends State<LogoLoader> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return AjerniLogo(width: widget.size);
     return SizedBox(
       width: widget.size + 28,
       height: widget.size + 28,

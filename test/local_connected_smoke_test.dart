@@ -1,22 +1,51 @@
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_accounts.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/contract_review_repository.dart';
 import 'package:ajerni_app/src/data/repositories/email_codes_repository.dart';
-import 'package:ajerni_app/src/data/repositories/listing_gallery_repository.dart';
-import 'package:ajerni_app/src/data/repositories/listing_messages_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_messaging.dart';
 import 'package:ajerni_app/src/data/repositories/listing_moderation_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_reports_repository.dart';
 import 'package:ajerni_app/src/data/repositories/listing_viewings_repository.dart';
-import 'package:ajerni_app/src/data/repositories/owner_listings_repository.dart';
-import 'package:ajerni_app/src/data/repositories/private_inbox_repository.dart';
-import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
+import 'package:ajerni_app/src/data/repositories/owner_listing_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_inbox.dart';
+import 'package:ajerni_app/src/data/repositories/connected_listing_repository.dart';
 import 'package:ajerni_app/src/data/repositories/rental_offers_repository.dart';
-import 'package:ajerni_app/src/data/repositories/saved_searches_repository.dart';
+import 'package:ajerni_app/src/data/repositories/connected_saved_searches.dart';
 import 'package:ajerni_app/src/data/repositories/tenancy_repository.dart';
+import 'package:ajerni_app/src/data/repositories/listing_repository.dart';
+import 'package:ajerni_app/src/data/repositories/profile_pictures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+
+/// The public side needs no owner repository.
+class _NoOwnerSide extends Fake implements ListingRepository {}
+
+ConnectedListingRepository _guest(ConnectedApi api) =>
+    ConnectedListingRepository(api, _NoOwnerSide());
+
+/// The same requests the saved-homes button makes.
+extension on ConnectedAccountRepository {
+  Future<void> setFavorite(String id, {required bool saved}) async {
+    final response = await sendAuthenticated(saved ? 'PUT' : 'DELETE', [
+      'favorites',
+      id,
+    ]);
+    if (response.statusCode != 204) {
+      throw ConnectedApiException(response.statusCode);
+    }
+  }
+
+  Future<List<String>> favorites() async {
+    final data = readApiObject(await sendAuthenticated('GET', ['favorites']));
+    return [
+      for (final row in data['items'] as List<dynamic>)
+        (row as Map<String, dynamic>)['id'] as String,
+    ];
+  }
+}
 
 String _fixture(String name) => Platform.environment['AJERNI_SMOKE_$name']!;
 final _skip = Platform.environment['AJERNI_SMOKE_API'] == null
@@ -62,17 +91,14 @@ void main() {
   test('Flutter guest reads the processed listing photo', () async {
     final client = http.Client();
     addTearDown(client.close);
-    final repository = ListingGalleryRepository(
-      ConnectedApi(_localUrl('API'), client, allowDebugHttp: true),
-      () => throw StateError('Public gallery must not need an account'),
-    );
+    final api = ConnectedApi(_localUrl('API'), client, allowDebugHttp: true);
     final propertyId = _fixture('GALLERY_LISTING');
-    final items = await repository.list(propertyId);
-    expect(items.single.id, _fixture('GALLERY_PHOTO'));
-    expect(items.single.caption, 'Synthetic gallery photo');
-    final bytes = await repository.read(propertyId, items.single.id);
-    expect(String.fromCharCodes(bytes.take(4)), 'RIFF');
-    expect(String.fromCharCodes(bytes.skip(8).take(4)), 'WEBP');
+    final url = (await _guest(api).getListingPhotoUrls(propertyId)).single;
+    expect(url, contains(_fixture('GALLERY_PHOTO')));
+    final photo = await client.get(Uri.parse(url));
+    expect(photo.statusCode, 200);
+    expect(String.fromCharCodes(photo.bodyBytes.take(4)), 'RIFF');
+    expect(String.fromCharCodes(photo.bodyBytes.skip(8).take(4)), 'WEBP');
   }, skip: _skip);
 
   test(
@@ -104,9 +130,6 @@ void main() {
       final original = await signIn('REVIEWER');
       final independent = await signIn('APPEAL_REVIEWER');
       final id = _fixture('APPEALED_REPORT');
-      expect(await outsider.hasAccess(), isFalse);
-      expect(await original.hasAccess(), isTrue);
-      expect(await independent.hasAccess(), isTrue);
       await expectLater(
         outsider.list(ModerationQueue.reports, 'submitted'),
         throwsA(
@@ -226,9 +249,9 @@ void main() {
         allowDebugHttp: true,
       );
       final propertyId = _fixture('LISTING');
-      final listing = await PublicListingsRepository(api).find(propertyId);
+      final listing = await _guest(api).getListingById(propertyId);
       expect(listing?.id, propertyId);
-      expect(listing?.monthlyRentJod, '350.000');
+      expect(listing?.priceJod, 350);
 
       final first = ConnectedAccountRepository(api, auth, publicKey);
       final second = ConnectedAccountRepository(api, auth, publicKey);
@@ -255,33 +278,29 @@ void main() {
 
       await first.setFavorite(propertyId, saved: true);
       await first.setFavorite(propertyId, saved: true);
-      expect((await first.favorites()).items.map((listing) => listing.id), [
-        propertyId,
-      ]);
-      expect((await second.favorites()).items, isEmpty);
+      expect(await first.favorites(), [propertyId]);
+      expect(await second.favorites(), isEmpty);
 
       final searches = SavedSearchesRepository(first);
       final otherSearches = SavedSearchesRepository(second);
       final searchId = newConnectedCommandKey();
-      const filters = PublicListingQuery(
+      Future<void> save(String name) => searches.save(
+        searchId,
+        name,
         city: 'Amman',
-        purpose: DiscoveryPurpose.rent,
-        min: '350.000',
-        max: '350.000',
+        purpose: SearchPurpose.rent,
+        minPriceJod: '350.000',
+        maxPriceJod: '350.000',
       );
-      await searches.save(searchId, 'Synthetic mobile search', filters);
-      await searches.save(searchId, 'Renamed mobile search', filters);
-      final saved = (await searches.list(null)).items.single;
+      await save('Synthetic mobile search');
+      await save('Renamed mobile search');
+      final saved = (await searches.list()).items.single;
       expect(saved.name, 'Renamed mobile search');
       expect(saved.alertsEnabled, isFalse);
-      expect(saved.filters.filterParameters, filters.filterParameters);
-      expect(
-        (await PublicListingsRepository(
-          api,
-        ).browse(saved.filters)).items.map((listing) => listing.id),
-        contains(propertyId),
-      );
-      expect((await otherSearches.list(null)).items, isEmpty);
+      expect(saved.city, 'Amman');
+      expect(saved.purpose, SearchPurpose.rent);
+      expect([saved.minPriceJod, saved.maxPriceJod], ['350.000', '350.000']);
+      expect((await otherSearches.list()).items, isEmpty);
       await searches.setAlerts(searchId, enabled: true);
       await expectLater(
         otherSearches.setAlerts(searchId, enabled: false),
@@ -293,16 +312,16 @@ void main() {
           ),
         ),
       );
-      expect((await searches.list(null)).items.single.alertsEnabled, isTrue);
+      expect((await searches.list()).items.single.alertsEnabled, isTrue);
       await searches.setAlerts(searchId, enabled: false);
       await otherSearches.remove(searchId);
-      expect((await searches.list(null)).items.single.id, searchId);
+      expect((await searches.list()).items.single.id, searchId);
       await searches.remove(searchId);
-      expect((await searches.list(null)).items, isEmpty);
+      expect((await searches.list()).items, isEmpty);
 
       await first.setFavorite(propertyId, saved: false);
       await first.setFavorite(propertyId, saved: false);
-      expect((await first.favorites()).items, isEmpty);
+      expect(await first.favorites(), isEmpty);
       await first.signOut();
       await expectLater(
         first.favorites(),
@@ -338,7 +357,7 @@ void main() {
         _fixture('OWNER_EMAIL'),
         _fixture('OWNER_PASSWORD'),
       );
-      expect(profile?.isLessor, isTrue);
+      expect(profile?.role, 'lessor');
       expect(profile?.isVerified, isTrue);
       await outsider.signIn(
         _fixture('SECOND_EMAIL'),
@@ -348,26 +367,24 @@ void main() {
       const draft = OwnerDraft(
         title: 'Synthetic mobile owner draft',
         city: 'Amman',
-        address: 'Synthetic private street address',
-        purpose: PublicListingPurpose.both,
-        rent: '٣٥٠٫٢٥',
-        sale: '81000.500',
+        addressLine: 'Synthetic private street address',
+        priceJod: 350,
       );
-      final owned = OwnerListingsRepository(owner);
-      final outside = OwnerListingsRepository(outsider);
-      final guest = PublicListingsRepository(api);
+      final owned = OwnerListingRepository(owner);
+      final outside = OwnerListingRepository(outsider);
+      final guest = _guest(api);
       await expectLater(
-        outside.save(draft),
+        outside.create(draft),
         throwsA(
           isA<ConnectedApiException>().having((e) => e.status, 'status', 403),
         ),
       );
-      final id = await owned.save(draft);
-      expect(await guest.find(id), isNull);
+      final id = await owned.create(draft);
+      expect(await guest.getListingById(id), isNull);
       final saved = await owned.get(id);
       expect(saved.status, OwnerListingStatus.draft);
-      expect(saved.address, draft.address);
-      expect(saved.listing.monthlyRentJod, '350.250');
+      expect(saved.addressLine, draft.addressLine);
+      expect(saved.priceJod, 350);
       await expectLater(
         outside.get(id),
         throwsA(
@@ -383,19 +400,18 @@ void main() {
       expect(
         (await owned.list(
           status: OwnerListingStatus.draft,
-        )).items.single.listing.id,
+        )).items.single.id,
         id,
       );
 
       const edited = OwnerDraft(
         title: 'Synthetic mobile owner revision',
         city: 'Amman',
-        address: 'Synthetic revised street address',
-        purpose: PublicListingPurpose.sale,
-        sale: '82000.000',
+        addressLine: 'Synthetic revised street address',
+        priceJod: 820.25,
       );
-      expect(await owned.save(edited, id: id), id);
-      expect((await owned.get(id)).address, edited.address);
+      await owned.update(id, edited);
+      expect((await owned.get(id)).addressLine, edited.addressLine);
       // Two overlapping, explicitly enabled searches must produce a single
       // private inbox item only after the property becomes public.
       final savedSearches = SavedSearchesRepository(outsider);
@@ -403,16 +419,14 @@ void main() {
       final publisher = PrivateInboxRepository(owner);
       bool matches(InboxNotice n) =>
           n.kind == 'saved_search_match' && n.resourceId == id;
-      for (final max in ['82000.000', '83000.000']) {
+      for (final max in ['820.250', '830.000']) {
         final searchId = newConnectedCommandKey();
         await savedSearches.save(
           searchId,
           'Synthetic alert $max',
-          PublicListingQuery(
-            city: 'Amman',
-            purpose: DiscoveryPurpose.sale,
-            max: max,
-          ),
+          city: 'Amman',
+          purpose: SearchPurpose.rent,
+          maxPriceJod: max,
         );
         addTearDown(() => savedSearches.remove(searchId));
         await savedSearches.setAlerts(searchId, enabled: true);
@@ -438,13 +452,12 @@ void main() {
       expect(publicResponse['title'], edited.title);
       expect(publicResponse.containsKey('addressLine'), isFalse);
       expect(publicResponse.containsKey('address_line'), isFalse);
-      expect((await guest.find(id))?.monthlyRentJod, isNull);
-      expect((await guest.find(id))?.salePriceJod, '82000.000');
+      expect((await guest.getListingById(id))?.priceJod, 820.25);
 
       await owned.archive(id);
       await owned.archive(id);
       expect((await owned.get(id)).status, OwnerListingStatus.archived);
-      expect(await guest.find(id), isNull);
+      expect(await guest.getListingById(id), isNull);
     },
     skip: _skip,
   );
@@ -623,7 +636,7 @@ void main() {
         '350.250',
         '355.500',
       ]);
-      expect(await PublicListingsRepository(api).find(property), isNull);
+      expect(await _guest(api).getListingById(property), isNull);
 
       final ownerContracts = ContractReviewRepository(ownerAccount);
       final bidderContracts = ContractReviewRepository(bidderAccount);
@@ -1195,9 +1208,9 @@ void main() {
         _fixture('CONTACT_PASSWORD'),
       );
       final outsiderAccount = await signIn('FIRST');
-      final tenant = ListingMessagesRepository(tenantAccount);
-      final contact = ListingMessagesRepository(contactAccount);
-      final outsider = ListingMessagesRepository(outsiderAccount);
+      final tenant = MessagingRepository(tenantAccount);
+      final contact = MessagingRepository(contactAccount);
+      final outsider = MessagingRepository(outsiderAccount);
       final thread = _fixture('CONVERSATION');
       final property = _fixture('LISTING');
       expect((await tenant.open(property)).id, thread);
@@ -1211,24 +1224,51 @@ void main() {
         isFalse,
       );
 
-      final submission = MessageSubmission(' Synthetic message from a tenant ');
+      // Each side sees the other's name, and pictures stay inside the chat.
+      final picture = await ProfilePicturesRepository(contactAccount).save(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        ),
+        'image/png',
+      );
+      final person = (await tenant.find(thread)).contact;
+      expect(person?.name, picture.fullName);
+      expect(person?.picture, isNotNull);
+      expect(person?.picture, picture.avatarUrl);
+      final shown = await ProfilePicturesRepository(
+        tenantAccount,
+      ).read(picture.id);
+      expect(String.fromCharCodes(shown.skip(8).take(4)), 'WEBP');
       await expectLater(
-        tenant.send(thread, submission),
+        ProfilePicturesRepository(outsiderAccount).read(picture.id),
+        throwsA(
+          isA<ConnectedApiException>().having((e) => e.status, 'status', 404),
+        ),
+      );
+      expect(
+        (await ProfilePicturesRepository(contactAccount).remove()).avatarUrl,
+        isNull,
+      );
+
+      const text = 'Synthetic message from a tenant';
+      final key = newConnectedCommandKey();
+      await expectLater(
+        tenant.send(thread, text, key: key),
         throwsA(isA<http.ClientException>()),
       );
       expect(apiClient.dropped, isTrue);
-      final delivered = (await contact.messages(thread)).items.single;
-      final sent = await tenant.send(thread, submission);
+      final delivered = (await contact.listMessages(thread)).items.single;
+      final sent = await tenant.send(thread, text, key: key);
       expect(sent.id, delivered.id);
-      expect((await tenant.send(thread, submission)).id, sent.id);
-      expect(sent.body, 'Synthetic message from a tenant');
+      expect((await tenant.send(thread, text, key: key)).id, sent.id);
+      expect(sent.body, text);
       final reply = await contact.send(
         thread,
-        MessageSubmission('Synthetic reply from the owner'),
+        'Synthetic reply from the owner',
       );
-      final messages = (await tenant.messages(thread)).items;
+      final messages = (await tenant.listMessages(thread)).items;
       expect(messages.map((item) => item.id), [reply.id, sent.id]);
-      final otherMessages = await contact.messages(thread);
+      final otherMessages = await contact.listMessages(thread);
       expect(otherMessages.items.map((item) => item.id), [reply.id, sent.id]);
       final notices = (await PrivateInboxRepository(
         contactAccount,
@@ -1247,9 +1287,9 @@ void main() {
           404,
         ),
       );
-      await expectLater(outsider.messages(thread), notFound);
+      await expectLater(outsider.listMessages(thread), notFound);
       await expectLater(
-        outsider.send(thread, MessageSubmission('Synthetic denied message')),
+        outsider.send(thread, 'Synthetic denied message'),
         notFound,
       );
     },

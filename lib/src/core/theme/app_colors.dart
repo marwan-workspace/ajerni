@@ -41,10 +41,7 @@ class AppColors {
   static const Color badgeAmberText = Color(0xFF5E5A4E);
 
   static const Color secondaryButtonBg = Color(0xFFDBDCC7);
-  static const Color secondaryButtonBorder = Color(0xFFB9BC9A);
   static const Color secondaryButtonText = Color(0xFF233F32);
-
-  static const Color actionBarShadow = Color(0xFFD6D5CE);
 
   static const Color error = Color(0xFFB3261E);
 }

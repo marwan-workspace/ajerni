@@ -12,8 +12,8 @@ class Listing {
   final String areaAr;
   final String cityEn;
   final String cityAr;
-  final int priceJod;
-  final int minPriceJod;
+  final num priceJod;
+  final num minPriceJod;
   final int beds;
   final int baths;
   final int areaSqm;
@@ -88,8 +88,8 @@ class Listing {
     String? titleAr,
     String? areaEn,
     String? areaAr,
-    int? priceJod,
-    int? minPriceJod,
+    num? priceJod,
+    num? minPriceJod,
     int? beds,
     int? baths,
     int? areaSqm,
@@ -136,7 +136,6 @@ class Listing {
   String area(bool isAr) => isAr ? areaAr : areaEn;
   String city(bool isAr) => isAr ? cityAr : cityEn;
   String description(bool isAr) => isAr ? descriptionAr : descriptionEn;
-  String get locationLine => locationLineFor(false);
   String locationLineFor(bool isAr) {
     final a = area(isAr).trim();
     final c = city(isAr).trim();

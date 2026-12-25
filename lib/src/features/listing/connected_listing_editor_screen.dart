@@ -15,8 +15,10 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/amenities.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/marketplace_owner_listing_repository.dart';
-import 'marketplace_owner_listing_gallery.dart';
+import '../../data/repositories/owner_listing_repository.dart';
+import 'connected_listing_gallery.dart';
+import '../../core/l10n/localized_numbers.dart';
+import '../../data/repositories/jod.dart';
 
 /// Create or edit an owner's draft (title/city/address/description/price)
 /// plus its specs (type/bedrooms/bathrooms/area). Publishing and the other
@@ -107,8 +109,8 @@ class _ConnectedListingEditorScreenState extends ConsumerState<ConnectedListingE
   }
 
   Future<void> _save() async {
-    final price = parseArabicInt(_price.text);
-    if (price == null || price < 0) {
+    final price = parseJod(normalizeDecimalInput(_price.text));
+    if (price == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('invalidPrice'))));
       return;
     }
@@ -199,7 +201,7 @@ class _ConnectedListingEditorScreenState extends ConsumerState<ConnectedListingE
         const SizedBox(height: 20),
         Text(context.t('pricingStep'), style: context.type.cardTitleMedium),
         const SizedBox(height: 10),
-        _field(context.t('priceLabelField'), _price, keyboardType: TextInputType.number, icon: Icons.payments_outlined),
+        _field(context.t('priceLabelField'), _price, keyboardType: const TextInputType.numberWithOptions(decimal: true), icon: Icons.payments_outlined),
         const SizedBox(height: 10),
         Text(context.t('specsSection'), style: context.type.cardTitleMedium),
         const SizedBox(height: 10),

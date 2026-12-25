@@ -27,9 +27,16 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Use the camera to scan QR codes printed on Ajerni rental agreements for verification.</string>
+	<string>Use the camera to scan QR codes printed on Ajerni rental agreements and to take your profile picture.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Find rental homes near you when you search by distance.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ar</string>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos to add to your Ajerni property listing.</string>
+	<string>Choose photos for your Ajerni property listing or profile picture.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

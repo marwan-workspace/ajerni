@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'connected_account_repository.dart';
+import 'connected_accounts.dart';
 import 'connected_api.dart';
 import 'listing_reports_repository.dart';
 
@@ -80,15 +80,6 @@ class ListingModerationRepository {
   const ListingModerationRepository(this._account);
 
   final ConnectedAccountRepository _account;
-
-  Future<bool> hasAccess() async {
-    final response = await _account.sendAuthenticated('GET', [
-      'moderation',
-      ModerationQueue.reports.resource,
-      'access',
-    ]);
-    return readApiObject(response)['allowed'] == true;
-  }
 
   Future<List<FalseListingSignal>> falseListingSignals() async {
     final data = readApiObject(

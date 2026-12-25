@@ -16,8 +16,9 @@ import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../data/repositories/connected_listing_repository.dart';
 import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/marketplace_owner_listing_repository.dart';
+import '../../data/repositories/owner_listing_repository.dart';
 
 String ownerStatusLabel(BuildContext context, OwnerListingStatus status) => switch (status) {
   OwnerListingStatus.draft => context.t('statusDraft'),
@@ -382,7 +383,6 @@ class _OwnedListingCard extends StatelessWidget {
         radius: AppDimens.cardRadiusLarge,
         tint: AppColors.card,
         tintOpacity: 0.6,
-        blurSigma: 16,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,7 +403,7 @@ class _OwnedListingCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(listing.title, style: context.type.sectionHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(bilingualTitle(listing.title, arabic: context.isAr), style: context.type.sectionHeading, maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 6),
                       Text(listing.city, style: context.type.body),
                       if (listing.priceJod != null) ...[

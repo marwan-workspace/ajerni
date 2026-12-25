@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:ajerni_app/src/app.dart';
 import 'package:ajerni_app/src/core/l10n/app_localizations.dart';
 import 'package:ajerni_app/src/core/notifications/push_notification_models.dart';
 import 'package:ajerni_app/src/core/notifications/push_notification_service.dart';
+import 'package:ajerni_app/src/core/providers/auth_controller.dart';
 import 'package:ajerni_app/src/core/theme/app_theme.dart';
-import 'package:ajerni_app/src/data/repositories/connected_account_repository.dart';
+import 'package:ajerni_app/src/data/models/app_user.dart';
+import 'package:ajerni_app/src/data/repositories/connected_accounts.dart';
 import 'package:ajerni_app/src/data/repositories/connected_api.dart';
 import 'package:ajerni_app/src/data/repositories/push_device_repository.dart';
+import 'package:ajerni_app/src/features/auth/welcome_screen.dart';
+import 'package:ajerni_app/src/features/notifications/inbox_screen.dart';
 import 'package:ajerni_app/src/features/notifications/push_settings_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -160,7 +165,7 @@ void main() {
         'amount': '450.000 JOD',
       });
       expect(parsed, isNotNull);
-      expect(parsed!.route, '/browse/account/messages/conv-456');
+      expect(parsed!.route, '/conversation/conv-456');
       expect(parsed.channel, PushChannel.messages);
 
       final en = parsed.localizedAlert('en');
@@ -170,14 +175,14 @@ void main() {
       expect(en.body, isNot(contains('Private St')));
 
       final ar = parsed.localizedAlert('ar');
-      expect(ar.title, 'أجرني');
+      expect(ar.title, 'Ajerni');
       expect(ar.body, isNotEmpty);
       expect(ar.body, isNot(contains('9991234567')));
     });
 
     test('rejects unsafe resource identifiers and path traversal', () {
-      expect(notificationRouteFor('message_received', '../admin'), isNull);
-      expect(notificationRouteFor('offer_received', 'a/b?c=1'), isNull);
+      expect(noticeRoute('message_received', '../admin'), isNull);
+      expect(noticeRoute('offer_received', 'a/b?c=1'), isNull);
       expect(
         MinimalPushPayload.tryParse({
           'kind': 'offer_received',
@@ -189,25 +194,25 @@ void main() {
 
     test('routes every supported notification event kind cleanly', () {
       expect(
-        notificationRouteFor('viewing_confirmed', 'v1'),
-        '/browse/account/notifications/viewings/v1',
+        noticeRoute('viewing_confirmed', 'v1'),
+        '/viewings/v1',
       );
       expect(
-        notificationRouteFor('offer_countered', 'o1'),
-        '/browse/account/offers/o1',
+        noticeRoute('offer_countered', 'o1'),
+        '/offers/o1',
       );
       expect(
-        notificationRouteFor('renewal_proposed', 'c1'),
-        '/browse/account/contracts/c1',
+        noticeRoute('renewal_proposed', 'c1'),
+        '/contracts/c1',
       );
-      expect(notificationRouteFor('saved_search_match', 'l1'), '/browse/l1');
+      expect(noticeRoute('saved_search_match', 'l1'), '/details/l1');
       expect(
-        notificationRouteFor('payment_due_reminder', 'p1'),
-        '/browse/account/tenancy/rent/p1',
+        noticeRoute('payment_due_reminder', 'p1'),
+        '/tenancy/rent/p1',
       );
       expect(
-        notificationRouteFor('maintenance_scheduled', 'm1'),
-        '/browse/account/tenancy/maintenance/m1',
+        noticeRoute('maintenance_scheduled', 'm1'),
+        '/tenancy/maintenance/m1',
       );
     });
 
@@ -281,11 +286,11 @@ void main() {
         expect(controller.state.availability, PushAvailability.ready);
         expect(
           controller.state.pendingRoute,
-          '/browse/account/offers/offer-99',
+          '/offers/offer-99',
         );
         expect(
           controller.consumePendingRoute(),
-          '/browse/account/offers/offer-99',
+          '/offers/offer-99',
         );
         expect(controller.consumePendingRoute(), isNull);
 
@@ -361,7 +366,7 @@ void main() {
           'resourceId': 'inbox',
         });
         expect(parsed, isNotNull);
-        expect(parsed!.route, '/browse/account/notifications');
+        expect(parsed!.route, '/inbox');
         expect(parsed.channel, PushChannel.updates);
         expect(parsed.localizedAlert('en').body, isNotEmpty);
         expect(parsed.localizedAlert('ar').body, isNotEmpty);
@@ -399,7 +404,7 @@ void main() {
         await controller.initialize();
         expect(
           controller.state.pendingRoute,
-          '/browse/account/messages/conv-private-a',
+          '/conversation/conv-private-a',
         );
 
         // Complete actor-1 registration first.
@@ -418,7 +423,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         expect(
           controller.state.pendingRoute,
-          '/browse/account/offers/offer-private-a',
+          '/offers/offer-private-a',
         );
 
         final switchFuture = controller.syncActor('actor-2');
@@ -489,7 +494,7 @@ void main() {
 
   group('PushSettingsCard widget', () {
     testWidgets(
-      'renders unconfigured and permission-needed states cleanly in Arabic RTL at 320px/200%',
+      'one switch asks for permission and fits a small Arabic phone with large text',
       (tester) async {
         tester.view.physicalSize = const Size(320, 720);
         tester.view.devicePixelRatio = 1;
@@ -521,7 +526,7 @@ void main() {
             ],
             child: MaterialApp(
               locale: const Locale('ar'),
-              theme: AppTheme.dark(const Locale('ar')),
+              theme: AppTheme.build(const Locale('ar')),
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: const [
                 AppLocalizations.delegate,
@@ -538,15 +543,95 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final enableBtn = find.byKey(const ValueKey('push-enable-button'));
-        expect(enableBtn, findsOneWidget);
-        await tester.ensureVisible(enableBtn);
+        expect(tester.takeException(), isNull);
+        final toggle = find.byType(Switch);
+        expect(tester.widget<Switch>(toggle).value, isFalse);
+        await tester.ensureVisible(toggle);
+        await tester.tap(toggle);
         await tester.pumpAndSettle();
-        await tester.tap(enableBtn);
-        await tester.pumpAndSettle();
+        expect(tester.widget<Switch>(toggle).value, isTrue);
         expect(controller.state.availability, PushAvailability.ready);
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('In the app', () {
+    Future<(ProviderContainer, _FakePushBridge, List<String>)> open(WidgetTester tester) async {
+      final calls = <String>[];
+      final client = MockClient((request) async {
+        calls.add('${request.method} ${request.url.path}');
+        if (request.url.path == '/auth/v1/token') {
+          return http.Response(jsonEncode({'access_token': 'a', 'refresh_token': 'r', 'expires_in': 3600}), 200);
+        }
+        if (request.url.path.endsWith('/profiles/me')) {
+          return http.Response(
+            jsonEncode({'id': 'me', 'full_name': 'Test Person', 'role': 'tenant', 'is_verified': false}),
+            200,
+          );
+        }
+        if (request.url.path.contains('/devices/')) return http.Response('', 204);
+        return http.Response(jsonEncode({'items': <Object>[], 'nextCursor': null}), 200);
+      });
+      final bridge = _FakePushBridge(
+        initialTap: const MinimalPushPayload(notificationId: 'n1', kind: 'inbox', resourceId: 'inbox'),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          connectedAccountsEnabledProvider.overrideWithValue(true),
+          connectedAuthConfigProvider.overrideWithValue(
+            const ConnectedAuthConfig('https://auth.ajerni.test', 'sb_publishable_fixture'),
+          ),
+          connectedApiProvider.overrideWithValue(ConnectedApi('https://api.ajerni.test/api/v1', client)),
+          pushConfigProvider.overrideWithValue(const PushConfig(enabled: true, useNativeConfig: true)),
+          pushPlatformBridgeProvider.overrideWithValue(bridge),
+          connectedAccountRepositoryProvider.overrideWithValue(
+            ConnectedAccountRepository(
+              ConnectedApi('https://api.ajerni.test/api/v1', client),
+              ConnectedApi('https://auth.ajerni.test', client),
+              'sb_publishable_fixture',
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AjerniApp()));
+      await tester.pumpAndSettle();
+      return (container, bridge, calls);
+    }
+
+    testWidgets('a tapped notification waits for sign-in, and signing out stops this phone first', (tester) async {
+      final (container, _, calls) = await open(tester);
+      expect(find.byType(InboxScreen), findsNothing);
+
+      final auth = container.read(authControllerProvider.notifier);
+      await auth.signIn('me@example.test', 'pw', role: UserRole.tenant);
+      await tester.pumpAndSettle();
+      expect(find.byType(InboxScreen), findsOneWidget);
+      expect(calls.where((call) => call.startsWith('PUT') && call.contains('/devices/')), hasLength(1));
+
+      auth.logOut();
+      await tester.pumpAndSettle();
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      final stopped = calls.indexWhere((call) => call.startsWith('DELETE') && call.contains('/devices/'));
+      expect(stopped, isNonNegative);
+      expect(calls.indexOf('POST /auth/v1/logout'), greaterThan(stopped));
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('signing in again right after signing out keeps the new session', (tester) async {
+      final (container, _, calls) = await open(tester);
+      final auth = container.read(authControllerProvider.notifier);
+      await auth.signIn('me@example.test', 'pw', role: UserRole.tenant);
+      await tester.pumpAndSettle();
+      auth.logOut();
+      await auth.signIn('me@example.test', 'pw', role: UserRole.tenant);
+      await tester.pumpAndSettle();
+      expect(container.read(authControllerProvider).id, 'me');
+      expect(calls.lastIndexOf('POST /auth/v1/token'), greaterThan(calls.indexOf('POST /auth/v1/logout')));
+      await auth.authenticated((account) => account.sendAuthenticated('GET', ['favorites']));
+      expect(container.read(authControllerProvider).id, 'me');
+      await tester.pump(const Duration(seconds: 5));
+    });
   });
 }

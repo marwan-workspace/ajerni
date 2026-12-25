@@ -1,296 +1,318 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
-import '../widgets/connected_shell.dart';
-import 'fixture_router.dart';
-import '../../features/auth/welcome_screen.dart';
-import '../../features/profile/edit_profile_screen.dart';
-import '../../features/profile/settings_screen.dart';
-import '../../features/verify/identity_simulated_screen.dart';
-import '../../features/copilot/copilot_bubble.dart';
-import '../../features/contract/verify_contract_code_screen.dart';
-import '../../features/listing/search_filters_screen.dart';
-
-import '../../features/admin/connected_admin_screen.dart';
-import '../../features/auth/market_login_screen.dart';
-import '../../data/models/app_user.dart';
+import '../providers/auth_controller.dart';
+import '../widgets/app_shell.dart';
 import '../widgets/brand_reveal_screen.dart';
-import '../../data/repositories/connected_api.dart';
-import '../../data/repositories/connected_account_repository.dart';
-import '../../data/repositories/public_listings_repository.dart';
-import '../../features/auth/connected_account_screen.dart';
-import '../../features/listing/public_discovery_screen.dart';
-import '../../features/listing/listing_comparison_screen.dart';
-import '../../features/listing/connected_saved_searches_screen.dart';
-import '../../features/listing/connected_owner_listings_screen.dart';
-import '../../features/notifications/connected_inbox_screen.dart';
-import '../../features/offer/connected_rental_offers_screen.dart';
-import '../../features/communication/connected_messages_screen.dart';
-import '../../features/communication/connected_viewings_screen.dart';
-import '../../features/contract/connected_contracts_screen.dart';
-import '../../features/rentals/connected_tenancy_screen.dart';
-import '../../data/repositories/tenancy_repository.dart';
+import '../widgets/buttons.dart';
+import '../widgets/common_widgets.dart';
+import '../widgets/members_only.dart';
+import '../../features/auth/welcome_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/admin_login_screen.dart';
+import '../../features/auth/connected_email_codes_screen.dart';
+import '../../data/models/app_user.dart';
+import '../../features/home/home_screen.dart';
+import '../../features/listing/listing_details_screen.dart';
+import '../../features/listing/create_listing_screen.dart';
+import '../../features/listing/connected_listing_editor_screen.dart';
+import '../../features/listing/connected_my_listings_screen.dart';
+import '../../data/repositories/connected_accounts.dart';
+import '../../data/repositories/tenancy_repository.dart' show TenancyArea;
+import '../../features/listing/search_filters_screen.dart';
+import '../../features/offer/make_offer_screen.dart';
+import '../../features/offer/owner_offer_screen.dart';
+import '../../features/offer/counter_offer_screen.dart';
+import '../../features/offer/offer_screen.dart';
+import '../../features/verify/verify_identity_screen.dart';
+import '../../features/contract/create_contract_from_listing_screen.dart';
+import '../../features/contract/review_contract_screen.dart';
+import '../../features/contract/contract_screen.dart';
+import '../../features/contract/connected_sign_screen.dart';
+import '../../features/contract/property_history_screen.dart';
+import '../../features/contract/sign_contract_screen.dart';
+import '../../features/contract/signed_contract_screen.dart';
+import '../../features/contract/verify_contract_code_screen.dart';
+import '../../features/rentals/rentals_screen.dart';
+import '../../features/rentals/tenancy_item_screen.dart';
+import '../../features/rentals/tenancy_list_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
+import '../../features/messages/messages_screen.dart';
+import '../../features/messages/conversation_screen.dart';
+import '../../features/messages/viewings_screen.dart';
+import '../../features/profile/info_screens.dart';
+import '../../features/profile/profile_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
+import '../../features/profile/my_listings_screen.dart';
+import '../../features/copilot/copilot_bubble.dart';
+import '../../features/notifications/inbox_screen.dart';
+import '../../features/verify/identity_demo_screen.dart';
+import '../../features/profile/saved_listings_screen.dart';
+import '../../features/profile/saved_searches_screen.dart';
+import '../../features/profile/settings_screen.dart';
+import '../../features/valuation/price_estimate_screen.dart';
+import '../../features/admin/admin_home_screen.dart';
+import '../../features/admin/connected_admin_tabs.dart' show ConversationReportQueueScreen;
+import '../../features/listing/compare_homes_screen.dart';
+import '../../features/moderation/my_reports_screen.dart';
+import '../../features/verify/ownership_checks_screen.dart';
 
-// Keep the historical journey available to explicit debug builds and tests.
-final fixtureModeProvider = Provider<bool>(
-  (_) => const bool.fromEnvironment('AJERNI_FIXTURES'),
-);
-
+/// Tab roots (Home, Messages, My rentals, Prices, Profile) live inside a
+/// [StatefulShellRoute] so each keeps its own back stack. Every other
+/// screen — the rental journey, listing flows, admin — is a top-level
+/// route pushed on the root navigator, which is why it correctly covers
+/// the floating tab bar and pops back to the right tab.
 final routerProvider = Provider<GoRouter>((ref) {
-  if (ref.watch(connectedApiUrlProvider).isNotEmpty) {
-    final router = GoRouter(
-      initialLocation: ref.watch(connectedAuthConfigProvider).isEnabled ? '/welcome' : '/browse',
-      routes: [
-        if (ref.watch(connectedAuthConfigProvider).isEnabled) ...[
-          GoRoute(path: '/welcome', builder: (_, _) => const _WelcomeGate()),
-          GoRoute(path: '/admin-login', redirect: (_, _) => '/login'),
-          GoRoute(path: '/login', builder: (_, state) => MarketLoginScreen(role: state.extra is UserRole ? state.extra as UserRole : UserRole.tenant)),
-          GoRoute(path: '/entering', builder: (_, _) => const BrandRevealScreen()),
-          GoRoute(path: '/home', redirect: (_, _) => '/browse'),
-        ],
-        GoRoute(
-          path: '/browse',
-          builder: (context, state) {
-            final selection = state.extra;
-            if (selection is! ({String owner, PublicListingQuery filters})) {
-              return ConnectedShell(explore: state.uri.queryParameters['explore'] == '1');
-            }
-            return Consumer(
-              builder: (context, ref, _) {
-                final profile = ref.watch(connectedAccountProvider)?.profile;
-                return profile != null && profile.id == selection.owner
-                    ? ConnectedShell(
-                        key: ObjectKey(selection.filters),
-                        // A lessor may have the owner dashboard as their Home.
-                        explore: profile.isLessor,
-                        initialQuery: selection.filters,
-                      )
-                    : const ConnectedShell();
-              },
-            );
-          },
-          routes: [
-            if (ref.watch(connectedAuthConfigProvider).isEnabled)
-              GoRoute(
-                path: 'account',
-                builder: (context, state) => const ConnectedAccountScreen(),
-                routes: [
-                  GoRoute(path: 'edit', builder: (_, _) => const _PrivateScreen(child: EditProfileScreen())),
-                  if(kDebugMode && const bool.fromEnvironment('AJERNI_DEMO_IDENTITY'))
-                    GoRoute(path: 'identity', builder: (_, _) => const _PrivateScreen(child: IdentitySimulatedScreen())),
-                  GoRoute(
-                    path: 'settings',
-                    builder: (_, _) => const _PrivateScreen(
-                      child: SettingsScreen(connected: true),
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'verify-contract',
-                    builder: (_, state) => _PrivateScreen(
-                      child: VerifyContractCodeScreen(
-                        connected: true,
-                        initialCode: state.uri.queryParameters['code'],
-                      ),
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'copilot',
-                    builder: (_, _) => Consumer(
-                      builder: (context, ref, _) {
-                        final actor =
-                            ref.watch(connectedAccountProvider)?.profile?.id;
-                        return actor == null
-                            ? const ConnectedAccountScreen()
-                            : CopilotScreen(actor: actor);
-                      },
-                    ),
-                  ),
-                  GoRoute(path: 'admin', builder: (_, _) => const ConnectedAdminScreen()),
-                  GoRoute(
-                    path: 'tenancy/:area',
-                    builder: (context, state) => ConnectedTenancyScreen(
-                      area: TenancyArea.values.firstWhere(
-                        (area) => area.name == state.pathParameters['area'],
-                        orElse: () => TenancyArea.maintenance,
-                      ),
-                      contract: state.uri.queryParameters['contract'],
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: ':item',
-                        builder: (context, state) => ConnectedTenancyScreen(
-                          area: TenancyArea.values.firstWhere(
-                            (area) => area.name == state.pathParameters['area'],
-                            orElse: () => TenancyArea.maintenance,
-                          ),
-                          item: state.pathParameters['item'],
-                        ),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'saved',
-                    builder: (context, state) =>
-                        const ConnectedFavoritesScreen(),
-                  ),
-                  GoRoute(
-                    path: 'searches',
-                    builder: (context, state) =>
-                        const ConnectedSavedSearchesScreen(),
-                  ),
-                  GoRoute(
-                    path: 'listings',
-                    builder: (context, state) =>
-                        const ConnectedOwnerListingsScreen(),
-                  ),
-                  GoRoute(
-                    path: 'contracts',
-                    builder: (context, state) =>
-                        const ConnectedContractsScreen(),
-                    routes: [
-                      GoRoute(
-                        path: ':id',
-                        builder: (context, state) => ConnectedContractsScreen(
-                          id: state.pathParameters['id'],
-                        ),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'notifications',
-                    builder: (context, state) => const ConnectedInboxScreen(),
-                    routes: [
-                      GoRoute(
-                        path: 'viewings/:id',
-                        builder: (context, state) => ConnectedViewingsScreen(
-                          viewingId: state.pathParameters['id'],
-                        ),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'offers',
-                    builder: (context, state) =>
-                        const ConnectedRentalOffersScreen(),
-                    routes: [
-                      GoRoute(
-                        path: ':id',
-                        builder: (context, state) =>
-                            ConnectedRentalOffersScreen(
-                              id: state.pathParameters['id'],
-                            ),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: 'messages',
-                    builder: (context, state) =>
-                        const ConnectedMessagesScreen(),
-                    routes: [
-                      GoRoute(
-                        path: ':id',
-                        builder: (context, state) => ConnectedMessagesScreen(
-                          id: state.pathParameters['id'],
-                        ),
-                        routes: [
-                          GoRoute(
-                            path: 'viewings',
-                            builder: (context, state) =>
-                                ConnectedViewingsScreen(
-                                  conversationId: state.pathParameters['id'],
-                                ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            GoRoute(
-              path: 'filters',
-              builder: (context, state) => SearchFiltersScreen.connected(
-                initialQuery: state.extra is PublicListingQuery
-                    ? state.extra as PublicListingQuery
-                    : const PublicListingQuery(),
-              ),
-            ),
-            GoRoute(
-              path: 'compare',
-              builder: (context, state) => const ListingComparisonScreen(),
-            ),
-            GoRoute(
-              path: ':id',
-              builder: (context, state) =>
-                  PublicListingDetailScreen(id: state.pathParameters['id']!),
-            ),
-          ],
+  // Re-runs the redirect when someone signs in or out or changes role (e.g. a
+  // saved session restored on launch). Not for a new name or phone number: a
+  // refresh while Edit profile closes would open it again.
+  final authChanges = ValueNotifier(0);
+  ref.listen(authControllerProvider.select((user) => (user.id, user.role)), (_, _) => authChanges.value++);
+  final router = GoRouter(
+    initialLocation: '/welcome',
+    refreshListenable: authChanges,
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      const open = {'/welcome', '/login', '/admin-login', '/signup', '/forgot-password'};
+      if (auth.role == UserRole.guest &&
+          ref.read(authControllerProvider.notifier).isConnected &&
+          !open.contains(state.matchedLocation)) {
+        // A rejected session signs the person out; send them back to the start.
+        if (!ref.read(guestBrowsingProvider)) return '/welcome';
+        // Someone looking around is asked to log in only for private pages.
+        const browsing = {
+          '/home', '/notifications', '/rentals', '/valuation', '/profile', //
+          '/search-filters', '/help', '/privacy',
+        };
+        if (!browsing.contains(state.matchedLocation) && !state.matchedLocation.startsWith('/details/')) {
+          return '/login';
+        }
+      }
+      // Staff screens stay with staff; the backend checks every queue again.
+      if (state.matchedLocation.startsWith('/admin') &&
+          state.matchedLocation != '/admin-login' &&
+          auth.role != UserRole.admin) {
+        return '/welcome';
+      }
+      if (state.matchedLocation != '/welcome') return null;
+      return switch (auth.role) {
+        UserRole.guest => null,
+        UserRole.admin => '/admin',
+        _ => '/home',
+      };
+    },
+    errorBuilder: (context, state) => Scaffold(
+      body: EmptyState(
+        icon: Icons.explore_off_outlined,
+        title: context.t('pageNotFound'),
+        action: SecondaryButton(
+          label: context.t('goHome'),
+          expand: false,
+          onPressed: () => context.go('/welcome'),
         ),
-      ],
-    );
-    ref.onDispose(router.dispose);
-    return router;
-  }
-
-  final router = kDebugMode && ref.watch(fixtureModeProvider)
-      ? fixtureRouter(ref)
-      : GoRouter(
-          routes: [
-            GoRoute(
-              path: '/',
-              builder: (context, state) => Scaffold(
-                body: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      context.t('configurationUnavailable'),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
+      ),
+    ),
+    routes: [
+      GoRoute(path: '/welcome', builder: (c, s) => const WelcomeScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (c, s) =>
+            LoginScreen(role: (s.extra as UserRole?) ?? UserRole.tenant),
+      ),
+      GoRoute(
+        path: '/admin-login',
+        builder: (c, s) => const AdminLoginScreen(),
+      ),
+      GoRoute(
+        path: '/signup',
+        builder: (c, s) => ConnectedEmailCodesScreen(
+          recovery: false,
+          initialEmail: (s.extra as String?) ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (c, s) => ConnectedEmailCodesScreen(
+          recovery: true,
+          initialEmail: (s.extra as String?) ?? '',
+        ),
+      ),
+      GoRoute(path: '/entering', builder: (c, s) => const BrandRevealScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/home', builder: (c, s) => const HomeScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/notifications',
+                builder: (c, s) => ref.read(connectedAccountsEnabledProvider)
+                    ? const MembersOnly(
+                        icon: Icons.chat_bubble_outline,
+                        reason: 'guestMessages',
+                        child: ConnectedMessagesScreen(),
+                      )
+                    : const NotificationsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/rentals',
+                builder: (c, s) => const MembersOnly(
+                  icon: Icons.description_outlined,
+                  reason: 'guestRentals',
+                  child: RentalsScreen(),
                 ),
               ),
-            ),
-          ],
-        );
-  ref.onDispose(router.dispose);
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/valuation',
+                builder: (c, s) => const MembersOnly(
+                  icon: Icons.insights_outlined,
+                  reason: 'guestPrices',
+                  child: ValuationScreen(),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                builder: (c, s) => const ProfileScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/details/:id',
+        builder: (c, s) =>
+            ListingDetailsScreen(listingId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/make-offer/:id',
+        builder: (c, s) => MakeOfferScreen(listingId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/create-contract/:id',
+        builder: (c, s) =>
+            CreateContractFromListingScreen(listingId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/owner-offer',
+        builder: (c, s) => const OwnerOfferScreen(),
+      ),
+      GoRoute(
+        path: '/counter-offer',
+        builder: (c, s) => const CounterOfferScreen(),
+      ),
+      GoRoute(path: '/verify', builder: (c, s) => const VerifyIdentityScreen()),
+      GoRoute(path: '/review', builder: (c, s) => const ReviewContractScreen()),
+      GoRoute(path: '/sign', builder: (c, s) => const SignContractScreen()),
+      GoRoute(path: '/signed', builder: (c, s) => const SignedContractScreen()),
+      GoRoute(
+        path: '/create-listing',
+        builder: (c, s) => ref.read(connectedAccountsEnabledProvider)
+            ? const ConnectedListingEditorScreen()
+            : const CreateListingScreen(),
+      ),
+      GoRoute(
+        path: '/edit-listing/:id',
+        builder: (c, s) => ref.read(connectedAccountsEnabledProvider)
+            ? ConnectedListingEditorScreen(listingId: s.pathParameters['id']!)
+            : CreateListingScreen(listingId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/search-filters',
+        builder: (c, s) => const SearchFiltersScreen(),
+      ),
+      GoRoute(
+        path: '/verify-contract',
+        builder: (c, s) => const VerifyContractCodeScreen(),
+      ),
+      GoRoute(
+        path: '/edit-profile',
+        builder: (c, s) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: '/my-listings',
+        builder: (c, s) => ref.read(connectedAccountsEnabledProvider)
+            ? const ConnectedMyListingsScreen()
+            : const MyListingsScreen(),
+      ),
+      GoRoute(path: '/settings', builder: (c, s) => const SettingsScreen()),
+      GoRoute(path: '/help', builder: (c, s) => const HelpScreen()),
+      GoRoute(path: '/privacy', builder: (c, s) => const PrivacyScreen()),
+      GoRoute(path: '/copilot', builder: (c, s) => const CopilotScreen()),
+      GoRoute(path: '/inbox', builder: (c, s) => const InboxScreen()),
+      GoRoute(
+        path: '/conversation/:id',
+        builder: (c, s) => ConversationScreen(conversationId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/conversation/:id/viewings',
+        builder: (c, s) => ViewingsScreen(conversationId: s.pathParameters['id']!),
+      ),
+      GoRoute(path: '/viewings/:id', builder: (c, s) => ViewingScreen(viewingId: s.pathParameters['id']!)),
+      GoRoute(path: '/offers/:id', builder: (c, s) => OfferScreen(offerId: s.pathParameters['id']!)),
+      GoRoute(path: '/contracts/:id', builder: (c, s) => ContractScreen(contractId: s.pathParameters['id']!)),
+      GoRoute(
+        path: '/contracts/:id/history',
+        builder: (c, s) => PropertyHistoryScreen(contractId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/contracts/:id/sign/:version/:digest',
+        builder: (c, s) => ConnectedSignScreen(
+          contractId: s.pathParameters['id']!,
+          versionId: s.pathParameters['version']!,
+          digest: s.pathParameters['digest']!,
+        ),
+      ),
+      GoRoute(
+        path: '/contracts/:id/tenancy/:area',
+        builder: (c, s) => TenancyListScreen(
+          contractId: s.pathParameters['id']!,
+          area: TenancyArea.values.byName(s.pathParameters['area']!),
+        ),
+      ),
+      GoRoute(
+        path: '/tenancy/:area/:id',
+        builder: (c, s) => TenancyItemScreen(
+          area: TenancyArea.values.byName(s.pathParameters['area']!),
+          itemId: s.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(path: '/identity', builder: (c, s) => const IdentityDemoScreen()),
+      GoRoute(path: '/saved-searches', builder: (c, s) => const SavedSearchesScreen()),
+      GoRoute(path: '/saved-listings', builder: (c, s) => const SavedListingsScreen()),
+      GoRoute(path: '/ownership', builder: (c, s) => const OwnershipChecksScreen()),
+      GoRoute(
+        path: '/ownership/:id',
+        builder: (c, s) => IdentityDemoScreen.ownership(listingId: s.pathParameters['id']!),
+      ),
+      GoRoute(path: '/compare', builder: (c, s) => const CompareHomesScreen()),
+      GoRoute(path: '/reports', builder: (c, s) => const MyReportsScreen()),
+      GoRoute(path: '/admin', builder: (c, s) => const AdminHomeScreen()),
+      GoRoute(path: '/admin/identity', builder: (c, s) => const IdentityDemoScreen(reviewOnly: true)),
+      GoRoute(path: '/admin/ownership', builder: (c, s) => const IdentityDemoScreen.ownershipQueue()),
+      GoRoute(path: '/admin/conversation-reports', builder: (c, s) => const ConversationReportQueueScreen()),
+    ],
+  );
+  ref.onDispose(() {
+    router.dispose();
+    authChanges.dispose();
+  });
   return router;
 });
-
-class _WelcomeGate extends ConsumerWidget {
-  const _WelcomeGate();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final restore = ref.watch(connectedSessionRestoreProvider);
-    final account = ref.watch(connectedAccountProvider);
-    if (restore.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    if (account != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
-          final target = account.profile == null
-              ? '/browse/account'
-              : account.profile!.role == 'admin'
-              ? '/browse/account/admin'
-              : '/browse';
-          context.go(target);
-        }
-      });
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    return const WelcomeScreen(connected: true);
-  }
-}
-
-class _PrivateScreen extends ConsumerWidget {
-  const _PrivateScreen({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final actor = ref.watch(connectedAccountProvider)?.profile?.id;
-    if (actor == null) return const ConnectedAccountScreen();
-    return KeyedSubtree(key: ValueKey(actor), child: child);
-  }
-}

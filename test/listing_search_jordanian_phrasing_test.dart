@@ -1,4 +1,3 @@
-import 'package:ajerni_app/src/data/repositories/public_listings_repository.dart';
 import 'package:ajerni_app/src/features/listing/listing_search_interpreter.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -8,6 +8,38 @@ Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 
 
 ---
 
+## Round 2: Marwan's `dev` at `68ca9e9` (24 December 2026)
+
+Branch `feat/awni-frontend-on-dev` = Marwan's `dev` backend/docs/android + Awni's frontend from `e42c32e`. Marwan's connected UI was again layered over Awni's screens, so the frontend was restored and his work is ported feature by feature. Read his versions with `git show origin/dev:<path>`. His repositories are reusable as-is; the screens are reference for behaviour only.
+
+| # | Feature in `dev` | Port from (`origin/dev`) | Status |
+| - | - | - | - |
+| R1 | Viewing appointments (§17) | `lib/src/features/communication/connected_viewings_screen.dart`, `data/repositories/listing_viewings_repository.dart` | ✅ Ported |
+| R2 | Rental offers: create/counter/accept/reject/withdraw (§18) | `features/offer/connected_rental_offers_screen.dart`, `data/repositories/rental_offers_repository.dart` | ✅ Ported |
+| R3 | Contracts, revisions, approvals (§19) | `features/contract/connected_contracts_screen.dart`, `contract_revision_editor.dart`, `data/repositories/contract_review_repository.dart` | ✅ Ported |
+| R4 | Simulated signing, PDF, QR verify incl. camera scanner (§20) | `features/contract/simulated_signing_panel.dart`, `agreement_qr_scanner_screen.dart`, `agreement_preview_panel.dart`, `data/repositories/agreement_verifier.dart` (needs `mobile_scanner`, `flutter_file_dialog`) | ✅ Ported |
+| R5 | Lease renewal (§21) | `features/contract/lease_renewal_panel.dart` | ✅ Ported |
+| R6 | Property history (§22) | `features/contract/property_history_screen.dart` | ✅ Ported |
+| R7 | Tenancy: inspections, maintenance, rent and deposit ledgers (§23) | `features/rentals/connected_*`, `tenancy_forms.dart`, `simulated_*_receipt.dart`, `data/repositories/tenancy_repository.dart`, `deposit_ledger_repository.dart`, `inspection_photos_repository.dart`, `maintenance_*_repository.dart` | ✅ Ported |
+| R8 | Moderation: listing reports, appeals, conversation reports, false-listing signals, shared gallery review (§25–27) | `features/moderation/*`, `features/admin/connected_admin_screen.dart`, `features/communication/connected_conversation_reports.dart`, `features/listing/connected_listing_reports.dart` | ✅ Ported |
+| R9 | Simulated ownership verification (§14) | inside `features/listing/connected_owner_listings_screen.dart` | ✅ Ported |
+| R10 | Natural-language search, Jordanian phrasing, spoken room counts (§6) | `features/listing/listing_search_interpreter.dart`, `public_discovery_screen.dart` | ✅ Ported |
+| R11 | Listing comparison (§9) | `features/listing/listing_comparison_screen.dart` | ✅ Ported |
+| R12 | Favorite collections (§10) | `features/auth/favorite_collections_screen.dart`, `data/repositories/favorite_collections_repository.dart` | ✅ Ported |
+| R13 | Push notifications (optional Firebase) + settings card | `core/notifications/*`, `features/notifications/push_settings_card.dart`, `data/repositories/push_device_repository.dart` (needs `firebase_*`, `flutter_local_notifications`) | ✅ Ported (one switch in Settings; tapping opens the page it is about). Off until a Firebase project is set up, so real delivery is untested |
+| R14 | Private profile details (phone, etc.) | `features/profile/edit_profile_screen.dart`, `GET/PUT /profiles/me/details` | ✅ Ported |
+| R15 | Theme switcher (dark mode), logout confirmation | `core/theme/theme_controller.dart`, `features/profile/settings_screen.dart` | ⚠️ Partial: logout confirmation ported; dark mode left out so the light design stays unchanged |
+| R16 | Unified customer sign-in, staff routing, password confirmation | `features/auth/connected_account_screen.dart`, `market_login_screen.dart` | ✅ Ported |
+| R17 | Map upgrades: area map, neighborhood labels | `features/listing/listing_area_map.dart`, `features/home/listings_map_view.dart` | ✅ Ported to the original Google map: homes group when zoomed out, and "Search this area" keeps the homes on screen. The offline area map is left out |
+| R20 | Browsing without an account | `core/widgets/members_only.dart`, `core/router/app_router.dart` | ✅ Ported (homes, details, filters and map are open; private pages ask to log in) |
+| R21 | Exact rents to the fils (§32) | `data/repositories/jod.dart` | ✅ Ported (listing rents are no longer rounded; whole dinars look the same) |
+| R18 | Valuation: rent comparables, bilingual asking ranges, open sale model | `features/valuation/valuation_screen.dart`, `rent_comparables.dart`, `features/listing/listing_prices.dart` | ✅ Ported (sale + rent checked on emulator, EN + AR; comparables panel needs private data) |
+| R19 | Copilot: asks for rental context, source-backed wording | `features/copilot/copilot_bubble.dart` | ✅ Ported |
+
+Already fixed on restore: identity verification now calls the renamed `/identity-checks` route (was `/demo-identity`). Other renamed routes (`/ownership-checks`, `/sample-copilot`, `.../document`, `.../signing`, `.../renewal-draft`, `/agreement-verification`) are not called by the restored frontend yet; use the new names when porting.
+
+---
+
 ## Porting status (checked against the code, 21 December 2026)
 
 | # | Feature | Status |
@@ -16,28 +48,28 @@ Snapshot: `main` after merging `origin/dev` at `a6d10d6` (PR #120), 19 December 
 | 3 | Email-code registration / password recovery | ✅ Done |
 | 4 | Profile provisioning and rename | ✅ Done |
 | 5 | Public discovery browse, filters, quick filters, featured | ✅ Done |
-| 6 | Natural-language search interpreter | ☔ Not started — no file exists |
+| 6 | Natural-language search interpreter | ✅ Ported |
 | 7 | Map view, radius, "search this map area" | ✅ Done |
 | 8 | Listing detail, gallery and cover photos | ✅ Done |
-| 9 | Listing comparison | ☔ Not started — no file exists |
-| 10 | Favorites | ⚠️ Partial — plain favorites done; favorite **collections** (multiple named lists) not built |
+| 9 | Listing comparison | ✅ Ported |
+| 10 | Favorites | ✅ Done, including collections |
 | 11 | Saved searches and alerts | ✅ Done |
 | 12 | Owner listings: drafts, specs, publish/archive/mark rented/**unpublish** | ✅ Done |
 | 13 | Listing photo upload: quarantine, finalize, caption, order, delete | ✅ Done |
-| 14 | Simulated ownership verification | ☔ Not started — no file exists |
+| 14 | Simulated ownership verification | ✅ Ported |
 | 15 | Simulated identity verification | ✅ Done |
 | 16 | Messages / conversations | ✅ Done — real tenant↔owner messaging, replaced the old mock notifications feed |
-| 17 | Viewing appointments | ☔ Not started — no file exists |
-| 18 | Rental offers: create, counter, accept, reject, withdraw | ☔ Mock only — `offer/*_screen.dart` still run on the single mock `deal_controller.dart` |
-| 19 | Contracts from accepted offer, revisions, reviews/approvals | ☔ Mock only — `contract/*_screen.dart` still run on the mock deal flow |
-| 20 | Simulation signing, simulation PDF, QR verification, tenancy activation | ☔ Mock only — same mock deal flow |
-| 21 | Lease renewal | ☔ Not started — no file exists |
-| 22 | Property history | ☔ Not started — no file exists |
-| 23 | Tenancy: inspections, maintenance, rent ledger, deposit ledger | ☔ Mock only — `rentals/rentals_screen.dart` still mock |
+| 17 | Viewing appointments | ✅ Ported |
+| 18 | Rental offers: create, counter, accept, reject, withdraw | ✅ Ported |
+| 19 | Contracts from accepted offer, revisions, reviews/approvals | ✅ Ported |
+| 20 | Simulation signing, simulation PDF, QR verification, tenancy activation | ✅ Ported |
+| 21 | Lease renewal | ✅ Ported |
+| 22 | Property history | ✅ Ported |
+| 23 | Tenancy: inspections, maintenance, rent ledger, deposit ledger | ✅ Ported |
 | 24 | Notifications inbox and preferences | ✅ Done — preferences moved behind a gear icon this round |
-| 25 | Listing reports, moderation queue, appeals | ☔ Mock only — `admin/admin_home_screen.dart` still pure mock |
-| 26 | Conversation (account/message) reports | ☔ Mock only — same mock admin screen |
-| 27 | False-listing signals | ☔ Mock only — same mock admin screen |
+| 25 | Listing reports, moderation queue, appeals | ✅ Ported |
+| 26 | Conversation (account/message) reports | ✅ Ported |
+| 27 | False-listing signals | ✅ Ported |
 | 28 | Amman apartment prices / valuation | ✅ Done |
 | 29 | Jordan rental legal copilot + fictional source demo | ✅ Done |
 

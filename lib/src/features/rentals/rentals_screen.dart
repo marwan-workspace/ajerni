@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
+import '../../core/providers/connected_call.dart';
 import '../../core/providers/deal_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -12,9 +13,15 @@ import '../../core/widgets/badges.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_surface.dart';
+import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/listing_image_placeholder.dart';
 import '../../data/models/app_user.dart';
 import '../../data/models/deal.dart';
+import 'connected_rentals.dart';
+
+/// Which Rentals tab is open: 0 active, 1 offers, 2 past. Other screens set it
+/// before switching to the tab.
+final rentalsTabProvider = StateProvider<int>((ref) => 0);
 
 class RentalsScreen extends ConsumerStatefulWidget {
   const RentalsScreen({super.key});
@@ -24,11 +31,11 @@ class RentalsScreen extends ConsumerStatefulWidget {
 }
 
 class _RentalsScreenState extends ConsumerState<RentalsScreen> {
-  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
     final isAr = ref.watch(localeControllerProvider).languageCode == 'ar';
+    final tab = ref.watch(rentalsTabProvider);
     final user = ref.watch(authControllerProvider);
     final isOwner = user.role == UserRole.owner;
     // In this single-mock-deal MVP there is only ever one deal in flight;
@@ -63,8 +70,8 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: AppDimens.screenPadding),
                   child: SegmentedToggle(
                     labels: [context.t('active'), context.t('offersTab'), context.t('past')],
-                    selectedIndex: _tab,
-                    onChanged: (i) => setState(() => _tab = i),
+                    selectedIndex: tab,
+                    onChanged: (i) => ref.read(rentalsTabProvider.notifier).state = i,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -72,15 +79,17 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
             ),
           ),
           Expanded(
-            child: _buildTabContent(context, isAr, isOwner, deal, isSigned, isPending),
+            child: ref.isConnected
+                ? ConnectedRentals(tab: tab)
+                : _buildTabContent(context, tab, isAr, isOwner, deal, isSigned, isPending),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTabContent(BuildContext context, bool isAr, bool isOwner, Deal? deal, bool isSigned, bool isPending) {
-    if (_tab == 0) {
+  Widget _buildTabContent(BuildContext context, int tab, bool isAr, bool isOwner, Deal? deal, bool isSigned, bool isPending) {
+    if (tab == 0) {
       if (!isSigned || deal == null) {
         return EmptyState(icon: Icons.key_outlined, title: context.t('noActiveRentals'));
       }
@@ -94,7 +103,6 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
               radius: AppDimens.cardRadiusLarge,
               tint: AppColors.card,
               tintOpacity: 0.6,
-              blurSigma: 16,
               padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,14 +133,14 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: _StatTile(
+                              child: StatTile(
                                 label: context.t('startsLabel'),
                                 value: ltr('${deal.leaseStart.day}/${deal.leaseStart.month}/${deal.leaseStart.year}'),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: _StatTile(
+                              child: StatTile(
                                 label: context.t('firstRent'),
                                 value: '${deal.agreedRent} ${isAr ? 'دينار' : 'JOD'}',
                               ),
@@ -164,7 +172,7 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
         ],
       );
     }
-    if (_tab == 1) {
+    if (tab == 1) {
       if (!isPending || deal == null) {
         return EmptyState(icon: Icons.local_offer_outlined, title: context.t('noOffers'));
       }
@@ -204,26 +212,5 @@ class _RentalsScreenState extends ConsumerState<RentalsScreen> {
       );
     }
     return EmptyState(icon: Icons.history, title: context.t('noPastRentals'));
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  final String label;
-  final String value;
-  const _StatTile({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: AppColors.segmentBg, borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: context.type.small),
-          Text(value, style: context.type.cardTitleMedium),
-        ],
-      ),
-    );
   }
 }

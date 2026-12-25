@@ -1,307 +1,152 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
+import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/theme_controller.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
-import '../../data/repositories/private_inbox_repository.dart';
-import '../auth/connected_account_screen.dart';
+import '../../data/repositories/connected_inbox.dart';
 import '../notifications/push_settings_card.dart';
 
-/// Awni's Settings screen.
-///
-/// In connected mode (`connected: true`), every notification toggle reads from
-/// and persists to the real backend [PrivateInboxRepository] preferences — no
-/// local-only switches pretend to persist server state.
+/// No design PNG exists for this screen (handoff section 18, Q4); built in
+/// the Ajerni visual language. Connected accounts change their real in-app
+/// alert choices here; in mock mode the toggles are local UI state.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key, this.connected = false});
-  final bool connected;
+  const SettingsScreen({super.key});
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  // Fixture-mode local state (used only when widget.connected == false).
   bool _pushNotifications = true;
   bool _notifyOffers = true;
   bool _notifyMessages = true;
   bool _notifyContracts = true;
 
-  // Connected server-persisted preferences state.
-  InboxPreferences? _prefs;
-  bool _loading = false;
+  InboxPreferences? _preferences;
   bool _saving = false;
   bool _failed = false;
-  String? _actor;
 
   @override
   void initState() {
     super.initState();
-    if (widget.connected) {
-      _actor = ref.read(connectedAccountProvider)?.profile?.id;
-      Future.microtask(_loadConnected);
-    }
+    if (ref.read(authControllerProvider.notifier).isConnected) _loadPreferences();
   }
 
-  bool get _sameActor =>
-      mounted &&
-      ref.read(connectedAccountProvider)?.profile?.id == _actor &&
-      _actor != null;
+  Future<InboxPreferences> _inbox(Future<InboxPreferences> Function(PrivateInboxRepository inbox) action) => ref
+      .read(authControllerProvider.notifier)
+      .authenticated((account) => action(PrivateInboxRepository(account)));
 
-  Future<void> _loadConnected() async {
-    if (!_sameActor) return;
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
+  Future<void> _loadPreferences() async {
+    setState(() => _failed = false);
     try {
-      final prefs = await ref
-          .read(connectedAccountProvider.notifier)
-          .runAuthenticated(
-            () => ref.read(privateInboxRepositoryProvider).getPreferences(),
-          );
-      if (_sameActor) setState(() => _prefs = prefs);
+      final loaded = await _inbox((inbox) => inbox.getPreferences());
+      if (mounted) setState(() => _preferences = loaded);
     } catch (_) {
-      if (_sameActor) setState(() => _failed = true);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _failed = true);
     }
   }
 
-  Future<void> _saveConnected(InboxPreferences next) async {
-    if (!_sameActor || _saving) return;
-    final previous = _prefs;
+  Future<void> _savePreferences(InboxPreferences next) async {
+    final previous = _preferences;
     setState(() {
-      _prefs = next;
+      _preferences = next;
       _saving = true;
-      _failed = false;
     });
     try {
-      final saved = await ref
-          .read(connectedAccountProvider.notifier)
-          .runAuthenticated(
-            () => ref.read(privateInboxRepositoryProvider).savePreferences(next),
-          );
-      if (_sameActor) setState(() => _prefs = saved);
+      final saved = await _inbox((inbox) => inbox.savePreferences(next));
+      if (mounted) setState(() => _preferences = saved);
     } catch (_) {
-      if (mounted && _sameActor) {
-        setState(() {
-          _prefs = previous;
-          _failed = true;
-        });
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(content: Text(context.t('inboxPreferencesFailed'))),
-          );
-      }
+      if (!mounted) return;
+      setState(() => _preferences = previous);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('inboxPreferencesFailed'))));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  void _showInfoDialog(String title, String body) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
-          ),
-        ],
+  List<Widget> _connectedAlerts(BuildContext context) {
+    final preferences = _preferences;
+    if (preferences == null) {
+      return [
+        if (_failed)
+          ErrorState(message: context.t('inboxPreferencesFailed'), onRetry: _loadPreferences)
+        else
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+      ];
+    }
+    Widget row(IconData icon, String label, bool value, InboxPreferences Function(bool value) change) =>
+        _NotificationTypeRow(
+          icon: icon,
+          label: context.t(label),
+          value: value,
+          enabled: true,
+          onChanged: _saving ? null : (v) => _savePreferences(change(v)),
+        );
+    return [
+      Text(context.t('settingsNotificationTypes'), style: context.type.sectionHeading),
+      const SizedBox(height: 4),
+      Text(context.t('inboxPreferencesHint'), style: context.type.small),
+      const SizedBox(height: 10),
+      InfoCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            row(Icons.event_outlined, 'inboxViewingReminders', preferences.viewingReminders,
+                (v) => preferences.copyWith(viewingReminders: v)),
+            const Divider(height: 1, indent: 60),
+            row(Icons.saved_search_outlined, 'inboxSavedSearchAlerts', preferences.savedSearchAlerts,
+                (v) => preferences.copyWith(savedSearchAlerts: v)),
+            const Divider(height: 1, indent: 60),
+            row(Icons.payments_outlined, 'inboxPaymentDueReminders', preferences.paymentDueReminders,
+                (v) => preferences.copyWith(paymentDueReminders: v)),
+          ],
+        ),
       ),
-    );
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final accent = dark ? colors.primary : AppColors.green;
-    final pageBg = dark ? context.surfaces.page : AppColors.sand;
-
-    if (widget.connected) {
-      final currentActor = ref.watch(connectedAccountProvider)?.profile?.id;
-      if (currentActor == null) {
-        return const ConnectedAccountScreen();
-      }
-      if (currentActor != _actor) {
-        _actor = currentActor;
-        _prefs = null;
-        Future.microtask(_loadConnected);
-      }
-    }
-
-    final prefs = _prefs;
-    final allEnabled =
-        prefs != null &&
-        (prefs.viewingReminders ||
-            prefs.savedSearchAlerts ||
-            prefs.paymentDueReminders);
-
     return Scaffold(
-      backgroundColor: pageBg,
+      backgroundColor: AppColors.sand,
       appBar: GlassAppBar(title: context.t('settings')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppDimens.screenPadding),
           children: [
-            if (widget.connected) ...[
-              if (_loading || _saving)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: LinearProgressIndicator(color: accent),
-                ),
-              if (_failed && prefs == null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: ErrorState(
-                    message: context.t('inboxPreferencesFailed'),
-                    onRetry: _loadConnected,
-                  ),
-                ),
-              if (prefs != null) ...[
-                InfoCard(
-                  child: Row(
-                    children: [
-                      Icon(Icons.notifications_outlined, color: accent),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.t('settingsNotifications'),
-                              style: context.type.cardTitleMedium,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              context.t('inboxPreferencesHint'),
-                              style: context.type.small,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Switch(
-                        value: allEnabled,
-                        activeTrackColor: accent,
-                        onChanged: _saving
-                            ? null
-                            : (v) => _saveConnected(
-                                InboxPreferences(
-                                  viewingReminders: v,
-                                  savedSearchAlerts: v,
-                                  paymentDueReminders: v,
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  context.t('settingsNotificationTypes'),
-                  style: context.type.sectionHeading,
-                ),
-                const SizedBox(height: 10),
-                InfoCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      _NotificationTypeRow(
-                        icon: Icons.event_outlined,
-                        label: context.t('inboxViewingReminders'),
-                        hint: context.t('inbox_viewing_reminder'),
-                        value: prefs.viewingReminders,
-                        enabled: true,
-                        busy: _saving,
-                        onChanged: (v) => _saveConnected(
-                          InboxPreferences(
-                            viewingReminders: v,
-                            savedSearchAlerts: prefs.savedSearchAlerts,
-                            paymentDueReminders: prefs.paymentDueReminders,
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1, indent: 60),
-                      _NotificationTypeRow(
-                        icon: Icons.saved_search,
-                        label: context.t('inboxSavedSearchAlerts'),
-                        hint: context.t('inbox_saved_search_match'),
-                        value: prefs.savedSearchAlerts,
-                        enabled: true,
-                        busy: _saving,
-                        onChanged: (v) => _saveConnected(
-                          InboxPreferences(
-                            viewingReminders: prefs.viewingReminders,
-                            savedSearchAlerts: v,
-                            paymentDueReminders: prefs.paymentDueReminders,
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1, indent: 60),
-                      _NotificationTypeRow(
-                        icon: Icons.payments_outlined,
-                        label: context.t('inboxPaymentDueReminders'),
-                        hint: context.t('inbox_payment_due_reminder'),
-                        value: prefs.paymentDueReminders,
-                        enabled: true,
-                        busy: _saving,
-                        onChanged: (v) => _saveConnected(
-                          InboxPreferences(
-                            viewingReminders: prefs.viewingReminders,
-                            savedSearchAlerts: prefs.savedSearchAlerts,
-                            paymentDueReminders: v,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ] else ...[
+            if (ref.read(authControllerProvider.notifier).isConnected)
+              ...[const PushSettingsCard(), const SizedBox(height: 20), ..._connectedAlerts(context)]
+            else ...[
               InfoCard(
                 child: Row(
                   children: [
-                    Icon(Icons.notifications_outlined, color: accent),
+                    const Icon(Icons.notifications_outlined, color: AppColors.green),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            context.t('settingsNotifications'),
-                            style: context.type.cardTitleMedium,
-                          ),
+                          Text(context.t('settingsNotifications'), style: context.type.cardTitleMedium),
                           const SizedBox(height: 2),
-                          Text(
-                            context.t('settingsNotificationsHint'),
-                            style: context.type.small,
-                          ),
+                          Text(context.t('settingsNotificationsHint'), style: context.type.small),
                         ],
                       ),
                     ),
                     Switch(
                       value: _pushNotifications,
-                      activeTrackColor: accent,
+                      activeTrackColor: AppColors.green,
                       onChanged: (v) => setState(() => _pushNotifications = v),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
-              Text(
-                context.t('settingsNotificationTypes'),
-                style: context.type.sectionHeading,
-              ),
+              Text(context.t('settingsNotificationTypes'), style: context.type.sectionHeading),
               const SizedBox(height: 10),
               InfoCard(
                 padding: EdgeInsets.zero,
@@ -338,104 +183,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
             const SizedBox(height: 20),
-            Text(
-              context.t('settingsAppearance'),
-              style: context.type.sectionHeading,
-            ),
-            const SizedBox(height: 10),
-            InfoCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.brightness_6_outlined, color: accent),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.t('settingsAppearance'),
-                              style: context.type.cardTitleMedium,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              context.t('settingsAppearanceHint'),
-                              style: context.type.small,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SegmentedToggle(
-                      labels: [
-                        context.t('themeSystem'),
-                        context.t('themeLight'),
-                        context.t('themeDark'),
-                      ],
-                      selectedIndex: switch (ref.watch(themeControllerProvider)) {
-                        ThemeMode.system => 0,
-                        ThemeMode.light => 1,
-                        ThemeMode.dark => 2,
-                      },
-                      onChanged: (i) => ref
-                          .read(themeControllerProvider.notifier)
-                          .setThemeMode(
-                            const [
-                              ThemeMode.system,
-                              ThemeMode.light,
-                              ThemeMode.dark,
-                            ][i],
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.connected) ...[
-              const SizedBox(height: 16),
-              const PushSettingsCard(),
-            ],
-            const SizedBox(height: 20),
-            Text(
-              context.t('settingsAbout'),
-              style: context.type.sectionHeading,
-            ),
+            Text(context.t('settingsAbout'), style: context.type.sectionHeading),
             const SizedBox(height: 10),
             _SettingsTile(
               icon: Icons.help_outline,
               label: context.t('settingsHelp'),
-              onTap: () => _showInfoDialog(
-                context.t('settingsHelp'),
-                context.t('settingsHelpBody'),
-              ),
+              onTap: () => context.push('/help'),
             ),
             _SettingsTile(
               icon: Icons.privacy_tip_outlined,
               label: context.t('settingsPrivacy'),
-              onTap: () => _showInfoDialog(
-                context.t('settingsPrivacy'),
-                context.t('settingsPrivacyBody'),
-              ),
+              onTap: () => context.push('/privacy'),
             ),
             const SizedBox(height: 10),
             InfoCard(
               child: Row(
                 children: [
-                  Icon(Icons.info_outline, color: colors.onSurfaceVariant),
+                  const Icon(Icons.info_outline, color: AppColors.textMuted),
                   const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      context.t('settingsAppVersion'),
-                      style: context.type.cardTitleMedium,
-                    ),
-                  ),
-                  Text('1.0.0', style: context.type.small),
+                  Expanded(child: Text(context.t('settingsAppVersion'), style: context.type.cardTitleMedium)),
+                  Text('0.1.0 (MVP)', style: context.type.small),
                 ],
               ),
             ),
@@ -449,54 +216,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 class _NotificationTypeRow extends StatelessWidget {
   final IconData icon;
   final String label;
-  final String hint;
+  final String? hint;
   final bool value;
   final bool enabled;
-  final bool busy;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   const _NotificationTypeRow({
     required this.icon,
     required this.label,
-    required this.hint,
+    this.hint,
     required this.value,
     required this.enabled,
-    this.busy = false,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final accent = dark ? colors.primary : AppColors.green;
     return Opacity(
       opacity: enabled ? 1 : 0.45,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            Icon(icon, color: accent, size: 20),
+            Icon(icon, color: AppColors.green, size: 20),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: context.type.body.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(hint, style: context.type.small),
+                  Text(label, style: context.type.body.copyWith(fontWeight: FontWeight.w600)),
+                  if (hint != null) ...[
+                    const SizedBox(height: 2),
+                    Text(hint!, style: context.type.small),
+                  ],
                 ],
               ),
             ),
             Switch(
               value: value && enabled,
-              activeTrackColor: accent,
-              onChanged: enabled && !busy ? onChanged : null,
+              activeTrackColor: AppColors.green,
+              onChanged: enabled ? onChanged : null,
             ),
           ],
         ),
@@ -509,37 +268,23 @@ class _SettingsTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _SettingsTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _SettingsTile({required this.icon, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppDimens.cardRadius),
-          child: InfoCard(
-            child: Row(
-              children: [
-                Icon(icon, color: dark ? colors.primary : AppColors.green),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(label, style: context.type.cardTitleMedium),
-                ),
-                DirectionalIcon(
-                  Icons.chevron_right,
-                  color: dark ? colors.onSurfaceVariant : AppColors.textMuted,
-                ),
-              ],
-            ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDimens.cardRadius),
+        child: InfoCard(
+          child: Row(
+            children: [
+              Icon(icon, color: AppColors.green),
+              const SizedBox(width: 14),
+              Expanded(child: Text(label, style: context.type.cardTitleMedium)),
+              const DirectionalIcon(Icons.chevron_right, color: AppColors.textMuted),
+            ],
           ),
         ),
       ),

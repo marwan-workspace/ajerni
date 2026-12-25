@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/listing.dart';
 import '../geo/listing_geo.dart';
+import '../geo/place_names.dart';
 import 'repository_providers.dart';
+
+/// The part of the map someone chose to search in.
+typedef MapArea = ({double south, double west, double north, double east});
 
 /// What the tenant narrowed Home down to. Every field is optional: a filter
 /// that was never touched does not hide anything.
@@ -18,6 +22,7 @@ class ListingFilter {
     this.amenities,
     this.radiusCenter,
     this.radiusKm,
+    this.mapArea,
   });
 
   final String query;
@@ -34,6 +39,9 @@ class ListingFilter {
   final (double, double)? radiusCenter;
   final double? radiusKm;
 
+  /// Set by "Search this area" on the map.
+  final MapArea? mapArea;
+
   bool get isActive =>
       query.trim().isNotEmpty ||
       price != null ||
@@ -43,7 +51,8 @@ class ListingFilter {
       minBedrooms != null ||
       minBathrooms != null ||
       (amenities?.isNotEmpty ?? false) ||
-      (radiusCenter != null && radiusKm != null);
+      (radiusCenter != null && radiusKm != null) ||
+      mapArea != null;
 
   ListingFilter copyWith({
     String? query,
@@ -56,6 +65,7 @@ class ListingFilter {
     Set<String>? amenities,
     (double, double)? radiusCenter,
     double? radiusKm,
+    MapArea? mapArea,
     bool clearPrice = false,
     bool clearSize = false,
     bool clearLease = false,
@@ -64,6 +74,7 @@ class ListingFilter {
     bool clearMinBathrooms = false,
     bool clearAmenities = false,
     bool clearRadius = false,
+    bool clearMapArea = false,
   }) => ListingFilter(
     query: query ?? this.query,
     price: clearPrice ? null : price ?? this.price,
@@ -75,13 +86,13 @@ class ListingFilter {
     amenities: clearAmenities ? null : amenities ?? this.amenities,
     radiusCenter: clearRadius ? null : radiusCenter ?? this.radiusCenter,
     radiusKm: clearRadius ? null : radiusKm ?? this.radiusKm,
+    mapArea: clearMapArea ? null : mapArea ?? this.mapArea,
   );
 
   bool matches(Listing l) {
-    final q = query.trim().toLowerCase();
-    if (q.isNotEmpty) {
+    if (query.trim().isNotEmpty) {
       final haystack = [l.titleEn, l.titleAr, l.areaEn, l.areaAr, l.cityEn, l.cityAr].join(' ').toLowerCase();
-      if (!haystack.contains(q)) return false;
+      if (!placeSpellings(query).any(haystack.contains)) return false;
     }
     final p = price;
     if (p != null && (l.priceJod < p.start || l.priceJod > p.end)) return false;
@@ -99,6 +110,11 @@ class ListingFilter {
     if (center != null && km != null) {
       final (lat, lng) = center;
       if (listingDistanceKm(l, lat, lng) > km) return false;
+    }
+    final area = mapArea;
+    if (area != null) {
+      final (lat, lng) = listingCoordinates(l);
+      if (lat < area.south || lat > area.north || lng < area.west || lng > area.east) return false;
     }
     return true;
   }

@@ -45,7 +45,6 @@ class SecondaryButton extends StatelessWidget {
       radius: AppDimens.buttonRadiusPill,
       tint: AppColors.secondaryButtonBg,
       tintOpacity: disabled ? 0.35 : 0.65,
-      blurSigma: 14,
       padding: EdgeInsets.zero,
       child: Material(
         color: Colors.transparent,
@@ -77,58 +76,21 @@ class SecondaryButton extends StatelessWidget {
 class TextLinkButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
-  final Color? color;
+  final Color color;
 
-  const TextLinkButton({super.key, required this.label, required this.onPressed, this.color});
+  const TextLinkButton({super.key, required this.label, required this.onPressed, this.color = AppColors.rustText});
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final resolved = color ??
-        (colors.brightness == Brightness.dark
-            ? colors.primary
-            : AppColors.rustText);
     return TextButton(
       onPressed: onPressed,
       child: Text(
         label,
         style: TextStyle(
-          color: resolved,
+          color: color,
           fontWeight: FontWeight.w600,
           decoration: TextDecoration.underline,
           fontFamily: context.type.body.fontFamily,
-        ),
-      ),
-    );
-  }
-}
-
-class RoundIconButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback? onPressed;
-  final Color background;
-  final Color foreground;
-
-  const RoundIconButton({
-    super.key,
-    required this.icon,
-    required this.onPressed,
-    this.background = AppColors.greenSoft,
-    this.foreground = Colors.white,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: AppDimens.iconButtonSize,
-      height: AppDimens.iconButtonSize,
-      child: Material(
-        color: background,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: Icon(icon, color: foreground, size: 20),
         ),
       ),
     );

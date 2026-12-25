@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
-
-// A synthetic value compiled into a test build is public. Never use a real
-// password here. This flag has no role in connected staff authorization.
-const kDevAdminEmail = 'admin@ajerni.test';
-const kDevAdminPassword = String.fromEnvironment('AJERNI_MOCK_ADMIN_PASSWORD');
-const kDevAdminEnabled = kDebugMode && kDevAdminPassword != '';
+/// DEV-ONLY mock admin credentials (handoff section 17). These grant no
+/// access to anything real and must not be reused anywhere. Exclude this
+/// file from release builds once Phase B (real Supabase auth) lands.
+const String kDevAdminEmail = 'admin@ajerni.test';
+const String kDevAdminPassword = 'YauIXt2uinXwAU!7';

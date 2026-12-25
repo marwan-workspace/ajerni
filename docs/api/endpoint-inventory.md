@@ -4,9 +4,9 @@ Rebuild from the repository root with `node docs/api/inventory.mjs`. Run with `-
 
 ## Scope and checks
 
-- 139 operations across 110 paths and 24 groups.
-- 132 operations declare bearer authentication and have a matching direct Supabase guard. 132 document a 401 response. The remaining 7 routes require no bearer token in the contract.
-- 58 of 58 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
+- 142 operations across 112 paths and 24 groups.
+- 135 operations declare bearer authentication and have a matching direct Supabase guard. 135 document a 401 response. The remaining 7 routes require no bearer token in the contract.
+- 59 of 59 authenticated GET handlers declare a no-store header. A dash in the cache column means no direct no-store decorator was found.
 - 21 operations declare a required Idempotency-Key header. Actual replay behavior requires separate database or integration tests.
 - 0 operations have a success status without a declared payload schema, excluding 204 responses.
 
@@ -227,6 +227,9 @@ The input column lists the JSON body type and query names. An asterisk marks a r
 | PATCH | `/api/v1/profiles/me`<br>[ProfilesController_rename](../../backend/src/profiles/profiles.controller.ts) | Bearer | `RenameProfileDto` | — | 200 `ProfileMeResponse` | 400, 401, 404, 500, 503 | no-store |
 | GET | `/api/v1/profiles/me/details`<br>[ProfilesController_details](../../backend/src/profiles/profiles.controller.ts) | Bearer | — | — | 200 `ProfileDetailsDto` | 400, 401, 404, 500, 503 | no-store |
 | PUT | `/api/v1/profiles/me/details`<br>[ProfilesController_saveDetails](../../backend/src/profiles/profiles.controller.ts) | Bearer | `ProfileDetailsDto` | — | 200 `ProfileDetailsDto` | 400, 401, 404, 409, 500, 503 | no-store |
+| PUT | `/api/v1/profiles/me/picture`<br>[ProfilesController_savePicture](../../backend/src/profiles/profiles.controller.ts) | Bearer | `AddMaintenancePhotoDto` | — | 200 `ProfileMeResponse` | 400, 401, 404, 500, 503 | no-store |
+| DELETE | `/api/v1/profiles/me/picture`<br>[ProfilesController_removePicture](../../backend/src/profiles/profiles.controller.ts) | Bearer | — | — | 200 `ProfileMeResponse` | 400, 401, 404, 500, 503 | no-store |
+| GET | `/api/v1/profiles/{id}/picture`<br>[ProfilesController_picture](../../backend/src/profiles/profiles.controller.ts) | Bearer | — | — | 200 `image/webp` | 400, 401, 404, 500, 503 | no-store |
 
 ### Properties
 

@@ -32,6 +32,17 @@ export class MessagesQueryDto extends PageLimitDto {
   cursor?: string;
 }
 
+export class ConversationContactDto {
+  @ApiProperty()
+  name!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Changes with every new picture. Null without one.',
+  })
+  avatarUrl!: string | null;
+}
+
 export class ConversationDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -43,6 +54,11 @@ export class ConversationDto {
   ownerId!: string;
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;
+  @ApiProperty({
+    type: ConversationContactDto,
+    description: 'The other person in the conversation',
+  })
+  contact!: ConversationContactDto;
 }
 
 export class MessageDto {
