@@ -132,6 +132,9 @@ void main() {
         'totalTestRows': 467,
         'maeJod': 20559,
         'coveragePercent': 82.9,
+        'typicalLowerJod': 81000,
+        'typicalUpperJod': 106000,
+        'typicalCoveragePercent': 54.0,
       },
     );
     await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).at(0), 'خلدا');
@@ -143,6 +146,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('92593'), findsOneWidget);
+    expect(find.textContaining('81000 – 106000'), findsOneWidget);
     expect(find.textContaining('بيانات البيع'), findsOneWidget);
     expect(find.text('https://doi.org/10.17632/jc37zs34f5.2'), findsOneWidget);
     expect(tester.takeException(), isNull);

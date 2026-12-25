@@ -95,6 +95,9 @@ export class Estimate {
   @ApiPropertyOptional() jod?: number;
   @ApiPropertyOptional() lowerJod?: number;
   @ApiPropertyOptional() upperJod?: number;
+  @ApiPropertyOptional() typicalLowerJod?: number;
+  @ApiPropertyOptional() typicalUpperJod?: number;
+  @ApiPropertyOptional() typicalCoveragePercent?: number;
   @ApiPropertyOptional() maeJod?: number;
   @ApiPropertyOptional() tested?: number;
   @ApiPropertyOptional() totalTestRows?: number;
@@ -107,6 +110,7 @@ interface Evaluation {
   supported: number;
   testRows: number;
   coveragePercent: number;
+  typicalCoveragePercent?: number;
 }
 interface Model {
   kind: 'sale' | 'rent';
@@ -114,6 +118,7 @@ interface Model {
   metrics: Evaluation;
   laterHoldout?: Evaluation;
   radius: number;
+  typicalRadius?: number;
   weights: Record<string, number>;
   extras?: Record<string, string[]>;
   segments: Record<
@@ -310,6 +315,24 @@ export function availableAreas(s: unknown): MarketArea[] {
   return list.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// Only for snapshots that measured the tighter range on their test ads.
+function likelyRange(m: Model, price: number) {
+  const radius = m.typicalRadius;
+  const percent = m.metrics.typicalCoveragePercent;
+  if (
+    typeof radius !== 'number' ||
+    !(radius > 0 && radius < m.radius) ||
+    typeof percent !== 'number' ||
+    !(percent >= 0 && percent <= 100)
+  )
+    return {};
+  return {
+    typicalLowerJod: Math.floor(price / Math.exp(radius)),
+    typicalUpperJod: Math.ceil(price * Math.exp(radius)),
+    typicalCoveragePercent: percent,
+  };
+}
+
 export function predict(s: unknown, input: MarketInput): Estimate {
   const { neighborhood, bedrooms, areaSqm, mode, condition } = input;
   const empty: Estimate = { status: 'insufficient_data', mode };
@@ -375,6 +398,7 @@ export function predict(s: unknown, input: MarketInput): Estimate {
   const evidence = mode === 'rent' ? m.laterHoldout : m.metrics;
   if (!evidence) return empty;
   const { maeJod, supported, testRows, coveragePercent } = evidence;
+  const likely = likelyRange(m, price);
   return {
     status: 'estimate',
     mode,
@@ -388,5 +412,6 @@ export function predict(s: unknown, input: MarketInput): Estimate {
     tested: supported,
     totalTestRows: testRows,
     coveragePercent,
+    ...likely,
   };
 }

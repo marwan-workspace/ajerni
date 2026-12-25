@@ -13896,6 +13896,15 @@
           "upperJod": {
             "type": "number"
           },
+          "typicalLowerJod": {
+            "type": "number"
+          },
+          "typicalUpperJod": {
+            "type": "number"
+          },
+          "typicalCoveragePercent": {
+            "type": "number"
+          },
           "maeJod": {
             "type": "number"
           },

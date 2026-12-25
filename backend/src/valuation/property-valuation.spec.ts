@@ -190,6 +190,18 @@ test('corrupt snapshot payloads cannot issue a price or trigger an exception', (
   }
 });
 
+test('the likely range needs its own measured coverage', () => {
+  const tight = structuredClone(s);
+  tight.models.sale!.typicalRadius = 0.1;
+  expect(predict(tight, input).typicalLowerJod).toBeUndefined();
+  tight.models.sale!.metrics.typicalCoveragePercent = 52;
+  expect(predict(tight, input)).toMatchObject({
+    typicalLowerJod: 45241,
+    typicalUpperJod: 55259,
+    typicalCoveragePercent: 52,
+  });
+});
+
 test('optional sale details move the price only when the model learned them', () => {
   const rich = structuredClone(s);
   const sale = rich.models.sale!;

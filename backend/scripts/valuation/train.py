@@ -286,9 +286,12 @@ def train(path, kind, *, later_path=None):
         return results, dict(abstentions)
     cal, _ = evaluate(calibration)
     radius = sorted(r[2] for r in cal)[math.ceil(0.8 * (len(cal) + 1)) - 1]
+    # A tighter "likely" range that about half of comparable ads fall inside.
+    typical = sorted(r[2] for r in cal)[math.ceil(0.5 * (len(cal) + 1)) - 1]
     def report(sample):
         errors, reasons = evaluate(sample)
         metrics = summarize(errors, len(sample), radius)
+        metrics['typicalCoveragePercent'] = summarize(errors, len(sample), typical)['coveragePercent']
         metrics['abstentionReasons'] = reasons
         totals = Counter(row[0] for row in sample)
         grouped = defaultdict(list)
@@ -314,6 +317,7 @@ def train(path, kind, *, later_path=None):
         seen = Counter((k, v) for r in training for k, v in r[7].items())
         offered = {k: sorted(v for (key, v), n in seen.items() if key == k and n >= 8) for k in EXTRAS}
         model['extras'] = {k: v for k, v in offered.items() if v}
+        model['typicalRadius'] = typical
     if later_path is not None:
         if kind != 'rent':
             raise ValueError('Only a rental model accepts a later rental holdout')

@@ -260,13 +260,15 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                     (v) => context.t('market$v'),
                     (v) => _condition = v,
                   ),
-                  for (final entry in extras.entries)
+                  // Fixed order: the server does not keep the model's key order.
+                  for (final key in const ['floor', 'bathrooms', 'furnished', 'facing'])
+                    if (extras[key] != null)
                     _choice<String>(
-                      'marketX_${entry.key}',
-                      _extras[entry.key],
-                      (entry.value as List).cast<String>(),
-                      (v) => context.t('marketX_${entry.key}_$v'),
-                      (v) => _extras[entry.key as String] = v,
+                      'marketX_$key',
+                      _extras[key],
+                      (extras[key] as List).cast<String>(),
+                      (v) => context.t('marketX_${key}_$v'),
+                      (v) => _extras[key] = v,
                     ),
                   const SizedBox(height: 14),
                   TextField(
@@ -314,6 +316,11 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                       Text("${context.t(benchmark ? 'marketObservations' : 'marketTrain')}: ${ltr('${result['count']}')}", style: context.type.body),
                       if (!benchmark) ...[
                         const SizedBox(height: 6),
+                        if (result['typicalLowerJod'] != null) ...[
+                          Text("${context.t('marketLikely')}: ${ltr("${result['typicalLowerJod']} – ${result['typicalUpperJod']}")} ${context.t('unitJod')}", style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
+                          Text("${context.t('marketLikelyNote')}: ${ltr("${result['typicalCoveragePercent']}%")}", style: context.type.small),
+                          const SizedBox(height: 6),
+                        ],
                         Text("${context.t('marketInterval')}: ${ltr("${result['lowerJod']} – ${result['upperJod']}")} ${context.t('unitJod')}", style: context.type.body),
                         Text("${context.t('marketValidation')}: ${ltr("${result['tested']}/${result['totalTestRows']}")}", style: context.type.small),
                         Text("${context.t('marketMae')}: ${ltr("${result['maeJod']}")} ${context.t('unitJod')}", style: context.type.small),
