@@ -31,6 +31,11 @@ TEST_FROM = 80  # sale group slots from here up are the unseen 20%
 EXTRAS = ('floor', 'bathrooms', 'furnished', 'facing', 'outdoor')
 
 
+def sale_slot(group, *, legacy=False):
+    prefix = '' if legacy else 'gp1-8020:'
+    return int(sha256((prefix + repr(group)).encode()).hexdigest(), 16) % 100
+
+
 def sale_extras(r):
     def text(key):
         return ' '.join((r.get(key) or '').split()).casefold()
@@ -43,7 +48,7 @@ def sale_extras(r):
     return {k: v for k, v in values.items() if v}
 
 
-def read_rows(path, kind):
+def read_rows(path, kind, *, legacy_sale_split=False):
     if kind == 'rent':
         # The trainer may also be called directly. Validate and deduplicate
         # before splitting, even when the file did not pass through the CLI.
@@ -101,7 +106,9 @@ def read_rows(path, kind):
                 counts['missing_or_outside_scope'] += 1
                 continue
             name = names.setdefault(name.casefold(), name)
-            extras = sale_extras(r)
+            # Frozen older sale snapshots used no optional attributes and
+            # grouped duplicates without a floor. Never use this for new fits.
+            extras = {} if legacy_sale_split else sale_extras(r)
             key = (name, beds, area, feature, price, extras.get('floor'))
             if key in seen:
                 counts['duplicate'] += 1
@@ -109,7 +116,7 @@ def read_rows(path, kind):
             seen.add(key)
             # Keep similar listings together across holdouts. Dates here are observation dates.
             group = (name, area, beds, feature)
-            slot = int(sha256(('gp1-8020:' + repr(group)).encode()).hexdigest(), 16) % 100
+            slot = sale_slot(group, legacy=legacy_sale_split)
             rows.append((name, area, beds, feature, price, day.isoformat(), slot, extras))
     return rows, counts
 

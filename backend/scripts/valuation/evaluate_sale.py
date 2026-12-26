@@ -7,11 +7,17 @@ import random
 import statistics as stats
 import json
 
-from train import read_rows, estimate_jod, unsupported_reason
+from train import TEST_FROM, read_rows, estimate_jod, unsupported_reason
 
 
 def profile(row):
     return (row[0].casefold(), *row[1:4])
+
+
+def legacy_split(model):
+    # The 80/20 trainer calibrates inside the training folds. Older snapshots
+    # reserve a separate calibration partition and use different group slots.
+    return model.get('calibration') != 0
 
 
 def paired_baseline(differences):
@@ -26,7 +32,8 @@ def compare(original, new, model):
         raise ValueError('Expected original and later apartment sale observations')
     if max(r[5] for r in original) != model['asOf'] or min(r[5] for r in new) <= model['asOf']:
         raise ValueError('Expected matching development dates and a strictly later sample')
-    training = [r for r in original if 0 <= r[6] < 65]
+    cutoff = 65 if legacy_split(model) else TEST_FROM
+    training = [r for r in original if 0 <= r[6] < cutoff]
     if model.get('training', len(training)) != len(training):
         raise ValueError('Development training count differs from snapshot')
     districts = {}
@@ -48,6 +55,10 @@ def compare(original, new, model):
         reason = unsupported_reason(r, model['segments'])
         if reason:
             reasons[reason] += 1
+            continue
+        if len(r) > 7 and any(value not in model.get('extras', {}).get(key, ())
+                              for key, value in r[7].items()):
+            reasons['unsupportedDetail'] += 1
             continue
         if r[0] not in medians:
             raise ValueError('Supported neighborhood missing from training data')
@@ -80,7 +91,8 @@ if __name__ == '__main__':
     parser.add_argument('development', type=Path)
     parser.add_argument('later', type=Path)
     args = parser.parse_args()
-    original, _ = read_rows(args.development, 'sale')
-    later, quality = read_rows(args.later, 'sale')
     model = json.loads(args.snapshot.read_text(encoding='utf8'))['models']['sale']
+    legacy = legacy_split(model)
+    original, _ = read_rows(args.development, 'sale', legacy_sale_split=legacy)
+    later, quality = read_rows(args.later, 'sale', legacy_sale_split=legacy)
     print(json.dumps(dict(inputCounts=quality, result=compare(original, later, model))))

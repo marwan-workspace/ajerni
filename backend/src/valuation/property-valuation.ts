@@ -281,20 +281,28 @@ function snapshot(
 function referenceIndex(
   index: unknown,
 ): index is NonNullable<Snapshot['index']> {
+  const seen = new Set<string>();
   return (
     record(index) &&
     day(index.asOf) &&
     Array.isArray(index.entries) &&
-    index.entries.every(
-      (e: unknown) =>
-        record(e) &&
-        typeof e.area === 'string' &&
-        count(e.bedrooms, 1) &&
-        e.bedrooms <= 5 &&
-        count(e.count, 0) &&
-        typeof e.median === 'number' &&
-        Number.isFinite(e.median),
-    )
+    index.entries.every((e: unknown) => {
+      if (
+        !record(e) ||
+        typeof e.area !== 'string' ||
+        !e.area.trim() ||
+        !count(e.bedrooms, 1) ||
+        e.bedrooms > 5 ||
+        !count(e.count, 0) ||
+        typeof e.median !== 'number' ||
+        !Number.isFinite(e.median)
+      )
+        return false;
+      const key = e.area.trim().toLowerCase() + ':' + e.bedrooms;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
   );
 }
 // The model stores its values alphabetically. People expect 1-5, 6-9, 10-19.
@@ -442,7 +450,10 @@ function rentForDetails(
     median(usual.map((h) => detailFactor(w, h)));
   // Past half or double the area rent the home is too unusual to guess.
   if (!(ratio >= 0.5 && ratio <= 2)) return;
-  return Math.round((areaRent * ratio) / 10) * 10;
+  const rounded = Math.round((areaRent * ratio) / 10) * 10;
+  return rounded >= areaRent / 2 && rounded <= areaRent * 2
+    ? rounded
+    : undefined;
 }
 
 export function predict(
