@@ -185,7 +185,10 @@ python backend/scripts/valuation/clean_sales.py --input .ajerni-tools/open-sale.
 python backend/scripts/valuation/train.py --sale .ajerni-tools/open-sale-clean.csv --index "$indexJson" --out .ajerni-tools/market.json
 ```
 
-## Similar homes (25 December 2026)
+## Rejected blending experiment (25 December 2026)
+
+This paragraph records the earlier experiment. The current public-data
+implementation is described under Price tool pass below.
 
 Sale estimates also look up what similar homes were advertised for. `train.py --rows` writes the public
 listings to the ignored `.ajerni-local-supabase/sales.json`. Homes are matched on neighborhood, bedrooms,
@@ -203,3 +206,29 @@ area figures and, when a bedroom count is missing, the closest one. Test statist
 - The sale figure is the model price with its typical range (about half of held-back ads fall inside). Blending it with similar homes made bigger homes cheaper in some cases and did not lower the error.
 - Similar homes are shown as the advertised range they are. A home with no similar ads gets no price.
 - Rent is the published area median for that exact number of bedrooms, or no answer. Optional details multiply it by their effect in the sale model, relative to the usual home with those bedrooms. This assumes rent and sale prices react alike. No permitted property-level rental records exist to test it, so the app labels it rough and gives nothing outside half to double the area rent.
+
+## Replaying the public-data results (26 December 2026)
+
+Build the backend and run
+`python -B backend/scripts/valuation/audit_sale.py <snapshot.json> <sales.json>`
+with the matching local public dataset exports. The audit replays the grouped
+split, checks fitted coefficients and runs the compiled TypeScript estimator
+with the training rows as the only source of comparable homes. Keep both
+files outside version control. Later-sample evaluation now distinguishes
+the current 80/20 split from the earlier three-way split.
+
+Of 2,803 cleaned candidates, 75 were ineligible and 18 were duplicates.
+The remaining 2,710 advertisements yielded 2,110 training rows and 600 held
+out by group. Across 49 supported neighborhoods, 505 test advertisements
+received estimates and 95 received no estimate. On the same supported
+advertisements the mean absolute errors were 21,750.57 JOD for the model
+and 27,350.70 JOD for the neighborhood baseline. Mean absolute percentage
+error was 15.7%. The typical and wider ranges covered 47.9% and 81.8%.
+The inputs are asking prices. The replay does not constitute a new
+independent later sample or validation against completed transactions.
+
+The Prices tab labels the rental reference **Monthly rent by area**
+(`الإيجار الشهري حسب المنطقة`). Only one valid positive median per
+neighborhood and bedroom count is accepted. Duplicate cells invalidate
+the index. An optional rough adjustment must remain within the supported
+range even after rounding. These checks do not validate individual rents.

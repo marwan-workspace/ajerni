@@ -1,5 +1,26 @@
 # False Listings Detection
 
+## Connected look-alike signals · 26 December 2026
+
+The staff queue now includes a visual comparison alongside the earlier
+exact-photo rules. For listings in the same city with matching bedroom counts
+and size within 5% of the smaller home, one similar scene is sufficient.
+Otherwise different owners and two distinct matched scenes are required.
+Resized copies of one scene cannot establish a second match. Ordering the
+listings differently must produce the same decision. Only staff decide
+whether a referral warrants action.
+
+After building the backend, run `node backend/scripts/evaluate-photo-signals.mjs`.
+The compiled classifier referred 48 of 80 synthetic pairs, including 40 true
+positives and eight false positives. It correctly rejected 24 pairs and missed
+eight. Precision, recall and F1 were each 83.3%. All eight licensed-stock
+scenarios were flagged and all eight heavy overlays were missed. These
+constructed examples test visual matching. They do not establish marketplace
+fraud accuracy or independently reviewed precision. The earlier measurements
+below describe different rules and datasets.
+
+## Earlier exact-photo rules
+
 Open **Listing moderation** and select **False Listings Detection**. The queue compares the newest 60 available rental listings with processed photos and returns up to 20 pairs. It flags identical processed images used by listings that claim different cities. The current app also requests same-city matches between different owners sharing two or more distinct processed images. City names are trimmed and compared case-insensitively. Archived listings, drafts, and pairs involving the assigned reviewer's own listings are excluded.
 
 An assigned listing reviewer can open either public listing to inspect it and use the existing reporting workflow when follow-up is needed. A flag does not affect publication, create a violation record, or trigger automatic enforcement. The API gives reviewers the public title, city, and listing reference for each ad. It omits private location fields, uploader details, image bytes, and the computed fingerprint.
