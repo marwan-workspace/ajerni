@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/providers/auth_controller.dart';
+import '../../core/providers/listing_filter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,6 +12,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_saved_searches.dart';
+import '../../data/repositories/jod.dart';
 
 final _price = RegExp(r'^\d{1,7}(\.\d{1,3})?$');
 
@@ -22,19 +25,23 @@ class SavedSearchesScreen extends ConsumerStatefulWidget {
 }
 
 class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
+  late final String _owner = ref.read(authControllerProvider).id;
+  bool get _sameAccount => mounted && _owner.isNotEmpty && _owner == ref.read(authControllerProvider).id;
   final _items = <SavedSearch>[];
   String? _next;
   bool _loading = true, _loadingMore = false, _error = false;
 
   AuthController get _auth => ref.read(authControllerProvider.notifier);
 
-  Future<T> _call<T>(Future<T> Function(SavedSearchesRepository repo) action) =>
-      _auth.authenticated((account) => action(SavedSearchesRepository(account)));
+  Future<T> _call<T>(Future<T> Function(SavedSearchesRepository repo) action) async {
+    if (!_sameAccount) throw const ConnectedApiException(401);
+    return _auth.authenticated((account) => action(SavedSearchesRepository(account)));
+  }
 
   @override
   void initState() {
     super.initState();
-    if (_auth.isConnected) {
+    if (_auth.isConnected && _sameAccount) {
       Future.microtask(_load);
     } else {
       _loading = false;
@@ -42,6 +49,7 @@ class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
   }
 
   Future<void> _load({bool more = false}) async {
+    if (!_sameAccount) return;
     setState(() {
       if (more) {
         _loadingMore = true;
@@ -97,12 +105,35 @@ class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
   Future<void> _create([SavedSearch? existing]) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _SavedSearchDialog(call: _call, existing: existing),
+      builder: (_) => Consumer(builder: (context, ref, _) {
+        if (ref.watch(authControllerProvider.select((user) => user.id)) != _owner) {
+          return AlertDialog(
+            content: Text(context.t('needsConnection')),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.t('cancel')))],
+          );
+        }
+        return _SavedSearchDialog(call: _call, existing: existing);
+      }),
     );
     if (saved == true && mounted) {
       _toast('savedSearchRecorded');
       await _load();
     }
+  }
+
+  void _apply(SavedSearch search) {
+    if (!_sameAccount) return;
+    final low = search.minPriceJod.isEmpty ? 0.0 : parseJod(search.minPriceJod)?.toDouble();
+    final high = search.maxPriceJod.isEmpty ? double.infinity : parseJod(search.maxPriceJod)?.toDouble();
+    if (low == null || high == null || low > high) {
+      _toast('ssInvalidPrice');
+      return;
+    }
+    ref.read(listingFilterProvider.notifier).state = ListingFilter(
+      query: search.city,
+      price: search.minPriceJod.isEmpty && search.maxPriceJod.isEmpty ? null : RangeValues(low, high),
+    );
+    context.go('/home');
   }
 
   String _summary(SavedSearch s) {
@@ -137,8 +168,13 @@ class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
                       Icon(s.alertsEnabled ? Icons.notifications_active_outlined : Icons.notifications_off_outlined,
                           size: 18, color: AppColors.green),
                       const SizedBox(width: 6),
-                      Text(context.t(s.alertsEnabled ? 'savedSearchAlertsOn' : 'savedSearchAlertsOff'), style: context.type.small),
+                      Expanded(child: Text(context.t(s.alertsEnabled ? 'savedSearchAlertsOn' : 'savedSearchAlertsOff'), style: context.type.small)),
                     ],
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _apply(s),
+                    icon: const Icon(Icons.search),
+                    label: Text(context.t('applyFilters')),
                   ),
                 ],
               ),
@@ -166,7 +202,8 @@ class _SavedSearchesScreenState extends ConsumerState<SavedSearchesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final connected = _auth.isConnected;
+    final actor = ref.watch(authControllerProvider.select((user) => user.id));
+    final connected = _auth.isConnected && actor.isNotEmpty && actor == _owner;
     return Scaffold(
       backgroundColor: AppColors.sand,
       appBar: GlassAppBar(title: context.t('savedSearchesTitle')),

@@ -24,17 +24,30 @@ import '../../data/repositories/jod.dart';
 /// plus its specs (type/bedrooms/bathrooms/area). Publishing and the other
 /// lifecycle actions live on [ConnectedMyListingsScreen], not here, since
 /// they apply to listings regardless of whether this editor is open.
-class ConnectedListingEditorScreen extends ConsumerStatefulWidget {
+class ConnectedListingEditorScreen extends ConsumerWidget {
   final String? listingId;
   const ConnectedListingEditorScreen({super.key, this.listingId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The route can survive a session change or navigation to another draft.
+    // Never transfer its address, photo state or pending draft ID.
+    final actor = ref.watch(authControllerProvider.select((user) => user.id));
+    return _DraftEditor(key: ValueKey((actor, listingId)), listingId: listingId);
+  }
+}
+
+class _DraftEditor extends ConsumerStatefulWidget {
+  const _DraftEditor({required super.key, this.listingId});
+  final String? listingId;
 
   bool get isEditing => listingId != null;
 
   @override
-  ConsumerState<ConnectedListingEditorScreen> createState() => _ConnectedListingEditorScreenState();
+  ConsumerState<_DraftEditor> createState() => _ConnectedListingEditorScreenState();
 }
 
-class _ConnectedListingEditorScreenState extends ConsumerState<ConnectedListingEditorScreen> {
+class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
   final _title = TextEditingController();
   final _city = TextEditingController();
   final _address = TextEditingController();
@@ -155,8 +168,8 @@ class _ConnectedListingEditorScreenState extends ConsumerState<ConnectedListingE
         await repo.saveSpecs(id, specs);
         await repo.saveDiscovery(id, (_existingDiscovery ?? const OwnedDiscovery(amenities: [])).withAmenities(_amenities.toList()));
       });
-      ref.invalidate(ownedListingsProvider);
       if (!mounted) return;
+      ref.invalidate(ownedListingsProvider);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('draftSaved'))));
       context.pop(true);
     } catch (error) {

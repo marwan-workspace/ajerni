@@ -298,4 +298,37 @@ describe('rent adjusted for details', () => {
     expect(area()?.conditions).toEqual([]);
     expect(area(sales)?.conditions).toEqual(['new']);
   });
+
+  it('keeps a rounded result inside half to double the published rent', () => {
+    const adjusted = structuredClone(s);
+    adjusted.index!.entries[0].median = 303;
+    const request = {
+      mode: 'reference',
+      neighborhood: 'Test',
+      bedrooms: 2,
+    } as const;
+    const rows = [...sales, ['Test', 200, 2, 'new', 90000, {}]];
+    // The median size is now 105. Include a seventh observation for exactly 100.
+    rows.push(['Test', 100, 2, 'new', 50000, {}]);
+    expect(predict(adjusted, request, rows).jod).toBe(303);
+    expect(predict(adjusted, { ...request, areaSqm: 200 }, rows).status).toBe(
+      'insufficient_data',
+    );
+  });
+
+  it('rejects duplicate reference cells instead of choosing the first price', () => {
+    const ambiguous = structuredClone(s);
+    ambiguous.index!.entries.push({
+      ...ambiguous.index!.entries[0],
+      median: 750,
+    });
+    expect(availableAreas(ambiguous).map((a) => a.mode)).toEqual(['sale']);
+    expect(
+      predict(ambiguous, {
+        mode: 'reference',
+        neighborhood: 'Test',
+        bedrooms: 2,
+      }).status,
+    ).toBe('insufficient_data');
+  });
 });

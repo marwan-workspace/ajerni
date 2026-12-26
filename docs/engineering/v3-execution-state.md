@@ -1,5 +1,14 @@
 # Ajerni V3 execution record
 
+## GP1 review · 26 December 2026
+
+PR [#150](https://github.com/marwan-workspace/ajerni/pull/150) on `fix/137-gp1-regression-and-intelligence` extends #149 (`e166604`). Check the PR head and merge state before resuming. Preserve the separate public-data presentation folder. The older build and counts below are historical.
+
+- Local verification at `3b22bd9` passed 262 standard Flutter tests. The 12 service-dependent cases passed separately (11 connected plus one bilingual retrieval test with 31 queries in isolated catalogs). The connected suite needed an isolated rerun after timeouts. Both private photo restores passed. See [restored coverage](../testing/restored-coverage.md).
+- 347 backend unit and 67 HTTP tests passed. See [endpoint checks](../api/endpoint-permission-matrix.md) for the 143 operations. No database migration or API contract change.
+- See [valuation](../engineering/amman-valuation.md), [Copilot](../engineering/jordan-copilot.md) and [photo signals](../engineering/g3-false-listings-detection.md). Monthly rent by area is a reference. Individual rent training, independent evaluation, qualified source review and hosted release checks remain open under #81, #82 and #137.
+- Recover with `git fetch origin`, `git status -sb`, `gh pr view 150` and `gh pr checks 150`. On a clean checkout of the reviewed code run `. ./tool/desktop.ps1` and `node tool/verify.mjs mobile`. Use isolated local services for connected checks. Never reset the shared presentation data.
+
 ## GP1 final checkpoint · 24 December 2026
 
 Product code is on `dev` at `c55c81a` after #143 and #144. Read the [acceptance record](gp1-final-engineering-acceptance.md) for results, the Android build and recovery steps, and the [completion checklist](gp1-completion-checklist.md) for the feature table and remaining work (#81, #82, #137). The Flutter, backend, integration, search and database checks passed locally, and the emulator rehearsal is complete. Legal review, independent evaluation, permitted rental data and hosted checks remain open. Older progress notes below are historical.

@@ -136,7 +136,7 @@ class ConnectedAccountRepository {
       'email': email.trim(),
       'password': password,
     });
-    _checkGeneration(generation);
+    if (_generation != generation) await _rejectLateGrant(session);
     _session = session;
     try {
       final profile = await _profile();
@@ -305,6 +305,13 @@ class ConnectedAccountRepository {
     if (_generation != generation) throw const ConnectedApiException(401);
   }
 
+  // Logout can finish while the auth server is issuing a token. Revoke only
+  // that abandoned grant, never the one currently in use.
+  Future<Never> _rejectLateGrant(_Session grant) async {
+    if (_session?.access != grant.access) await _revoke(grant);
+    throw const ConnectedApiException(401);
+  }
+
   Future<void> _store(int generation, String? refresh) {
     final vault = _vault;
     if (vault == null) return Future.value();
@@ -322,7 +329,7 @@ class ConnectedAccountRepository {
     final session = await _requestToken('refresh_token', {
       'refresh_token': refresh,
     });
-    _checkGeneration(generation);
+    if (_generation != generation) await _rejectLateGrant(session);
     try {
       await _store(generation, session.refresh);
     } catch (_) {
@@ -330,7 +337,7 @@ class ConnectedAccountRepository {
       if (_generation == generation) _session = null;
       rethrow;
     }
-    _checkGeneration(generation);
+    if (_generation != generation) await _rejectLateGrant(session);
     return _session = session;
   }
 

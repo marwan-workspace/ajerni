@@ -1,6 +1,6 @@
 # Operation-by-Operation Authenticated Endpoint Permission Matrix
 
-Generated from [openapi.json](openapi.json) (**139 operations** across **24 groups**: **132 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
+Generated from [openapi.json](openapi.json) (**143 operations** across **24 groups**: **136 Bearer-protected**, **7 public**) and live 5-actor execution of `backend/scripts/verify-endpoint-permissions.mjs`.
 
 > **Accounting honesty:** Group coverage (24/24 groups touched) is **not** equated with complete per-operation live HTTP coverage. Every operation below is tracked individually across mocked HTTP tests (L1/L2), live 5-actor NestJS + Supabase Auth + PostgreSQL RLS execution (L3), real PG 18 SQL RLS replay (L4), and connected Flutter integration (L5).
 
@@ -8,18 +8,18 @@ Generated from [openapi.json](openapi.json) (**139 operations** across **24 grou
 
 | Metric | Count | Denominator | Real DB / RLS? |
 | --- | ---: | ---: | --- |
-| **L1 — Anonymous & invalid-Bearer 401 sweep** (`auth-boundaries.e2e-spec.ts`) | **132** | 132 private ops | No (NestJS + real `SupabaseAuthGuard`) |
-| **L2 — Mocked ES256 authenticated e2e** (`property-history-permissions`, `owner-listing-specs`) | **3** | 132 private ops | No (signed ES256 JWT + mocked RPC) |
-| **L3 — Live 5-actor API matrix (any check: success or denial)** | **139** | 139 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **L3 — Live authorized HTTP success (200/201/204)** | **139** | 139 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **L3 — Anonymous request rejected with 401** | **132** | 132 private ops | Live API guard |
-| **L3 — Account isolation or reviewer capability** | **24** | 132 private ops | Live synthetic accounts |
-| **L3 — Shared utility available to two authenticated callers** | **4** | 132 private ops | Live synthetic accounts |
-| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **104** | 132 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **L3 — Both live authorized success AND live outsider/role denial** | **104** | 132 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
-| **Operations not yet executed in L3** (0 private covered by L1 401 + L4 SQL RLS/L5; 0 public covered by L5/unit) | **0** | 139 ops | L4 SQL RLS is real PG 18 |
+| **L1 — Anonymous & invalid-Bearer 401 sweep** (`auth-boundaries.e2e-spec.ts`) | **136** | 136 private ops | No (NestJS + real `SupabaseAuthGuard`) |
+| **L2 — Mocked ES256 authenticated e2e** (`property-history-permissions`, `owner-listing-specs`) | **3** | 136 private ops | No (signed ES256 JWT + mocked RPC) |
+| **L3 — Live 5-actor API matrix (any check: success or denial)** | **143** | 143 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **L3 — Live authorized HTTP success (200/201/204)** | **143** | 143 ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **L3 — Anonymous request rejected with 401** | **136** | 136 private ops | Live API guard |
+| **L3 — Account isolation or reviewer capability** | **26** | 136 private ops | Live synthetic accounts |
+| **L3 — Shared utility available to two authenticated callers** | **4** | 136 private ops | Live synthetic accounts |
+| **L3 — Live outsider/wrong-role denial (403/404 or RLS survival)** | **106** | 136 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **L3 — Both live authorized success AND live outsider/role denial** | **106** | 136 private ops | **Yes (real Auth + NestJS + PostgreSQL RLS)** |
+| **Operations not yet executed in L3** (0 private covered by L1 401 + L4 SQL RLS/L5; 0 public covered by L5/unit) | **0** | 143 ops | L4 SQL RLS is real PG 18 |
 
-## Operation-by-Operation Register (All 139 Operations)
+## Operation-by-Operation Register (All 143 Operations)
 
 | Group | Operation | L1 (Auth Guard) | L2 (Mocked Auth e2e) | L3 (Live 5-Actor PostgreSQL RLS) | L4 (Real PG 18 SQL RLS) | Remaining Gap |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -123,13 +123,17 @@ Generated from [openapi.json](openapi.json) (**139 operations** across **24 grou
 | Offers | `POST /api/v1/offers` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2a-offers.sql` | None (live L3 + SQL RLS) |
 | Offers | `POST /api/v1/offers/{id}/{action}` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2a-offers.sql` | None (live L3 + SQL RLS) |
 | Offers | `POST /api/v1/offers/{id}/counter` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2a-offers.sql` | None (live L3 + SQL RLS) |
+| Profiles | `DELETE /api/v1/profiles/me/picture` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g2a-account-pictures.sql` | Self-scoped result or write. Another account has its own scope. |
+| Profiles | `GET /api/v1/profiles/{id}/picture` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g2a-account-pictures.sql` | None (live L3 + SQL RLS) |
 | Profiles | `GET /api/v1/profiles/me` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`, `g1-private-profile-details.sql` | Self-scoped result or write. Another account has its own scope. |
 | Profiles | `GET /api/v1/profiles/me/details` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`, `g1-private-profile-details.sql` | Self-scoped result or write. Another account has its own scope. |
 | Profiles | `PATCH /api/v1/profiles/me` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`, `g1-private-profile-details.sql` | Self-scoped result or write. Another account has its own scope. |
 | Profiles | `PUT /api/v1/profiles/me` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`, `g1-private-profile-details.sql` | Self-scoped result or write. Another account has its own scope. |
 | Profiles | `PUT /api/v1/profiles/me/details` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g1-self-profile-provision.sql`, `g1-self-profile-editing.sql`, `g1-private-profile-details.sql` | Self-scoped result or write. Another account has its own scope. |
+| Profiles | `PUT /api/v1/profiles/me/picture` | 401 anon + invalid JWT | — | Success · Anonymous 401 · Account scope checked | `g2a-account-pictures.sql` | Self-scoped result or write. Another account has its own scope. |
 | Properties | `GET /api/v1/properties` | Public (200) | Mocked public e2e | Success · 400 invalid | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (public route — role denial N/A, verified in L3) |
 | Properties | `GET /api/v1/properties/{id}` | Public (200) | Mocked public e2e | Success | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (public route — role denial N/A, verified in L3) |
+| Properties | `GET /api/v1/properties/deals/{id}` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | Live participant and stranger checks in L3 | None (live L3 + SQL RLS) |
 | Properties | `GET /api/v1/properties/drafts/{id}` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + SQL RLS) |
 | Properties | `GET /api/v1/properties/mine` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + SQL RLS) |
 | Properties | `GET /api/v1/properties/mine/{id}` | 401 anon + invalid JWT | — | Success · Outsider/role denied · Anonymous 401 | `g1-listings.sql`, `g1-owned-listing-lifecycle.sql`, `g6-map-discovery.sql`, `g6-discovery-search-predicates.sql` | None (live L3 + SQL RLS) |

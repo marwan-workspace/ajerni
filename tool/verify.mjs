@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -58,6 +58,7 @@ function verifyBackend() {
   run('git', ['ls-files', '--error-unmatch', 'docs/api/openapi.json']);
   npm('run', 'openapi:check');
   run(process.execPath, ['backend/scripts/evaluate-rental-scope.mjs']);
+  run(process.execPath, ['backend/scripts/evaluate-photo-signals.mjs']);
   run(process.execPath, ['docs/api/inventory.mjs', '--check']);
 }
 
@@ -100,6 +101,10 @@ function verifyDatabase() {
 }
 
 function simulatedAndroid() {
+  const project = resolve(root, process.env.AJERNI_LOCAL_PROJECT || '.ajerni-local-supabase');
+  const config = join(project, 'android-demo.json');
+  // The Windows Flutter batch shim receives a single command string.
+  if (isWindows && /["%&|<>^!\r\n]/.test(config)) throw new Error('Unsafe Android configuration path');
   run(process.execPath, ['backend/scripts/local.mjs', 'android-config']);
   if (!install) flutter('pub', 'get', '--offline', '--enforce-lockfile');
   flutter(
@@ -107,7 +112,7 @@ function simulatedAndroid() {
     'apk',
     '--profile',
     '--no-pub',
-    '--dart-define-from-file=.ajerni-local-supabase/android-demo.json',
+    '--dart-define-from-file=' + (isWindows ? '"' + config + '"' : config),
   );
 }
 

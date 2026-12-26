@@ -147,6 +147,12 @@ export async function verifyLocalServices(config, { withMobile = false } = {}) {
       body: body && JSON.stringify(body),
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
+    }).catch((error) => {
+      if (error.name === 'TimeoutError') {
+        const route = path.split('?')[0].replace(/[0-9a-f-]{36}/gi, ':id');
+        console.error('Local service timeout', method, route);
+      }
+      throw error;
     });
     const payload = response.status === 204 ? null : await response.json();
     assert.equal(

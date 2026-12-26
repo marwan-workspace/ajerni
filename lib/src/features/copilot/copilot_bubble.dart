@@ -232,14 +232,25 @@ class _CopilotSheet extends StatelessWidget {
 }
 
 /// The conversation itself: messages, sample questions and the input row.
-class CopilotChat extends ConsumerStatefulWidget {
+class CopilotChat extends ConsumerWidget {
   const CopilotChat({super.key});
 
   @override
-  ConsumerState<CopilotChat> createState() => _CopilotChatState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Dispose messages, unsent text and in-flight replies with the account.
+    final actor = ref.watch(authControllerProvider.select((user) => user.id));
+    return _Conversation(key: ValueKey(actor));
+  }
 }
 
-class _CopilotChatState extends ConsumerState<CopilotChat> {
+class _Conversation extends ConsumerStatefulWidget {
+  const _Conversation({required super.key});
+
+  @override
+  ConsumerState<_Conversation> createState() => _CopilotChatState();
+}
+
+class _CopilotChatState extends ConsumerState<_Conversation> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _messages = <_Msg>[];

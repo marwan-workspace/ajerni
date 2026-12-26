@@ -26,6 +26,23 @@ const cases = [
   ['مين يدفع تكلفة صيانة السيارة المستأجرة؟', null],
   ['كم التعويض عن عدم صيانة الشقة؟', null],
   ['ما حكم إيجار الشقة في لبنان؟', null],
+  // Additional bilingual regressions. The same local editions and scope apply.
+  ['Who pays for fixing a broken water heater during the lease?', 'repairs'],
+  ['Does a renter need to take reasonable care of a rented flat?', 'care'],
+  ['How should the tenant return the apartment at the end of the lease?', 'return'],
+  ['Do tenants need permission to sublet a rented apartment?', 'sublet'],
+  ['على مين التصليح بالبيت المستأجر؟', 'repairs'],
+  ['هل على المستأجر أن يحافظ على البيت؟', 'care'],
+  ['بأي حالة يجب إرجاع الشقة عند انتهاء عقد الإيجار؟', 'return'],
+  ['هل يحق للمستأجر أن يؤجر البيت بالباطن؟', 'sublet'],
+  ['Who is responsible for maintenance before the lease?', null],
+  ['Can I get rent returned on a rented flat?', null],
+  ['Can the tenant sublet my apartment in Dubai?', null],
+  ['Who fixes my rented apartment? 0790000000', null],
+  ['من يتحمل الإصلاحات قبل عقد الإيجار؟', null],
+  ['هل يجب رد الأجرة للمستأجر عن البيت؟', null],
+  ['من يتحمل الصيانة في عُمان حسب عقد الإيجار؟', null],
+  ['هل يحق للمستأجر التأجير بالباطن؟ ٠٧٩٠٠٠٠٠٠٠', null],
 ];
 // Exercise the real local answer projection without reading provider credentials.
 const { RentalCopilotController } = require('../dist/legal-copilot/rental-copilot.controller.js');
@@ -41,6 +58,7 @@ const controller = new RentalCopilotController({
 const references = {
   repairs: [[681, 148], [695, 151]], payment: [[666, 145]],
   handover: [[677, 147]], sublet: [[703, 153]], start: [[669, 145]],
+  care: [[692, 150]], return: [[700, 152]],
 };
 let matched = 0, refused = 0, citations = 0;
 for (const [index, [question, expected]] of cases.entries()) {
@@ -65,5 +83,6 @@ for (const [index, [question, expected]] of cases.entries()) {
   else if (expected) matched++;
   else refused++;
 }
-console.log({ matched, refused, citations, perGroup: 12 });
-if (matched !== 12 || refused !== 12) process.exitCode = 1;
+console.log({ matched, refused, citations, perGroup: 20 });
+assert.equal(matched, 20);
+assert.equal(refused, 20);

@@ -1,5 +1,14 @@
 # Jordan rental copilot
 
+## Bilingual regression replay · 26 December 2026
+
+After building the backend, `node backend/scripts/evaluate-rental-scope.mjs`
+matched all 20 supported prompts and refused all 20 unsupported prompts
+in the expanded synthetic set. The supported cases referenced 26 passages.
+Coverage includes repair and care wording, unsupported refund deadlines,
+and ambiguous requests. The check exercises local routing. Independent
+bilingual evaluation and qualified legal review are still outstanding.
+
 [AI-02 · #81](https://github.com/marwan-workspace/ajerni/issues/81) · signed-in, local research pilot · English and Arabic
 
 ## What a participant can ask

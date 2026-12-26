@@ -1,0 +1,36 @@
+# Flutter regression audit after the frontend integration
+
+Tracking #137, #81 and #82. Compare `git diff --name-only --diff-filter=D 68ca9e9 e166604 -- test` with this inventory. The 56 deleted files used the earlier connected UI and some removed repositories. The table uses file stems under `test/` without the common `_test.dart` suffix. Each deleted file is listed once on the left. A current test in the middle column identifies related evidence only. The right column records boundaries that matter when comparing the suites.
+
+The restored tests use synthetic accounts, the current Riverpod controllers and the current HTTP client. They caught late login and refresh grants that were never revoked, a stale callback returning private data after switching accounts, a previous contract's history surviving navigation, a prior user's private draft and Copilot conversation surviving an account switch, and signing-code resend after consent was withdrawn. These tests now require the abandoned grant to be revoked locally, stale data to be discarded, history to be reloaded and consent to be checked again.
+
+| Removed tests | Current tests | Coverage and remaining differences |
+|---|---|---|
+| connected_account, connected_session_vault, connected_late_grant, connected_api_timeout | Same names, connected_login | Key filtering, token rotation, logout races, storage, delayed headers and body cancellation. Real device secure storage still needs a device. |
+| connected_account_boundary, property_history_privacy | property_history_privacy, local_connected_smoke | Old successes and errors, switching contracts and actors, private history and retry. The live suite separately checks account-specific favorites. |
+| connected_sign_in, connected_signup_recovery, customer_experience_auth, mock_admin | connected_login, local_connected_smoke, guest_browsing | Tenant provisioning, admin refusal, sign-in, recovery and guest protection. Earlier mock admin routing differs from current routing. |
+| connected_account_layout, connected_screen_accessibility, connected_acceptance_a11y, connected_shell, flagship_polish, theme_controller | small_screen, guest_browsing, tab_navigation, language_switch | English and Arabic, 320-pixel width, double text size, back navigation. These checks do not reproduce the former appearance controller or every authenticated error state. |
+| agreement_preview, simulated_signing_panel, connected_contracts_dashboard | simulated_signing_panel, connected_commands, contract_wire_names, local_connected_smoke | Bilingual and legacy version decoding, controlled consent, version-bound signing and activation, protected PDF validation, review flow. The old preview widget and version dashboard were replaced. |
+| agreement_qr_scanner | agreement_qr_scanner, agreement_verifier | Link origins, loopback rules, local file verification and malformed replies. Simulated camera events check permission retry, torch, refusal, single delivery, manual entry and disposal. Physical optics remain untested. |
+| connected_negotiation_layout, connected_offer_summary, rental_offers | small_screen, offer_flow, connected_commands, local_connected_smoke | Offer state, revision-bound withdrawal retry, role boundaries, negotiation. Earlier layout-specific assertions do not transfer directly. |
+| listing_messages, private_inbox | connected_commands, local_connected_smoke, push_notifications | Arabic message replay, idempotency keys, acknowledgement IDs, preference saves, private reminders. The replay test calls the repository directly. |
+| deposit_ledger, simulated_deposit_receipt, simulated_rent_receipt, connected_rentals_screen | connected_commands, local_connected_smoke, small_screen | Settlement precision, mode and tenancy isolation, active rental operations. No equivalent receipt screenshot comparison. |
+| inspection_review, maintenance_assignment, maintenance_photo_panel | connected_commands, inspection_photos, maintenance_photos, inspection_comparison, local_connected_smoke | Disagreement notes, event pinning, private photo routes, retry and comparison. Reopening the removed panel is not covered. |
+| jod_precision | jod, connected_commands, connected_listings | One-fils offers, Arabic digits, excess precision, owner rent and exact differences. Sale-only searches are outside the rental listing UI. |
+| gallery_reason, listing_moderation, simulated_verification | connected_commands, local_connected_smoke, small_screen | Three staff signal reasons, revoked access, retries, private reports and appeal decisions. Earlier modal layout and staff queue refresh states need separate UI checks. |
+| owner_draft_flow, owner_home_dashboard, owner_listing_specs, owner_listings, owner_restore_listing | owner_listing_repository, connected_commands, private_screen_isolation, local_connected_smoke, small_screen | Draft lifecycle, null specs, archive conflicts, unarchive without publication. Changing owners clears a private draft. A partially failed photo batch needs a separate widget test. |
+| connected_copilot, market_and_source, connected_marketplace_flows | valuation_screen, connected_commands, private_screen_isolation, agreement_verifier, small_screen | Prices, settings and verification have individual tests. Copilot tests cover English and Arabic questions, citations, deceptive hosts, refusal, account switching and late replies. |
+| acceptance_defect_regressions, maps_ai_and_polish, listing_photos_copilot_and_auth | smart_search, listings_map, connected_commands, local_connected_smoke | Composite files spanned search, moderation, listing media and session UI. Busy controls, positioning and every expired-session transition are not implied by these tests. |
+| listing_area_map, offline_listing_map, search_predicates_and_map_sync | listings_map, listing_filter, smart_search | Marker selection, overlapping homes, visible-area search and filters. Original painted-map zoom and label rules were specific to the previous map. |
+| fixture_rental_retrieval, owner_saved_search, public_discovery | fixture_rental_retrieval, owner_saved_search, guest_browsing, gp1_search_evaluation, local_connected_smoke | Exact membership for 31 bilingual queries across two synthetic catalogs, query interpretation, authenticated favorites, reopening a saved search with precise price limits and clearing it at logout. |
+| listing_count, listing_gallery, public_listing_card | connected_listings, guest_browsing, small_screen | Ordered photos, bare listings, localized fields and listing cards. No claim about a global count beyond the loaded page. |
+
+Run `node tool/verify.mjs mobile` for the ordinary suite. Connected tests use the documented disposable services and synthetic accounts. Keep live runs, fixture runs, staging and physical devices separate when reporting results.
+
+For the retrieval test, start the local seeded API on port 3000 and run
+`node backend/scripts/verify-search-retrieval.mjs` from the repository root.
+The script uses the existing synthetic owner on the local Docker instance.
+It creates new copies of both catalogs with random IDs and removes only
+those available copies after the check. This leaves reservations in the
+original rehearsal inventory intact. Relevance beyond the labelled
+membership cases requires separate human judgments.

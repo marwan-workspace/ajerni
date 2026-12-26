@@ -537,7 +537,7 @@ const Map<String, String> arStrings = {
   'marketunfurnished': 'غير مفروشة',
   'marketSize': 'المساحة بالمتر المربع',
   'marketIntro': 'حسب أسعار الإعلانات. قد يختلف السعر الفعلي.',
-  'marketreference': 'الإيجار الشهري',
+  'marketreference': 'الإيجار الشهري حسب المنطقة',
   'marketBenchmark': 'اختر الحي وعدد الغرف، ثم أضف التفاصيل لتناسب شقتك.',
   'marketSaleNote': 'سعر الشراء الكامل. كلما أضفت تفاصيل أكثر كانت المطابقة أدق.',
   'marketX_facing': 'اتجاه الواجهة',
