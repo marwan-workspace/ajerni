@@ -68,6 +68,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   // saved session restored on launch). Not for a new name or phone number: a
   // refresh while Edit profile closes would open it again.
   final authChanges = ValueNotifier(0);
+  final tabMenus = <_TabMenuObserver>[];
+  StatefulShellBranch tab({required List<RouteBase> routes}) {
+    final menu = _TabMenuObserver();
+    tabMenus.add(menu);
+    return StatefulShellBranch(routes: routes, observers: [menu]);
+  }
+
   ref.listen(authControllerProvider.select((user) => (user.id, user.role)), (_, _) => authChanges.value++);
   final router = GoRouter(
     initialLocation: '/welcome',
@@ -140,15 +147,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/entering', builder: (c, s) => const BrandRevealScreen()),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell),
+        builder: (context, state, navigationShell) => ValueListenableBuilder<bool>(
+          valueListenable: tabMenus[navigationShell.currentIndex].visible,
+          builder: (context, menuOpen, _) => AppShell(navigationShell: navigationShell, menuOpen: menuOpen),
+        ),
         branches: [
-          StatefulShellBranch(
+          tab(
             routes: [
               GoRoute(path: '/home', builder: (c, s) => const HomeScreen()),
             ],
           ),
-          StatefulShellBranch(
+          tab(
             routes: [
               GoRoute(
                 path: '/notifications',
@@ -162,7 +171,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
+          tab(
             routes: [
               GoRoute(
                 path: '/rentals',
@@ -174,7 +183,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
+          tab(
             routes: [
               GoRoute(
                 path: '/valuation',
@@ -186,7 +195,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
+          tab(
             routes: [
               GoRoute(
                 path: '/profile',
@@ -313,6 +322,20 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(() {
     router.dispose();
     authChanges.dispose();
+    for (final menu in tabMenus) {
+      menu.visible.dispose();
+    }
   });
   return router;
 });
+
+// A dropdown opens inside the tab navigator, below the shared floating controls.
+class _TabMenuObserver extends NavigatorObserver {
+  final visible = ValueNotifier(false);
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    final open = topRoute is PopupRoute;
+    if (open != visible.value) visible.value = open;
+  }
+}

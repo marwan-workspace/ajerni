@@ -14,7 +14,8 @@ import 'app_bottom_nav.dart';
 /// within the active tab before it ever reaches "exit app".
 class AppShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
-  const AppShell({super.key, required this.navigationShell});
+  final bool menuOpen;
+  const AppShell({super.key, required this.navigationShell, required this.menuOpen});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,9 +24,10 @@ class AppShell extends ConsumerWidget {
       body: Stack(
         children: [
           navigationShell,
-          if (!ref.watch(isGuestProvider)) const Positioned.fill(child: CopilotBubbleLayer()),
+          if (!ref.watch(isGuestProvider))
+            Positioned.fill(child: Offstage(offstage: menuOpen, child: const CopilotBubbleLayer())),
           // Above an open keyboard the menu would cover the field being typed in.
-          if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          if (!menuOpen && MediaQuery.viewInsetsOf(context).bottom == 0)
           Positioned(
             left: 0,
             right: 0,
