@@ -33,6 +33,46 @@ const listing = (id: string, photos: string[], area = 120): Candidate => ({
 });
 
 describe('photo similarity', () => {
+  it('uses the same five-percent area tolerance in either listing order', async () => {
+    const prints = new Map([['shared', await photoPrint(await scene(1))]]);
+    // A ten square metre difference is within five percent of 200, not 199.
+    for (const area of [200, 199]) {
+      const small = listing('1', ['shared'], area);
+      const large = listing('2', ['shared'], area + 10);
+      for (const order of [
+        [small, large],
+        [large, small],
+      ])
+        expect(duplicatePairs(order, prints, [])).toHaveLength(
+          area === 200 ? 1 : 0,
+        );
+    }
+  });
+
+  it('counts two distinct scenes on both sides even when galleries contain copies', async () => {
+    const first = await scene(1);
+    const prints = new Map([
+      ['a', await photoPrint(first)],
+      ['copy', await photoPrint(await sharp(first).flop().jpeg().toBuffer())],
+      ['b', await photoPrint(await scene(2))],
+      ['blank', null],
+    ]);
+    for (const [left, right, expected] of [
+      [['a', 'a'], ['a'], 0],
+      [['a', 'copy'], ['a', 'blank'], 0],
+      [['a', 'copy'], ['a', 'copy'], 0],
+      [['a', 'copy', 'b'], ['b', 'a'], 1],
+    ] as const) {
+      const x = listing('1', [...left]);
+      const y = listing('2', [...right], 200);
+      for (const order of [
+        [x, y],
+        [y, x],
+      ])
+        expect(duplicatePairs(order, prints, [])).toHaveLength(expected);
+    }
+  });
+
   it('matches altered copies and not different photos', async () => {
     const original = await scene(1);
     const print = (await photoPrint(original))!;
@@ -58,9 +98,9 @@ describe('photo similarity', () => {
       duplicatePairs([x, y], prints, []).length;
     expect(pairs(listing('1', ['a']), listing('2', ['a']))).toBe(1);
     expect(pairs(listing('1', ['a']), listing('2', ['a'], 200))).toBe(0);
-    expect(
-      pairs(listing('1', ['a', 'b']), listing('2', ['a', 'b'], 200)),
-    ).toBe(1);
+    expect(pairs(listing('1', ['a', 'b']), listing('2', ['a', 'b'], 200))).toBe(
+      1,
+    );
     const sameOwner = { ...listing('2', ['a', 'b'], 200), ownerId: '1' };
     expect(pairs(listing('1', ['a', 'b']), sameOwner)).toBe(0);
     expect(

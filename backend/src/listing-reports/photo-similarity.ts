@@ -76,6 +76,37 @@ type Signal = {
   second: Reference;
 };
 
+// A gallery can contain a resized or flipped copy of the same lobby.
+// Require two visually distinct scenes in *both* galleries. Keeping the
+// possible matches avoids picking a different result when images are sorted.
+function hasEvidence(
+  left: string[],
+  right: string[],
+  prints: Map<string, PhotoPrint | null>,
+  requireTwo: boolean,
+): boolean {
+  const matches: [PhotoPrint, PhotoPrint][] = [];
+  const rightPhotos = new Set(right);
+  for (const x of new Set(left)) {
+    const p = prints.get(x);
+    if (!p) continue;
+    for (const y of rightPhotos) {
+      const q = prints.get(y);
+      if (!q || !looksAlike(p, q)) continue;
+      if (!requireTwo) return true;
+      if (
+        matches.some(
+          ([a, b]) =>
+            a !== p && b !== q && !looksAlike(a, p) && !looksAlike(b, q),
+        )
+      )
+        return true;
+      matches.push([p, q]);
+    }
+  }
+  return false;
+}
+
 /**
  * Matching city, bedrooms and size need one alike photo. Otherwise two are
  * needed, from different owners.
@@ -93,26 +124,16 @@ export function duplicatePairs(
       const a = listings[i];
       const b = listings[j];
       if (seen.has([a.id, b.id].sort().join())) continue;
-      const matches = a.photos.filter((x) => {
-        const p = prints.get(x);
-        return (
-          p &&
-          b.photos.some((y) => {
-            const q = prints.get(y);
-            return q && looksAlike(p, q);
-          })
-        );
-      }).length;
       const sameHome =
         a.city.trim().toLowerCase() === b.city.trim().toLowerCase() &&
         a.bedrooms !== null &&
         a.bedrooms === b.bedrooms &&
         !!a.area &&
         !!b.area &&
-        Math.abs(a.area - b.area) <= 0.05 * a.area;
+        Math.abs(a.area - b.area) <= 0.05 * Math.min(a.area, b.area);
       // One owner often reuses building or lobby shots across different homes.
-      const reusable = a.ownerId !== b.ownerId;
-      if ((matches >= 1 && sameHome) || (matches >= 2 && reusable))
+      if (!sameHome && a.ownerId === b.ownerId) continue;
+      if (hasEvidence(a.photos, b.photos, prints, !sameHome))
         found.push({
           reason: 'similar_photos',
           first: reference(a),

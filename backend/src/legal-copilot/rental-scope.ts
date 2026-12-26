@@ -5,6 +5,7 @@ function normalize(v: string) {
     .normalize('NFKC')
     .toLowerCase()
     .replace(/\b(landlord|tenant|owner)['’]s\b/gu, '$1')
+    .replace(/\b(tenant|renter|landlord)s\b/gu, '$1')
     .replace(/\u0640|[\u064b-\u065f]|\u0670/gu, '')
     .replace(/[إأآٱ]/gu, 'ا')
     .replace(/ى/gu, 'ي')
@@ -22,12 +23,15 @@ function normalize(v: string) {
     .replace(/^what condition (.+) when (?:the )?(landlord|lessor) gives (?:me|us|the tenant) the keys$/u, 'what condition $1 at handover by $2')
     .replace(/\b(landlord|lessor) gives (?:me|us|the tenant) the keys\b/gu, '$1 deliver keys')
     .replace(/\bleaking (?:water )?pipe\b/gu, 'defect')
+    .replace(/\bbroken (?:water )?heater\b/gu, 'defect')
     .replace(/\b(landlord|lessor) (consent|permission) to rent out (?:a|my|the) (?:spare )?room\b/gu, '$1 $2 to sublet part of the property')
     .replace(/(^| )اجره(?= |$)/gu, '$1الاجره')
     .replace(/(^| )كمستاجر(?= |$)/gu, '$1المستاجر')
     .replace(/(^| )اقسطها(?= |$)/gu, '$1تقسيط')
     .replace(/(^| )احافظ(?= |$)/gu, '$1المحافظه')
     .replace(/(^| )ارجع(?= |$)/gu, '$1ارجاع')
+    .replace(/(^| )ب(الشقه|البيت|المنزل|العقار)(?= |$)/gu, '$1في $2')
+    .replace(/(^| )ان (يحافظ|يؤجر)(?= |$)/gu, '$1$2')
     .replace(/يدخل عقد الايجار حيز التنفيذ/gu, 'يبدا عقد الايجار')
     .replace(/تاجير (جزء من )?الشقه لشخص اخر/gu, 'تاجير $1الشقه للغير')
     .replace(/\bsub-let(ting)?\b/gu, 'sublet$1')
@@ -38,6 +42,7 @@ function normalize(v: string) {
       /\btakes? care of (?=(?:the )?(?:repairs?|maintenance)\b)/gu,
       'handles ',
     )
+    .replace(/\btakes? (?:reasonable )?care of\b/gu, 'care for')
     .replace(/\b(landlord|lessor) hand over\b/gu, '$1 deliver');
 }
 
@@ -146,30 +151,20 @@ export function matchTopic(question: string): Query | undefined {
     return;
   const contractReturn = topic === 'return' && tokens.includes('العقد') && tokens.includes('للمالك') && tokens.includes('يخلص');
   if (!contractReturn && !tokens.some((w) => rental.has(w))) return;
-  // The handover and upkeep passages do not resolve end-of-lease claims.
-  if (
-    (topic === 'handover' || topic === 'repairs') &&
-    includes(/^(end|ending|expiry|انتهاء|نهايه)$/u)
-  )
-    return;
-  // The permission passage assumes a current lease.
-  if (
-    topic === 'sublet' &&
-    includes(/^(end|ending|expiry|after|before|انتهاء|نهايه|قبل|بعد)$/u)
-  )
-    return;
-  // These passages do not establish deadlines or time windows.
+  // These passages cover current leases and do not establish deadlines.
   if (
     (topic === 'handover' || topic === 'repairs' || topic === 'sublet') &&
-    includes(/^(when|date|dates|متي|موعد|تاريخ)$/u)
+    includes(/^(before|after|end|ending|expiry|قبل|بعد|انتهاء|نهايه|when|date|dates|متي|موعد|تاريخ)$/u)
   )
     return;
   // Mentioning an apartment does not turn a rent refund into a property return.
   if (
     topic === 'return' &&
-    /(?:^| )(?:return(?:ed)? (?:(?:the|my|paid) )?(?:rent|payment|payments)|(?:رد|يرد|اعاده|يعيد|يرجع|ارجاع) (?:بدل )?(?:الاجره|الايجار|ايجار|ايجاري))(?: |$)/u.test(
-      normalized,
-    )
+    (includes(/^(الاجره|payments?|paid)$/u) ||
+      /\brent (?:be )?returned\b/u.test(normalized) ||
+      /(?:^| )(?:return(?:ed)? (?:(?:the|my) )?rent|(?:رد|يرد|اعاده|يعيد|يرجع|ارجاع) (?:بدل )?(?:الايجار|ايجار|ايجاري))(?: |$)/u.test(
+        normalized,
+      ))
   )
     return;
   if (
