@@ -15,17 +15,21 @@ import 'listing_search_interpreter.dart';
 
 /// Turns what the rules understood into Home's filter. Nothing uncertain is
 /// applied.
-ListingFilter filterFromSearch(ListingSearchSuggestion found) {
+ListingFilter filterFromSearch(ListingSearchSuggestion found, {ListingFilter current = const ListingFilter()}) {
   RangeValues? range(num? min, num? max) =>
       min == null && max == null ? null : RangeValues((min ?? 0).toDouble(), (max?.toDouble() ?? double.infinity));
-  return ListingFilter(
+  final uncertain = found.issues.isNotEmpty;
+  final base = uncertain ? current : const ListingFilter();
+  return base.copyWith(
     query: found.neighborhood ?? found.city ?? '',
-    price: found.purpose == DiscoveryPurpose.sale ? null : range(num.tryParse(found.min), num.tryParse(found.max)),
+    price: found.purpose == DiscoveryPurpose.sale || found.issues.contains(ListingSearchIssue.purpose)
+        ? null
+        : range(num.tryParse(found.min), num.tryParse(found.max)),
     size: range(found.minAreaSqm, found.maxAreaSqm),
     propertyType: found.propertyType,
     minBedrooms: found.minBedrooms,
     minBathrooms: found.minBathrooms,
-    amenities: found.amenities.isEmpty ? null : found.amenities,
+    amenities: found.amenities.isEmpty ? null : {...?base.amenities, ...found.amenities},
   );
 }
 
@@ -54,7 +58,9 @@ Future<void> runSmartSearch(BuildContext context, WidgetRef ref, String text) as
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (_) => _SearchSheet(found: found),
   );
-  if (apply == true) ref.read(listingFilterProvider.notifier).state = filterFromSearch(found);
+  if (apply == true && context.mounted) {
+    ref.read(listingFilterProvider.notifier).state = filterFromSearch(found, current: ref.read(listingFilterProvider));
+  }
 }
 
 class _SearchSheet extends StatelessWidget {

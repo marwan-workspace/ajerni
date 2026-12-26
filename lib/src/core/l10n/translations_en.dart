@@ -547,7 +547,7 @@ const Map<String, String> enStrings = {
   'marketunfurnished': 'Unfurnished',
   'marketSize': 'Area in m²',
   'marketIntro': 'Based on advertised prices. Actual deals may differ.',
-  'marketreference': 'Monthly rent',
+  'marketreference': 'Monthly rent by area',
   'marketBenchmark': 'Choose the area and bedrooms, then add details to fit your home.',
   'marketSaleNote': 'Full purchase price. The more you fill in, the closer the match.',
   'marketX_facing': 'Facing',

@@ -121,6 +121,14 @@ final _areaRange = RegExp(
       _areaUnit +
       r'(?![a-z0-9\u0621-\u064a])',
 );
+// In "min 100 max 150 sqm" the trailing unit applies to both numbers.
+// Expand only paired, explicitly labelled bounds, never a bare price.
+final _pairedArea = RegExp(
+  r'(?<![a-z0-9\u0621-\u064a])(?:min(?:imum)?|حد ادني)\s*[:=]?\s*([0-9]{2,5})'
+  r'\s*(?:(?:and|و|,|،)\s*)?(?:max(?:imum)?|حد اقصي)\s*[:=]?\s*([0-9]{2,5})\s*' +
+      _areaUnit +
+      r'(?![a-z0-9\u0621-\u064a])',
+);
 final _areaMin = RegExp(
   r'(?:over|above|at least|minimum|min|اكثر من|فوق|حد ادني|علي الاقل)\s+([0-9]{2,5})\s*' +
       _areaUnit +
@@ -376,8 +384,12 @@ ListingSearchSuggestion interpretListingSearch(String source) {
     _bathroomDualAr,
     _bathroomSingleAr,
   );
-  final area = _extractArea(text);
-  final budget = _budget(text);
+  final measurements = text.replaceAllMapped(
+    _pairedArea,
+    (match) => 'min ${match[1]} sqm max ${match[2]} sqm',
+  );
+  final area = _extractArea(measurements);
+  final budget = _budget(measurements);
   return ListingSearchSuggestion(
     purpose: rent == sale
         ? null

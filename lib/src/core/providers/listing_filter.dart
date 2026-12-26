@@ -4,6 +4,7 @@ import '../../data/models/listing.dart';
 import '../geo/listing_geo.dart';
 import '../geo/place_names.dart';
 import 'repository_providers.dart';
+import 'auth_controller.dart';
 
 /// The part of the map someone chose to search in.
 typedef MapArea = ({double south, double west, double north, double east});
@@ -122,7 +123,11 @@ class ListingFilter {
   List<Listing> apply(List<Listing> listings) => listings.where(matches).toList();
 }
 
-final listingFilterProvider = StateProvider<ListingFilter>((ref) => const ListingFilter());
+final listingFilterProvider = StateProvider<ListingFilter>((ref) {
+  // Searches can contain a private budget, including after reopening a saved search.
+  ref.watch(authControllerProvider.select((user) => user.id));
+  return const ListingFilter();
+});
 
 /// All listings with the current filter applied.
 final filteredListingsProvider = Provider<AsyncValue<List<Listing>>>((ref) {
