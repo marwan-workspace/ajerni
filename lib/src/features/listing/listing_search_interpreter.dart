@@ -125,9 +125,9 @@ final _areaRange = RegExp(
 // Expand only paired, explicitly labelled bounds, never a bare price.
 final _pairedArea = RegExp(
   r'(?<![a-z0-9\u0621-\u064a])(?:min(?:imum)?|حد ادني)\s*[:=]?\s*([0-9]{2,5})'
-  r'\s*(?:(?:and|و|,|،)\s*)?(?:max(?:imum)?|حد اقصي)\s*[:=]?\s*([0-9]{2,5})\s*' +
-      _areaUnit +
-      r'(?![a-z0-9\u0621-\u064a])',
+  r'\s*(?:(?:and|و|,|،)\s*)?(?:max(?:imum)?|حد اقصي)\s*[:=]?\s*([0-9]{2,5})\s*'
+  '$_areaUnit'
+  r'(?![a-z0-9\u0621-\u064a])',
 );
 final _areaMin = RegExp(
   r'(?:over|above|at least|minimum|min|اكثر من|فوق|حد ادني|علي الاقل)\s+([0-9]{2,5})\s*' +
