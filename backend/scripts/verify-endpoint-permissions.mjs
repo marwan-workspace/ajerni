@@ -32,16 +32,18 @@ if (
     `Refusing to run mutating permission matrix against non-loopback target (${apiBase} / ${authBase}) without AJERNI_ALLOW_REMOTE_MUTATION=1`,
   );
 }
+const fixtureDir = process.env.AJERNI_LOCAL_PROJECT || resolve(repoRoot, '.ajerni-local-supabase');
 const androidCfg = JSON.parse(
   readFileSync(
-    resolve(repoRoot, '.ajerni-local-supabase/android-demo.json'),
+    resolve(fixtureDir, 'android-demo.json'),
     'utf8',
   ),
 );
-const anonKey = androidCfg.AJERNI_SUPABASE_KEY;
+const anonKey = androidCfg.AJERNI_SUPABASE_PUBLIC_KEY ?? androidCfg.AJERNI_SUPABASE_KEY;
+assert.ok(typeof anonKey === 'string' && anonKey.trim(), 'Generate the local Android config first');
 const users = JSON.parse(
   readFileSync(
-    resolve(repoRoot, '.ajerni-local-supabase/gp1-fixture-users.json'),
+    resolve(fixtureDir, 'gp1-fixture-users.json'),
     'utf8',
   ),
 );
@@ -1280,6 +1282,48 @@ await check('Disposable Fresh User: PUT /profiles/me & POST /identity-checks/me 
 
   const ownProfile = await privateRead('/profiles/me', freshToken);
   assert.ok(ownProfile.id && ownProfile.id !== otherProfile.id);
+  // This account was created above. Never replace an existing actor's avatar.
+  const picture = '/profiles/me/picture';
+  const mine = '/profiles/' + ownProfile.id + '/picture';
+  const stranger = '/profiles/' + otherProfile.id + '/picture';
+  const before = await call('GET', stranger, tokens.outsider);
+  assert.ok([200, 404].includes(before.status));
+  const unchanged = Buffer.from(await before.arrayBuffer());
+  const assertOtherPictureUnchanged = async () => {
+    const after = await call('GET', stranger, tokens.outsider);
+    assert.equal(after.status, before.status);
+    if (after.status === 200) assert.ok(unchanged.equals(Buffer.from(await after.arrayBuffer())));
+  };
+  const upload = await call('PUT', picture, freshToken, { contentType: 'image/png', image: tinyPngBase64 });
+  assert.equal(upload.status, 200, 'Self picture upload');
+  try {
+    assertNoStore(upload, picture);
+    assert.equal((await upload.json()).id, ownProfile.id);
+    const download = await call('GET', mine, freshToken);
+    assert.equal(download.status, 200);
+    assertNoStore(download, mine);
+    assert.equal(download.headers.get('content-type'), 'image/webp');
+    assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
+    const bytes = Buffer.from(await download.arrayBuffer());
+    assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+    const blocked = await call('GET', mine, tokens.outsider);
+    assert.equal(blocked.status, 404, 'A stranger cannot read a private profile picture');
+    assertNoStore(blocked, mine);
+    await assertOtherPictureUnchanged();
+    recordSuccess('GET /api/v1/profiles/{id}/picture');
+    recordDenied('GET /api/v1/profiles/{id}/picture');
+    recordSuccess('PUT /api/v1/profiles/me/picture');
+    isolated.add('PUT /api/v1/profiles/me/picture');
+  } finally {
+    const removed = await call('DELETE', picture, freshToken);
+    assert.equal(removed.status, 200);
+    assertNoStore(removed, picture);
+    assert.equal((await removed.json()).id, ownProfile.id);
+  }
+  assert.equal((await call('GET', mine, freshToken)).status, 404);
+  await assertOtherPictureUnchanged();
+  recordSuccess('DELETE /api/v1/profiles/me/picture');
+  isolated.add('DELETE /api/v1/profiles/me/picture');
   assert.deepEqual(await privateRead('/profiles/me', tokens.outsider), otherProfile);
   assert.deepEqual(await privateRead('/profiles/me/details', tokens.outsider), otherDetails);
   assert.notDeepEqual(otherDetails, details);
@@ -1753,6 +1797,18 @@ await check('Disposable Conversation, Viewing, Offer, Agreement Signing, PDF/QR 
   assert.equal(accRes.status, 200, 'renter POST /offers/:id/accept');
   disposableListingRemovedFromPublic = true;
   recordSuccess('POST /api/v1/offers/{id}/{action}');
+
+  const dealPath = '/properties/deals/' + disposableListingId;
+  for (const token of [tokens.owner, tokens.renter]) {
+    const home = await privateRead(dealPath, token);
+    assert.equal(home.id, disposableListingId);
+    assert.ok(home.title && home.city);
+    const allowed = new Set(['id', 'title', 'city', 'neighborhood', 'bedrooms', 'bathrooms', 'areaSqm', 'monthlyRent', 'cover']);
+    assert.ok(Object.keys(home).every((key) => allowed.has(key)), 'Unexpected private deal field');
+  }
+  assertDenied(await call('GET', dealPath, tokens.outsider), 'Unrelated deal lookup');
+  recordSuccess('GET /api/v1/properties/deals/{id}');
+  recordDenied('GET /api/v1/properties/deals/{id}');
 
   // Notification read acknowledgement + outsider denial (asserts real notification exists)
   const ownerNotifs = await (await call('GET', '/notifications?limit=10', tokens.owner)).json();

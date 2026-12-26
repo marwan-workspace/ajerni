@@ -100,7 +100,9 @@ function prepareProject() {
     expected.set(name, readFileSync(join(source, 'migrations', name), 'utf8'));
   }
   for (const name of readdirSync(target)) {
-    if (expected.get(name) !== readFileSync(join(target, name), 'utf8')) {
+    // Windows and Linux worktrees can materialize the same SQL with different EOLs.
+    const stored = readFileSync(join(target, name), 'utf8');
+    if (expected.get(name)?.replaceAll('\r\n', '\n') !== stored.replaceAll('\r\n', '\n')) {
       throw new Error(
         `The local migration snapshot differs at ${name}. Stop the stack, then move the ignored .ajerni-local-supabase folder aside before switching histories.`,
       );
@@ -308,7 +310,7 @@ try {
       );
   }
 } catch (error) {
-  if (error.code === 'ERR_ASSERTION') {
+  if (error.code === 'ERR_ASSERTION' || error.name === 'TimeoutError') {
     console.error(error.stack?.split('\n').filter(line => line.includes('verify-local.mjs:')).join('\n'));
   }
   console.error(error.message);

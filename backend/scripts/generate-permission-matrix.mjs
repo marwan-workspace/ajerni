@@ -86,7 +86,11 @@ for (const [path, methods] of Object.entries(openapi.paths)) {
     if (utilities.has(key)) l3Parts.push('Two signed-in callers');
     if (hasInvalid) l3Parts.push('400 invalid');
     const l3Cell = l3Parts.length ? l3Parts.join(' · ') : 'Not in L3';
-    const l4 = sqlByTag[tag] ?? '—';
+    const l4 = path.endsWith('/picture')
+      ? '`g2a-account-pictures.sql`'
+      : path.includes('/properties/deals/')
+        ? 'Live participant and stranger checks in L3'
+        : sqlByTag[tag] ?? '—';
 
     let gap = 'None (live L3 + SQL RLS)';
     if (!isBearer) {
