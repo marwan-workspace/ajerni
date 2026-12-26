@@ -99,7 +99,9 @@ class AuthController extends StateNotifier<AppUser> {
   ) async {
     final generation = _generation;
     try {
-      return await action(_account);
+      final result = await action(_account);
+      if (_generation != generation) throw const ConnectedApiException(401);
+      return result;
     } on ConnectedApiException catch (error) {
       if (error.status == 401 && generation == _generation) logOut();
       rethrow;

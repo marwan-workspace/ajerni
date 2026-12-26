@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_localizations.dart';
+import '../../core/providers/auth_controller.dart';
 import '../../core/providers/connected_call.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
@@ -22,6 +23,32 @@ class PropertyHistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _PropertyHistoryScreenState extends ConsumerState<PropertyHistoryScreen> {
+  late final String _actor = ref.read(authControllerProvider).id;
+
+  @override
+  Widget build(BuildContext context) {
+    final actor = ref.watch(authControllerProvider.select((user) => user.id));
+    if (actor.isEmpty || actor != _actor) {
+      return Scaffold(
+        appBar: GlassAppBar(title: context.t('propertyHistoryTitle')),
+        body: SafeArea(child: ErrorState(message: context.t('propertyHistoryUnavailable'))),
+      );
+    }
+    // A different agreement needs a new future, even if the router retains
+    // this page. Leaving this account also disposes its private snapshot.
+    return _AgreementHistory(key: ValueKey(widget.contractId), contractId: widget.contractId);
+  }
+}
+
+class _AgreementHistory extends ConsumerStatefulWidget {
+  const _AgreementHistory({required super.key, required this.contractId});
+  final String contractId;
+
+  @override
+  ConsumerState<_AgreementHistory> createState() => _AgreementHistoryState();
+}
+
+class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
   late Future<List<PropertyHistoryEvent>> _events = _load();
 
   Future<List<PropertyHistoryEvent>> _load() =>

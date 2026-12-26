@@ -46,7 +46,7 @@ class _ConnectedSignScreenState extends ConsumerState<ConnectedSignScreen> {
   }
 
   Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
+    if (_busy || !_consent) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -159,7 +159,7 @@ class _ConnectedSignScreenState extends ConsumerState<ConnectedSignScreen> {
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextLinkButton(
                     label: context.t('simulatedSigningResend'),
-                    onPressed: _busy ? null : _request,
+                    onPressed: _busy || !_consent ? null : _request,
                   ),
                 ),
               ],
