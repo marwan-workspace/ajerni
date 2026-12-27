@@ -5,12 +5,30 @@ import sharp from 'sharp';
 import { throwDataApiError } from '../supabase/data-api-error';
 
 const side = 32;
+const blocks = 8;
 const crops = [0, 0.02, 0.04, 0.06, 0.08, 0.1, 0.12];
 const threshold = 0.95;
 
+interface View {
+  pixels: Float64Array;
+  // The same picture as 8 by 8 averages, and the length of what they leave out.
+  coarse: Float64Array;
+  rest: number;
+}
+
 export interface PhotoPrint {
-  views: Float64Array[];
-  mirrored: Float64Array[];
+  views: View[];
+  mirrored: View[];
+}
+
+function summarize(pixels: Float64Array): View {
+  const size = side / blocks;
+  const coarse = new Float64Array(blocks * blocks);
+  pixels.forEach((x, i) => {
+    const row = Math.floor(i / side / size);
+    coarse[row * blocks + Math.floor((i % side) / size)] += x / size;
+  });
+  return { pixels, coarse, rest: Math.sqrt(Math.max(0, 1 - dot(coarse, coarse))) };
 }
 
 async function view(image: Buffer, crop: number): Promise<Float64Array | null> {
@@ -41,7 +59,7 @@ export async function photoPrint(image: Buffer): Promise<PhotoPrint | null> {
   const mirrored = views.map((v) =>
     v.map((_, i) => v[i - (i % side) + side - 1 - (i % side)]),
   );
-  return { views, mirrored };
+  return { views: views.map(summarize), mirrored: mirrored.map(summarize) };
 }
 
 function dot(a: Float64Array, b: Float64Array): number {
@@ -50,13 +68,18 @@ function dot(a: Float64Array, b: Float64Array): number {
   return sum;
 }
 
+function matches(a: View, b: View): boolean {
+  // Detail outside the averages adds at most rest * rest (Cauchy-Schwarz), so
+  // this skips the full comparison only when it could not reach the threshold.
+  const most = dot(a.coarse, b.coarse) + a.rest * b.rest;
+  return most >= threshold - 1e-9 && dot(a.pixels, b.pixels) >= threshold;
+}
+
 export function looksAlike(a: PhotoPrint, b: PhotoPrint): boolean {
-  return [
-    [a, b],
-    [b, a],
-  ].some(([x, y]) =>
-    [...x.views, ...x.mirrored].some((v) => dot(v, y.views[0]) >= threshold),
-  );
+  const either = (x: PhotoPrint, whole: View) =>
+    x.views.some((v) => matches(v, whole)) ||
+    x.mirrored.some((v) => matches(v, whole));
+  return either(a, b.views[0]) || either(b, a.views[0]);
 }
 
 export interface Candidate {
@@ -154,18 +177,21 @@ export async function similarPhotoSignals(
   if (listed.error || !Array.isArray(listed.data))
     throwDataApiError(listed.error);
   const listings = listed.data as Candidate[];
-  const missing = [...new Set(listings.flatMap((l) => l.photos))].filter(
-    (hash) => !cache.has(hash),
-  );
+  const needed = new Set(listings.flatMap((l) => l.photos));
+  const missing = [...needed].filter((hash) => !cache.has(hash));
+  // Make room without dropping a photo this request still compares.
+  if (cache.size + missing.length > 1000)
+    for (const hash of cache.keys()) if (!needed.has(hash)) cache.delete(hash);
   for (let at = 0; at < missing.length; at += 20) {
     const read = await client.rpc('read_photo_review_images', {
       p_hashes: missing.slice(at, at + 20),
     });
     if (read.error || !Array.isArray(read.data)) throwDataApiError(read.error);
-    for (const row of read.data as { hash: string; image: string }[]) {
-      if (cache.size >= 1000) cache.clear();
-      cache.set(row.hash, await photoPrint(Buffer.from(row.image, 'base64')));
-    }
+    await Promise.all(
+      (read.data as { hash: string; image: string }[]).map(async (row) => {
+        cache.set(row.hash, await photoPrint(Buffer.from(row.image, 'base64')));
+      }),
+    );
   }
   return duplicatePairs(listings, cache, known);
 }

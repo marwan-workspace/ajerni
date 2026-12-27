@@ -63,6 +63,10 @@ class RentalAnswer {
 @UseGuards(SupabaseAuthGuard)
 @Controller('legal-copilot')
 export class RentalCopilotController {
+  // The prompt holds only a fixed topic and focus, so a valid choice suits every
+  // reader. At most one entry per pair. "none" and failures are asked again.
+  private readonly rankings = new Map<string, string>();
+
   constructor(
     private readonly config: ConfigService,
     private readonly supabase: SupabaseService,
@@ -94,8 +98,9 @@ export class RentalCopilotController {
         : unsupported;
     const selected = passages(match.topic);
     const key = this.config.get<string>('GEMINI_API_KEY')?.trim();
-    let first: string | undefined;
-    if (key) {
+    const prompt = `${match.topic}|${match.focus}`;
+    let first = key ? this.rankings.get(prompt) : undefined;
+    if (key && !first) {
       try {
         const { data, error } = await this.supabase
           .getAdminClient()
@@ -107,6 +112,7 @@ export class RentalCopilotController {
     }
     if (first === 'none') return { ...unsupported, mode: 'gemini-ranked' };
     const best = selected.find((item) => item.id === first);
+    if (best) this.rankings.set(prompt, best.id);
     // A model can only reorder the locally eligible sources. Never omit a qualification.
     const ordered = best
       ? [best, ...selected.filter((item) => item !== best)]

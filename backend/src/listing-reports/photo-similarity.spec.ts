@@ -1,8 +1,10 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 import {
   duplicatePairs,
   looksAlike,
   photoPrint,
+  similarPhotoSignals,
   type Candidate,
   type PhotoPrint,
 } from './photo-similarity';
@@ -87,6 +89,83 @@ describe('photo similarity', () => {
         looksAlike(print, (await photoPrint(await copy.toBuffer()))!),
       ).toBe(true);
     expect(looksAlike(print, (await photoPrint(await scene(2)))!)).toBe(false);
+  });
+
+  it('gives the same answer as comparing every pixel, including near the threshold', async () => {
+    const [a, b] = await Promise.all([scene(1), scene(2)]);
+    const blends = await Promise.all(
+      Array.from({ length: 21 }, (_, i) =>
+        sharp(a)
+          .composite([
+            {
+              input: Buffer.from(
+                `<svg width="640" height="480"><rect width="640" height="480" fill="#000" fill-opacity="${i / 20}"/></svg>`,
+              ),
+              blend: 'dest-out',
+            },
+            { input: b, blend: 'dest-over' },
+          ])
+          .png()
+          .toBuffer(),
+      ),
+    );
+    const prints = (
+      await Promise.all([...blends, await scene(3)].map(photoPrint))
+    ).filter((p) => p !== null);
+    // The original rule: any crop or mirror of one against the whole other.
+    const best = (x: PhotoPrint, y: PhotoPrint) =>
+      Math.max(
+        ...[...x.views, ...x.mirrored].map((v) =>
+          v.pixels.reduce((sum, n, i) => sum + n * y.views[0].pixels[i], 0),
+        ),
+      );
+    const scores: number[] = [];
+    for (const x of prints)
+      for (const y of prints) {
+        const score = Math.max(best(x, y), best(y, x));
+        scores.push(score);
+        expect(looksAlike(x, y)).toBe(score >= 0.95);
+      }
+    // Guard the fixture: it must exercise both sides close to 0.95.
+    expect(scores.some((n) => n >= 0.95 && n < 0.965)).toBe(true);
+    expect(scores.some((n) => n < 0.95 && n > 0.935)).toBe(true);
+  });
+
+  it('keeps the photos a request needs when the cache is full', async () => {
+    const photo = await scene(4);
+    const copy = await sharp(photo).flop().png().toBuffer();
+    const blank = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#fff' },
+    })
+      .png()
+      .toBuffer();
+    const images: Record<string, Buffer> = { original: photo, copy };
+    let listings: Candidate[] = [];
+    const reads: string[] = [];
+    const client = {
+      rpc: async (name: string, args?: { p_hashes: string[] }) => {
+        if (name === 'list_photo_review_candidates')
+          return { data: listings, error: null };
+        reads.push(...args!.p_hashes);
+        return {
+          data: args!.p_hashes.map((hash) => ({
+            hash,
+            image: (images[hash] ?? blank).toString('base64'),
+          })),
+          error: null,
+        };
+      },
+    } as unknown as SupabaseClient;
+    const blanks = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => 'blank' + (from + i));
+    listings = [listing('1', ['original', ...blanks(0, 990)])];
+    expect(await similarPhotoSignals(client, [])).toEqual([]);
+    listings = [
+      listing('1', ['original']),
+      listing('2', [...blanks(990, 1010), 'copy']),
+    ];
+    expect(await similarPhotoSignals(client, [])).toHaveLength(1);
+    expect(reads.filter((hash) => hash === 'original')).toHaveLength(1);
   });
 
   it('needs two alike photos, or one plus matching details', async () => {
