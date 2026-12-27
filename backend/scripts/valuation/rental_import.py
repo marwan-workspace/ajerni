@@ -93,6 +93,14 @@ def normalize(record, *, generic_price=False):
                 lease_duration_months=int(duration))
 
 
+def annual_quote(row):
+    """Compare same-day quotes exactly in JOD without rounding monthly fractions."""
+    amount = Decimal(row['rent_amount_jod'])
+    annual = amount * (12 if row['rent_period'] == 'month' else 1)
+    return dict(row, neighborhood=row['neighborhood'].casefold(),
+                rent_period='year', rent_amount_jod=annual)
+
+
 def collect(paths, limit=None):
     counts = Counter()
     groups = {}
@@ -131,8 +139,11 @@ def collect(paths, limit=None):
                     if first['observed_on'] == clean_row['observed_on']:
                         # File order cannot decide the label, predictors or
                         # permission record for the same apartment and date.
-                        if first != clean_row:
+                        if annual_quote(first) != annual_quote(clean_row):
                             conflicting.add(key)
+                        elif (clean_row['rent_period'], clean_row['neighborhood']) < (
+                                first['rent_period'], first['neighborhood']):
+                            groups[key] = clean_row
                         continue
                     # A strictly earlier observation supersedes the entire
                     # previous day, including any conflicting later records.
@@ -146,6 +157,11 @@ def collect(paths, limit=None):
     counts['conflicting_groups'] = len(conflicting)
     rows = sorted((v for k, v in groups.items() if k not in conflicting),
                   key=lambda x: (x['observed_on'], x['property_group_id']))
+    # Preserve the first eligible spelling. Never merge approximate aliases.
+    names = {}
+    for row in rows:
+        name = row['neighborhood']
+        row['neighborhood'] = names.setdefault(name.casefold(), name)
     counts['eligible'] = len(rows)
     return rows[:limit], counts
 

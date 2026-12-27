@@ -194,6 +194,11 @@ def rental_groups(rows):
                      for key in groups}
 
 
+def align_rental_names(rows, training):
+    names = {r[0].casefold(): r[0] for r in training}
+    return [(names.get(r[0].casefold(), r[0]), *r[1:]) for r in rows]
+
+
 def support(training):
     neighborhoods = defaultdict(list)
     for r in training:
@@ -353,6 +358,7 @@ def train(path, kind, *, later_path=None):
             raise ValueError('Expected an independent later observation period')
         if rental_groups(later) & rental_groups(rows):
             raise ValueError('Property overlap between development and later holdout')
+        later = align_rental_names(later, training)
         model['laterHoldout'] = dict(report(later), fromDate=min(r[5] for r in later),
                                      asOf=max(r[5] for r in later))
     return model
@@ -362,13 +368,29 @@ def benchmarks(path):
     d = json.loads(path.read_text(encoding='utf-8-sig'))
     if d['meta']['licence'] != 'CC BY 4.0 (attribution required)' or d['meta']['name'] != 'Dawarna Rent Index':
         raise ValueError('Unexpected reference or attribution')
-    entries = []
+    snapshot = date.fromisoformat(d['meta']['snapshot_date'])
+    if snapshot > date.today():
+        raise ValueError('Future rent index date')
+    entries, seen = [], set()
     for a in d['areas']:
+        name = a.get('name')
+        if not isinstance(name, str) or not clean(name) or len(clean(name)) > 60:
+            raise ValueError('Invalid rent index area')
+        name = clean(name)
         for beds in (1, 2, 3):
             price, n = a.get(f'rent_{beds}bed'), a.get(f'n_rent_{beds}bed')
-            if price and 0 < price <= 10000 and n >= 8:
-                entries.append(dict(area=a['name'], bedrooms=beds, median=price, count=n))
-    return dict(asOf=date.fromisoformat(d['meta']['snapshot_date']).isoformat(), entries=entries)
+            if price is None:
+                continue
+            if (type(price) not in (int, float) or not 0 < price <= 10000 or
+                    type(n) is not int or n < 0):
+                raise ValueError('Invalid rent index price or count')
+            key = name.casefold(), beds
+            if key in seen:
+                raise ValueError('Duplicate rent index cell')
+            seen.add(key)
+            if n >= 8:
+                entries.append(dict(area=name, bedrooms=beds, median=price, count=n))
+    return dict(asOf=snapshot.isoformat(), entries=entries)
 
 
 if __name__ == '__main__':

@@ -72,6 +72,19 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(rows[0]['rent_amount_jod'], '365.125')
         self.assertEqual(rows[0]['rent_period'], 'month')
 
+    def test_same_day_equivalent_year_and_month_quotes_preserve_one_group(self):
+        a = dict(SAMPLE, neighborhood='Khalda', rent_amount_jod='4200.012')
+        b = dict(a, neighborhood='KHALDA', rent_period='month', rent_amount_jod='350.001')
+        for order in ([a, b], [b, a]):
+            rows, counts = collect([self.write('pair.csv', order)])
+            self.assertEqual(counts['conflicting_groups'], 0)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['rent_period'], 'month')
+            self.assertEqual(rows[0]['rent_amount_jod'], '350.001')
+        for changes in (dict(rent_amount_jod='350.002'), dict(lease_duration_months='24'),
+                        dict(permission_record_id='other'), dict(neighborhood='Different')):
+            self.assertEqual(collect([self.write('pair.csv', [a, dict(b, **changes)])])[0], [])
+
     def test_decline_uncertain_or_ineligible_values(self):
         for changes in [dict(property_type='Apartments for Sale'), dict(city='Irbid'),
                         dict(rent_period='daily'), dict(lease_duration_months='1'), dict(furnished=''),

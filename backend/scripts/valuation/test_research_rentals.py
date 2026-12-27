@@ -46,6 +46,25 @@ class ResearchTests(unittest.TestCase):
             self.run_audit(out=self.output)
         self.assertFalse(self.output.exists())
 
+    def test_blank_template_rows_remain_missing_and_cannot_be_exported(self):
+        self.proofs[1] = (*self.proofs[1][:2], '', '', '')
+        result = self.run_audit()
+        self.assertEqual(result['missing_evidence'], 1)
+        self.assertEqual(result['validation']['eligible'], 149)
+        with self.assertRaisesRegex(ValueError, 'Insufficient groups'):
+            self.run_audit(out=self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_case_variants_do_not_split_a_supported_area(self):
+        self.ads[100:] = [(day, ad, 'KHALDA', *fields) for day, ad, _, *fields in self.ads[100:]]
+        result = self.run_audit(out=self.output)
+        self.assertEqual(result['supported'], {'calibration': 25, 'test': 25})
+        self.assertEqual({r['neighborhood'] for r in collect([self.output])[0]}, {'Khalda'})
+        self.ads = [('2025-03-01', ad, 'khalda', *fields) for day, ad, _, *fields in self.ads[:20]]
+        self.proofs = [(day, ad, f'later{i}', 'permission', 12)
+                       for i, (day, ad, *_) in enumerate(self.ads)]
+        self.assertEqual(self.run_audit(development=self.output)['supported']['later'], 20)
+
     def test_single_date_cannot_export(self):
         self.ads = [('2025-01-01', *row[1:]) for row in self.ads]
         self.proofs = [('2025-01-01', *row[1:]) for row in self.proofs]
