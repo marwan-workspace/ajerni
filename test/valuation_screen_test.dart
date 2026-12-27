@@ -83,6 +83,39 @@ Future<void> _pick<T>(WidgetTester tester, Finder dropdown, String option) async
 }
 
 void main() {
+  testWidgets('a narrow screen reveals the result after submitting a long form', (tester) async {
+    await _open(tester, const Locale('en'), [
+      {
+        'name': 'Khalda',
+        'mode': 'reference',
+        'bedrooms': [3],
+        'conditions': ['new'],
+        'minArea': 40,
+        'maxArea': 500,
+      },
+    ], {
+      'status': 'benchmark',
+      'mode': 'reference',
+      'jod': 1050,
+      'count': 11,
+      'asOf': '2026-10-10',
+    });
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    await _pick<String>(tester, find.byType(DropdownButtonFormField<String>).first, 'Khalda');
+    await _pick<int>(tester, find.byType(DropdownButtonFormField<int>), '3');
+    final submit = find.text('Show asking price');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    final price = find.textContaining('1,050');
+    expect(price, findsOneWidget);
+    expect(tester.getBottomLeft(price).dy, lessThan(540));
+    expect(tester.getTopLeft(price).dy, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('rent shows the area figure and says it is not an estimate', (tester) async {
     await _open(
       tester,
