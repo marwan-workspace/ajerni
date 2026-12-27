@@ -18,7 +18,7 @@ node backend/scripts/local.mjs api --with-demo-signing --with-demo-identity --wi
 
 Supply paths to authorized inputs. The importer only targets the named disposable PostgreSQL container. Migration 054 creates a private versioned JSONB snapshot with a single active revision. Only the backend service role may invoke the fixed read function. Authentication runs before model access. Import uses the local database administrator and a transaction. To restore, import a prior reviewed artifact. Each import replaces the active selection across all modes. Missing evidence returns an empty list or insufficient data.
 
-GET /api/v1/valuation/areas lists supported areas and input bounds. POST /api/v1/valuation/estimate requires mode, neighborhood and bedrooms. A model also requires areaSqm and condition. The service never infers rent from a sale. The reference mode is a monthly asking median by area and bedroom count. Give attribution to [Dawarna Rent Index, October 2026](https://dawarna.com/market/rent-index/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app selects reported rental fields and shows no price for missing cells. Use the [publisher JSON](https://dawarna.com/data/rent-index.json) for the index input.
+GET /api/v1/valuation/areas lists supported areas and input bounds. POST /api/v1/valuation/estimate requires mode, neighborhood and bedrooms. A model also requires areaSqm and condition. An individual rent estimate requires its own validated rental model. An optional rough adjustment to the area reference uses the relative effect of size, age and details in the sale model. It has no measured individual rent accuracy. The reference mode is a monthly asking median by area and bedroom count. Give attribution to [Dawarna Rent Index, October 2026](https://dawarna.com/market/rent-index/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app selects reported rental fields and shows no price for missing cells. Use the [publisher JSON](https://dawarna.com/data/rent-index.json) for the index input.
 
 ## Inputs and limits
 
@@ -35,7 +35,8 @@ Use a licensed rental export or observations supplied by consenting owners. [Ope
 ```powershell
 py -B backend/scripts/valuation/rental_import.py --template .ajerni-tools/rent-fields.csv
 py -B backend/scripts/valuation/rental_import.py --input .ajerni-tools/authorized.csv --limit 10
-py -B backend/scripts/valuation/rental_import.py --input .ajerni-tools/authorized.csv .ajerni-tools/later.csv --out .ajerni-tools/rent-ready.csv
+py -B backend/scripts/valuation/rental_import.py --input .ajerni-tools/authorized.csv --out .ajerni-tools/rent-ready.csv
+py -B backend/scripts/valuation/rental_import.py --input .ajerni-tools/later.csv --out .ajerni-tools/later-ready.csv
 py -B -m unittest discover -s backend/scripts/valuation
 ```
 
@@ -55,7 +56,7 @@ Run `py -m unittest discover -s backend/scripts/valuation` on Windows with the p
 
 ## V3 rental evidence and evaluation
 
-Keep the independent later holdout out of all development CSVs and converter calls. Use a separate converter invocation and the same stable group codes for each dataset. The trainer checks for shared property groups and enforces strictly later observation dates. For export the later sample must supply at least 20 supported observations, matching the minimum for internal test data. Both evaluations must beat the training district median per square metre on MAE. The CLI exports only aggregates and coefficients. Keep those artifacts private. Approval of provenance, permissions, independence and model quality requires human review.
+Keep the independent later holdout out of all development CSVs and development converter calls. Use a separate converter invocation and the same stable group codes for each dataset. The trainer checks for shared property groups and enforces strictly later observation dates. For export the later sample must supply at least 20 supported observations, matching the minimum for internal test data. Both evaluations must beat the training district median per square metre on MAE. The CLI exports only aggregates and coefficients. Keep those artifacts private. Approval of provenance, permissions, independence and model quality requires human review.
 
 The trainer reports supported and abstained counts, MAE, median absolute error, RMSE, median absolute percentage error and measured interval coverage. Neighborhood results require eight supported holdout rows per cell. The API separately validates the snapshot, date ordering, training and evaluation counts, coefficient coverage and benchmark comparison. Existing sale snapshots remain compatible. Missing rental evidence yields no supported areas and an insufficient-data response. Synthetic validation establishes pipeline behavior only.
 
@@ -232,3 +233,66 @@ The Prices tab labels the rental reference **Monthly rent by area**
 neighborhood and bedroom count is accepted. Duplicate cells invalidate
 the index. An optional rough adjustment must remain within the supported
 range even after rounding. These checks do not validate individual rents.
+
+## Incomplete sale forms · 27 December 2026
+
+FR-11 / AI-04, issue #82. The default sale form supplies neighborhood, floor
+area, bedrooms and age. A fit trained with bathroom counts can miss how much
+information area and bedroom count carry when bathrooms are unknown. Train on
+the fields available at inference. Keep the original model whenever a bathroom
+count is supplied, with separate error and range measurements for each of
+the 16 combinations containing bathrooms. With no optional details, add a local correction to a
+robust log-price-per-m² fit. Within each neighborhood, clip training log
+residuals at ±0.30, weight them by log-size proximity (Gaussian width 0.20)
+and multiply by 0.7 per age step and bedroom mismatch. Add one neutral
+observation. Store 17 nondecreasing whole-JOD prices per supported combination
+at log-spaced sizes. Interpolate in JOD without extrapolation.
+
+For each of the 15 other combinations without bathrooms, refit the original
+estimator with only those optional fields. Validate on ads where those fields
+are observed. Require lower mean absolute error (MAE) in each of five grouped
+training folds. Derive the two log-error radii separately from each profile's
+out-of-fold errors. Require lower MAE, RMSE and mean absolute percentage error
+(MAPE) on matched replay and lower MAE than the training neighborhood median
+per m². Invalid or absent profiles fall back to the original model. All
+prior eligibility, comparable-home and authorization checks still apply.
+
+| Sale inputs | Supported | Previous MAE (JOD) | Revised MAE (JOD) | Revised MAPE | Typical / wider coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original as-listed benchmark, pooled ranges | 505/600 | 21,750.57 | 21,750.57 | 15.7% | 47.9% / 81.8% |
+| Bathrooms as the only optional detail | 505/600 | 22,649.04 | 22,649.04 | 16.93% | 48.7% / 80.0% |
+| All five optional fields observed | 351/422 | 21,026.04 | 21,026.04 | 15.65% | 48.1% / 80.9% |
+| Four required fields only | 505/600 | 23,512.34 | 22,504.24 | 16.95% | 49.3% / 80.0% |
+| Later ads, required fields only | 39/51 after 6 exclusions | 34,956.91 | 32,847.03 | 15.19% | 56.4% / 82.1% |
+
+The same 600 test ads were reused. Of them, 422 had facing recorded and 351
+of those were supported. The 16 overlapping scenarios without bathrooms produced 8,176 queries,
+including 6,848 estimates. These are masked inputs, not additional properties.
+All 16 reduced MAE (323.81–1,844.34 JOD), MAPE and RMSE. Median absolute error
+improved for 11. On the default form RMSE fell from 41,539.44 to 38,293.19 JOD
+and median absolute error rose from 12,906.07 to 13,007.25 JOD. Only six
+paired profile-bootstrap 95% intervals for MAE gain excluded zero. For the
+default form the interval was 9.57 to 2,089.06 JOD and on the later sample
+it was −1,804.17 to 6,171.06 JOD. Repeated experiments and possible reposts
+limit these comparisons. Obtain fresh disjoint data before claiming independent
+accuracy. Keep the original rental gates.
+
+### Local replay and recovery
+
+Use the original verified 80/20 snapshot and its matching private sale rows.
+If retraining, pass `--rows` to the trainer to export them. Use a fresh
+output path. The optional `--later` CSV is used only for evaluation.
+
+```powershell
+npm --prefix backend run build
+py -B backend/scripts/valuation/prepare_basic_sale.py "$original" "$rows" --later "$laterCsv" --out "$candidate"
+py -B -m unittest discover -s backend/scripts/valuation
+node tool/verify.mjs backend ai
+```
+
+The preparation command checks the original coefficients and replays
+the compiled estimator with training-only comparables, including abstentions,
+prices, ranges and evidence. Review the output before importing anything.
+On the disposable stack use `node backend/scripts/valuation/import-local.mjs "$candidate"`.
+Reload the compiled local API. To roll back, run the same importer with
+`"$original"`. Keep both files private. The API contract and schema are unchanged.

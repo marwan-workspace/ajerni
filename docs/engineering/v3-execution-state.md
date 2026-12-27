@@ -1,5 +1,16 @@
 # Ajerni V3 execution record
 
+## Sale valuation · 27 December 2026
+
+On `feat/82-basic-sale-valuation` from `a197b10`, FR-11 / AI-04 (#82).
+PRs #150–152 merged into dev. See [form-specific replay and recovery](amman-valuation.md#local-replay-and-recovery).
+The local backend and AI checks passed with 356 unit, 67 HTTP, 10 AI fixture
+and 50 separately executed Python tests. The local API reproduced 32 sale
+responses, 29 rent references and denial without authentication. No schema,
+mobile or submission file changes. Individual rent, independent market data
+and hosted release acceptance remain separate. Check the branch PR and its
+current CI results before integration.
+
 ## GP1 review · 26 December 2026
 
 PR [#150](https://github.com/marwan-workspace/ajerni/pull/150) on `fix/137-gp1-regression-and-intelligence` extends #149 (`e166604`). Check the PR head and merge state before resuming. Preserve the separate public-data presentation folder. The older build and counts below are historical.
