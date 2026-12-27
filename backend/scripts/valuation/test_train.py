@@ -1,10 +1,11 @@
 """Run with python -B -m unittest discover -s backend/scripts/valuation."""
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from train import read_rows, select_sale_fit, train
+from train import benchmarks, read_rows, select_sale_fit, train
 
 
 class TrainingTests(unittest.TestCase):
@@ -137,7 +138,7 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(model['observationDates'], 12)
         self.assertNotIn('laterHoldout', model)
         self.path = self.path.with_name("later.csv")
-        later = [dict(r, observed_on='2026-01-01',
+        later = [dict(r, observed_on='2026-01-01', neighborhood='SAMPLE',
                       property_group_id=f'new-{i}') for i, r in enumerate(data[:30])]
         self.write(later)
         original = self.path.with_name("observations.csv")
@@ -150,6 +151,25 @@ class TrainingTests(unittest.TestCase):
             self.write([dict(later[0], **change), *later[1:]])
             with self.assertRaisesRegex(ValueError, 'later|overlap'):
                 train(original, 'rent', later_path=self.path)
+
+    def test_rent_index_rejects_ambiguous_cells_and_invalid_evidence(self):
+        source = dict(name='Dawarna Rent Index', licence='CC BY 4.0 (attribution required)',
+                      snapshot_date='2025-01-01')
+        area = dict(name='Sample', rent_2bed=350, n_rent_2bed=8)
+
+        def check(areas, meta=source):
+            self.path.write_text(json.dumps(dict(meta=meta, areas=areas)), encoding='utf8')
+            return benchmarks(self.path)['entries']
+
+        self.assertEqual(check([area])[0]['median'], 350)
+        self.assertEqual(check([dict(area, n_rent_2bed=7)]), [])
+        for invalid in ([area, dict(area, name=' SAMPLE ')], [dict(area, rent_2bed=True)],
+                        [dict(area, n_rent_2bed=8.5)], [dict(area, name=' ')],
+                        [dict(area, rent_2bed=float('nan'))]):
+            with self.assertRaises(ValueError):
+                check(invalid)
+        with self.assertRaises(ValueError):
+            check([area], dict(source, snapshot_date='2999-01-01'))
 
     def test_unsupported_neighborhood_and_support_thresholds(self):
         def row(gid, day, neighborhood, i):

@@ -39,7 +39,7 @@ def read(paths, fields):
 
 
 def check_support(rows, development):
-    from train import read_rows, rental_groups, split_rentals, support, unsupported_reason
+    from train import align_rental_names, read_rows, rental_groups, split_rentals, support, unsupported_reason
 
     with TemporaryDirectory() as temp:
         path = Path(temp) / 'normalized.csv'
@@ -56,7 +56,7 @@ def check_support(rows, development):
             raise ValueError('Holdout must be strictly later')
         if rental_groups(current) & rental_groups(original):
             raise ValueError('Holdout overlaps development groups')
-        sets['later'] = current
+        sets['later'] = align_rental_names(current, training)
     return {name: sum(unsupported_reason(r, segments) is None for r in sample)
             for name, sample in sets.items()}
 
@@ -66,6 +66,8 @@ def audit(paths, evidence=None, template=None, out=None, development=None):
     proofs = read([evidence], PROOF) if evidence else {}
     if proofs.keys() - samples.keys():
         raise ValueError('Evidence outside the selected sample')
+    # An untouched template row is missing evidence, never a verified apartment.
+    proofs = {key: row for key, row in proofs.items() if any(row[k].strip() for k in PROOF[2:])}
     ad_ids = {ad for _, ad in samples}
     groups = {}
     for (_, ad), proof in proofs.items():
