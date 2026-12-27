@@ -48,6 +48,289 @@ const input = {
   condition: 'new',
   areaSqm: 100,
 } satisfies MarketInput;
+const curve = Array.from({ length: 17 }, (_, i) => 40000 + 2000 * i);
+const basicSale = {
+  version: 1 as const,
+  radius: 0.3,
+  typicalRadius: 0.1,
+  metrics: {
+    ...s.models.sale!.metrics,
+    maeJod: 2400,
+    coveragePercent: 80,
+    typicalCoveragePercent: 51,
+  },
+  curves: { 'Test|2|new': curve },
+};
+
+describe('sale estimates without optional details', () => {
+  const snapshot = structuredClone(s);
+  snapshot.models.sale!.basicSale = basicSale;
+  const sales = [90, 95, 100, 105, 110].map((size) => [
+    'Test',
+    size,
+    2,
+    'new',
+    size * 500,
+    {},
+  ]);
+
+  it('interpolates JOD over log area and uses the basic ranges and evaluation', () => {
+    expect(predict(snapshot, input, sales)).toMatchObject({
+      status: 'estimate',
+      jod: 61176,
+      lowerJod: 45320,
+      upperJod: 82579,
+      typicalLowerJod: 55354,
+      typicalUpperJod: 67610,
+      coveragePercent: 80,
+      typicalCoveragePercent: 51,
+      maeJod: 2400,
+      tested: 30,
+      totalTestRows: 40,
+      similarCount: 5,
+      similarScope: 'matching',
+      similarLowerJod: 45000,
+      similarUpperJod: 55000,
+    });
+    expect(predict(snapshot, { ...input, areaSqm: 70 }).jod).toBe(40000);
+    expect(predict(snapshot, { ...input, areaSqm: 120 }).jod).toBe(72000);
+  });
+
+  it('uses adjacent prices even for flat sections and handles a single supported size', () => {
+    const single = structuredClone(snapshot);
+    const prices = single.models.sale!.basicSale!.curves['Test|2|new'];
+    prices[11] = prices[10];
+    expect(predict(single, input).jod).toBe(60000);
+    Object.assign(single.models.sale!.segments.Test, {
+      minArea: 100,
+      maxArea: 100,
+    });
+    expect(predict(single, input).jod).toBe(40000);
+  });
+
+  it('treats nulls as missing and routes every learned detail to the standard model', () => {
+    const rich = structuredClone(snapshot);
+    const sale = rich.models.sale!;
+    sale.extras = {};
+    for (const [key, value] of [
+      ['floor', 'ground'],
+      ['bathrooms', '2'],
+      ['facing', 'east'],
+      ['furnished', 'no'],
+      ['outdoor', 'no'],
+    ]) {
+      sale.extras[key] = [value];
+      sale.weights[key + ':' + value] = Math.log(1.1);
+      expect(predict(rich, { ...input, [key]: null }).jod).toBe(61176);
+      expect(predict(rich, { ...input, [key]: value })).toMatchObject({
+        jod: 55000,
+        lowerJod: 45030,
+        upperJod: 67178,
+        maeJod: 3200,
+        coveragePercent: 70,
+      });
+    }
+  });
+
+  it('falls back to the legacy price and evidence for invalid profiles and curves', () => {
+    const metrics = basicSale.metrics;
+    const invalidCurves = [
+      curve.slice(1),
+      [...curve, 74000],
+      [0, ...curve.slice(1)],
+      [...curve.slice(0, 16), 80000.5],
+      [...curve.slice(0, 16), 69000],
+      [...curve.slice(0, 16), Number.MAX_SAFE_INTEGER + 1],
+    ];
+    for (const override of [
+      { version: 2 },
+      { metrics: null },
+      { radius: Number.NaN },
+      { radius: 709 },
+      { typicalRadius: 0 },
+      { typicalRadius: 0.3 },
+      { metrics: { ...metrics, maeJod: metrics.baselineMaeJod } },
+      { metrics: { ...metrics, supported: 29 } },
+      { metrics: { ...metrics, testRows: 41 } },
+      { metrics: { ...metrics, typicalCoveragePercent: undefined } },
+      { metrics: { ...metrics, typicalCoveragePercent: Number.NaN } },
+      { metrics: { ...metrics, typicalCoveragePercent: 81 } },
+      { curves: null },
+      { curves: { 'Test|3|new': curve } },
+      ...invalidCurves.map((prices) => ({ curves: { 'Test|2|new': prices } })),
+    ]) {
+      const sale = {
+        ...s.models.sale!,
+        basicSale: { ...basicSale, ...override },
+      };
+      expect(predict({ ...s, models: { sale } }, input)).toEqual(
+        predict(s, input),
+      );
+    }
+  });
+
+  it('preserves model, comparable and input eligibility and area rent', () => {
+    const weak = structuredClone(snapshot);
+    weak.models.sale!.metrics.supported = 19;
+    expect(predict(weak, input).status).toBe('insufficient_data');
+    const overflow = structuredClone(snapshot);
+    overflow.models.sale!.weights.bias = 709;
+    expect(predict(overflow, input).status).toBe('insufficient_data');
+    expect(predict(snapshot, input, sales.slice(1)).status).toBe(
+      'insufficient_data',
+    );
+    for (const detail of [{ areaSqm: 69 }, { areaSqm: 121 }, { floor: 'roof' }])
+      expect(predict(snapshot, { ...input, ...detail }).status).toBe(
+        'insufficient_data',
+      );
+    const reference = { ...input, mode: 'reference' as const, areaSqm: 110 };
+    expect(predict(snapshot, reference, sales)).toEqual(
+      predict(s, reference, sales),
+    );
+    expect(availableAreas(snapshot, sales)).toEqual(availableAreas(s, sales));
+  });
+});
+
+describe('sale estimates with partial details', () => {
+  const standard = structuredClone(s);
+  const sale = standard.models.sale!;
+  sale.extras = {
+    floor: ['ground'],
+    bathrooms: ['2'],
+    furnished: ['no'],
+    facing: ['east'],
+    outdoor: ['yes'],
+  };
+  for (const [key, [value]] of Object.entries(sale.extras))
+    sale.weights[key + ':' + value] = 0;
+  const weights = {
+    ...sale.weights,
+    'floor:ground': Math.log(1.2),
+    outdoorSize: 0,
+  };
+  const metrics = { ...basicSale.metrics, supported: 24, testRows: 31 };
+  const profile = {
+    version: 1 as const,
+    radius: 0.3,
+    typicalRadius: 0.1,
+    metrics,
+    weights,
+  };
+  const key = 'floor+furnished+facing+outdoor';
+  const details = {
+    ...input,
+    outdoor: 'yes',
+    furnished: 'no',
+    facing: 'east',
+    floor: 'ground',
+  };
+  const snapshot = structuredClone(standard);
+  snapshot.models.sale!.basicSale = basicSale;
+  snapshot.models.sale!.partialSale = {
+    [key]: profile,
+    floor: {
+      ...profile,
+      weights: { ...s.models.sale!.weights, 'floor:ground': Math.log(1.3) },
+    },
+    'floor+bathrooms': profile,
+  };
+
+  it('calibrates bathroom forms without substituting another price', () => {
+    const rich = structuredClone(snapshot);
+    rich.models.sale!.saleRanges = { 'floor+bathrooms': { ...profile } };
+    const ask = { ...input, bathrooms: '2', floor: 'ground' };
+    expect(predict(rich, ask)).toMatchObject({
+      jod: predict(standard, ask).jod,
+      maeJod: metrics.maeJod,
+      tested: 24,
+      totalTestRows: 31,
+      typicalCoveragePercent: metrics.typicalCoveragePercent,
+    });
+    const other = { ...ask, facing: 'east' };
+    expect(predict(rich, other)).toEqual(predict(standard, other));
+    rich.models.sale!.saleRanges['floor+bathrooms'].radius = 0;
+    expect(predict(rich, ask)).toEqual(predict(standard, ask));
+  });
+
+  it('uses exactly the supplied fields in model order with their own evidence', () => {
+    expect(predict(snapshot, details)).toMatchObject({
+      jod: 60000,
+      maeJod: 2400,
+      tested: 24,
+      totalTestRows: 31,
+      lowerJod: 44449,
+      upperJod: 80992,
+      coveragePercent: 80,
+      typicalLowerJod: 54290,
+      typicalUpperJod: 66311,
+      typicalCoveragePercent: 51,
+    });
+    const floor = { ...input, floor: 'ground' };
+    const omitted: Record<string, null> = { facing: null, bathrooms: null };
+    expect(predict(snapshot, { ...floor, ...omitted }).jod).toBe(65000);
+    for (const extra of [{ bathrooms: '2' }, { outdoor: 'yes' }]) {
+      const ask = { ...floor, ...extra };
+      expect(predict(snapshot, ask)).toEqual(predict(standard, ask));
+    }
+    expect(predict(snapshot, { ...floor, floor: 'roof' }).status).toBe(
+      'insufficient_data',
+    );
+    expect(predict(snapshot, details, []).status).toBe('insufficient_data');
+    expect(predict(snapshot, input).jod).toBe(61176);
+  });
+
+  it('selects each of the 15 nonempty subsets without bathrooms', () => {
+    const all = structuredClone(standard);
+    const fields = ['floor', 'furnished', 'facing', 'outdoor'] as const;
+    const model = all.models.sale!;
+    model.partialSale = {};
+    for (let mask = 1; mask < 16; mask++) {
+      const subset = fields.filter((_, index) => mask & (1 << index));
+      const extras = Object.fromEntries(
+        subset.map((name) => [name, details[name]]),
+      );
+      model.partialSale[subset.join('+')] = {
+        ...profile,
+        weights: { ...weights, 'floor:ground': 0, bias: Math.log(500 + mask) },
+      };
+      expect(predict(all, { ...input, ...extras }).jod).toBe(
+        100 * (500 + mask),
+      );
+    }
+  });
+
+  it('falls back for incomplete coefficients, invalid evidence or unsafe prices', () => {
+    for (const override of [
+      { version: 0 },
+      { weights: null },
+      { typicalRadius: -1 },
+      { metrics: { ...metrics, supported: 31 } },
+      { metrics: { ...metrics, testRows: 41 } },
+      { metrics: { ...metrics, supported: 19 } },
+      { weights: { ...weights, bias: 709 } },
+      ...[
+        'bias',
+        'area',
+        'condition:new',
+        'district:Test',
+        'rooms:2',
+        'floor:ground',
+        'facing:east',
+        'furnished:no',
+        'outdoor:yes',
+        'outdoorSize',
+      ].map((name) => ({ weights: { ...weights, [name]: undefined } })),
+    ]) {
+      const partialSale = { [key]: { ...profile, ...override } };
+      const candidate = {
+        ...standard,
+        models: { sale: { ...sale, partialSale } },
+      };
+      expect(predict(candidate, details)).toEqual(predict(standard, details));
+    }
+  });
+});
+
 test('apartment total and empirical range stay distinct from rent', () => {
   expect(predict(s, input)).toMatchObject({
     status: 'estimate',
@@ -119,6 +402,7 @@ test('rental evidence must include a strictly later, supported evaluation', () =
     calibration: 25,
     observationDates: 3,
     metrics: { ...sale.metrics, calibrationUsed: 23 },
+    basicSale: { ...basicSale, curves: { 'Test|2|furnished': curve } },
     laterHoldout: {
       ...sale.metrics,
       fromDate: '2026-11-02',

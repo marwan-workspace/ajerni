@@ -24,8 +24,8 @@ def partition(homes):
     return training, test
 
 
-def runtime_predictions(model, training, test):
-    payload = dict(model=model, training=[[*r[:5], r[7]] for r in training],
+def runtime_predictions(model, training, test, *, evidence=False):
+    payload = dict(model=model, evidence=evidence, training=[[*r[:5], r[7]] for r in training],
                    queries=[[*r[:4], r[7]] for r in test])
     command = ['node', str(Path(__file__).with_name('audit-runtime.mjs'))]
     result = subprocess.run(command, input=json.dumps(payload, allow_nan=False).encode(),
@@ -51,7 +51,10 @@ def audit(model, homes):
                 for n, group in neighborhoods.items()}
     errors, baseline_errors, gaps, percentages = [], [], [], []
     scopes = Counter()
-    answers = runtime_predictions(model, training, test)
+    # Replay the original fit independently. prepare_basic_sale verifies routing
+    # and ranges for the additional profiles, including as-listed inputs.
+    base = {k: v for k, v in model.items() if k not in ('basicSale', 'partialSale', 'saleRanges')}
+    answers = runtime_predictions(base, training, test)
     for r, (rounded, scope) in zip(test, answers, strict=True):
         if unsupported_reason(r, segments):
             if rounded is not None:

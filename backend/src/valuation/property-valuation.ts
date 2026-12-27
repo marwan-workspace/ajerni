@@ -131,13 +131,28 @@ interface Evaluation {
   coveragePercent: number;
   typicalCoveragePercent?: number;
 }
-interface Model {
-  kind: 'sale' | 'rent';
-  asOf: string;
+interface PriceRange {
   metrics: Evaluation;
-  laterHoldout?: Evaluation;
   radius: number;
   typicalRadius?: number;
+}
+interface SaleProfile extends PriceRange {
+  version: 1;
+  typicalRadius: number;
+}
+interface BasicSale extends SaleProfile {
+  curves: Record<string, number[]>;
+}
+interface PartialSale extends SaleProfile {
+  weights: Record<string, number>;
+}
+interface Model extends PriceRange {
+  kind: 'sale' | 'rent';
+  asOf: string;
+  laterHoldout?: Evaluation;
+  basicSale?: BasicSale;
+  partialSale?: Record<string, PartialSale>;
+  saleRanges?: Record<string, SaleProfile>;
   weights: Record<string, number>;
   extras?: Record<string, string[]>;
   segments: Record<
@@ -373,7 +388,7 @@ export function availableAreas(s: unknown, sales?: unknown): MarketArea[] {
 }
 
 // Only for snapshots that measured the tighter range on their test ads.
-function likelyRange(m: Model, price: number) {
+function likelyRange(m: PriceRange, price: number) {
   const radius = m.typicalRadius;
   const percent = m.metrics.typicalCoveragePercent;
   if (
@@ -414,6 +429,117 @@ function knownExtras(m: Model, input: MarketInput): boolean {
     const value = input[key];
     return value == null || !!m.extras?.[key]?.includes(value);
   });
+}
+
+function weightedPrice(w: Record<string, number>, input: MarketInput) {
+  return (
+    detailFactor(w, input) *
+    Math.exp(
+      w.bias +
+        w['district:' + input.neighborhood] +
+        w['rooms:' + input.bedrooms],
+    )
+  );
+}
+
+// Optional profiles have separate calibration. Partial details can restrict
+// evaluation to the ads where all supplied fields were observed.
+function validSaleProfile(
+  profile: unknown,
+  parent: Evaluation,
+): profile is SaleProfile {
+  if (
+    !record(profile) ||
+    profile.version !== 1 ||
+    !evaluated(profile.metrics) ||
+    profile.metrics.supported > parent.supported ||
+    profile.metrics.testRows > parent.testRows ||
+    typeof profile.radius !== 'number' ||
+    !Number.isFinite(profile.radius) ||
+    typeof profile.typicalRadius !== 'number' ||
+    !(profile.typicalRadius > 0 && profile.typicalRadius < profile.radius)
+  )
+    return false;
+  const typical = profile.metrics.typicalCoveragePercent;
+  return (
+    typeof typical === 'number' &&
+    typical >= 0 &&
+    typical <= profile.metrics.coveragePercent
+  );
+}
+
+function curvePrice(curves: BasicSale['curves'], m: Model, input: MarketInput) {
+  const { neighborhood, bedrooms, condition, areaSqm } = input;
+  const key = `${neighborhood}|${bedrooms}|${condition}`;
+  const curve = curves[key];
+  if (!Array.isArray(curve) || curve.length !== 17) return;
+  let previous = 1;
+  for (const point of curve) {
+    if (!count(point, previous)) return;
+    previous = point;
+  }
+
+  // The knots are spaced uniformly in log area. Prices are in whole JOD.
+  const { minArea, maxArea } = m.segments[neighborhood];
+  const position =
+    minArea === maxArea
+      ? 0
+      : (Math.log(areaSqm! / minArea) / Math.log(maxArea / minArea)) * 16;
+  const x = Math.max(0, Math.min(16, position));
+  const i = Math.floor(x);
+  return curve[i] + (curve[Math.ceil(x)] - curve[i]) * (x - i);
+}
+
+// Never drop a supplied field to match a different profile. An absent or
+// invalid match leaves the standard price and all its evidence intact.
+function saleEstimate(m: Model, input: MarketInput, standardPrice: number) {
+  if (input.mode !== 'sale') return;
+  const keys = extraKeys.filter((key) => input[key] != null);
+  let profile: SaleProfile;
+  let price: number | undefined;
+  if (!keys.length) {
+    const basic = m.basicSale;
+    if (
+      !validSaleProfile(basic, m.metrics) ||
+      basic.metrics.supported !== m.metrics.supported ||
+      basic.metrics.testRows !== m.metrics.testRows ||
+      !record(basic.curves)
+    )
+      return;
+    profile = basic;
+    price = curvePrice(basic.curves, m, input);
+  } else if (input.bathrooms != null) {
+    if (!record(m.saleRanges)) return;
+    const range = m.saleRanges[keys.join('+')];
+    if (!validSaleProfile(range, m.metrics)) return;
+    profile = range;
+    price = standardPrice;
+  } else {
+    if (!record(m.partialSale)) return;
+    const partial = m.partialSale[keys.join('+')];
+    if (!validSaleProfile(partial, m.metrics) || !record(partial.weights))
+      return;
+    const w = partial.weights;
+    const required = [
+      'bias',
+      'area',
+      'district:' + input.neighborhood,
+      'rooms:' + input.bedrooms,
+      'condition:' + input.condition,
+      ...keys.map((key) => key + ':' + input[key]),
+    ];
+    if (input.outdoor === 'yes') required.push('outdoorSize');
+    if (!required.every((key) => Number.isFinite(w[key]))) return;
+    profile = partial;
+    price = weightedPrice(w, input);
+  }
+  if (
+    price === undefined ||
+    price < 1 ||
+    !Number.isFinite(price * Math.exp(profile.radius))
+  )
+    return;
+  return { price, profile };
 }
 
 // shortcut: assumes details move rent as they move sale prices; replace with
@@ -508,22 +634,24 @@ export function predict(
     !(mode === 'rent' ? furnishings : ages).includes(condition)
   )
     return empty;
-  const w = m.weights;
   if (!knownExtras(m, input)) return empty;
-  const price =
-    detailFactor(w, input) *
-    Math.exp(w.bias + w['district:' + neighborhood] + w['rooms:' + bedrooms]);
+  const standardPrice = weightedPrice(m.weights, input);
   // With listings at hand, a home unlike any of them gets no price.
   const similar = mode === 'sale' ? similarHomes(sales, input) : undefined;
   if (mode === 'sale' && Array.isArray(sales) && !similar) return empty;
-  const factor = Math.exp(m.radius);
-  if (!Number.isFinite(price * factor) || price < 1) return empty;
+  if (!Number.isFinite(standardPrice * Math.exp(m.radius)) || standardPrice < 1)
+    return empty;
+  const { price, profile } = saleEstimate(m, input, standardPrice) ?? {
+    price: standardPrice,
+    profile: m,
+  };
+  const factor = Math.exp(profile.radius);
   // Rent has a mandatory later, disjoint evaluation. Keep asOf tied
   // to the development snapshot, which supplied the actual coefficients.
-  const evidence = mode === 'rent' ? m.laterHoldout : m.metrics;
+  const evidence = mode === 'rent' ? m.laterHoldout : profile.metrics;
   if (!evidence) return empty;
   const { maeJod, supported, testRows, coveragePercent } = evidence;
-  const likely = likelyRange(m, price);
+  const likely = likelyRange(profile, price);
   return {
     status: 'estimate',
     mode,

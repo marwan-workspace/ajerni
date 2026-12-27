@@ -7,7 +7,8 @@ import random
 import statistics as stats
 import json
 
-from train import TEST_FROM, read_rows, estimate_jod, unsupported_reason
+from basic_sale import price as predict_price, profile_for
+from train import TEST_FROM, read_rows, unsupported_reason
 
 
 def profile(row):
@@ -63,11 +64,12 @@ def compare(original, new, model):
         if r[0] not in medians:
             raise ValueError('Supported neighborhood missing from training data')
         baseline.append(abs(medians[r[0]] * r[1] - r[4]))
-        estimate = estimate_jod(r, model['weights'])
+        fitted = profile_for(model, r)
+        estimate = predict_price(fitted, model['segments'], r)
         price = r[4]
         errors.append(abs(estimate - price))
         ratios.append(errors[-1] / price)
-        covered += abs(math.log(estimate / price)) <= model['radius']
+        covered += abs(math.log(estimate / price)) <= fitted['radius']
     result = dict(rows=len(new), supported=len(errors), excluded=dict(reasons),
                   smallSample=len(errors) < 20)
     if errors:
