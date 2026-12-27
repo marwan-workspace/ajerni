@@ -20,12 +20,17 @@ class AppColors {
   static const Color rustText = Color(0xFF5E5A4E);
   static const Color diamond = Color(0xFF7A8A58);
   static const Color border = Color(0xFFE3E3E0);
+
+  /// Outline of fields and checkboxes: 3:1 on white, so people can see where
+  /// to type. [border] is only for quiet card edges.
+  static const Color inputBorder = Color(0xFF8F8A7A);
   static const Color divider = Color(0xFFECECE8);
   static const Color segmentBg = Color(0xFFF0EFEA);
   static const Color textMain = Color(0xFF1F2A24);
   static const Color textMuted = Color(0xFF5E5A4E);
   static const Color textBody = Color(0xFF3F4A42);
-  static const Color navInactive = Color(0xFF766F5C);
+  // Dark enough for 12 px labels on the sand navigation pill (over 4.5:1).
+  static const Color navInactive = Color(0xFF5E5A4E);
   static const Color badgeDot = Color(0xFFFF3B30);
   static const Color star = Color(0xFFD9A441);
 

@@ -316,7 +316,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
         body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 140),
+            padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 188),
             children: [
               header,
               const SizedBox(height: 28),
@@ -355,7 +355,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 140),
+          padding: const EdgeInsets.fromLTRB(AppDimens.screenPadding, 24, AppDimens.screenPadding, 188),
           children: [
             header,
             const SizedBox(height: 6),

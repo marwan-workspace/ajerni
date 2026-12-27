@@ -195,6 +195,9 @@ class SegmentedToggle extends StatelessWidget {
         children: List.generate(labels.length, (i) {
           final selected = i == selectedIndex;
           return Flexible(
+            // Longer labels get more of the width, so one does not wrap while
+            // its neighbor has room to spare. The 6 stands for the padding.
+            flex: labels[i].length + 6,
             child: Semantics(
               button: true,
               selected: selected,
@@ -203,14 +206,11 @@ class SegmentedToggle extends StatelessWidget {
                 onTap: () => onChanged(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  constraints: const BoxConstraints(minHeight: 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   decoration: BoxDecoration(
                     color: selected ? AppColors.green : Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: selected
-                        ? [BoxShadow(color: AppColors.green.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))]
-                        : null,
                   ),
                   child: Text(
                     labels[i],

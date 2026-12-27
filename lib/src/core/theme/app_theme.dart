@@ -27,6 +27,7 @@ class AppTheme {
 
   static ThemeData build(Locale locale) {
     final fontFamily = AppFonts.forLocale(locale);
+    final fallback = AppFonts.fallbackFor(fontFamily);
     final typography = AppTextStyles(fontFamily);
 
     return ThemeData(
@@ -48,12 +49,13 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
+          fontFamilyFallback: fallback,
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: AppColors.textMain,
         ),
       ),
-      textTheme: Typography.material2021().black.apply(fontFamily: fontFamily),
+      textTheme: Typography.material2021().black.apply(fontFamily: fontFamily, fontFamilyFallback: fallback),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.rust,
@@ -76,11 +78,11 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(color: AppColors.inputBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
-          borderSide: const BorderSide(color: AppColors.green, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.green, width: 2),
         ),
       ),
       dividerColor: AppColors.divider,
@@ -88,7 +90,7 @@ class AppTheme {
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? AppColors.green : Colors.transparent,
         ),
-        side: const BorderSide(color: AppColors.border, width: 1.5),
+        side: const BorderSide(color: AppColors.inputBorder, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       dialogTheme: DialogThemeData(
