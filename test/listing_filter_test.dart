@@ -77,7 +77,7 @@ void main() {
 
   test('a map area keeps only the homes inside it and can be cleared', () {
     final home = _listing('x');
-    final (lat, lng) = listingCoordinates(home);
+    final (lat, lng) = listingCoordinates(home)!;
     MapArea around(double shift) =>
         (south: lat - 0.01 + shift, north: lat + 0.01 + shift, west: lng - 0.01, east: lng + 0.01);
     final here = ListingFilter(mapArea: around(0));

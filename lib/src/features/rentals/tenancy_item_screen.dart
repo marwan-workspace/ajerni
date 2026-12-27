@@ -10,6 +10,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_header.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import '../../data/repositories/inspection_photos_repository.dart';
@@ -55,6 +56,17 @@ class _TenancyItemScreenState extends ConsumerState<TenancyItemScreen> {
       }
     } catch (error) {
       if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Future<void> _check() async {
+    final shown = _data;
+    if (shown == null) return;
+    final item = await ref.connected(() => ref.read(tenancyRepositoryProvider).get(widget.area, widget.itemId));
+    // Something else, such as this person's own step, already showed newer data.
+    if (!mounted || _data != shown) return;
+    if (item.status != shown.item.status || item.events.length != shown.item.events.length) {
+      setState(() => _data = (item: item, contract: shown.contract));
     }
   }
 
@@ -114,7 +126,7 @@ class _TenancyItemScreenState extends ConsumerState<TenancyItemScreen> {
       if (item.scheduled != null) ('tenancyVisitLabel', formatMoment(context, item.scheduled!)),
       if (item.submittedAt != null) ('tenancySubmittedLabel', formatMoment(context, item.submittedAt!)),
     ];
-    return JourneyPage(
+    return LiveRefresh(onCheck: _check, child: JourneyPage(
       onRefresh: _load,
       header: JourneyHeader(
         title: context.t('tenancy_${widget.area.name}'),
@@ -223,7 +235,7 @@ class _TenancyItemScreenState extends ConsumerState<TenancyItemScreen> {
             ),
         ],
       ],
-    );
+    ));
   }
 }
 

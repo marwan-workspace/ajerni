@@ -4,12 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/notifications/push_notification_models.dart';
 import '../../core/providers/auth_controller.dart';
+import '../../core/providers/inbox_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../data/repositories/connected_inbox.dart';
 
 String _when(DateTime time) {
@@ -78,6 +80,19 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
         });
       }
     }
+  }
+
+  Future<void> _check() async {
+    if (_loading || _loadingMore || _errorKey != null) return;
+    final unreadOnly = _unreadOnly;
+    final page = await _call((inbox) => inbox.list(unreadOnly: unreadOnly));
+    if (!mounted || _loading || _loadingMore || unreadOnly != _unreadOnly) return;
+    final known = {for (final notice in _items) notice.id};
+    final fresh = [for (final notice in page.items) if (!known.contains(notice.id)) notice];
+    if (fresh.isEmpty) return;
+    setState(() => _items.insertAll(0, fresh));
+    // Read here, a notice would otherwise never reach the lists behind.
+    refreshJourney(ref);
   }
 
   Future<void> _loadPrefs() async {
@@ -252,7 +267,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       body: SafeArea(
         child: !connected
             ? EmptyState(icon: Icons.notifications_none, title: context.t('hubNotifications'), body: context.t('needsConnection'))
-            : ListView(
+            : LiveRefresh(onCheck: _check, child: ListView(
                 padding: const EdgeInsets.all(AppDimens.screenPadding),
                 children: [
                   Row(
@@ -292,7 +307,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       ),
                   ],
                 ],
-              ),
+              )),
       ),
     );
   }

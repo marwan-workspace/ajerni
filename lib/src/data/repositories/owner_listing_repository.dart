@@ -199,6 +199,14 @@ class OwnedDiscovery {
   OwnedDiscovery withAmenities(List<String> next) =>
       OwnedDiscovery(neighborhood: neighborhood, amenities: next, latitudeE2: latitudeE2, longitudeE2: longitudeE2);
 
+  /// Moves the home; the old pin goes with the old place.
+  OwnedDiscovery withPlace(String? area, ({int latitudeE2, int longitudeE2})? pin) => OwnedDiscovery(
+    neighborhood: area,
+    amenities: amenities,
+    latitudeE2: pin?.latitudeE2,
+    longitudeE2: pin?.longitudeE2,
+  );
+
   Map<String, Object?> toJson() => {
     'neighborhood': neighborhood,
     'amenities': amenities,

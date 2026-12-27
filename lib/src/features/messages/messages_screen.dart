@@ -13,6 +13,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/listing_skeleton.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../data/repositories/connected_messaging.dart';
 
@@ -64,6 +65,17 @@ class _ConnectedMessagesScreenState extends ConsumerState<ConnectedMessagesScree
     }
   }
 
+  /// A new conversation goes on top; older pages already read stay.
+  Future<void> _check() async {
+    if (_items == null || _loading || _loadingMore) return;
+    final page = await ref
+        .read(authControllerProvider.notifier)
+        .authenticated((account) => MessagingRepository(account).list());
+    if (!mounted || _loading || _loadingMore) return;
+    final newest = {for (final item in page.items) item.id};
+    setState(() => _items = [...page.items, for (final item in _items!) if (!newest.contains(item.id)) item]);
+  }
+
   Future<void> _loadMore() async {
     final cursor = _next;
     if (cursor == null || _loadingMore) return;
@@ -89,7 +101,7 @@ class _ConnectedMessagesScreenState extends ConsumerState<ConnectedMessagesScree
     return Scaffold(
       backgroundColor: AppColors.sand,
       appBar: GlassAppBar(title: context.t('navMessages')),
-      body: SafeArea(child: _body(context, myId)),
+      body: SafeArea(child: LiveRefresh(onCheck: _check, child: _body(context, myId))),
     );
   }
 

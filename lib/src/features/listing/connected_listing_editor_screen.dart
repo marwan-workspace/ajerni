@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/geo/listing_geo.dart';
+import '../../core/geo/place_names.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
@@ -54,6 +56,10 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
   final _description = TextEditingController();
   final _price = TextEditingController();
   final _area = TextEditingController();
+  /// The chosen Amman area, [_otherArea], or null while not chosen.
+  String? _place;
+  static const _otherArea = '';
+  String _savedCity = '';
   String? _propertyType;
   int? _bedrooms;
   int? _bathrooms;
@@ -66,6 +72,8 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
   bool _loading = false;
   bool _saving = false;
   Object? _loadFailed;
+
+  bool get _inAmman => placeName(_city.text, arabic: false) == 'Amman';
 
   String? get _effectiveId => widget.listingId ?? _createdId;
 
@@ -101,6 +109,9 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
         _bathrooms = specs.bathrooms;
         _area.text = specs.areaSqm?.toString() ?? '';
         _existingDiscovery = discovery;
+        final area = discovery.neighborhood;
+        _savedCity = placeName(listing.city, arabic: false);
+        _place = area == null ? null : placeName(area, arabic: false);
         _amenities = discovery.amenities.toSet();
         _loading = false;
       });
@@ -125,6 +136,10 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
     final price = parseJod(normalizeDecimalInput(_price.text));
     if (price == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('invalidPrice'))));
+      return;
+    }
+    if (_inAmman && _place == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('chooseHomeArea'))));
       return;
     }
     final rawArea = _area.text.trim();
@@ -166,7 +181,7 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
           await repo.update(id, draft);
         }
         await repo.saveSpecs(id, specs);
-        await repo.saveDiscovery(id, (_existingDiscovery ?? const OwnedDiscovery(amenities: [])).withAmenities(_amenities.toList()));
+        await repo.saveDiscovery(id, _discovery());
       });
       if (!mounted) return;
       ref.invalidate(ownedListingsProvider);
@@ -184,6 +199,41 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// Keeps the saved pin unless the home moved to another area or city.
+  OwnedDiscovery _discovery() {
+    final saved = _existingDiscovery ?? const OwnedDiscovery(amenities: []);
+    final next = saved.withAmenities(_amenities.toList());
+    final city = placeName(_city.text, arabic: false);
+    final area = !_inAmman || _place == _otherArea ? null : _place;
+    final savedArea = saved.neighborhood == null ? null : placeName(saved.neighborhood!, arabic: false);
+    if (city == _savedCity && (area == savedArea || !_inAmman) && saved.latitudeE2 != null) return next;
+    // Outside Amman the owner is not asked for an area, so a saved one stays.
+    final kept = !_inAmman && city == _savedCity ? saved.neighborhood : area;
+    return next.withPlace(kept, approximatePin(area: kept, city: city));
+  }
+
+  Widget _areaField(bool isAr) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: DropdownButtonFormField<String>(
+      key: const ValueKey('home-area'),
+      initialValue: _place,
+      isExpanded: true,
+      menuMaxHeight: 320,
+      decoration: InputDecoration(
+        labelText: context.t('homeAreaLabel'),
+        helperText: context.t('homeAreaHint'),
+        helperMaxLines: 2,
+        prefixIcon: const Icon(Icons.place_outlined),
+      ),
+      items: [
+        for (final name in {...ammanAreas, if (_place != null && _place != _otherArea) _place!})
+          DropdownMenuItem(value: name, child: Text(placeName(name, arabic: isAr))),
+        DropdownMenuItem(value: _otherArea, child: Text(context.t('homeAreaOther'))),
+      ],
+      onChanged: _saving ? null : (value) => setState(() => _place = value),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +259,7 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
         const SizedBox(height: 10),
         _field(context.t('titleLabel'), _title, icon: Icons.title_outlined),
         _field(context.t('cityLabel'), _city, icon: Icons.location_city_outlined),
+        if (_inAmman || _city.text.trim().isEmpty) _areaField(isAr),
         _field(context.t('addressLabel'), _address, icon: Icons.home_outlined, hint: context.t('addressLabelHint')),
         _field(context.t('descriptionLabel'), _description, maxLines: 4, icon: Icons.notes_outlined),
         const SizedBox(height: 20),

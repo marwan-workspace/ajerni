@@ -14,6 +14,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_header.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/lease_terms_fields.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
@@ -64,6 +65,30 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
     } catch (_) {
       // The page shows the failure itself.
     }
+  }
+
+  /// Reads again only once the other side approved, revised, signed or started
+  /// the agreement, so an unchanged page never moves.
+  Future<void> _check() async {
+    final shown = ref.read(rentalContractProvider(widget.contractId)).valueOrNull;
+    if (_busy || _pendingReview != null || shown == null) return;
+    final latest = await ref.connected(() => _repository.get(widget.contractId));
+    var changed = latest.status != shown.status || latest.versions.lastOrNull?.id != shown.versions.lastOrNull?.id;
+    if (!changed && latest.status == ContractStatus.draft && latest.versions.isNotEmpty) {
+      final id = (contract: widget.contractId, version: latest.versions.last.id);
+      final reviews = await ref.connected(() => _repository.reviews(id.contract, id.version));
+      if (!mounted) return;
+      final known = ref.read(contractReviewsProvider(id)).valueOrNull;
+      changed = known?.items.length != reviews.items.length || known?.frozenSha256 != reviews.frozenSha256;
+      if (!changed && reviews.frozenSha256 != null && simulatedSigningEnabled) {
+        final signed = await ref.connected(() => _repository.simulatedSigningStatus(id.contract, id.version));
+        if (!mounted) return;
+        changed = ref.read(signingStatusProvider(id)).valueOrNull != signed;
+      }
+    }
+    if (!changed || !mounted || _busy) return;
+    setState(() => _error = null);
+    await _refresh();
   }
 
   Future<void> _run(Future<void> Function() action, String Function(Object error) describe) async {
@@ -182,7 +207,7 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
         backgroundColor: AppColors.sand,
         body: SafeArea(child: ErrorState(message: context.t(contractErrorKey(error)), onRetry: _refresh)),
       ),
-      data: (contract) => _page(context, contract, actor),
+      data: (contract) => LiveRefresh(onCheck: _check, child: _page(context, contract, actor)),
     );
   }
 
