@@ -29,6 +29,7 @@ class ValuationScreen extends ConsumerStatefulWidget {
 
 class _ValuationScreenState extends ConsumerState<ValuationScreen> {
   final _size = TextEditingController();
+  final _submitKey = GlobalKey();
   List<Map<String, dynamic>> _areas = [];
   String? _mode, _district, _condition;
   int? _beds;
@@ -83,6 +84,7 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
 
   Future<void> _estimate() async {
     if (_busy) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _error = false;
       _result = null;
@@ -121,7 +123,20 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
     } catch (_) {
       if (mounted) _error = true;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        // The answer can start below the viewport. Its preceding button is already laid out.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final button = _submitKey.currentContext;
+          if (!mounted || button == null || _busy || (!_error && _result == null)) return;
+          Scrollable.ensureVisible(
+            button,
+            alignment: 0.05,
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 240),
+            curve: Curves.easeOut,
+          );
+        });
+      }
     }
   }
 
@@ -434,7 +449,11 @@ class _ValuationScreenState extends ConsumerState<ValuationScreen> {
                   ),
                 ],
                 const SizedBox(height: 18),
-                PrimaryButton(label: context.t('marketAction'), onPressed: !_busy && valid ? _estimate : null),
+                PrimaryButton(
+                  key: _submitKey,
+                  label: context.t('marketAction'),
+                  onPressed: !_busy && valid ? _estimate : null,
+                ),
               ],
             ],
             if (_busy)
