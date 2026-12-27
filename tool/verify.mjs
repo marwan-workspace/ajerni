@@ -51,6 +51,7 @@ function verifyBackend() {
   run(process.execPath, [
     '--test',
     'backend/scripts/inbox-delivery.test.mjs',
+    'backend/scripts/private-list.test.mjs',
     'backend/scripts/gp1-ai/photo-similarity.test.mjs',
   ]);
   npm('test', '--', '--runInBand');

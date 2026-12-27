@@ -9,6 +9,7 @@
 // clean) against the disposable local stack. Never prints tokens or passwords.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { containsPrivateItem } from './private-list.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -165,9 +166,7 @@ async function privateRead(path, token) {
   return response.json();
 }
 async function visible(path, token, id) {
-  const { items } = await privateRead(path, token);
-  assert.ok(Array.isArray(items), path);
-  return items.some((item) => item.id === id);
+  return containsPrivateItem(privateRead, path, token, id);
 }
 async function isolatedList(path, token, id) {
   assert.ok(id, path);
