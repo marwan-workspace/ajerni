@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The rental copilot reuses a validated source ranking for the same topic and focus instead of calling the provider again. The staff look-alike photo check compares small averages first and decodes photos in parallel, with the same matches as before, and a full cache no longer drops photos the current check still needs.
+
 25 December 2026 · [#149](https://github.com/marwan-workspace/ajerni/pull/149): sale estimates with a likely range, area rents that respond to home details, look-alike photo flags, and minimum and maximum filters. Homes for sale were removed from browsing. The map uses OpenStreetMap and needs no key. The demo build is now a profile build, which opens faster; release builds still refuse simulated signing and local HTTP. Unused desktop and web directories, the starter ZIP and two unused images were removed.
 
 Connected signup adds an Arabic and English test-data acknowledgment. Password recovery clears a spent code after an unsuccessful update and offers a safe next step when the response is lost. Both protected branches now allow solo merges through the five existing checks. [PR #96](https://github.com/marwan-workspace/ajerni/pull/96) integrated the dependency fixes into `main`.
