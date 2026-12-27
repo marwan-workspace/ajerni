@@ -34,6 +34,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   InboxPreferences? _prefs;
   bool _unreadOnly = false, _loading = true, _loadingMore = false;
   String? _errorKey;
+  int _revision = 0;
 
   AuthController get _auth => ref.read(authControllerProvider.notifier);
 
@@ -54,6 +55,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 
   Future<void> _load({bool more = false}) async {
+    _revision++;
     setState(() {
       if (more) {
         _loadingMore = true;
@@ -85,14 +87,17 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   Future<void> _check() async {
     if (_loading || _loadingMore || _errorKey != null) return;
     final unreadOnly = _unreadOnly;
+    final revision = _revision;
     final page = await _call((inbox) => inbox.list(unreadOnly: unreadOnly));
-    if (!mounted || _loading || _loadingMore || unreadOnly != _unreadOnly) return;
+    if (!mounted || _loading || _loadingMore || revision != _revision) return;
     final known = {for (final notice in _items) notice.id};
-    final fresh = [for (final notice in page.items) if (!known.contains(notice.id)) notice];
-    if (fresh.isEmpty) return;
-    setState(() => _items.insertAll(0, fresh));
+    final updated = mergeLivePage(_items, _next, page, (item) => item.id);
+    setState(() {
+      _items..clear()..addAll(updated.items);
+      _next = updated.nextCursor;
+    });
     // Read here, a notice would otherwise never reach the lists behind.
-    refreshJourney(ref);
+    if (page.items.any((notice) => !known.contains(notice.id))) refreshJourney(ref);
   }
 
   Future<void> _loadPrefs() async {
@@ -122,6 +127,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     try {
       final readAt = await _call((inbox) => inbox.markRead(notice.id));
       if (!mounted) return;
+      _revision++;
       setState(() {
         final i = _items.indexWhere((n) => n.id == notice.id);
         if (i >= 0) {
@@ -267,7 +273,11 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
       body: SafeArea(
         child: !connected
             ? EmptyState(icon: Icons.notifications_none, title: context.t('hubNotifications'), body: context.t('needsConnection'))
-            : LiveRefresh(onCheck: _check, child: ListView(
+            : LiveRefresh(onCheck: _check, onUnavailable: (_) => setState(() {
+                _items.clear();
+                _prefs = null;
+                _errorKey = 'inboxLoadFailed';
+              }), child: ListView(
                 padding: const EdgeInsets.all(AppDimens.screenPadding),
                 children: [
                   Row(

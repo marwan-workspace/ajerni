@@ -126,7 +126,10 @@ class _TenancyItemScreenState extends ConsumerState<TenancyItemScreen> {
       if (item.scheduled != null) ('tenancyVisitLabel', formatMoment(context, item.scheduled!)),
       if (item.submittedAt != null) ('tenancySubmittedLabel', formatMoment(context, item.submittedAt!)),
     ];
-    return LiveRefresh(onCheck: _check, child: JourneyPage(
+    return LiveRefresh(onCheck: _check, onUnavailable: (error) => setState(() {
+      _error = error;
+      _data = null;
+    }), child: JourneyPage(
       onRefresh: _load,
       header: JourneyHeader(
         title: context.t('tenancy_${widget.area.name}'),

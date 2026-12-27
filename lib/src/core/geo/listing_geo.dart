@@ -4,9 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../data/models/listing.dart';
 import 'place_names.dart';
 
-/// Approximate centroids for Amman neighborhoods used by mock listings and
-/// as a fallback when a backend listing has no mapPin. These are display
-/// approximations only, not exact addresses.
+/// Approximate centroids offered to owners who choose to share a pin.
 const Map<String, (double, double)> _areaCentroids = {
   'Al Jubeiha': (32.0186, 35.8734),
   'Khalda': (31.9960, 35.8400),
@@ -54,7 +52,8 @@ final ammanAreas = [
 /// Rough map pin for a chosen area, or for a city outside Amman. The backend
 /// only takes even hundredths of a degree, so no exact address is ever shown.
 ({int latitudeE2, int longitudeE2})? approximatePin({String? area, required String city}) {
-  final center = _areaCentroids[area] ?? _cityCentroids[placeName(city, arabic: false)];
+  final cityName = placeName(city, arabic: false);
+  final center = cityName == 'Amman' ? _areaCentroids[area] : _cityCentroids[cityName];
   if (center == null) return null;
   return (latitudeE2: (center.$1 * 50).round() * 2, longitudeE2: (center.$2 * 50).round() * 2);
 }
@@ -93,14 +92,12 @@ Future<(double, double)> currentOrFallbackLocation() async {
   }
 }
 
-/// Resolves display coordinates for a listing: real coordinates when the
-/// backend supplied them, otherwise the center of its area or city. Null when
-/// the place is unknown: such a home is never put somewhere it may not be.
+/// Only an explicitly published pin participates in map and radius searches.
 (double, double)? listingCoordinates(Listing listing) {
   if (listing.latitude != null && listing.longitude != null) {
     return (listing.latitude!, listing.longitude!);
   }
-  return _areaCentroids[listing.areaEn] ?? _cityCentroids[listing.cityEn];
+  return null;
 }
 
 /// Distance between a listing and a point, in kilometers. Null when the

@@ -32,6 +32,7 @@ const _home = {
 void main() {
   setUpAll(loadAppFonts);
   late List<String> calls;
+  late String actor;
 
   Future<ProviderContainer> open(WidgetTester tester, {String language = 'en', double scale = 1}) async {
     SharedPreferences.setMockInitialValues({'ajerni_locale': language});
@@ -41,13 +42,29 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     calls = [];
+    actor = 'me';
     http.Response json(Object body) => http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
     final client = MockClient((request) async {
       final path = request.url.path;
       calls.add('${request.method} $path${request.headers.keys.any((k) => k.toLowerCase() == 'authorization') ? ' signed' : ''}');
       if (path == '/auth/v1/token') return json({'access_token': 'a', 'refresh_token': 'r', 'expires_in': 3600});
       if (path.endsWith('/profiles/me')) {
-        return json({'id': 'me', 'full_name': 'Test Person', 'role': 'tenant', 'is_verified': false});
+        return json({'id': actor, 'full_name': 'Test Person', 'role': 'tenant', 'is_verified': false});
+      }
+      if (path.endsWith('/conversations/c1')) {
+        if (actor != 'me') return http.Response('', 403);
+        return json({
+          'id': 'c1', 'propertyId': 'home-1', 'inquirerId': 'me',
+          'ownerId': 'owner', 'createdAt': '2026-12-25T10:00:00Z',
+        });
+      }
+      if (path.endsWith('/conversations/c1/messages')) {
+        return json({
+          'items': [
+            {'id': 'm1', 'senderId': 'owner', 'body': 'Private reply', 'createdAt': '2026-12-25T10:00:00Z'},
+          ],
+          'nextCursor': null,
+        });
       }
       if (path.endsWith('/properties/home-1')) return json(_home);
       if (path.endsWith('/properties')) return json({'items': [_home], 'nextCursor': null});
@@ -137,6 +154,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(calls.where((call) => call.endsWith('signed')), isEmpty);
+  });
+
+  testWidgets('changing accounts discards a retained chat before the next poll', (tester) async {
+    final container = await open(tester);
+    final auth = container.read(authControllerProvider.notifier);
+    await auth.signIn('me@example.test', 'pw', role: UserRole.tenant);
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go('/conversation/c1');
+    await tester.pumpAndSettle();
+    expect(find.text('Private reply'), findsOneWidget);
+    actor = 'second';
+    await auth.signIn('second@example.test', 'pw', role: UserRole.tenant);
+    await tester.pumpAndSettle();
+    expect(find.text('Private reply'), findsNothing);
+    expect(calls.where((path) => path.endsWith('/conversations/c1/messages signed')), hasLength(1));
   });
 
   testWidgets('signing out ends looking around too', (tester) async {

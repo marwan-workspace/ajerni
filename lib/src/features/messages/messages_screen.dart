@@ -72,8 +72,11 @@ class _ConnectedMessagesScreenState extends ConsumerState<ConnectedMessagesScree
         .read(authControllerProvider.notifier)
         .authenticated((account) => MessagingRepository(account).list());
     if (!mounted || _loading || _loadingMore) return;
-    final newest = {for (final item in page.items) item.id};
-    setState(() => _items = [...page.items, for (final item in _items!) if (!newest.contains(item.id)) item]);
+    final updated = mergeLivePage(_items!, _next, page, (item) => item.id);
+    setState(() {
+      _items = updated.items;
+      _next = updated.nextCursor;
+    });
   }
 
   Future<void> _loadMore() async {
@@ -101,7 +104,14 @@ class _ConnectedMessagesScreenState extends ConsumerState<ConnectedMessagesScree
     return Scaffold(
       backgroundColor: AppColors.sand,
       appBar: GlassAppBar(title: context.t('navMessages')),
-      body: SafeArea(child: LiveRefresh(onCheck: _check, child: _body(context, myId))),
+      body: SafeArea(child: LiveRefresh(
+        onCheck: _check,
+        onUnavailable: (error) => setState(() {
+          _items = null;
+          _failed = error;
+        }),
+        child: _body(context, myId),
+      )),
     );
   }
 

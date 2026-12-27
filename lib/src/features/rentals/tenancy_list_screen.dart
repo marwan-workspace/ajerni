@@ -94,13 +94,18 @@ class _TenancyListScreenState extends ConsumerState<TenancyListScreen> {
     if (_busy || _contract == null) return;
     final page = await ref.connected(() => ref.read(tenancyRepositoryProvider).list(widget.area, widget.contractId));
     if (!mounted || _busy) return;
-    final newest = {for (final item in page.items) item.id};
-    final older = [for (final item in _items) if (!newest.contains(item.id)) item];
-    setState(() => _items
-      ..clear()
-      ..addAll(page.items)
-      ..addAll(older));
+    final updated = mergeLivePage(_items, _next, page, (item) => item.id);
+    setState(() {
+      _items..clear()..addAll(updated.items);
+      _next = updated.nextCursor;
+    });
   }
+
+  void _unavailable(Object error) => setState(() {
+    _error = error;
+    _items.clear();
+    _contract = null;
+  });
 
   Future<void> _open(String id) async {
     await context.push('/tenancy/${widget.area.name}/$id');
@@ -140,7 +145,7 @@ class _TenancyListScreenState extends ConsumerState<TenancyListScreen> {
             ? (_error == null
                   ? const LogoLoadingView()
                   : ErrorState(message: context.t(tenancyErrorKey(_error!)), onRetry: _load))
-            : LiveRefresh(onCheck: _check, child: RefreshIndicator(
+            : LiveRefresh(onCheck: _check, onUnavailable: _unavailable, child: RefreshIndicator(
                 onRefresh: _load,
                 color: AppColors.green,
                 child: ListView(

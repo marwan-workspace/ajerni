@@ -149,7 +149,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
           ),
         ),
       ),
-      data: (offer) => LiveRefresh(onCheck: _check, child: _page(context, offer, actor)),
+      data: (offer) => LiveRefresh(onCheck: _check, onUnavailable: (_) => _refresh(), child: _page(context, offer, actor)),
     );
   }
 

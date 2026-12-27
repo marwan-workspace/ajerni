@@ -79,12 +79,11 @@ class _ViewingsScreenState extends ConsumerState<ViewingsScreen> {
     if (_conversation == null || _loading || _loadingMore) return;
     final page = await ref.connected(() => ref.read(listingViewingsRepositoryProvider).list(widget.conversationId));
     if (!mounted || _loading || _loadingMore) return;
-    final newest = {for (final item in page.items) item.id};
-    final older = [for (final item in _items) if (!newest.contains(item.id)) item];
-    setState(() => _items
-      ..clear()
-      ..addAll(page.items)
-      ..addAll(older));
+    final updated = mergeLivePage(_items, _next, page, (item) => item.id);
+    setState(() {
+      _items..clear()..addAll(updated.items);
+      _next = updated.nextCursor;
+    });
   }
 
   Future<void> _more() async {
@@ -118,7 +117,7 @@ class _ViewingsScreenState extends ConsumerState<ViewingsScreen> {
             ? const LogoLoadingView()
             : _failed != null || conversation == null
             ? ErrorState(message: context.t('viewingLoadFailed'), onRetry: _load)
-            : LiveRefresh(onCheck: _check, child: RefreshIndicator(
+            : LiveRefresh(onCheck: _check, onUnavailable: (error) => setState(() => _failed = error), child: RefreshIndicator(
                 onRefresh: _load,
                 color: AppColors.green,
                 child: ListView(
@@ -211,7 +210,7 @@ class _ViewingScreenState extends ConsumerState<ViewingScreen> {
             ? ErrorState(message: context.t('inboxViewingUnavailable'), onRetry: _load)
             : viewing == null
             ? const LogoLoadingView()
-            : LiveRefresh(onCheck: _check, child: ListView(
+            : LiveRefresh(onCheck: _check, onUnavailable: (_) => setState(() => _failed = true), child: ListView(
                 padding: const EdgeInsets.all(AppDimens.screenPadding),
                 children: [
                   _ViewingCard(

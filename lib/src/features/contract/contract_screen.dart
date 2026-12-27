@@ -76,6 +76,9 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
     var changed = latest.status != shown.status || latest.versions.lastOrNull?.id != shown.versions.lastOrNull?.id;
     if (!changed && latest.status == ContractStatus.draft && latest.versions.isNotEmpty) {
       final id = (contract: widget.contractId, version: latest.versions.last.id);
+      // A historical selection watches its own reviews only. Reading an
+      // unwatched latest provider here would invalidate the page every poll.
+      if (_selected != null && _selected != id.version) return;
       final reviews = await ref.connected(() => _repository.reviews(id.contract, id.version));
       if (!mounted) return;
       final known = ref.read(contractReviewsProvider(id)).valueOrNull;
@@ -207,7 +210,7 @@ class _ContractScreenState extends ConsumerState<ContractScreen> {
         backgroundColor: AppColors.sand,
         body: SafeArea(child: ErrorState(message: context.t(contractErrorKey(error)), onRetry: _refresh)),
       ),
-      data: (contract) => LiveRefresh(onCheck: _check, child: _page(context, contract, actor)),
+      data: (contract) => LiveRefresh(onCheck: _check, onUnavailable: (_) => _refresh(), child: _page(context, contract, actor)),
     );
   }
 

@@ -14,6 +14,8 @@ Listing _listing(String id, {String area = 'Abdoun', num price = 500, int size =
   titleAr: 'شقة $id',
   areaEn: area,
   areaAr: area,
+  latitude: 31.94,
+  longitude: 35.88,
   cityEn: 'Amman',
   cityAr: 'عمّان',
   priceJod: price,

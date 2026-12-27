@@ -60,6 +60,7 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
   String? _place;
   static const _otherArea = '';
   String _savedCity = '';
+  bool _sharePin = false;
   String? _propertyType;
   int? _bedrooms;
   int? _bathrooms;
@@ -111,7 +112,8 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
         _existingDiscovery = discovery;
         final area = discovery.neighborhood;
         _savedCity = placeName(listing.city, arabic: false);
-        _place = area == null ? null : placeName(area, arabic: false);
+        _place = !_inAmman ? null : (area == null ? _otherArea : placeName(area, arabic: false));
+        _sharePin = discovery.latitudeE2 != null && discovery.longitudeE2 != null;
         _amenities = discovery.amenities.toSet();
         _loading = false;
       });
@@ -166,6 +168,8 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
       propertyType: _propertyType,
     );
 
+    // Capture all parts of the same draft before the first request.
+    final discovery = _discovery(sharePin: _sharePin);
     setState(() => _saving = true);
     try {
       final auth = ref.read(authControllerProvider.notifier);
@@ -181,7 +185,7 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
           await repo.update(id, draft);
         }
         await repo.saveSpecs(id, specs);
-        await repo.saveDiscovery(id, _discovery());
+        await repo.saveDiscovery(id, discovery);
       });
       if (!mounted) return;
       ref.invalidate(ownedListingsProvider);
@@ -200,17 +204,18 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
     }
   }
 
-  /// Keeps the saved pin unless the home moved to another area or city.
-  OwnedDiscovery _discovery() {
+  /// An area is searchable independently of public map sharing.
+  OwnedDiscovery _discovery({required bool sharePin}) {
     final saved = _existingDiscovery ?? const OwnedDiscovery(amenities: []);
     final next = saved.withAmenities(_amenities.toList());
     final city = placeName(_city.text, arabic: false);
     final area = !_inAmman || _place == _otherArea ? null : _place;
     final savedArea = saved.neighborhood == null ? null : placeName(saved.neighborhood!, arabic: false);
-    if (city == _savedCity && (area == savedArea || !_inAmman) && saved.latitudeE2 != null) return next;
-    // Outside Amman the owner is not asked for an area, so a saved one stays.
-    final kept = !_inAmman && city == _savedCity ? saved.neighborhood : area;
-    return next.withPlace(kept, approximatePin(area: kept, city: city));
+    final unchanged = city == _savedCity && (area == savedArea || !_inAmman);
+    final kept = unchanged ? saved.neighborhood : area;
+    if (!sharePin) return next.withPlace(kept, null);
+    if (unchanged && saved.latitudeE2 != null && saved.longitudeE2 != null) return next;
+    return next.withPlace(kept, approximatePin(area: area, city: city));
   }
 
   Widget _areaField(bool isAr) => Padding(
@@ -231,7 +236,10 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
           DropdownMenuItem(value: name, child: Text(placeName(name, arabic: isAr))),
         DropdownMenuItem(value: _otherArea, child: Text(context.t('homeAreaOther'))),
       ],
-      onChanged: _saving ? null : (value) => setState(() => _place = value),
+      onChanged: _saving ? null : (value) => setState(() {
+        if (_place != value) _sharePin = false;
+        _place = value;
+      }),
     ),
   );
 
@@ -260,6 +268,15 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
         _field(context.t('titleLabel'), _title, icon: Icons.title_outlined),
         _field(context.t('cityLabel'), _city, icon: Icons.location_city_outlined),
         if (_inAmman || _city.text.trim().isEmpty) _areaField(isAr),
+        if (_discovery(sharePin: true).latitudeE2 != null)
+          SwitchListTile(
+            key: const ValueKey('share-map-pin'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.t('shareMapPin')),
+            subtitle: Text(context.t('shareMapPinHint')),
+            value: _sharePin,
+            onChanged: _saving ? null : (value) => setState(() => _sharePin = value),
+          ),
         _field(context.t('addressLabel'), _address, icon: Icons.home_outlined, hint: context.t('addressLabelHint')),
         _field(context.t('descriptionLabel'), _description, maxLines: 4, icon: Icons.notes_outlined),
         const SizedBox(height: 20),
@@ -383,7 +400,10 @@ class _ConnectedListingEditorScreenState extends ConsumerState<_DraftEditor> {
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
-        onChanged: (_) => setState(() {}),
+        enabled: !_saving,
+        onChanged: (_) => setState(() {
+          if (controller == _city) _sharePin = false;
+        }),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,

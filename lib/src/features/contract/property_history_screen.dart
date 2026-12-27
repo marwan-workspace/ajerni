@@ -57,9 +57,15 @@ class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
       ref.connected(() => ref.read(contractReviewRepositoryProvider).propertyHistory(widget.contractId));
 
   Future<void> _check() async {
-    final shown = await _events;
+    final request = _events;
+    final shown = await request;
     final latest = await _load();
-    if (mounted && latest.length != shown.length) setState(() => _events = SynchronousFuture(latest));
+    if (!mounted || _events != request) return;
+    if (latest.length == shown.length && latest.indexed.every((entry) {
+      final (i, event) = entry;
+      return event.kind == shown[i].kind && event.recordedAt == shown[i].recordedAt;
+    })) return;
+    setState(() => _events = SynchronousFuture(latest));
   }
 
   void _reload() => setState(() {
@@ -71,7 +77,7 @@ class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
     backgroundColor: AppColors.sand,
     appBar: GlassAppBar(title: context.t('propertyHistoryTitle')),
     body: SafeArea(
-      child: LiveRefresh(onCheck: _check, child: FutureBuilder(
+      child: LiveRefresh(onCheck: _check, onUnavailable: (_) => _reload(), child: FutureBuilder(
         future: _events,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LogoLoadingView();
