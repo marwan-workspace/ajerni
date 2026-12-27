@@ -168,6 +168,40 @@ describe('photo similarity', () => {
     expect(reads.filter((hash) => hash === 'original')).toHaveLength(1);
   });
 
+  it('keeps a review intact across eviction by a concurrent reviewer', async () => {
+    const photo = await scene(4);
+    const copy = await sharp(photo).flop().png().toBuffer();
+    const cache = new Map<string, PhotoPrint | null>();
+    cache.set('original', await photoPrint(photo));
+    for (let i = 0; i < 998; i++) cache.set('blank' + i, null);
+    const review = (listings: Candidate[], overlap = false) =>
+      ({
+        rpc: async (name: string, args?: { p_hashes: string[] }) => {
+          if (name === 'list_photo_review_candidates')
+            return { data: listings, error: null };
+          if (overlap) {
+            expect(args!.p_hashes).toEqual(['copy']);
+            const other = review([listing('3', ['other1', 'other2'])]);
+            await similarPhotoSignals(other, [], cache);
+            expect(cache.has('original')).toBe(false);
+          }
+          return {
+            data: args!.p_hashes.map((hash) => ({
+              hash,
+              image: copy.toString('base64'),
+            })),
+            error: null,
+          };
+        },
+      }) as unknown as SupabaseClient;
+    const client = review(
+      [listing('1', ['original']), listing('2', ['copy'])],
+      true,
+    );
+    expect(await similarPhotoSignals(client, [], cache)).toHaveLength(1);
+    expect(cache.size).toBe(1000);
+  });
+
   it('needs two alike photos, or one plus matching details', async () => {
     const prints = new Map<string, PhotoPrint | null>([
       ['a', await photoPrint(await scene(1))],

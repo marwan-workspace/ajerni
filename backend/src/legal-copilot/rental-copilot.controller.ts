@@ -24,7 +24,7 @@ import {
 import { ApiErrorResponse } from '../http/api-error.filter';
 import { requireLocalSimulation } from '../supabase/local-simulated';
 import { SupabaseService } from '../supabase/supabase.service';
-import { matchTopic, needsRentalContext } from './rental-scope';
+import { matchTopic, needsRentalContext, type Query } from './rental-scope';
 import { citation, passages, type Language } from './rental-sources';
 import { rank } from './source-ranking';
 
@@ -66,11 +66,54 @@ export class RentalCopilotController {
   // The prompt holds only a fixed topic and focus, so a valid choice suits every
   // reader. At most one entry per pair. "none" and failures are asked again.
   private readonly rankings = new Map<string, string>();
+  private readonly pending = new Map<string, Promise<string | null | undefined>>();
 
   constructor(
     private readonly config: ConfigService,
     private readonly supabase: SupabaseService,
   ) {}
+
+  private async reserveAndRank(key: string, match: Query, actor: string) {
+    try {
+      const { data, error } = await this.supabase
+        .getAdminClient()
+        .rpc('ajerni_reserve_copilot_call', { p_actor: actor });
+      if (error) return;
+      // Only a denied reservation is specific to the caller.
+      if (data !== true) return null;
+      return await rank(key, match);
+    } catch {
+      // Keep local references available on provider or database failure.
+      return;
+    }
+  }
+
+  private async ranking(
+    key: string,
+    match: Query,
+    actor: string,
+  ): Promise<string | null | undefined> {
+    const prompt = `${match.topic}|${match.focus}`;
+    const cached = this.rankings.get(prompt);
+    if (cached) return cached;
+    const current = this.pending.get(prompt);
+    if (current) {
+      const result = await current;
+      if (result !== null) return result;
+      // The first reader had no allowance. Check this reader independently.
+      return this.ranking(key, match, actor);
+    }
+    const task = this.reserveAndRank(key, match, actor);
+    this.pending.set(prompt, task);
+    try {
+      const result = await task;
+      if (result && passages(match.topic).some((p) => p.id === result))
+        this.rankings.set(prompt, result);
+      return result;
+    } finally {
+      this.pending.delete(prompt);
+    }
+  }
 
   @Post('ask')
   @HttpCode(200)
@@ -98,21 +141,9 @@ export class RentalCopilotController {
         : unsupported;
     const selected = passages(match.topic);
     const key = this.config.get<string>('GEMINI_API_KEY')?.trim();
-    const prompt = `${match.topic}|${match.focus}`;
-    let first = key ? this.rankings.get(prompt) : undefined;
-    if (key && !first) {
-      try {
-        const { data, error } = await this.supabase
-          .getAdminClient()
-          .rpc('ajerni_reserve_copilot_call', { p_actor: req.user.id });
-        if (!error && data === true) first = await rank(key, match);
-      } catch {
-        // No provider retry or exception payload. Keep the verified local references.
-      }
-    }
+    const first = key ? await this.ranking(key, match, req.user.id) : undefined;
     if (first === 'none') return { ...unsupported, mode: 'gemini-ranked' };
     const best = selected.find((item) => item.id === first);
-    if (best) this.rankings.set(prompt, best.id);
     // A model can only reorder the locally eligible sources. Never omit a qualification.
     const ordered = best
       ? [best, ...selected.filter((item) => item !== best)]

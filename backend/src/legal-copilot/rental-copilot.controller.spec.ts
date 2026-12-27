@@ -391,6 +391,47 @@ describe('Jordanian rental copilot', () => {
     for (let i = 0; i < 3; i++) expect((await ask()).mode).toBe('local');
     expect(global.fetch).toHaveBeenCalledTimes(3);
   });
+  it('shares concurrent cold rankings without storing the question or actor', async () => {
+    const copilot = create();
+    jest.mocked(global.fetch).mockResolvedValueOnce(answer('{"id":"ordinary"}'));
+    const results = await Promise.all(
+      [request, { user: { id: 'other' } } as AuthenticatedRequest, request].map(
+        (actor) => copilot.ask(actor, { language: 'en', question }),
+      ),
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    for (const result of results) expect(result.mode).toBe('gemini-ranked');
+  });
+
+  it('does not apply a denied reservation to another concurrent reader', async () => {
+    const copilot = create();
+    const other = { user: { id: 'other' } } as AuthenticatedRequest;
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    jest.mocked(global.fetch).mockResolvedValueOnce(answer('{"id":"ordinary"}'));
+    const [denied, accepted] = await Promise.all([
+      copilot.ask(request, { language: 'en', question }),
+      copilot.ask(other, { language: 'en', question }),
+    ]);
+    expect(denied.mode).toBe('local');
+    expect(accepted.mode).toBe('gemini-ranked');
+    expect(rpc).toHaveBeenLastCalledWith('ajerni_reserve_copilot_call', {
+      p_actor: 'other',
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears a failed shared ranking so a later request can recover', async () => {
+    const copilot = create();
+    const send = () => copilot.ask(request, { language: 'en', question });
+    const results = await Promise.all([send(), send()]);
+    expect(results.map((r) => r.mode)).toEqual(['local', 'local']);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    jest.mocked(global.fetch).mockResolvedValueOnce(answer('{"id":"ordinary"}'));
+    expect((await send()).mode).toBe('gemini-ranked');
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('reuses a validated ranking for the same topic and focus, in either language', async () => {
     jest
       .mocked(global.fetch)

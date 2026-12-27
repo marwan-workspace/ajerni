@@ -167,21 +167,26 @@ export function duplicatePairs(
 }
 
 // Keyed by content hash, so an unchanged photo is read and decoded once.
-const cache = new Map<string, PhotoPrint | null>();
+const sharedCache = new Map<string, PhotoPrint | null>();
 
 export async function similarPhotoSignals(
   client: SupabaseClient,
   known: { first: { id: string }; second: { id: string } }[],
+  cache = sharedCache,
 ): Promise<Signal[]> {
   const listed = await client.rpc('list_photo_review_candidates');
   if (listed.error || !Array.isArray(listed.data))
     throwDataApiError(listed.error);
   const listings = listed.data as Candidate[];
   const needed = new Set(listings.flatMap((l) => l.photos));
-  const missing = [...needed].filter((hash) => !cache.has(hash));
-  // Make room without dropping a photo this request still compares.
-  if (cache.size + missing.length > 1000)
-    for (const hash of cache.keys()) if (!needed.has(hash)) cache.delete(hash);
+  // Another reviewer can evict shared entries while this request awaits reads.
+  const prints = new Map<string, PhotoPrint | null>();
+  const missing: string[] = [];
+  for (const hash of needed) {
+    const print = cache.get(hash);
+    if (print === undefined) missing.push(hash);
+    else prints.set(hash, print);
+  }
   for (let at = 0; at < missing.length; at += 20) {
     const read = await client.rpc('read_photo_review_images', {
       p_hashes: missing.slice(at, at + 20),
@@ -189,9 +194,12 @@ export async function similarPhotoSignals(
     if (read.error || !Array.isArray(read.data)) throwDataApiError(read.error);
     await Promise.all(
       (read.data as { hash: string; image: string }[]).map(async (row) => {
-        cache.set(row.hash, await photoPrint(Buffer.from(row.image, 'base64')));
+        const print = await photoPrint(Buffer.from(row.image, 'base64'));
+        prints.set(row.hash, print);
+        cache.set(row.hash, print);
+        if (cache.size > 1000) cache.delete(cache.keys().next().value!);
       }),
     );
   }
-  return duplicatePairs(listings, cache, known);
+  return duplicatePairs(listings, prints, known);
 }
