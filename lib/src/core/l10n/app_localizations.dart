@@ -18,6 +18,7 @@ class AppLocalizations {
   /// two, 3 to 10, and 11 or more.
   String count(String noun, int n) => t(
     '${noun}_${switch (n) {
+      0 when _map.containsKey('${noun}_zero') => 'zero',
       1 => 'one',
       2 => 'two',
       _ => switch (n % 100) {

@@ -209,6 +209,7 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                           labelText: context.t('emailCodesPassword'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
+                            tooltip: context.t(_obscurePassword ? 'showPassword' : 'hidePassword'),
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_outlined

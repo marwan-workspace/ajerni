@@ -222,6 +222,7 @@ class _ConnectedMyListingsScreenState extends ConsumerState<ConnectedMyListingsS
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        tooltip: context.t('addAListing'),
         backgroundColor: AppColors.rust,
         onPressed: () => _openEditor(),
         child: const Icon(Icons.add, color: Colors.white),
@@ -244,8 +245,10 @@ class _ConnectedMyListingsScreenState extends ConsumerState<ConnectedMyListingsS
     if (listings.isEmpty) {
       return EmptyState(
         icon: Icons.home_work_outlined,
-        title: context.t('noListingsOwnerYet'),
-        action: SecondaryButton(label: context.t('addAListing'), expand: false, onPressed: () => _openEditor()),
+        title: context.t(_statusFilter == null ? 'noListingsOwnerYet' : 'noListingsWithStatus'),
+        action: _statusFilter == null
+            ? SecondaryButton(label: context.t('addAListing'), expand: false, onPressed: () => _openEditor())
+            : null,
       );
     }
     final hasMore = _nextCursor != null;
@@ -395,7 +398,12 @@ class _OwnedListingCard extends StatelessWidget {
                   child: SizedBox(
                     width: 76,
                     height: 76,
-                    child: ListingImagePlaceholder(variant: variant, height: 76, photoUrl: photoUrl),
+                    child: ListingImagePlaceholder(
+                      variant: variant,
+                      height: 76,
+                      photoUrl: photoUrl,
+                      photoAsset: fallbackListingPhotoAsset(listing.id),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),

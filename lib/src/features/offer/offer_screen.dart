@@ -13,6 +13,7 @@ import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_header.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/lease_terms_fields.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
@@ -63,6 +64,15 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
     } catch (_) {
       // The page shows the failure itself.
     }
+  }
+
+  Future<void> _check() async {
+    final shown = ref.read(rentalOfferProvider(widget.offerId)).valueOrNull;
+    if (_busy || _pending != null || shown == null) return;
+    final latest = await ref.connected(() => ref.read(rentalOffersRepositoryProvider).get(widget.offerId));
+    if (!mounted || _busy || (latest.revision == shown.revision && latest.status == shown.status)) return;
+    setState(() => _error = null);
+    await _refresh();
   }
 
   Future<void> _send(RentalOfferCommand command) async {
@@ -139,7 +149,7 @@ class _OfferScreenState extends ConsumerState<OfferScreen> {
           ),
         ),
       ),
-      data: (offer) => _page(context, offer, actor),
+      data: (offer) => LiveRefresh(onCheck: _check, onUnavailable: (_) => _refresh(), child: _page(context, offer, actor)),
     );
   }
 

@@ -43,9 +43,7 @@ class Listing {
   /// [photoAsset] when present; falls back cleanly on error.
   final String? photoUrl;
 
-  /// Coarse coordinates (backend sends a privacy-snapped mapPin). Null when
-  /// the source listing has none; map/radius code falls back to a
-  /// neighborhood centroid lookup in that case.
+  /// Public, approximate coordinates. Null when the owner has no shared pin.
   final double? latitude;
   final double? longitude;
 

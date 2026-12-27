@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// Stand-in for listing photography until real photos exist: an editorial
 /// skyline illustration (soft sky gradient, glow, layered gradient arches
@@ -67,11 +69,17 @@ class ListingImagePlaceholder extends StatelessWidget {
 
     Widget assetOrIllustration() {
       if (photoAsset == null) return illustration;
-      return Image.asset(
+      final photo = Image.asset(
         photoAsset!,
         fit: BoxFit.cover,
         cacheWidth: cacheWidth,
         errorBuilder: (context, error, stackTrace) => illustration,
+      );
+      if ((height ?? 0) < 80) return photo;
+      // A bundled picture is never this home's own, so it says so.
+      return Stack(
+        fit: StackFit.expand,
+        children: [photo, const PositionedDirectional(bottom: 10, start: 10, child: _SampleLabel())],
       );
     }
 
@@ -113,6 +121,23 @@ class ListingImagePlaceholder extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SampleLabel extends StatelessWidget {
+  const _SampleLabel();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(999)),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      child: Text(
+        context.t('samplePhoto'),
+        style: context.type.chip.copyWith(color: Colors.white, fontSize: 11),
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+      ),
+    ),
+  );
 }
 
 class _Palette {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +10,7 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/contract_review_repository.dart';
 
@@ -54,6 +56,18 @@ class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
   Future<List<PropertyHistoryEvent>> _load() =>
       ref.connected(() => ref.read(contractReviewRepositoryProvider).propertyHistory(widget.contractId));
 
+  Future<void> _check() async {
+    final request = _events;
+    final shown = await request;
+    final latest = await _load();
+    if (!mounted || _events != request) return;
+    if (latest.length == shown.length && latest.indexed.every((entry) {
+      final (i, event) = entry;
+      return event.kind == shown[i].kind && event.recordedAt == shown[i].recordedAt;
+    })) return;
+    setState(() => _events = SynchronousFuture(latest));
+  }
+
   void _reload() => setState(() {
     _events = _load();
   });
@@ -63,7 +77,7 @@ class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
     backgroundColor: AppColors.sand,
     appBar: GlassAppBar(title: context.t('propertyHistoryTitle')),
     body: SafeArea(
-      child: FutureBuilder(
+      child: LiveRefresh(onCheck: _check, onUnavailable: (_) => _reload(), child: FutureBuilder(
         future: _events,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const LogoLoadingView();
@@ -91,7 +105,7 @@ class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
             ],
           );
         },
-      ),
+      )),
     ),
   );
 }
