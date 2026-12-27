@@ -10,6 +10,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
 import '../../core/widgets/lease_terms_fields.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
 import 'contract_actions.dart';
@@ -60,6 +61,12 @@ class _LeaseRenewalCardState extends ConsumerState<LeaseRenewalCard> {
     }
   }
 
+  Future<void> _check() async {
+    if (_busy) return;
+    final state = await ref.connected(() => _repository.renewal(widget.contract.id));
+    if (mounted && !_busy) setState(() => _state = state);
+  }
+
   Future<void> _propose() async {
     final contract = widget.contract;
     final end = contract.endsOn!;
@@ -88,7 +95,9 @@ class _LeaseRenewalCardState extends ConsumerState<LeaseRenewalCard> {
   }, 'simulatedRenewalUnavailable');
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LiveRefresh(onCheck: _check, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final state = _state;
     final proposal = state?.proposal;
     if (!_busy && _error == null && proposal == null && state?.canPropose != true) return const SizedBox.shrink();

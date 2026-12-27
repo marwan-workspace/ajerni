@@ -6,6 +6,7 @@ import '../providers/auth_controller.dart';
 import '../providers/inbox_providers.dart';
 import '../theme/app_colors.dart';
 import 'app_bottom_nav.dart';
+import 'live_refresh.dart';
 
 /// Shell for the 5 tab screens (Home, Messages, My rentals, Prices, Profile)
 /// with the floating legal-copilot bubble on top.
@@ -19,11 +20,12 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    followNews(ref);
     return Scaffold(
       backgroundColor: AppColors.sand,
       body: Stack(
         children: [
-          navigationShell,
+          LiveRefresh(onCheck: () async => refreshUnread(ref), child: navigationShell),
           if (!ref.watch(isGuestProvider))
             Positioned.fill(child: Offstage(offstage: menuOpen, child: const CopilotBubbleLayer())),
           // Above an open keyboard the menu would cover the field being typed in.

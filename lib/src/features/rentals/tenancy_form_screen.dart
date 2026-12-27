@@ -27,7 +27,17 @@ class TenancyFormScreen extends ConsumerStatefulWidget {
   final String contractId;
   final TenancyItem? item;
   final String? action;
-  const TenancyFormScreen({super.key, required this.area, required this.contractId, this.item, this.action});
+
+  /// The lease a new rent charge belongs to; its due date must fall inside.
+  final ({DateTime start, DateTime? end})? lease;
+  const TenancyFormScreen({
+    super.key,
+    required this.area,
+    required this.contractId,
+    this.item,
+    this.action,
+    this.lease,
+  });
 
   @override
   ConsumerState<TenancyFormScreen> createState() => _TenancyFormScreenState();
@@ -58,12 +68,13 @@ class _TenancyFormScreenState extends ConsumerState<TenancyFormScreen> {
 
   Future<void> _pick() async {
     final now = DateTime.now();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: _schedules ? now : DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5, 12, 31),
-    );
+    final first = _schedules ? now : (widget.lease?.start ?? DateTime(now.year - 1));
+    final later = DateTime(now.year + 5, 12, 31);
+    final last = _schedules ? later : (widget.lease?.end ?? (later.isAfter(first) ? later : first));
+    var initial = _date ?? now;
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
+    final day = await showDatePicker(context: context, initialDate: initial, firstDate: first, lastDate: last);
     if (day == null || !mounted) return;
     if (!_schedules) {
       setState(() => _date = day);

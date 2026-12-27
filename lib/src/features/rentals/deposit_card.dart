@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/deposit_ledger_repository.dart';
 import '../../data/repositories/jod.dart';
@@ -48,6 +49,13 @@ class _DepositCardState extends ConsumerState<DepositCard> {
     }
   }
 
+  Future<void> _check() async {
+    final shown = _ledger;
+    if (_busy || shown == null) return;
+    final latest = await ref.connected(() => ref.read(depositLedgerRepositoryProvider).read(widget.contractId));
+    if (mounted && !_busy && _ledger == shown && latest.latestEventId != shown.latestEventId) _show(latest);
+  }
+
   void _show(DepositLedger ledger, {bool more = false}) => setState(() {
     if (!more) {
       _ledger = ledger;
@@ -74,7 +82,7 @@ class _DepositCardState extends ConsumerState<DepositCard> {
   @override
   Widget build(BuildContext context) {
     final ledger = _ledger;
-    return ExpandableCard(
+    return LiveRefresh(onCheck: _check, child: ExpandableCard(
       icon: Icons.savings_outlined,
       title: context.t('depositTitle'),
       onExpansionChanged: (open) {
@@ -133,7 +141,7 @@ class _DepositCardState extends ConsumerState<DepositCard> {
           TextLinkButton(label: context.t('refresh'), onPressed: _busy ? null : _load),
         ],
       ],
-    );
+    ));
   }
 }
 

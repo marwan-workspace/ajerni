@@ -110,11 +110,13 @@ class ListingFilter {
     final km = radiusKm;
     if (center != null && km != null) {
       final (lat, lng) = center;
-      if (listingDistanceKm(l, lat, lng) > km) return false;
+      if ((listingDistanceKm(l, lat, lng) ?? double.infinity) > km) return false;
     }
     final area = mapArea;
     if (area != null) {
-      final (lat, lng) = listingCoordinates(l);
+      final place = listingCoordinates(l);
+      if (place == null) return false;
+      final (lat, lng) = place;
       if (lat < area.south || lat > area.north || lng < area.west || lng > area.east) return false;
     }
     return true;

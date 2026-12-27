@@ -12,6 +12,7 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/sticky_action_bar.dart';
@@ -87,6 +88,23 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     }
   }
 
+  /// Adds what arrived since the last check, above the older pages already read.
+  Future<void> _check() async {
+    if (_items == null || _sending) return;
+    final page = await _call((repo) => repo.listMessages(widget.conversationId));
+    if (!mounted) return;
+    final known = {for (final message in _items!) message.id};
+    final fresh = [for (final message in page.items) if (!known.contains(message.id)) message];
+    if (fresh.isEmpty) return;
+    // A full page of new messages may hide a gap, so start again from the top.
+    final gap = fresh.length == page.items.length && page.nextCursor != null;
+    setState(() {
+      _items = gap ? page.items : [...fresh, ..._items!];
+      if (gap) _next = page.nextCursor;
+    });
+    await _clearAlerts();
+  }
+
   /// The messages are on screen now, so their inbox alerts are read too.
   /// Best effort: a failure only leaves the dot showing.
   Future<void> _clearAlerts() async {
@@ -133,7 +151,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       _outgoing = null;
       if (!mounted) return;
       setState(() {
-        _items = [sent, ...?_items];
+        _items = [sent, for (final message in _items ?? const <ListingMessage>[]) if (message.id != sent.id) message];
         _input.clear();
       });
     } catch (_) {
@@ -177,7 +195,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ? ErrorState(message: context.t('conversationsLoadFailed'), onRetry: _load)
             : Column(
                 children: [
-                  Expanded(child: _thread(context, me)),
+                  Expanded(child: LiveRefresh(every: const Duration(seconds: 3), onCheck: _check, child: _thread(context, me))),
                   StickyActionBar(
                     child: Row(
                       children: [
@@ -193,6 +211,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         ),
                         const SizedBox(width: 10),
                         IconButton(
+                          tooltip: context.t('messageSend'),
                           onPressed: _sending ? null : _send,
                           icon: const Icon(Icons.send, color: AppColors.green),
                         ),

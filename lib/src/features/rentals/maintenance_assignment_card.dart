@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/maintenance_assignment_repository.dart';
 import 'tenancy_form_screen.dart' show tenancyErrorKey;
@@ -52,6 +53,13 @@ class _MaintenanceAssignmentCardState extends ConsumerState<MaintenanceAssignmen
 
   Future<void> _load() => _run(() => _repository.read(widget.requestId));
 
+  Future<void> _check() async {
+    final shown = _current;
+    if (_busy || _pending != null || shown == null) return;
+    final latest = await ref.connected(() => _repository.read(widget.requestId));
+    if (mounted && !_busy && _pending == null && latest.latestId != shown.latestId) setState(() => _current = latest);
+  }
+
   Future<void> _save() {
     final change = _pending!;
     return _run(() => _repository.assign(widget.requestId, change.key, change.version, change.coordinator));
@@ -70,7 +78,9 @@ class _MaintenanceAssignmentCardState extends ConsumerState<MaintenanceAssignmen
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LiveRefresh(onCheck: _check, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final current = _current;
     return ExpandableCard(
       icon: Icons.handyman_outlined,
