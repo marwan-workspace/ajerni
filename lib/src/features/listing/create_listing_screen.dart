@@ -169,48 +169,47 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       children: [
         Text(context.t('photos'), style: context.type.cardTitleMedium),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            GestureDetector(
-              onTap: () => setState(() => _photoAdded = true),
-              child: Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
-                  border: Border.all(color: AppColors.border, style: BorderStyle.solid),
+        Semantics(
+          button: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+            onTap: () => setState(() => _photoAdded = true),
+            child: Row(
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+                    border: Border.all(color: AppColors.inputBorder),
+                  ),
+                  child: Icon(
+                    _photoAdded ? Icons.check_circle : Icons.add_a_photo_outlined,
+                    color: _photoAdded ? AppColors.green : AppColors.textMuted,
+                  ),
                 ),
-                child: Icon(_photoAdded ? Icons.check_circle : Icons.add_a_photo_outlined, color: AppColors.textMuted),
-              ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(context.t('addPhoto'), style: context.type.small)),
+              ],
             ),
-            const SizedBox(width: 10),
-            Text(context.t('addPhoto'), style: context.type.small),
-          ],
+          ),
         ),
         const SizedBox(height: 20),
         _Field(label: context.t('titleLabel'), controller: _titleController, icon: Icons.title_outlined),
         _Field(label: context.t('locationFieldLabel'), controller: _locationController, icon: Icons.location_on_outlined),
-        Row(
-          children: [
-            Expanded(
-              child: _Field(
-                label: context.t('priceLabelField'),
-                controller: _priceController,
-                keyboardType: TextInputType.number,
-                icon: Icons.payments_outlined,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _Field(
-                label: context.t('areaLabelField'),
-                controller: _areaController,
-                keyboardType: TextInputType.number,
-                icon: Icons.square_foot_outlined,
-              ),
-            ),
-          ],
+        // Full width each: side by side, both labels were cut off on a phone.
+        _Field(
+          label: context.t('priceLabelField'),
+          controller: _priceController,
+          keyboardType: TextInputType.number,
+          icon: Icons.payments_outlined,
+        ),
+        _Field(
+          label: context.t('areaLabelField'),
+          controller: _areaController,
+          keyboardType: TextInputType.number,
+          icon: Icons.square_foot_outlined,
         ),
         _Field(
           label: context.t('hiddenMinPrice'),
@@ -285,8 +284,10 @@ class _Field extends StatelessWidget {
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
+        textInputAction: maxLines > 1 ? TextInputAction.newline : TextInputAction.next,
         decoration: InputDecoration(
           labelText: label,
+          alignLabelWithHint: maxLines > 1,
           hintText: hint,
           prefixIcon: icon == null
               ? null

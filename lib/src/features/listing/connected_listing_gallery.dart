@@ -46,6 +46,8 @@ class OwnerListingGallery extends ConsumerStatefulWidget {
 class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
   List<ListingPhoto> _photos = [];
   final Map<String, Uint8List> _thumbnails = {};
+  final Set<String> _failed = {};
+  final Set<String> _pending = {};
   bool _loading = true;
   bool _busy = false;
   Object? _error;
@@ -81,18 +83,21 @@ class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
     }
   }
 
-  Future<void> _loadThumbnails() async {
+  Future<void> _loadThumbnails({ListingPhoto? only}) async {
     final auth = ref.read(authControllerProvider.notifier);
-    for (final photo in _photos) {
-      if (_thumbnails.containsKey(photo.id)) continue;
+    for (final photo in only == null ? _photos : [only]) {
+      if (!mounted) return;
+      if (_thumbnails.containsKey(photo.id) || !_pending.add(photo.id)) continue;
       try {
         final bytes = await auth.authenticated(
           (account) => ListingGalleryRepository(account).readOwned(widget.propertyId, photo.id),
         );
-        if (!mounted) return;
+        if (!mounted || !_photos.contains(photo)) continue;
         setState(() => _thumbnails[photo.id] = bytes);
       } catch (_) {
-        // A failed thumbnail fetch isn't fatal; the tile keeps its placeholder.
+        if (mounted && _photos.contains(photo)) setState(() => _failed.add(photo.id));
+      } finally {
+        _pending.remove(photo.id);
       }
     }
   }
@@ -134,6 +139,20 @@ class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
 
   Future<void> _deletePhoto(ListingPhoto photo) async {
     if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(dialog.t('confirmRemoveListingPhoto')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(dialog.t('cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(MaterialLocalizations.of(dialog).deleteButtonTooltip),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _busy || !_photos.contains(photo)) return;
     setState(() => _busy = true);
     try {
       final auth = ref.read(authControllerProvider.notifier);
@@ -142,6 +161,7 @@ class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
       setState(() {
         _photos = _photos.where((p) => p.id != photo.id).toList();
         _thumbnails.remove(photo.id);
+        _failed.remove(photo.id);
       });
       ref.invalidate(ownedListingsProvider);
       ref.invalidate(listingsProvider);
@@ -163,7 +183,7 @@ class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
       return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
     }
     if (_error != null) {
-      return ErrorState(message: '$_error', onRetry: _load);
+      return ErrorState(onRetry: _load);
     }
     return Wrap(
       spacing: 10,
@@ -172,6 +192,14 @@ class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
         for (final photo in _photos) _PhotoTile(
           isCover: photo == _photos.first,
           thumbnail: _thumbnails[photo.id],
+          failed: _failed.contains(photo.id),
+          onRetry: () {
+            setState(() {
+              _failed.remove(photo.id);
+              _thumbnails.remove(photo.id);
+            });
+            unawaited(_loadThumbnails(only: photo));
+          },
           busy: _busy,
           onDelete: () => _deletePhoto(photo),
         ),
@@ -182,7 +210,25 @@ class _OwnerListingGalleryState extends ConsumerState<OwnerListingGallery> {
 }
 
 class _PhotoTile extends StatelessWidget {
-  const _PhotoTile({required this.isCover, required this.thumbnail, required this.busy, required this.onDelete});
+  const _PhotoTile({
+    required this.isCover,
+    required this.thumbnail,
+    required this.busy,
+    required this.onDelete,
+    required this.failed,
+    required this.onRetry,
+  });
+  final bool failed;
+  final VoidCallback onRetry;
+  Widget _retry(BuildContext context) => Align(
+    alignment: AlignmentDirectional.topStart,
+    child: IconButton(
+      tooltip: context.t('retryListingPhoto'),
+      icon: const Icon(Icons.refresh),
+      onPressed: busy ? null : onRetry,
+    ),
+  );
+
   final bool isCover;
   final Uint8List? thumbnail;
   final bool busy;
@@ -201,31 +247,42 @@ class _PhotoTile extends StatelessWidget {
               width: 96,
               height: 96,
               color: AppColors.segmentBg,
-              child: thumbnail == null
-                  ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
-                  : Image.memory(thumbnail!, fit: BoxFit.cover),
+              child: failed
+                  ? _retry(context)
+                  : thumbnail == null
+                      ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                      : Image.memory(thumbnail!, fit: BoxFit.cover, errorBuilder: (context, _, _) => _retry(context)),
             ),
           ),
+          // At the bottom, clear of the delete button's full tap area.
           if (isCover)
-            Positioned(
-              left: 4,
-              top: 4,
+            PositionedDirectional(
+              start: 6,
+              bottom: 6,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(999)),
-                child: Text(context.t('coverPhotoLabel'), style: context.type.chip.copyWith(fontSize: 10, color: Colors.white)),
+                child: Text(context.t('coverPhotoLabel'), style: context.type.chip.copyWith(fontSize: 12, color: Colors.white)),
               ),
             ),
-          Positioned(
-            right: 4,
-            top: 4,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: busy ? null : onDelete,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                child: const Icon(Icons.close, size: 14, color: Colors.white),
+          PositionedDirectional(
+            end: 0,
+            top: 0,
+            child: IconButton(
+              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+              onPressed: busy ? null : onDelete,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              // The dark disc and white ring stay visible on any photo.
+              icon: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.72),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: const Icon(Icons.close, size: 16, color: Colors.white),
               ),
             ),
           ),
@@ -242,20 +299,25 @@ class _AddPhotoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: busy ? null : onTap,
-      borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
-      child: Container(
-        width: 96,
-        height: 96,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Center(
-          child: busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.add_a_photo_outlined, color: AppColors.textMuted),
+    return Semantics(
+      button: true,
+      enabled: !busy,
+      label: context.t('addPhoto'),
+      child: InkWell(
+        onTap: busy ? null : onTap,
+        borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppDimens.inputRadiusLarge),
+            border: Border.all(color: AppColors.inputBorder),
+          ),
+          child: Center(
+            child: busy
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.add_a_photo_outlined, color: AppColors.textMuted),
+          ),
         ),
       ),
     );

@@ -136,25 +136,34 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
                           children: [
                             Text(context.t('enterYourCode'), style: context.type.cardTitleMedium),
                             const SizedBox(height: 14),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: List.generate(6, (i) => Flexible(child: _CodeBox(
-                                    controller: _controllers[i],
-                                    focusNode: _focusNodes[i],
-                                    onChanged: (value) {
-                                      setState(() => _error = null);
-                                      if (value.isNotEmpty && i < 5) {
-                                        _focusNodes[i + 1].requestFocus();
-                                      }
-                                      if (value.isEmpty && i > 0) {
-                                        _focusNodes[i - 1].requestFocus();
-                                      }
-                                    },
-                                  ))),
+                            // Digits read left to right in Arabic too; without
+                            // this the code would fill in backwards.
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: List.generate(6, (i) => Flexible(child: _CodeBox(
+                                      index: i,
+                                      controller: _controllers[i],
+                                      focusNode: _focusNodes[i],
+                                      onChanged: (value) {
+                                        setState(() => _error = null);
+                                        if (value.isNotEmpty && i < 5) {
+                                          _focusNodes[i + 1].requestFocus();
+                                        }
+                                        if (value.isEmpty && i > 0) {
+                                          _focusNodes[i - 1].requestFocus();
+                                        }
+                                      },
+                                    ))),
+                              ),
                             ),
                             if (_error != null) ...[
                               const SizedBox(height: 10),
-                              Text(_error!, style: context.type.small.copyWith(color: AppColors.error)),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(_error!, style: context.type.small.copyWith(color: AppColors.error)),
+                              ),
                             ],
                             const SizedBox(height: 14),
                             SpacedLine(
@@ -228,28 +237,40 @@ class _SignContractScreenState extends ConsumerState<SignContractScreen> {
 }
 
 class _CodeBox extends StatelessWidget {
+  final int index;
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
-  const _CodeBox({required this.controller, required this.focusNode, required this.onChanged});
+  const _CodeBox({required this.index, required this.controller, required this.focusNode, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: AppDimens.iconButtonSize,
-      height: 56,
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        onChanged: onChanged,
-        textAlign: TextAlign.center,
-        keyboardType: TextInputType.number,
-        maxLength: 1,
-        style: context.type.cardTitle.copyWith(fontSize: 22),
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          counterText: '',
-          contentPadding: EdgeInsets.zero,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: SizedBox(
+        width: AppDimens.iconButtonSize,
+        height: 56,
+        child: MergeSemantics(
+          child: Semantics(
+            label: '${context.t('enterYourCode')} ${index + 1}/6',
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              onChanged: onChanged,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.number,
+              textInputAction: index < 5 ? TextInputAction.next : TextInputAction.done,
+              // Clears the floating action bar when the keyboard is open.
+              scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 150),
+              maxLength: 1,
+              style: context.type.cardTitle.copyWith(fontSize: 22),
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                counterText: '',
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+          ),
         ),
       ),
     );
