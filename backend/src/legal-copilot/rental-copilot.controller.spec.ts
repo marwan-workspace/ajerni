@@ -391,6 +391,55 @@ describe('Jordanian rental copilot', () => {
     for (let i = 0; i < 3; i++) expect((await ask()).mode).toBe('local');
     expect(global.fetch).toHaveBeenCalledTimes(3);
   });
+  it('reuses a validated ranking for the same topic and focus, in either language', async () => {
+    jest
+      .mocked(global.fetch)
+      .mockResolvedValueOnce(answer('{"id":"ordinary"}'))
+      .mockResolvedValueOnce(answer('{"id":"defects"}'));
+    const copilot = create();
+    const first = await copilot.ask(request, { language: 'en', question });
+    const other = { user: { id: 'another-actor' } } as AuthenticatedRequest;
+    expect(await copilot.ask(other, { language: 'en', question })).toEqual(
+      first,
+    );
+    const arabic = await copilot.ask(other, {
+      language: 'ar',
+      question: 'مين مسؤول عن الصيانة المعتادة في الشقة المستأجرة؟',
+    });
+    expect(arabic.mode).toBe('gemini-ranked');
+    expect(arabic.sources[0].reference).toContain('695');
+    // One provider call and one unit of the daily allowance for all three.
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const defects = await copilot.ask(request, {
+      language: 'ar',
+      question: 'من يتحمل الخلل في العقار المستأجر؟',
+    });
+    expect(defects.sources[0].reference).toContain('681');
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+  it('asks again after a failure, an ineligible choice or a lack of evidence', async () => {
+    jest
+      .mocked(global.fetch)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(answer('{"id":"sublease"}'))
+      .mockResolvedValueOnce(answer('{"id":"none"}'))
+      .mockResolvedValueOnce(answer('{"id":"ordinary"}'));
+    const copilot = create();
+    const results: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = await copilot.ask(request, { language: 'en', question });
+      results.push(r.status + ':' + r.mode);
+    }
+    expect(results).toEqual([
+      'matched:local',
+      'matched:local',
+      'unsupported:gemini-ranked',
+      'matched:gemini-ranked',
+      'matched:gemini-ranked',
+    ]);
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+  });
   it('is disabled outside the disposable stack', async () => {
     await expect(
       create({ ...testEnv, NODE_ENV: 'production' }).ask(request, {
