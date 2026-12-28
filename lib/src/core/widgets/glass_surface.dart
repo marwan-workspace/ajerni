@@ -1,10 +1,10 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 
-/// Apple-style "liquid glass" material: a blurred, translucent surface with
-/// a soft light rim and depth shadow. Used for every card, nav bar and
-/// floating control in the app so chrome reads as frosted glass over
-/// whatever scrolls behind it.
+/// The rounded surface behind every card, bar and floating control. On a plain
+/// page it is a clean solid card with a fine edge; with [blurSigma] set it is
+/// frosted glass over the photo or the content scrolling behind it.
 class GlassSurface extends StatelessWidget {
   final Widget child;
   final double radius;
@@ -34,63 +34,37 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
+    final blurred = blurSigma > 0;
+    final fill = tint.withValues(alpha: tintOpacity);
+    final edge = borderColor ?? (blurred ? Colors.white.withValues(alpha: 0.55) : AppColors.border);
     final surface = Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                tint.withValues(alpha: (tintOpacity + 0.14).clamp(0, 1)),
-                tint.withValues(alpha: tintOpacity),
-              ],
-            ),
-            border: borderColor != null
-                ? Border.all(color: borderColor!, width: 1.2)
-                : showRim
-                    ? Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.2)
-                    : null,
-            boxShadow: shadow ??
-                [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 6, offset: const Offset(0, 2)),
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 32, offset: const Offset(0, 14)),
-                ],
-          ),
-          child: showRim
-              ? Stack(
-                  children: [
-                    child,
-                    Positioned(
-                      left: radius * 0.4,
-                      right: radius * 0.4,
-                      top: 0,
-                      child: Container(
-                        height: 1,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(1),
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0),
-                              Colors.white.withValues(alpha: 0.85),
-                              Colors.white.withValues(alpha: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : child,
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        // Solid without blur: a see-through fill lets the shadow underneath
+        // show, which turned white cards a muddy grey.
+        color: blurred ? fill : Color.alphaBlend(fill, AppColors.card),
+        border: borderColor != null || showRim ? Border.all(color: edge, width: 1.2) : null,
+      ),
+      // Lets taps inside the card draw their ripple on top of the fill.
+      child: Material(type: MaterialType.transparency, child: child),
     );
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: blurSigma == 0
-          ? surface
-          : BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-              child: surface,
-            ),
+    // The shadow sits outside the clip, which would otherwise cut it off.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        boxShadow: shadow ??
+            [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 14, offset: const Offset(0, 4))],
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: blurred
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                child: surface,
+              )
+            : surface,
+      ),
     );
   }
 }

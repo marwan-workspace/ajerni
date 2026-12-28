@@ -13,6 +13,7 @@ import '../../core/providers/repository_providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/badges.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
@@ -69,7 +70,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _OwnerHomeBody(isAr: isAr, user: user),
             const StatusBarCover(),
             PositionedDirectional(
-              bottom: AppDimens.navHeight + AppDimens.navBottomOffset + 16,
+              // Same offset as the floating menu, which rises above tall system buttons.
+              bottom: AppDimens.navHeight + AppBottomNav.bottomOffsetOf(context) + 16,
               end: 20,
               child: FloatingActionButton(
                 tooltip: context.t('addAListing'),

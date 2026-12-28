@@ -8,6 +8,9 @@ class AppFonts {
   static const String latin = 'DM Sans';
   static const String arabic = 'IBM Plex Sans Arabic';
 
+  static List<String> fallbackFor(String family) =>
+      family == arabic ? const [latin] : const [arabic];
+
   static String forLocale(Locale locale) =>
       locale.languageCode == 'ar' ? arabic : latin;
 }
@@ -21,6 +24,7 @@ class AppTextStyles {
   TextStyle _s(double size, FontWeight weight, {Color? color, double? height, double? letterSpacing}) =>
       TextStyle(
         fontFamily: family,
+        fontFamilyFallback: AppFonts.fallbackFor(family),
         fontSize: size,
         fontWeight: weight,
         color: color ?? AppColors.textMain,

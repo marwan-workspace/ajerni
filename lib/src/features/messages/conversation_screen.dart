@@ -230,8 +230,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         const SizedBox(width: 10),
                         IconButton(
                           tooltip: context.t('messageSend'),
+                          // On the button, not the icon, so it greys out while sending.
+                          color: AppColors.green,
                           onPressed: _sending ? null : _send,
-                          icon: const Icon(Icons.send, color: AppColors.green),
+                          icon: const Icon(Icons.send),
                         ),
                       ],
                     ),

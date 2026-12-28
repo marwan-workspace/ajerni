@@ -364,7 +364,8 @@ class _ImageHeaderState extends ConsumerState<_ImageHeader> {
                 child: GlassSurface(
                   radius: 999,
                   tint: Colors.black,
-                  tintOpacity: 0.35,
+                  // Dark enough for white text over a bright, sunlit room.
+                  tintOpacity: 0.7,
                   blurSigma: 12,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   showRim: false,

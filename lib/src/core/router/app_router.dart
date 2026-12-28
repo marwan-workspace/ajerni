@@ -78,10 +78,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     child: child,
   );
   final tabMenus = <_TabMenuObserver>[];
-  StatefulShellBranch tab({required List<RouteBase> routes}) {
+  StatefulShellBranch tab(String path, Widget Function(GoRouterState) page) {
     final menu = _TabMenuObserver();
+    final index = tabMenus.length;
     tabMenus.add(menu);
-    return StatefulShellBranch(routes: routes, observers: [menu]);
+    return StatefulShellBranch(
+      observers: [menu],
+      routes: [
+        GoRoute(
+          path: path,
+          builder: (context, state) => CopilotClearance(tab: index, child: page(state)),
+        ),
+      ],
+    );
   }
 
   ref.listen(authControllerProvider.select((user) => (user.id, user.role)), (_, _) => authChanges.value++);
@@ -161,57 +170,34 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, menuOpen, _) => AppShell(navigationShell: navigationShell, menuOpen: menuOpen),
         ),
         branches: [
+          tab('/home', (s) => const HomeScreen()),
           tab(
-            routes: [
-              GoRoute(path: '/home', builder: (c, s) => const HomeScreen()),
-            ],
+            '/notifications',
+            (s) => ref.read(connectedAccountsEnabledProvider)
+                ? MembersOnly(
+                    icon: Icons.chat_bubble_outline,
+                    reason: 'guestMessages',
+                    child: privatePage(s, const ConnectedMessagesScreen()),
+                  )
+                : const NotificationsScreen(),
           ),
           tab(
-            routes: [
-              GoRoute(
-                path: '/notifications',
-                builder: (c, s) => ref.read(connectedAccountsEnabledProvider)
-                    ? MembersOnly(
-                        icon: Icons.chat_bubble_outline,
-                        reason: 'guestMessages',
-                        child: privatePage(s, const ConnectedMessagesScreen()),
-                      )
-                    : const NotificationsScreen(),
-              ),
-            ],
+            '/rentals',
+            (s) => const MembersOnly(
+              icon: Icons.description_outlined,
+              reason: 'guestRentals',
+              child: RentalsScreen(),
+            ),
           ),
           tab(
-            routes: [
-              GoRoute(
-                path: '/rentals',
-                builder: (c, s) => const MembersOnly(
-                  icon: Icons.description_outlined,
-                  reason: 'guestRentals',
-                  child: RentalsScreen(),
-                ),
-              ),
-            ],
+            '/valuation',
+            (s) => const MembersOnly(
+              icon: Icons.insights_outlined,
+              reason: 'guestPrices',
+              child: ValuationScreen(),
+            ),
           ),
-          tab(
-            routes: [
-              GoRoute(
-                path: '/valuation',
-                builder: (c, s) => const MembersOnly(
-                  icon: Icons.insights_outlined,
-                  reason: 'guestPrices',
-                  child: ValuationScreen(),
-                ),
-              ),
-            ],
-          ),
-          tab(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                builder: (c, s) => const ProfileScreen(),
-              ),
-            ],
-          ),
+          tab('/profile', (s) => const ProfileScreen()),
         ],
       ),
       GoRoute(

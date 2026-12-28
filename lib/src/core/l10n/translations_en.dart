@@ -389,6 +389,9 @@ const Map<String, String> enStrings = {
   'photosSection': 'Photos',
   'photosSaveDraftFirstHint': 'Save this draft first, then come back to add photos.',
   'coverPhotoLabel': 'Cover',
+  'confirmRemoveListingPhoto': 'Remove this photo from the listing?',
+  'retryListingPhoto': 'Reload photo',
+  'agreementDisplayLanguage': 'Contract language',
   'photoUploadFailed': "Photo didn't upload. Try again.",
   'photoDeleteFailed': "Couldn't remove that photo. Try again.",
 

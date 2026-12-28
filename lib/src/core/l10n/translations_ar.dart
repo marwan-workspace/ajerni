@@ -379,6 +379,9 @@ const Map<String, String> arStrings = {
   'photosSection': 'الصور',
   'photosSaveDraftFirstHint': 'احفظ هذه المسودة أولاً، ثم عد لإضافة الصور.',
   'coverPhotoLabel': 'الغلاف',
+  'confirmRemoveListingPhoto': 'هل تريد حذف هذه الصورة من الإعلان؟',
+  'retryListingPhoto': 'إعادة تحميل الصورة',
+  'agreementDisplayLanguage': 'لغة العقد',
   'photoUploadFailed': 'تعذر رفع الصورة. حاول مجدداً.',
   'photoDeleteFailed': 'تعذر حذف هذه الصورة. حاول مجدداً.',
 

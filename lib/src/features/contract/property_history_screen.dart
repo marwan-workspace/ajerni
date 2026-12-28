@@ -64,7 +64,9 @@ class _AgreementHistoryState extends ConsumerState<_AgreementHistory> {
     if (latest.length == shown.length && latest.indexed.every((entry) {
       final (i, event) = entry;
       return event.kind == shown[i].kind && event.recordedAt == shown[i].recordedAt;
-    })) return;
+    })) {
+      return;
+    }
     setState(() => _events = SynchronousFuture(latest));
   }
 

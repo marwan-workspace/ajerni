@@ -77,6 +77,7 @@ class _CopilotBubbleLayerState extends ConsumerState<CopilotBubbleLayer> {
         final area = constraints.biggest;
         final rtl = Directionality.of(context) == TextDirection.rtl;
         final bottomLimit = area.height - AppDimens.navBottomOffset - AppDimens.navHeight - 10 - _bubbleSize;
+        if (bottomLimit < 40 || area.width < _bubbleSize) return const SizedBox.shrink();
         final home = Offset(
           rtl ? area.width - AppDimens.navMargin - _bubbleSize : AppDimens.navMargin,
           bottomLimit - 4,
@@ -345,7 +346,7 @@ class _CopilotChatState extends ConsumerState<_Conversation> {
 
   Widget _botBubble(_Msg m) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10, right: 40),
+      margin: const EdgeInsetsDirectional.only(bottom: 10, end: 40),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(18)),
       child: Column(
@@ -392,7 +393,7 @@ class _CopilotChatState extends ConsumerState<_Conversation> {
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10, left: 40),
+        margin: const EdgeInsetsDirectional.only(bottom: 10, start: 40),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(18)),
         child: Text(m.text, style: context.type.body.copyWith(color: Colors.white)),

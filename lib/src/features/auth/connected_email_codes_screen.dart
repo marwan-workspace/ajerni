@@ -175,6 +175,9 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         }
                       },
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: widget.recovery
+                          ? TextInputAction.done
+                          : TextInputAction.next,
                       autocorrect: false,
                       autofillHints: const [AutofillHints.email],
                       decoration: InputDecoration(
@@ -189,6 +192,9 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         enabled: !_busy,
                         inputFormatters: [LengthLimitingTextInputFormatter(10)],
                         keyboardType: TextInputType.number,
+                        textInputAction: widget.recovery
+                            ? TextInputAction.next
+                            : TextInputAction.done,
                         autofillHints: const [AutofillHints.oneTimeCode],
                         decoration: InputDecoration(
                           labelText: context.t('emailCodesCode'),
@@ -204,12 +210,15 @@ class _EmailCodesState extends ConsumerState<ConnectedEmailCodesScreen> {
                         obscureText: _obscurePassword,
                         enableSuggestions: false,
                         autocorrect: false,
+                        textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.newPassword],
                         decoration: InputDecoration(
                           labelText: context.t('emailCodesPassword'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            tooltip: context.t(_obscurePassword ? 'showPassword' : 'hidePassword'),
+                            tooltip: context.t(
+                              _obscurePassword ? 'showPassword' : 'hidePassword',
+                            ),
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_outlined

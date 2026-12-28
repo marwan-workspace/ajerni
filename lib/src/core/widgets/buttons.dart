@@ -19,7 +19,7 @@ class PrimaryButton extends StatelessWidget {
         boxShadow: onPressed == null
             ? null
             : [
-                BoxShadow(color: AppColors.rust.withValues(alpha: 0.38), blurRadius: 20, offset: const Offset(0, 10)),
+                BoxShadow(color: AppColors.rust.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 4)),
               ],
       ),
       child: ElevatedButton(
@@ -53,7 +53,8 @@ class SecondaryButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppDimens.buttonRadiusPill),
           child: SizedBox(
             height: AppDimens.buttonHeight,
-            child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

@@ -138,6 +138,10 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
                           TextField(
                             controller: _tenantNameController,
                             onChanged: (_) => setState(() {}),
+                            textInputAction: TextInputAction.next,
+                            textCapitalization: TextCapitalization.words,
+                            // Clears the floating action bar when the keyboard is open.
+                            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
                             decoration: InputDecoration(
                               prefixIcon: const Icon(Icons.person_outline),
                               hintText: context.t('tenantNameHint'),
@@ -149,6 +153,8 @@ class _CreateContractFromListingScreenState extends ConsumerState<CreateContract
                           TextField(
                             controller: _tenantPhoneController,
                             keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.done,
+                            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
                             decoration: InputDecoration(
                               prefixIcon: const Icon(Icons.phone_outlined),
                               hintText: context.t('phoneHint'),

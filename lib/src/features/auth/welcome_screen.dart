@@ -6,6 +6,7 @@ import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_dimens.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ajerni_logo.dart';
 import '../../core/widgets/buttons.dart';
@@ -63,6 +64,7 @@ class WelcomeScreen extends ConsumerWidget {
           Image.asset(
             'assets/images/welcome_townhouse.jpg',
             fit: BoxFit.cover,
+            excludeFromSemantics: true,
           ),
           // Scrim fading up from the bottom so the branding/buttons panel
           // reads clearly over the photo, which now fills the whole screen.
@@ -88,29 +90,47 @@ class WelcomeScreen extends ConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      AjerniLogo(width: 86, color: AppColors.green),
+                      // In Arabic the logo lands on the dark stone building, so
+                      // it gets the same frosted backing as the language switch.
+                      GlassSurface(
+                        radius: 18,
+                        tint: Colors.white,
+                        tintOpacity: 0.78,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: AjerniLogo(width: 78, color: AppColors.green),
+                      ),
                       GlassSurface(
                         radius: 999,
                         tint: Colors.white,
-                        tintOpacity: 0.85,
+                        tintOpacity: 0.92,
                         padding: EdgeInsets.zero,
                         child: Material(
                           color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            onTap: () => ref.read(localeControllerProvider.notifier).toggle(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.language, color: AppColors.green, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isAr ? 'English' : 'العربية',
-                                    style: const TextStyle(color: AppColors.textMain, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
+                          child: Semantics(
+                            button: true,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => ref.read(localeControllerProvider.notifier).toggle(),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.language, color: AppColors.green, size: 18),
+                                    const SizedBox(width: 6),
+                                    // Names the other language, so it needs that
+                                    // language's typeface, not the current one.
+                                    Text(
+                                      isAr ? 'English' : 'العربية',
+                                      locale: Locale(isAr ? 'en' : 'ar'),
+                                      style: TextStyle(
+                                        fontFamily: isAr ? AppFonts.latin : AppFonts.arabic,
+                                        color: AppColors.textMain,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
