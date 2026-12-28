@@ -7,6 +7,7 @@ import '../providers/inbox_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
 import 'app_bottom_nav.dart';
+import 'live_refresh.dart';
 
 /// Whether the Copilot bubble would sit on top of what someone is reading or
 /// filling in on a tab. It steps aside while this is true.
@@ -73,6 +74,7 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    followNews(ref);
     // Above an open keyboard the floating controls would cover the field being typed in.
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final covers = ref.watch(copilotCoversProvider(navigationShell.currentIndex));
@@ -80,7 +82,7 @@ class AppShell extends ConsumerWidget {
       backgroundColor: AppColors.sand,
       body: Stack(
         children: [
-          navigationShell,
+          LiveRefresh(onCheck: () async => refreshUnread(ref), child: navigationShell),
           if (!ref.watch(isGuestProvider))
             Positioned(
               left: 0,

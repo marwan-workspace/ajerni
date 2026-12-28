@@ -12,6 +12,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/contract_review_repository.dart';
@@ -88,6 +89,24 @@ class _TenancyListScreenState extends ConsumerState<TenancyListScreen> {
     }
   }
 
+  /// New entries and new states, keeping older pages already read.
+  Future<void> _check() async {
+    if (_busy || _contract == null) return;
+    final page = await ref.connected(() => ref.read(tenancyRepositoryProvider).list(widget.area, widget.contractId));
+    if (!mounted || _busy) return;
+    final updated = mergeLivePage(_items, _next, page, (item) => item.id);
+    setState(() {
+      _items..clear()..addAll(updated.items);
+      _next = updated.nextCursor;
+    });
+  }
+
+  void _unavailable(Object error) => setState(() {
+    _error = error;
+    _items.clear();
+    _contract = null;
+  });
+
   Future<void> _open(String id) async {
     await context.push('/tenancy/${widget.area.name}/$id');
     if (mounted) await _load();
@@ -95,7 +114,13 @@ class _TenancyListScreenState extends ConsumerState<TenancyListScreen> {
 
   Future<void> _create() async {
     final saved = await Navigator.of(context).push<TenancyItem>(
-      MaterialPageRoute(builder: (_) => TenancyFormScreen(area: widget.area, contractId: widget.contractId)),
+      MaterialPageRoute(
+        builder: (_) => TenancyFormScreen(
+          area: widget.area,
+          contractId: widget.contractId,
+          lease: _contract == null ? null : (start: _contract!.startsOn, end: _contract!.endsOn),
+        ),
+      ),
     );
     if (saved != null && mounted) await _open(saved.id);
   }
@@ -120,7 +145,7 @@ class _TenancyListScreenState extends ConsumerState<TenancyListScreen> {
             ? (_error == null
                   ? const LogoLoadingView()
                   : ErrorState(message: context.t(tenancyErrorKey(_error!)), onRetry: _load))
-            : RefreshIndicator(
+            : LiveRefresh(onCheck: _check, onUnavailable: _unavailable, child: RefreshIndicator(
                 onRefresh: _load,
                 color: AppColors.green,
                 child: ListView(
@@ -185,7 +210,7 @@ class _TenancyListScreenState extends ConsumerState<TenancyListScreen> {
                       ),
                   ],
                 ),
-              ),
+              )),
       ),
     );
   }

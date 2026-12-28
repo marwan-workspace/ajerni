@@ -68,8 +68,17 @@ final routerProvider = Provider<GoRouter>((ref) {
   // saved session restored on launch). Not for a new name or phone number: a
   // refresh while Edit profile closes would open it again.
   final authChanges = ValueNotifier(0);
+  // A retained route must never merge the previous account's cached pages
+  // with a new account's refresh, or carry them to another record.
+  Widget privatePage(GoRouterState route, Widget child) => Consumer(
+    builder: (_, ref, child) {
+      final actor = ref.watch(authControllerProvider.select((user) => user.id));
+      return KeyedSubtree(key: ValueKey((actor, route.matchedLocation)), child: child!);
+    },
+    child: child,
+  );
   final tabMenus = <_TabMenuObserver>[];
-  StatefulShellBranch tab(String path, Widget Function() page) {
+  StatefulShellBranch tab(String path, Widget Function(GoRouterState) page) {
     final menu = _TabMenuObserver();
     final index = tabMenus.length;
     tabMenus.add(menu);
@@ -78,7 +87,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       routes: [
         GoRoute(
           path: path,
-          builder: (context, state) => CopilotClearance(tab: index, child: page()),
+          builder: (context, state) => CopilotClearance(tab: index, child: page(state)),
         ),
       ],
     );
@@ -161,20 +170,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (context, menuOpen, _) => AppShell(navigationShell: navigationShell, menuOpen: menuOpen),
         ),
         branches: [
-          tab('/home', () => const HomeScreen()),
+          tab('/home', (s) => const HomeScreen()),
           tab(
             '/notifications',
-            () => ref.read(connectedAccountsEnabledProvider)
-                ? const MembersOnly(
+            (s) => ref.read(connectedAccountsEnabledProvider)
+                ? MembersOnly(
                     icon: Icons.chat_bubble_outline,
                     reason: 'guestMessages',
-                    child: ConnectedMessagesScreen(),
+                    child: privatePage(s, const ConnectedMessagesScreen()),
                   )
                 : const NotificationsScreen(),
           ),
           tab(
             '/rentals',
-            () => const MembersOnly(
+            (s) => const MembersOnly(
               icon: Icons.description_outlined,
               reason: 'guestRentals',
               child: RentalsScreen(),
@@ -182,13 +191,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           tab(
             '/valuation',
-            () => const MembersOnly(
+            (s) => const MembersOnly(
               icon: Icons.insights_outlined,
               reason: 'guestPrices',
               child: ValuationScreen(),
             ),
           ),
-          tab('/profile', () => const ProfileScreen()),
+          tab('/profile', (s) => const ProfileScreen()),
         ],
       ),
       GoRoute(
@@ -251,18 +260,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/help', builder: (c, s) => const HelpScreen()),
       GoRoute(path: '/privacy', builder: (c, s) => const PrivacyScreen()),
       GoRoute(path: '/copilot', builder: (c, s) => const CopilotScreen()),
-      GoRoute(path: '/inbox', builder: (c, s) => const InboxScreen()),
+      GoRoute(path: '/inbox', builder: (c, s) => privatePage(s, const InboxScreen())),
       GoRoute(
         path: '/conversation/:id',
-        builder: (c, s) => ConversationScreen(conversationId: s.pathParameters['id']!),
+        builder: (c, s) => privatePage(s, ConversationScreen(conversationId: s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/conversation/:id/viewings',
-        builder: (c, s) => ViewingsScreen(conversationId: s.pathParameters['id']!),
+        builder: (c, s) => privatePage(s, ViewingsScreen(conversationId: s.pathParameters['id']!)),
       ),
-      GoRoute(path: '/viewings/:id', builder: (c, s) => ViewingScreen(viewingId: s.pathParameters['id']!)),
-      GoRoute(path: '/offers/:id', builder: (c, s) => OfferScreen(offerId: s.pathParameters['id']!)),
-      GoRoute(path: '/contracts/:id', builder: (c, s) => ContractScreen(contractId: s.pathParameters['id']!)),
+      GoRoute(path: '/viewings/:id', builder: (c, s) => privatePage(s, ViewingScreen(viewingId: s.pathParameters['id']!))),
+      GoRoute(path: '/offers/:id', builder: (c, s) => privatePage(s, OfferScreen(offerId: s.pathParameters['id']!))),
+      GoRoute(path: '/contracts/:id', builder: (c, s) => privatePage(s, ContractScreen(contractId: s.pathParameters['id']!))),
       GoRoute(
         path: '/contracts/:id/history',
         builder: (c, s) => PropertyHistoryScreen(contractId: s.pathParameters['id']!),
@@ -277,17 +286,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/contracts/:id/tenancy/:area',
-        builder: (c, s) => TenancyListScreen(
+        builder: (c, s) => privatePage(s, TenancyListScreen(
           contractId: s.pathParameters['id']!,
           area: TenancyArea.values.byName(s.pathParameters['area']!),
-        ),
+        )),
       ),
       GoRoute(
         path: '/tenancy/:area/:id',
-        builder: (c, s) => TenancyItemScreen(
+        builder: (c, s) => privatePage(s, TenancyItemScreen(
           area: TenancyArea.values.byName(s.pathParameters['area']!),
           itemId: s.pathParameters['id']!,
-        ),
+        )),
       ),
       GoRoute(path: '/identity', builder: (c, s) => const IdentityDemoScreen()),
       GoRoute(path: '/saved-searches', builder: (c, s) => const SavedSearchesScreen()),

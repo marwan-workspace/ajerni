@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../data/repositories/connected_api.dart';
 
 typedef EvidencePhotos = ({bool canUpload, List<({String id, int position})> items, List<String> pending});
@@ -60,6 +61,12 @@ class _PhotoEvidenceCardState extends ConsumerState<PhotoEvidenceCard> {
     } catch (_) {
       if (mounted) setState(() => _error = 'connectedAccountError');
     }
+  }
+
+  Future<void> _check() async {
+    if (_busy || _photos == null) return;
+    final photos = await ref.connected(widget.load);
+    if (mounted && !_busy && photos.items.length != _photos!.items.length) setState(() => _photos = photos);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -135,7 +142,9 @@ class _PhotoEvidenceCardState extends ConsumerState<PhotoEvidenceCard> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LiveRefresh(onCheck: _check, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final photos = _photos;
     return ExpandableCard(
       icon: Icons.photo_library_outlined,

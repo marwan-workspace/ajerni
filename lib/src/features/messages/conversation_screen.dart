@@ -12,6 +12,7 @@ import '../../core/theme/app_dimens.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/sticky_action_bar.dart';
@@ -87,13 +88,43 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     }
   }
 
+  /// Adds what arrived since the last check, above the older pages already read.
+  Future<void> _check() async {
+    final shown = _items;
+    if (shown == null || _sending || _loadingMore) return;
+    final page = await _call((repo) => repo.listMessages(widget.conversationId));
+    if (!mounted || !_visible || _items != shown || _sending || _loadingMore) return;
+    final known = {for (final message in shown) message.id};
+    if (!page.items.any((message) => !known.contains(message.id))) return;
+    final updated = mergeLivePage(shown, _next, page, (message) => message.id);
+    setState(() {
+      _items = updated.items;
+      _next = updated.nextCursor;
+    });
+    await _clearAlerts();
+  }
+
+  bool get _visible {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return (state == null || state == AppLifecycleState.resumed) &&
+        (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
+  }
+
+  void _unavailable(Object error) => setState(() {
+    _items = null;
+    _conversation = null;
+    _failed = error;
+  });
+
   /// The messages are on screen now, so their inbox alerts are read too.
   /// Best effort: a failure only leaves the dot showing.
   Future<void> _clearAlerts() async {
+    if (!_visible) return;
     try {
       await ref.read(authControllerProvider.notifier).authenticated((account) async {
         final inbox = PrivateInboxRepository(account);
         for (final notice in (await inbox.list(unreadOnly: true)).items) {
+          if (!mounted || !_visible) return;
           if (notice.kind == 'message_received' && notice.resourceId == widget.conversationId) {
             await inbox.markRead(notice.id);
           }
@@ -133,7 +164,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       _outgoing = null;
       if (!mounted) return;
       setState(() {
-        _items = [sent, ...?_items];
+        _items = [sent, for (final message in _items ?? const <ListingMessage>[]) if (message.id != sent.id) message];
         _input.clear();
       });
     } catch (_) {
@@ -177,7 +208,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ? ErrorState(message: context.t('conversationsLoadFailed'), onRetry: _load)
             : Column(
                 children: [
-                  Expanded(child: _thread(context, me)),
+                  Expanded(child: LiveRefresh(
+                    every: const Duration(seconds: 3),
+                    onCheck: _check,
+                    onUnavailable: _unavailable,
+                    child: _thread(context, me),
+                  )),
                   StickyActionBar(
                     child: Row(
                       children: [
@@ -193,7 +229,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         ),
                         const SizedBox(width: 10),
                         IconButton(
-                          tooltip: context.t('sendChatMessage'),
+                          tooltip: context.t('messageSend'),
                           // On the button, not the icon, so it greys out while sending.
                           color: AppColors.green,
                           onPressed: _sending ? null : _send,

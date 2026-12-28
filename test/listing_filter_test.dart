@@ -14,6 +14,8 @@ Listing _listing(String id, {String area = 'Abdoun', num price = 500, int size =
   titleAr: 'شقة $id',
   areaEn: area,
   areaAr: area,
+  latitude: 31.94,
+  longitude: 35.88,
   cityEn: 'Amman',
   cityAr: 'عمّان',
   priceJod: price,
@@ -77,7 +79,7 @@ void main() {
 
   test('a map area keeps only the homes inside it and can be cleared', () {
     final home = _listing('x');
-    final (lat, lng) = listingCoordinates(home);
+    final (lat, lng) = listingCoordinates(home)!;
     MapArea around(double shift) =>
         (south: lat - 0.01 + shift, north: lat + 0.01 + shift, west: lng - 0.01, east: lng + 0.01);
     final here = ListingFilter(mapArea: around(0));

@@ -95,7 +95,11 @@ class _ConnectedSignScreenState extends ConsumerState<ConnectedSignScreen> {
         totalSteps: 4,
         currentStep: 3,
       ),
-      action: Row(
+      // Errors sit with the buttons, in view however far the page is scrolled.
+      action: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_error != null) ...[ErrorNote(_error!), const SizedBox(height: 12)],
+        if (_busy) const BusyBar(),
+        Row(
         children: [
           Expanded(
             child: SecondaryButton(label: context.t('backToContract'), onPressed: _busy ? null : () => context.pop()),
@@ -113,7 +117,7 @@ class _ConnectedSignScreenState extends ConsumerState<ConnectedSignScreen> {
                   ),
           ),
         ],
-      ),
+      )]),
       children: [
         if (version != null)
           InfoCard(
@@ -199,8 +203,6 @@ class _ConnectedSignScreenState extends ConsumerState<ConnectedSignScreen> {
             ],
           ),
         ),
-        if (_error != null) ...[const SizedBox(height: 10), ErrorNote(_error!)],
-        if (_busy) const BusyBar(),
       ],
     );
   }

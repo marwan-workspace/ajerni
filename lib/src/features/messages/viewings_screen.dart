@@ -11,6 +11,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/glass_app_bar.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../core/widgets/logo_loader.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/connected_messaging.dart';
@@ -74,6 +75,17 @@ class _ViewingsScreenState extends ConsumerState<ViewingsScreen> {
     }
   }
 
+  Future<void> _check() async {
+    if (_conversation == null || _loading || _loadingMore) return;
+    final page = await ref.connected(() => ref.read(listingViewingsRepositoryProvider).list(widget.conversationId));
+    if (!mounted || _loading || _loadingMore) return;
+    final updated = mergeLivePage(_items, _next, page, (item) => item.id);
+    setState(() {
+      _items..clear()..addAll(updated.items);
+      _next = updated.nextCursor;
+    });
+  }
+
   Future<void> _more() async {
     if (_loadingMore) return;
     setState(() => _loadingMore = true);
@@ -105,7 +117,7 @@ class _ViewingsScreenState extends ConsumerState<ViewingsScreen> {
             ? const LogoLoadingView()
             : _failed != null || conversation == null
             ? ErrorState(message: context.t('viewingLoadFailed'), onRetry: _load)
-            : RefreshIndicator(
+            : LiveRefresh(onCheck: _check, onUnavailable: (error) => setState(() => _failed = error), child: RefreshIndicator(
                 onRefresh: _load,
                 color: AppColors.green,
                 child: ListView(
@@ -147,7 +159,7 @@ class _ViewingsScreenState extends ConsumerState<ViewingsScreen> {
                       SecondaryButton(label: context.t('loadMore'), onPressed: _loadingMore ? null : _more),
                   ],
                 ),
-              ),
+              )),
       ),
     );
   }
@@ -182,6 +194,11 @@ class _ViewingScreenState extends ConsumerState<ViewingScreen> {
     }
   }
 
+  Future<void> _check() async {
+    final viewing = await ref.connected(() => ref.read(listingViewingsRepositoryProvider).get(widget.viewingId));
+    if (mounted && viewing.status != _viewing?.status) setState(() => _viewing = viewing);
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewing = _viewing;
@@ -193,7 +210,7 @@ class _ViewingScreenState extends ConsumerState<ViewingScreen> {
             ? ErrorState(message: context.t('inboxViewingUnavailable'), onRetry: _load)
             : viewing == null
             ? const LogoLoadingView()
-            : ListView(
+            : LiveRefresh(onCheck: _check, onUnavailable: (_) => setState(() => _failed = true), child: ListView(
                 padding: const EdgeInsets.all(AppDimens.screenPadding),
                 children: [
                   _ViewingCard(
@@ -202,7 +219,7 @@ class _ViewingScreenState extends ConsumerState<ViewingScreen> {
                     onChanged: (updated) => setState(() => _viewing = updated),
                   ),
                 ],
-              ),
+              )),
       ),
     );
   }

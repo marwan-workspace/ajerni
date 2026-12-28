@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/geo/listing_geo.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/l10n/locale_controller.dart';
 import '../../core/providers/auth_controller.dart';
@@ -73,6 +74,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               bottom: AppDimens.navHeight + AppBottomNav.bottomOffsetOf(context) + 16,
               end: 20,
               child: FloatingActionButton(
+                tooltip: context.t('addAListing'),
                 backgroundColor: AppColors.rust,
                 onPressed: () async {
                   final changed = await context.push<bool>('/create-listing');
@@ -152,7 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     sliver: SliverFillRemaining(
                       child: listingsAsync.when(
                         data: (listings) => ListingsMapView(
-                          listings: listings,
+                          listings: [for (final home in listings) if (listingCoordinates(home) != null) home],
                           area: filter.mapArea,
                           onAreaChanged: (area) => ref.read(listingFilterProvider.notifier).state = area == null
                               ? filter.copyWith(clearMapArea: true)
@@ -501,6 +503,7 @@ class _OwnerListingRow extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  tooltip: context.t('editListing'),
                   icon: const Icon(Icons.edit_outlined, color: AppColors.green),
                   onPressed: () => context.push('/edit-listing/${listing.id}'),
                 ),

@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../../core/widgets/journey_widgets.dart';
+import '../../core/widgets/live_refresh.dart';
 import '../../data/repositories/connected_api.dart';
 import '../../data/repositories/tenancy_repository.dart';
 
@@ -54,6 +55,12 @@ class _InspectionReviewCardState extends ConsumerState<InspectionReviewCard> {
     }
   }
 
+  Future<void> _check() async {
+    if (_busy || _review?.response != null) return;
+    final review = await ref.connected(() => _repository.inspectionReview(widget.inspectionId));
+    if (mounted && !_busy) setState(() => _review = review);
+  }
+
   Future<void> _respond(InspectionReviewDecision decision) async {
     final required = decision == InspectionReviewDecision.disagreed;
     final note = await askForNote(
@@ -69,7 +76,9 @@ class _InspectionReviewCardState extends ConsumerState<InspectionReviewCard> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LiveRefresh(onCheck: _check, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final review = _review;
     final response = review?.response;
     return Padding(

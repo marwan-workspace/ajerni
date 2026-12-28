@@ -20,6 +20,7 @@ import '../../data/models/listing.dart';
 class ListingsMapView extends StatefulWidget {
   const ListingsMapView({super.key, required this.listings, required this.onAreaChanged, this.area});
 
+  /// Homes with a known place; see [listingCoordinates].
   final List<Listing> listings;
 
   /// The part of the map being searched, if one was chosen.
@@ -64,7 +65,7 @@ class _ListingsMapViewState extends State<ListingsMapView> {
   double get _bottomInset => AppDimens.navHeight + AppDimens.navBottomOffset + MediaQuery.paddingOf(context).bottom;
 
   static LatLng _point(Listing listing) {
-    final (lat, lng) = listingCoordinates(listing);
+    final (lat, lng) = listingCoordinates(listing)!;
     return LatLng(lat, lng);
   }
 
@@ -89,9 +90,9 @@ class _ListingsMapViewState extends State<ListingsMapView> {
     final scale = 256 * math.pow(2, _groupedZoom) / 360; // points per degree
     final groups = <List<Listing>>[];
     for (final listing in widget.listings) {
-      final (lat, lng) = listingCoordinates(listing);
+      final (lat, lng) = listingCoordinates(listing)!;
       final near = groups.where((group) {
-        final (groupLat, groupLng) = listingCoordinates(group.first);
+        final (groupLat, groupLng) = listingCoordinates(group.first)!;
         return (groupLng - lng).abs() * scale < 76 &&
             (groupLat - lat).abs() * scale / math.cos(lat * math.pi / 180) < 34;
       }).firstOrNull;

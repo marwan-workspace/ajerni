@@ -97,10 +97,12 @@ class MyListingsScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: context.t('editListing'),
                                     icon: const Icon(Icons.edit_outlined, color: AppColors.green),
                                     onPressed: () => context.push('/edit-listing/${l.id}'),
                                   ),
                                   IconButton(
+                                    tooltip: context.t('removeListing'),
                                     icon: const Icon(Icons.delete_outline, color: AppColors.error),
                                     onPressed: () async {
                                       final confirmed = await showDialog<bool>(
